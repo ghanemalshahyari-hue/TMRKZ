@@ -16,7 +16,9 @@ import { MapFrame, MapLegend } from '../components/workspace/MapFrame';
 import { StationingShell } from '../components/workspace/StationingShell';
 import { EmptyCentre } from '../components/workspace/EmptyCentre';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
-import { RequestMap } from '../components/workspace/RequestMap';
+import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
+import { LABEL_FONT } from '../components/map/maplibre/offlineStyle';
+import { occupiedFeatures, occupiedFor, overlapsOccupied, pointOnOccupied, useOccupiedGround, type OccupiedSite } from '../lib/occupied';
 import { useAreaInsight } from '../components/workspace/TerrainPanel';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
 import { useApp } from '../lib/app';
@@ -47,6 +49,8 @@ const NEW_SITE: Form = { ...BLANK, kind: 'معسكر', ownerId: '' };
 /** What the map editor holds: the site, or one unit's deployment area (steps 4 and 5 of the setup administrator). */
 type EditTarget = 'site' | { unit: string; role: 'primary' | 'alternative' };
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+/** What the person reads when a shape or a click stops at occupied ground (owner, 29 Nov 2026). */
+const OCCUPIED_STOP = 'أرض مشغولة لوحدة أخرى: لا يُرسم عليها ولا يُنقل إليها — توقف الشكل عند آخر موضع خالٍ.';
 
 /**
  * «تهيئة المواقع والتمركز»: the controlled setup of an empty installation, not a daily request (ADR-045). Each step asks a written
@@ -205,6 +209,7 @@ export function SiteSetupPage() {
   const parts = useRef<SiteGeometry | null>(null);
   const placingRef = useRef(false);
   placingRef.current = placing;
+  const occRef = useRef<OccupiedSite[]>([]);
   // the row a map click sets, and whether the latest shape came from the table (then the table is not rewritten from it)
   const pickRef = useRef<((p: { lat: number; lng: number }) => void) | null>(null);
   const fromTable = useRef(false);
@@ -239,6 +244,13 @@ export function SiteSetupPage() {
     m.addSource('setup-plan', { type: 'geojson', data: EMPTY_FC });
     addOverlayLayer(m, { id: 'setup-plan-fill', type: 'fill', source: 'setup-plan', paint: { 'fill-color': ['match', ['get', 'role'], 'PRIMARY', '#e8963a', 'ALTERNATIVE', '#7b4fc0', '#2bb36a'], 'fill-opacity': 0.16 } }, 'top');
     addOverlayLayer(m, { id: 'setup-plan-line', type: 'line', source: 'setup-plan', paint: { 'line-color': ['match', ['get', 'role'], 'PRIMARY', '#d9822b', 'ALTERNATIVE', '#7b4fc0', '#1f9d55'], 'line-width': 1.8, 'line-dasharray': [2, 1.4] } }, 'top');
+    // occupied ground (other units' camps; their deployment areas, in their own colour, while an area is drawn): ADR-113, ADR-125
+    m.addSource('setup-occ', { type: 'geojson', data: EMPTY_FC });
+    const occColour = ['match', ['get', 'role'], 'OCC_AREA', MAP_COLOURS.OCCUPIED_AREA, MAP_COLOURS.OCCUPIED] as unknown as string;
+    addOverlayLayer(m, { id: 'setup-occ-fill', type: 'fill', source: 'setup-occ', paint: { 'fill-color': occColour, 'fill-opacity': 0.2 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-line', type: 'line', source: 'setup-occ', filter: ['!=', ['get', 'role'], 'OCC_MARKER'], paint: { 'line-color': occColour, 'line-width': 2 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-marker', type: 'circle', source: 'setup-occ', filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 7, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-label', type: 'symbol', source: 'setup-occ', layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30 }, paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'top');
     editor.current = new SiteEditor(m, {
       onChange: (l: SiteLive, final: boolean) => {
         listeners.current.forEach((f) => f(l));
@@ -264,10 +276,16 @@ export function SiteSetupPage() {
       if (placingAreaRef.current) {
         setPlacingArea(false);
         const d = areaDefaultRef.current.value;
-        if (d && targetRef.current !== 'site') editor.current?.load(initialArea({ lat: e.lngLat.lat, lng: e.lngLat.lng }, d), false);
+        if (d && targetRef.current !== 'site') {
+          const placed = initialArea({ lat: e.lngLat.lat, lng: e.lngLat.lng }, d);
+          // never placed on occupied ground: the click is refused (owner, 29 Nov 2026)
+          if (overlapsOccupied(placed, occRef.current).length) return void app.toast(OCCUPIED_STOP);
+          editor.current?.load(placed, false);
+        }
         return;
       }
       if (!placingRef.current) return;
+      if (pointOnOccupied({ lat: e.lngLat.lat, lng: e.lngLat.lng }, occRef.current).length) return void app.toast(OCCUPIED_STOP);
       setPlacing(false);
       setPoint({ lat: e.lngLat.lat, lng: e.lngLat.lng });
       marker.current?.remove();
@@ -458,6 +476,42 @@ export function SiteSetupPage() {
   const activeUnit = plan.find((u) => u.id === active) ?? plan[0] ?? null;
   const editTarget: EditTarget = areaRole && activeUnit ? { unit: activeUnit.id, role: areaRole } : 'site';
   const targetKey = editTarget === 'site' ? 'site' : editTarget.unit + ':' + editTarget.role;
+  // OCCUPIED GROUND (bug of 29 Nov 2026: the setup let a site be drawn over another unit's camp): the server's ground, the
+  // plan's own units free; a camp is held to camps, an area also to other units' areas; the edited site is not its own obstacle
+  // a site may lie inside its parent (the register's overlap rule, which the save applies): the parent chain of the new site, or
+  // of the edited one and what lies inside it, is not occupied for its boundary; a deployment area has no such exemption
+  const occAll = useOccupiedGround(plan.map((u) => u.id), (adding && !made) || editingShape);
+  const parentId = editingShape ? edit.parentId : form.parentId;
+  const nested = useMemo(() => {
+    const out = new Set<string>();
+    if (editTarget !== 'site') return out;
+    const byId = new Map(registered.sites.map((x) => [x.siteId, x]));
+    let at = (editingShape ? selected : parentId) || null;
+    while (at && !out.has(at)) {
+      out.add(at);
+      at = byId.get(at)?.parentId ?? null;
+    }
+    if (editingShape && selected) {
+      for (const x of registered.sites) {
+        for (let up = x.parentId; up; up = byId.get(up)?.parentId ?? null) {
+          if (up === selected) {
+            out.add(x.siteId);
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  }, [registered.sites, targetKey, editingShape, selected, parentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const occStep = useMemo(
+    () => occupiedFor(occAll, editTarget === 'site' ? 'site' : 'area').filter((o) => !nested.has(o.siteId)),
+    [occAll, targetKey, nested], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  occRef.current = occStep;
+  useEffect(() => {
+    (mapRef.current?.getSource('setup-occ') as GeoJSONSource | undefined)?.setData(occupiedFeatures(occStep));
+    editor.current?.setBlocked(occStep.length ? (g) => overlapsOccupied(g, occStep).length > 0 : null, () => app.toast(OCCUPIED_STOP));
+  }, [occStep, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const siteAnchor = shape === 'POINT' ? point : geometry ? anchorOf(partsOf(geometry)) : null;
   // a leg is measured centre to centre: the primary from the new site, the alternative from the unit's primary (O-04)
   const areaOrigin = editTarget === 'site' ? null : editTarget.role === 'primary' ? siteAnchor : activeUnit?.primary ? anchorOf(partsOf(activeUnit.primary as unknown as SiteGeometry)) : null;

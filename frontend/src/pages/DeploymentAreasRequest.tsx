@@ -10,7 +10,7 @@ import { MapFrame } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
 import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
-import { occupiedFeatures, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
+import { occupiedFeatures, occupiedFor, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
 import { SlopeControl } from '../components/workspace/TerrainPanel';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
@@ -116,6 +116,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const [legacy, setLegacy] = useState<string[]>([]);
   // the request on the server: a draft, then sent through its route
   const [draft, setDraft] = useState<{ id: string; number: string; sent: boolean; requester: string } | null>(null);
+  const [dropAsk, setDropAsk] = useState(false);
   // «حُفظت المسودة» is said for a save made here, not for a saved request merely opened
   const [savedHere, setSavedHere] = useState(false);
   const [sendErr, setSendErr] = useState('');
@@ -245,13 +246,10 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     const mine = new Set(choices.map((c) => c.unit.id));
     return new Set(registered.current.filter((r) => mine.has(r.orgId)).map((r) => r.siteId));
   }, [choices, registered.current]);
-  const occupiedFc = useMemo(
-    () => occupiedFeatures(scopeIds.length ? occupied : occupied.filter((o) => !ownCamps.has(o.siteId))),
-    [occupied, ownCamps, scopeIds.join(',')], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // other units' deployment areas in force are occupied for a deployment area, not for a camp (owner, 29 Nov 2026; ADR-125)
   const occHits = useMemo(() => {
-    const on = (g: unknown) => (g ? overlapsOccupied(g as SiteGeometry, occupied).map((o) => o.name) : []);
-    return { site: on(newSite), primary: on(areas.primary), alternative: on(areas.alternative) } as Record<Target, string[]>;
+    const on = (g: unknown, drawing: 'site' | 'area') => (g ? overlapsOccupied(g as SiteGeometry, occupiedFor(occupied, drawing)).map((o) => o.name) : []);
+    return { site: on(newSite, 'site'), primary: on(areas.primary, 'area'), alternative: on(areas.alternative, 'area') } as Record<Target, string[]>;
   }, [occupied, newSite, areas.primary, areas.alternative]);
   const sameAsSaved = !!loaded && scopeIds.length === loaded.content.scope.length && scopeIds.every((id) => loaded.content.scope.includes(id));
   // a saved request keeps its requesting unit while its units are as saved (the server checks again on every save)
@@ -280,6 +278,12 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const target: Target | null = stage === 'site' ? 'site' : role;
   roleRef.current = role;
   targetRef.current = target;
+  // on the map: the camps at every step; other units' deployment areas, in their own colour, while a main or sub area is drawn
+  const occStep = useMemo(() => occupiedFor(occupied, role ? 'area' : 'site'), [occupied, role]);
+  const occupiedFc = useMemo(
+    () => occupiedFeatures(scopeIds.length ? occStep : occStep.filter((o) => o.kind === 'AREA' || !ownCamps.has(o.siteId))),
+    [occStep, ownCamps, scopeIds.join(',')], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const legOf = (r: AreaRole) => (policy ? policy.values[r] : null);
   const maxSite = policy?.values.maxFootprintAreaM2 ?? null;
   const originOf = (t: Target): LatLng | null =>
@@ -444,14 +448,14 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     const ring = readyShape(o && liveReach && stopsAtReach ? withinM(o, at, liveReach.maxM) : at, shape, sizeFor(target));
     const placed = { type: 'Polygon', coordinates: [[...ring, ring[0]].map((q) => [q.lng, q.lat])] } as unknown as SiteGeometry;
     // never placed on another unit's camp (owner, 29 Nov 2026): the click is refused, the tool stays to click elsewhere
-    if (overlapsOccupied(placed, occupied).length) return setErr(OCCUPIED_STOP);
+    if (overlapsOccupied(placed, occStep).length) return setErr(OCCUPIED_STOP);
     editor.current?.load(placed, false);
     setTool('select');
   };
   // other units' camps stop the shape while it is drawn, moved, turned or resized (owner, 29 Nov 2026); the server still checks
   useEffect(() => {
-    editor.current?.setBlocked(occupied.length ? (g) => overlapsOccupied(g, occupied).length > 0 : null, () => setErr(OCCUPIED_STOP));
-  }, [occupied, mapReady]);
+    editor.current?.setBlocked(occStep.length ? (g) => overlapsOccupied(g, occStep).length > 0 : null, () => setErr(OCCUPIED_STOP));
+  }, [occStep, mapReady]);
   // the edited shape follows the step: its look (the new site's, the sub-area dashed), where it is measured from; the view stays
   useEffect(() => {
     const ed = editor.current;
@@ -1024,6 +1028,27 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
           <button type="button" className="sw-go" data-testid="send-areas" disabled={busy || drawing} onClick={() => void save(true)}>{busy ? 'جارٍ الإرسال…' : 'إرسال للاعتماد'}</button>
           <button type="button" className="button da-draft" data-testid="save-draft" disabled={busy || drawing} onClick={() => void save(false)}>حفظ كمسودة</button>
           {draft && !draft.sent && savedHere && <p className="sw-hint" role="status" data-testid="draft-saved">✓ حُفظت المسودة <bdi>{draft.number}</bdi>. تُرسل من هنا أو من «الطلبات».</p>}
+          {/* «حذف المسودة» (owner, 29 Nov 2026; ADR-125): only a draft never sent, after a confirming click */}
+          {draft && !draft.sent && (!loaded || loaded.state === 'DRAFT') && (
+            dropAsk ? (
+              <p className="sw-hint" role="alert" data-testid="delete-draft-confirm">
+                حذف المسودة <bdi>{draft.number}</bdi> نهائياً؟{' '}
+                <button type="button" className="sw-link" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await api.deleteRestationingDraft(draft.id);
+                    onClose();
+                  } catch (e) {
+                    setSendErr((e as Error).message);
+                    setBusy(false);
+                  }
+                }}>تأكيد الحذف</button>{' · '}
+                <button type="button" className="sw-link" onClick={() => setDropAsk(false)}>تراجع</button>
+              </p>
+            ) : (
+              <button type="button" className="sw-link sw-cancel" data-testid="delete-draft" disabled={busy || drawing} onClick={() => setDropAsk(true)}>حذف المسودة</button>
+            )
+          )}
         </>
       )}
       {sendErr && <p className="sw-err" role="alert" data-testid="send-error">{sendErr}</p>}
@@ -1104,7 +1129,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
             <RequestMap view={view} terrain3d={terrain3d} request={preview} checks={legChecks} mode={mode} fitMaxZoom={12} hideSite={!isRS} fit={false} onMap={onMap}
               referenceInteractive={step === 1 || (!placing && !drawing)} fitSites={fitAll} highlight={campId}
               pick={placing || drawing || (isRS && stage !== 'pick') ? null : { selectedId: campId, onPick: (sid) => { if (sid) chooseOnMap(sid); } }}
-              focus={focusReq} occupied={occupied.length ? occupiedFc : null} />
+              focus={focusReq} occupied={occStep.length ? occupiedFc : null} />
           )}
           {mapReady && areasOn && <SlopeControl on={slopeOn} setOn={setSlopeOn} limits={slopeLimits} available={!!terrain3d} inside={slopeInside} />}
           {placing && (

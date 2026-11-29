@@ -158,7 +158,18 @@ public final class AccessContext {
     }
 
     public Optional<Grant> primaryGrant() {
-        return grants.stream().filter(g -> g.delegationId() == null).findFirst().or(() -> grants.stream().findFirst());
+        return primaryGrant(java.util.Map.of());
+    }
+
+    /**
+     * The role the header names: an own grant before a delegated one, then the role first in the roles' own order
+     * ({@code role_def.sort_order}; bug of 29 Nov 2026: four grants made at once were named by the first loaded, so
+     * «مطور النظام» read «مدقق السجلات»). Roles not in {@code order} come last, in loading order.
+     */
+    public Optional<Grant> primaryGrant(java.util.Map<String, Integer> order) {
+        java.util.Comparator<Grant> by = java.util.Comparator.comparing((Grant g) -> g.delegationId() != null)
+                .thenComparing(g -> order.getOrDefault(g.roleCode(), Integer.MAX_VALUE));
+        return grants.stream().min(by);
     }
 
     /** View level for a request: creator → full; VIEW grant covering it → full/summary; info recipient → summary. */

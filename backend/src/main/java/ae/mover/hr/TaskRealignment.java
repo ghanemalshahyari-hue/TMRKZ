@@ -463,6 +463,79 @@ public class TaskRealignment {
     public record AssignInput(String personId, String reason) {
     }
 
+    /** Recorded as the resolution of a task released by an appointment. */
+    static final String RELEASED_ON_APPOINTMENT = "أُطلقت تلقائياً عند تعيين صاحب الصفة";
+
+    /**
+     * A task that waits because nobody (independent) held its role is released to the person just appointed to that role
+     * (owner, 29 Nov 2026: «تطلق تلقائياً عند التعيين»), as the access manager would assign it: only when the appointment
+     * makes them able to take it — the role over the task's scope, at its station when the step is strict about its place,
+     * independent of the requester and, where the step asks, of who approved before. A task waiting for a choice between
+     * several holders stays for the access manager. Called in the transaction that writes the grant; returns how many.
+     */
+    @Transactional
+    public int releaseTo(UUID person, String roleCode, Instant now) {
+        List<Map<String, Object>> waiting = jdbc.sql("""
+                select tr.id, tr.task_id, r.number from task_reassignment tr join request r on r.id = tr.request_id
+                where tr.outcome = 'ROUTED_TO_ACCESS_MANAGER' and tr.resolved_at is null and coalesce(cardinality(tr.holders), 0) = 0
+                order by tr.created_at""").query().listOfRows();
+        if (waiting.isEmpty()) {
+            return 0;
+        }
+        AccessContext ctx = null;
+        Set<UUID> done = new java.util.HashSet<>();
+        int released = 0;
+        for (Map<String, Object> w : waiting) {
+            UUID taskId = (UUID) w.get("task_id");
+            if (done.contains(taskId)) {
+                continue;
+            }
+            OpenTask t = openTasks("where x.id = '" + taskId + "'").stream().findFirst().orElse(null);
+            if (t == null || !roleCode.equals(t.roleCode()) || !t.awaiting()) {
+                continue;
+            }
+            Set<UUID> requesters = separation.requester(t.requestId());
+            Set<UUID> excluded = new java.util.HashSet<>(excluded(t, requesters));
+            if ("REVIEW".equals(t.kind())) {
+                Map<String, Object> how = jdbc.sql("select strict_place, by_scope, independent_of_earlier, stage_key from task_assignment where id = :id")
+                        .param("id", t.id()).query().singleRow();
+                if (Boolean.TRUE.equals(how.get("independent_of_earlier"))) {
+                    excluded.addAll(separation.earlierApprovers(t.requestId(), (String) how.get("stage_key")));
+                }
+                if (t.targetOrgId() != null && Boolean.TRUE.equals(how.get("by_scope"))
+                        && !places.scope(t.roleCode(), t.targetOrgId()).people().contains(person)) {
+                    continue;
+                }
+                if (t.targetOrgId() != null && !Boolean.TRUE.equals(how.get("by_scope")) && Boolean.TRUE.equals(how.get("strict_place"))
+                        && !places.station(t.roleCode(), t.targetOrgId()).people().contains(person)) {
+                    continue;
+                }
+            }
+            if (excluded.contains(person)) {
+                continue;
+            }
+            if (ctx == null) {
+                ctx = access.load(new Actor(person, null, null, null), now);
+            }
+            if (!eligible(ctx, t, access.requestScope(t.requestId()), excluded)) {
+                continue;
+            }
+            jdbc.sql("update " + t.table() + " set assigned_person_id = :p, awaiting_assignment = false where id = :id")
+                    .param("p", person).param("id", t.id()).update();
+            jdbc.sql("""
+                    update task_reassignment set resolved_at = :now, assigned_person_id = :p, resolution_reason = :r
+                    where task_id = :t and outcome = 'ROUTED_TO_ACCESS_MANAGER' and resolved_at is null""")
+                    .param("now", Db.ts(now)).param("p", person).param("r", RELEASED_ON_APPOINTMENT).param("t", t.id()).update();
+            notify(person, "TASK_ASSIGNED", "أُسندت إليك مهمة مفتوحة",
+                    "عُيّنت في صفة كانت مهمة مفتوحة تنتظر من يتولاها، فأُسندت إليك تلقائياً.", t.requestId(), now);
+            audit.system("TASK_RELEASED_ON_APPOINTMENT", "REQUEST", t.requestId().toString(), (String) w.get("number"),
+                    Map.of("taskId", t.id().toString(), "assignedPersonId", person.toString(), "roleCode", roleCode));
+            done.add(taskId);
+            released++;
+        }
+        return released;
+    }
+
     /** The access manager assigns the task to one authorised person, with a reason (audited, person notified). */
     @Transactional
     public void assign(AccessContext ctx, UUID routedId, AssignInput in) {

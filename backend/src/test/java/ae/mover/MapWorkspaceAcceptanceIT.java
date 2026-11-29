@@ -216,6 +216,12 @@ class MapWorkspaceAcceptanceIT extends IntegrationTest {
         hit.path("path").forEach(p -> path.add(p.path("id").asText()));
         assertThat(path).containsExactly(root.toString(), orgA.toString(), deep1.toString(), deep2.toString());
         assertThat(found.body().toString()).doesNotContain("members").doesNotContain("employee").doesNotContain("person");
+        // inside given units only, as the units dialog asks (bug of 29 Nov 2026: 30 of the whole hierarchy, then filtered)
+        String q = java.net.URLEncoder.encode("جهة D", StandardCharsets.UTF_8);
+        List<String> inside = new ArrayList<>();
+        req.get("/organizations/search?q=" + q + "&under=" + deep2 + "&limit=200").body().forEach(o -> inside.add(o.path("id").asText()));
+        assertThat(inside).contains(deep3.toString(), deep2.toString()).doesNotContain(deep1.toString());
+        assertThat(req.get("/organizations/search?q=" + q + "&under=" + deep2 + "&limit=1").body().size()).isEqualTo(1);
         JsonNode kids = req.get("/organizations/" + orgA + "/children").body();
         assertThat(kids.toString()).contains(deep1.toString());
         assertThat(kids.get(0).path("childCount").asInt()).isGreaterThanOrEqualTo(1);

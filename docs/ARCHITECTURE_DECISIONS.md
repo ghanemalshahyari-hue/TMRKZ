@@ -3561,3 +3561,37 @@ its own areas). A request opened by its address belongs to «متابعة الط
 
 **Evidence.** `StationingNextIT.fyiReadsOneRequestOnly` (the copy's words and link); Chrome on :8088 (eisa.tunaiji43346: the
 notice, the request read-only, no action).
+
+## ADR-125 The owner's answers of 29 Nov 2026: terrain on, platform accounts decide only by an approval role, waiting tasks released on appointment, «حذف المسودة», other units' deployment areas occupied (29 Nov 2026)
+
+**Owner (29 Nov, in Arabic).** «شغّل طبيعة الأرض»; the developer or administrator receives a request only if given the final
+approval («أما لم يكونوا من ضمن الاعتماد النهائي لا يصل لهم الطلب»); waiting tasks «تطلق تلقائياً عند التعيين»; «أضف حذف المسودة»;
+another unit's deployment area «تعتبر مشغولة ولكن يكون بلون آخر», shown while the main and sub areas are drawn, the camps while the
+site is; and «أول أخطاء قم بإصلاحها كليا» for the known faults.
+
+**Decision.**
+- *Terrain.* A new stationing policy version (v2) applies «طبيعة الأرض» to both legs, naming the slope dataset loaded on the
+  installation (`copernicus-glo30` / `2026.11`) — `docs/evidence/scenario-home-20261129/scripts/terrain-on.mjs`, as «سياسة
+  التمركز» publishes it.
+- *Platform accounts.* `Stations.heldBy` leaves the platform roles (`DEVELOPER`, `SYSTEM_ADMIN`) out of who routes and decides a
+  stationing stage: the approval roles' own grants do. A platform account given «المعتمد النهائي» (or any approval role) decides like
+  anyone else; one not given it is neither routed to nor allowed to decide.
+- *Release on appointment.* A task waiting for the access managers because nobody (independent) held its role
+  (`task_reassignment` ROUTED_TO_ACCESS_MANAGER with no holders) is assigned to the person appointed to that role
+  (`TaskRealignment.releaseTo`, called after every grant written: `GrantAdminService.create` and an approved permission request's
+  grants) — when the appointment makes them able to take it: the role over the task's scope, at its station where the step is strict
+  about its place, independent of the requester and, where the step asks, of earlier approvers. The person is told; the release is
+  audited (`TASK_RELEASED_ON_APPOINTMENT`). A task waiting for a choice between several holders stays with the access manager.
+- *«حذف المسودة».* A request never sent is removed by whoever may edit it for the requesting unit (`DELETE
+  /restationing-requests/{id}`, `can.deleteDraft`), after a confirming click on the request page or in the map editor; the deletion
+  is audited with its number and content (`RESTATIONING_DRAFT_DELETED`) and frees the unit's place for its next request. A sent
+  request is never deleted — it is cancelled.
+- *Other units' deployment areas.* Another unit's deployment area in force is occupied ground for a deployment area, as a camp is
+  (`RestationingChecks.OCCUPIED_AREAS`, `takenForArea` — the leg check, the approver's correction and both activations), named by its
+  kind and its camp's number («منطقة الانتشار الرئيسية لمنطقة التمركز رقم …»), never by a unit. A camp is still held to camps only.
+  `/restationing-requests/occupied-ground` sends both with `kind` SITE or AREA; the map draws areas in brown, dashed
+  (`OCCUPIED_AREA`), only while a main or sub area is drawn; the editors stop a shape at them (`occupiedFor`).
+
+**Evidence.** `ExecutionIntegrityIT.unheldStage` (routed, then released to the appointed holder, told, able to decide);
+`RestationingWorkflowIT.deleteDraft`; `OccupiedGroundIT.otherUnitsAreasAreOccupiedForAreas`; `occupiedGround.test.ts`; the platform
+exclusion with `StationingNextIT`, `RestationingWorkflowIT`, `WorkflowGraphIT`, `RequestHealthIT`, `ApproverEditIT` unchanged (79/79).

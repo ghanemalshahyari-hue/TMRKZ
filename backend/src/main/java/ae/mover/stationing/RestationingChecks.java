@@ -502,15 +502,60 @@ public class RestationingChecks {
         return "منطقة التمركز رقم " + siteCode;
     }
 
-    /** One piece of occupied ground for the red layer: the site's number and its registered shape (or its marker), no unit. */
-    public record OccupiedGround(UUID siteId, String number, Map<String, Object> geometry) {
+    /**
+     * One piece of occupied ground for the map: the site's number and its registered shape (or its marker), no unit. {@code kind}
+     * SITE is a camp; AREA is another unit's deployment area in force (owner, 29 Nov 2026; ADR-125), {@code role} PRIMARY or
+     * ALTERNATIVE, named by the number of the camp it belongs to and drawn in a colour of its own.
+     */
+    public record OccupiedGround(UUID siteId, String number, Map<String, Object> geometry, String kind, String role) {
+
+        public OccupiedGround(UUID siteId, String number, Map<String, Object> geometry) {
+            this(siteId, number, geometry, "SITE", null);
+        }
     }
 
-    /** Every piece of occupied ground now, for units {@code moving} (their own camp is not occupied for them). */
+    /**
+     * The deployment areas in force of units other than {@code :moving}: occupied for a deployment area being drawn, as a camp
+     * is (owner, 29 Nov 2026: «منطقة انتشار وحدة أخرى تعتبر مشغولة»). A camp being placed is held to the camps only.
+     */
+    private static final String OCCUPIED_AREAS = """
+            select a.site_id as id, s.code, a.role, ST_AsGeoJSON(a.geom) as geo from deployment_area a
+              join site s on s.id = a.site_id
+              left join org_stationing os on os.id = a.stationing_id
+             where a.state = 'ACTIVE' and a.valid_from <= :now
+               and coalesce(a.organization_id, os.organization_id) is not null
+               and not (coalesce(a.organization_id, os.organization_id) = any(string_to_array(:moving, ',')::uuid[]))
+            """;
+
+    /** How another unit's deployment area is named: by its kind and the number of its camp, never a unit. */
+    public static String occupiedAreaLabel(String siteCode, String role) {
+        return ("ALTERNATIVE".equals(role) ? "منطقة الانتشار الفرعية" : "منطقة الانتشار الرئيسية") + " لمنطقة التمركز رقم " + siteCode;
+    }
+
+    /** Every piece of occupied ground now, for units {@code moving} (their own camp and areas are not occupied for them). */
     public List<OccupiedGround> occupiedGround(List<UUID> moving, Instant now) {
-        return jdbc.sql(OCCUPIED_SITES + " order by s.code")
+        List<OccupiedGround> out = new ArrayList<>(jdbc.sql(OCCUPIED_SITES + " order by s.code")
                 .param("now", Db.ts(now)).param("moving", Db.ids(moving))
-                .query((rs, n) -> new OccupiedGround(Db.uuid(rs, "id"), rs.getString("code"), json.map(rs.getString("geo")))).list();
+                .query((rs, n) -> new OccupiedGround(Db.uuid(rs, "id"), rs.getString("code"), json.map(rs.getString("geo")))).list());
+        out.addAll(jdbc.sql(OCCUPIED_AREAS + " order by s.code, a.role desc")
+                .param("now", Db.ts(now)).param("moving", Db.ids(moving))
+                .query((rs, n) -> new OccupiedGround(Db.uuid(rs, "id"), rs.getString("code"), json.map(rs.getString("geo")), "AREA",
+                        rs.getString("role"))).list());
+        return out;
+    }
+
+    /** Other units' deployment areas in force intersecting a geometry now, named by kind and camp number. */
+    public List<String> occupiedAreasIntersecting(String geoJson, List<UUID> moving, Instant now) {
+        return jdbc.sql(OCCUPIED_AREAS + " and ST_Intersects(a.geom, " + GEOM.formatted(":g") + ") order by s.code, a.role desc")
+                .param("now", Db.ts(now)).param("moving", Db.ids(moving)).param("g", geoJson)
+                .query((rs, n) -> occupiedAreaLabel(rs.getString("code"), rs.getString("role"))).list();
+    }
+
+    /** What a deployment area may not overlap: other units' camps and their deployment areas in force. */
+    public List<String> takenForArea(String geoJson, List<UUID> moving, Instant now) {
+        List<String> out = new ArrayList<>(occupiedIntersecting(geoJson, moving, now));
+        out.addAll(occupiedAreasIntersecting(geoJson, moving, now));
+        return out;
     }
 
     /** Occupied geography intersecting a geometry now (also the atomic re-check at activation), named by number. */
@@ -648,7 +693,7 @@ public class RestationingChecks {
             if (cfg.minAreaM2() != null && area < cfg.minAreaM2()) {
                 problems.add(label + " أصغر من المساحة المسموحة (" + Math.round(area) + " م²، الحد الأدنى " + Math.round(cfg.minAreaM2()) + " م²).");
             }
-            conflicts = occupiedIntersecting(toGeo, moving, now);
+            conflicts = takenForArea(toGeo, moving, now);
             if (!conflicts.isEmpty()) {
                 // O-08: a hard block, never a warning
                 problems.add(label + " تتداخل مع أرض مشغولة: " + String.join("، ", conflicts) + " — يجب نقلها إلى أرض خالية.");

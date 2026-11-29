@@ -316,6 +316,32 @@ public class RestationingService {
         });
     }
 
+    /**
+     * «حذف المسودة» (owner, 29 Nov 2026; ADR-125): a request never sent is removed by whoever may edit it for the requesting unit,
+     * so it no longer holds the unit's place for its next request. Only a draft — once sent, a request stays for the record and is
+     * cancelled instead. The deletion is audited with the draft's number and content.
+     */
+    public void deleteDraft(AccessContext ctx, UUID id, Instant now) {
+        tx.executeWithoutResult(s -> {
+            Req r = lock(id);
+            if (!ctx.canFor(createPermission(r.purpose()), r.unit())) {
+                throw ApiException.forbidden("يحتاج صلاحية هذا الطلب للوحدة الطالبة.");
+            }
+            if (!"DRAFT".equals(r.state())) {
+                throw ApiException.validation("لا تُحذف إلا مسودة لم تُرسل؛ الطلب المرسل يبقى في السجل ويُلغى عند الحاجة.");
+            }
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("purpose", r.purpose());
+            detail.put("unitId", r.unit().toString());
+            detail.put("content", jdbc.sql("select content::text from restationing_request where id = :id").param("id", id).query(String.class).single());
+            for (String child : List.of("restationing_action", "restationing_route_skip", "restationing_stage", "restationing_revision", "restationing_fyi")) {
+                jdbc.sql("delete from " + child + " where request_id = :id").param("id", id).update();
+            }
+            jdbc.sql("delete from restationing_request where id = :id and state = 'DRAFT'").param("id", id).update();
+            audit.recordAs(ctx.actor(), "RESTATIONING_DRAFT_DELETED", "RESTATIONING_REQUEST", id.toString(), r.number(), detail, null);
+        });
+    }
+
     /** A deployment area corrected by the approver deciding the current stage (owner, 29 Nov 2026; ADR-117). */
     public record ApproverEditInput(String part, Map<String, Object> geometry, String note) {
     }
@@ -352,7 +378,7 @@ public class RestationingService {
                 throw ApiException.validation("لا توجد هذه المنطقة في الطلب لتعديلها.");
             }
             // occupied ground is a hard block here as on every sending (O-08; owner, 29 Nov 2026): the request's own units are free
-            List<String> taken = checks.occupiedIntersecting(geo, c.scope(), now);
+            List<String> taken = checks.takenForArea(geo, c.scope(), now);
             if (!taken.isEmpty()) {
                 throw ApiException.validation(("primary".equals(in.part()) ? "منطقة الانتشار الرئيسية" : "منطقة الانتشار الفرعية")
                         + " تتداخل مع أرض مشغولة: " + String.join("، ", taken) + " — انقلها إلى أرض خالية.");
@@ -951,7 +977,7 @@ public class RestationingService {
         String siteGeo = json.write(c.site().geometry());
         List<String> taken = new ArrayList<>(checks.occupiedIntersecting(siteGeo, c.scope(), now));
         for (Map<String, Object> area : areas(c)) {
-            taken.addAll(checks.occupiedIntersecting(json.write(area), c.scope(), now));
+            taken.addAll(checks.takenForArea(json.write(area), c.scope(), now));
         }
         if (!taken.isEmpty()) {
             throw ApiException.validation("تغيّر إشغال الأرض منذ الاعتماد: " + String.join("، ", new java.util.LinkedHashSet<>(taken))
@@ -1066,7 +1092,7 @@ public class RestationingService {
         String action;
         Map<String, Object> detail = new LinkedHashMap<>();
         for (Map<String, Object> area : areas(c)) {
-            List<String> taken = checks.occupiedIntersecting(json.write(area), c.scope(), now);
+            List<String> taken = checks.takenForArea(json.write(area), c.scope(), now);
             if (!taken.isEmpty()) {
                 throw ApiException.validation("تغيّر إشغال الأرض منذ الاعتماد: " + String.join("، ", taken) + " — لا يُفعّل الطلب.");
             }
@@ -1898,7 +1924,8 @@ public class RestationingService {
         boolean askable = !RestationingChecks.INITIAL_STATIONING.equals(r.purpose());
         can.put("edit", owner && askable && EDITABLE.contains(r.state()));
         can.put("submit", owner && askable && EDITABLE.contains(r.state()));
-        can.put("decide", current != null && mayDecide(ctx, r, current, route));
+        can.put("deleteDraft", owner && "DRAFT".equals(r.state()));
+        can.put("decide",current != null && mayDecide(ctx, r, current, route));
         can.put("decideAs", current == null ? null : decisionLabel(current));
         // «تعديل بنفسي» inside the unit only (owner, 29 Nov 2026): its levels and unit operations, never the final approval
         can.put("editAreas", current != null && editsInUnit(current) && mayDecide(ctx, r, current, route));

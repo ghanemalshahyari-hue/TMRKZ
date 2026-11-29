@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { api, type PostureUnit } from '../api/client';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ApiError, api, type PostureUnit } from '../api/client';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { RestationingRequest } from '../api/types';
 import { PITCH_3D, installedTerrain3d, type MapView } from '../components/map/maplibre';
@@ -38,7 +38,10 @@ type Cohort = 'all' | 'onSite' | 'offSite';
  * editing a request happens through «＋ إنشاء»; managing requests happens on «الطلبات». This page replaces the previous
  * request drawer idle state and is the professional evolution of PosturePage.
  */
-export function StationingPosture() {
+export function StationingPosture({ requests = null }: {
+  /** «متابعة الطلبات» (bug of 29 Nov 2026): the request list above the units, so an approver with no units still finds his requests. */
+  requests?: ReactNode;
+} = {}) {
   const app = useApp();
   const [units, setUnits] = useState<PostureUnit[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -57,7 +60,8 @@ export function StationingPosture() {
     api.operationalPosture().then((p) => {
       setUnits(p.units);
       setSelected((s) => s ?? p.units.find((u) => u.site)?.id ?? p.units[0]?.id ?? null);
-    }).catch((e: Error) => (setUnits([]), app.toast(e.message)));
+    // without «متابعة الموقف العملياتي» (an approver of requests only) there are no units here — not an error to show him
+    }).catch((e: Error) => (setUnits([]), !(e instanceof ApiError && e.status === 403) && app.toast(e.message)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.revision]);
 
@@ -84,6 +88,9 @@ export function StationingPosture() {
   // Right rail: searchable, filterable unit list.
   const rail = (
     <div className="tz-rail tz-posture-rail" data-testid="posture-rail">
+      {requests}
+      {/* no units in this person's reach (an approver without unit rights): no empty units list under his requests */}
+      {!(requests && units && units.length === 0) && (
       <section className="tz-drawer open tz-site-list" aria-label="وحداتي">
         <div className="tz-drawer-head">
           <span className="tz-drawer-toggle"><Icon name="units" /><span>الوحدات</span><span className="tz-chip" data-testid="posture-count">{counts.all.toLocaleString('ar-AE')}</span></span>
@@ -136,6 +143,7 @@ export function StationingPosture() {
           {filtered.length > 500 && <li className="tz-muted tz-pad">يُعرض 500 من {filtered.length.toLocaleString('ar-AE')} — ضيّق البحث لعرض البقية.</li>}
         </ul>
       </section>
+      )}
     </div>
   );
 
@@ -143,7 +151,7 @@ export function StationingPosture() {
   const context = (
     <aside className="tz-context" aria-label="موقف الوحدة">
       <div className="tz-context-body" data-testid="posture-details">
-        {!unit && <section className="tz-card"><p className="tz-muted">اختر وحدة من القائمة لعرض تفاصيلها هنا.</p></section>}
+        {!unit && <section className="tz-card"><p className="tz-muted">{requests && units && units.length === 0 ? 'اختر طلباً من قائمة الطلبات لفتحه على الخريطة.' : 'اختر وحدة من القائمة لعرض تفاصيلها هنا.'}</p></section>}
         {unit && (
           <section className="tz-card rs-summary" data-testid="posture-unit-card">
             <header className="tz-posture-head">

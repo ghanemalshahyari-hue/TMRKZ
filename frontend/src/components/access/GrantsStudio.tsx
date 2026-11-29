@@ -409,6 +409,7 @@ export function GrantsStudio() {
           finalApprover={role.permissions.includes('APPROVE')}
           everything={form.all}
           value={chosenUnits.map((t) => ({ id: t.id, name: t.name, mode: t.levels?.length ? 'LEVELS' : t.includeDescendants ? 'BRANCH' : 'ONE', levels: t.levels ?? [] }))}
+          emptyMeans="يُعطى الدور بنطاقه الافتراضي"
           onSave={applyUnits}
           onClose={() => setChoosingUnits(false)}
         />

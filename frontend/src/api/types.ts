@@ -1313,6 +1313,8 @@ export type RestationingRequest = {
     decideAs?: string | null;
     /** The approver may correct an area himself: stages inside the unit only (owner, 29 Nov 2026). */
     editAreas?: boolean;
+    /** «حذف المسودة»: a draft never sent, by whoever may edit it (ADR-125) */
+    deleteDraft?: boolean;
     fyi?: boolean;
     activate: boolean;
     askCancellation?: boolean;

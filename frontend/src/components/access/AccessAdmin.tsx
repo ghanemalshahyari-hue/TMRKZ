@@ -172,6 +172,7 @@ export function AccessAdminDialog({
           finalApprover={false}
           everything={false}
           value={units}
+          requireUnit
           onSave={(next) => {
             setUnits(next);
             setPicker(false);

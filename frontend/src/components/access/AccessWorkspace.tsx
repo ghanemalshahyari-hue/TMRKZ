@@ -607,11 +607,13 @@ function Manage({
       targets: everything ? [] : units.map((u) => ({ kind: 'ORGANIZATION' as const, id: u.id, includeDescendants: u.mode !== 'ONE', levels: u.mode === 'LEVELS' ? u.levels : undefined })),
     };
     try {
-      if (!everything && !units.length) {
+      const withdrawn = !everything && !units.length;
+      if (withdrawn) {
+        // confirmed in the dialog first (bug of 29 Nov 2026: it ended the grant silently)
         if (grant) await api.endMembership(grant.id, 'سحب من «تعيين» في إدارة الصلاحيات والوحدات');
       } else if (grant) await api.replaceGrant(grant.id, body(person, column.code, scope));
       else await api.createGrant(body(person, column.code, scope));
-      app.toast('حُفظ «' + column.name + '» لـ ' + person.displayName);
+      app.toast((withdrawn ? 'سُحب «' : 'حُفظ «') + column.name + (withdrawn ? '» من ' : '» لـ ') + person.displayName);
       onSaved();
     } catch (e) {
       app.toast((e as Error).message);

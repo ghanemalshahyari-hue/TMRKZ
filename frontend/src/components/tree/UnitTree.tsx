@@ -29,6 +29,8 @@ type Props<T extends TreeItem> = {
   /** Placeholder of the tree's own search; false hides it. */
   search?: string | false;
   searchLabel?: string;
+  /** The most results the source's search returns: reaching it says that more exist and to type more. */
+  searchCap?: number;
   minSearch?: number;
   /** Changing it closes every branch («طي الكل»). */
   collapseKey?: number;
@@ -302,6 +304,9 @@ export function UnitTree<T extends TreeItem>(p: Props<T>) {
         <ul className="ut-nodes tree ut-found" role="tree" aria-label={'نتائج البحث — ' + p.label} data-testid="tree-search-results">
           {hits.length === 0 && <li className="ut-note">لا نتائج ضمن نطاقك.</li>}
           {hits.length > 0 && <li className="ut-note ut-found-note">{hits.length === 1 ? 'نتيجة واحدة' : hits.length + ' نتائج'} في مكانها من الهيكل: اختر الوحدة نفسها، أو أعلى منها، أو افتح فروعها.</li>}
+          {p.searchCap != null && hits.length >= p.searchCap && (
+            <li className="ut-note" data-testid="tree-search-more">تُعرض أول {p.searchCap} نتيجة — اكتب أكثر من الاسم لتضييق البحث.</li>
+          )}
           {searchForest(hits).map((n) => foundRow(n, 0))}
         </ul>
       ) : (

@@ -759,7 +759,9 @@ export const api = {
   orgTree: () => get<OrgNode[]>('/organizations/tree'),
   orgRoots: () => get<OrgBranch[]>('/organizations/roots'),
   orgChildren: (id: string) => get<OrgBranch[]>(`/organizations/${id}/children`),
-  orgSearch: (q: string, signal?: AbortSignal) => get<OrgBranch[]>('/organizations/search' + query({ q }), { signal }),
+  /** {@code under}: only these units and their branches; {@code limit} up to 200 (30 when not given). */
+  orgSearch: (q: string, signal?: AbortSignal, opts?: { under?: string[]; limit?: number }) =>
+    get<OrgBranch[]>('/organizations/search' + query({ q, under: opts?.under?.length ? opts.under.join(',') : undefined, limit: opts?.limit }), { signal }),
   org: (id: string) => get<OrgDetail>(`/organizations/${id}`),
   people: (q: string) => get<Page<Person>>('/people' + query({ q, size: 50 })),
   identityIssues: () => get<IdentityIssue[]>('/identity-issues'),
@@ -1234,6 +1236,7 @@ export const api = {
   createRestationing: (requestingUnitId: string, content: RestationingContent, purpose?: string) =>
     post<RestationingRequest>('/restationing-requests', { requestingUnitId, content, purpose }),
   editRestationing: (id: string, content: RestationingContent) => put<RestationingRequest>(`/restationing-requests/${id}/content`, content),
+  deleteRestationingDraft: (id: string) => del<{ deleted: string }>(`/restationing-requests/${id}`),
   restationingChecks: (id: string) => get<RestationingChecks>(`/restationing-requests/${id}/checks`),
   /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» (ADR-055): drawn from the recorded approvals; visual only. */
   restationingStamps: (id: string) => get<RestationingStamps>(`/restationing-requests/${id}/stamps`),

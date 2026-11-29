@@ -86,6 +86,13 @@ public class RestationingController {
         return view(ctx, id);
     }
 
+    /** «حذف المسودة»: a request never sent is removed (ADR-125). */
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    public Map<String, Object> deleteDraft(Actor actor, @PathVariable UUID id) {
+        service.deleteDraft(access.context(actor), id, clock.instant());
+        return Map.of("deleted", id.toString());
+    }
+
     /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» of the request (ADR-055): visual stamps from the recorded approvals. */
     /** «تعديل بنفسي»: the current stage's approver corrects a deployment area during review (ADR-117). */
     /** Sent «للعلم» to the units named since its final approval, when none were named then (owner, 29 Nov 2026). */

@@ -168,5 +168,23 @@ class ExecutionIntegrityIT extends IntegrationTest {
         assertThat(jdbc.sql("""
                 select tr.reason from task_assignment t join task_reassignment tr on tr.task_id = t.id where t.request_id = :r""")
                 .param("r", id).query(String.class).single()).isEqualTo("NO_HOLDER");
+
+        // appointing someone to the role releases the waiting task to them (owner, 29 Nov 2026; ADR-125)
+        UUID holder = UUID.randomUUID();
+        jdbc.sql("insert into person(id, employee_no, display_name, username) values (:id, :e, 'شخص معيّن', :u)")
+                .param("id", holder).param("e", "T-holder-" + sfx).param("u", "holder-" + sfx).update();
+        Res appointed = login("admin").post("/memberships", Map.of("personId", holder.toString(), "organizationId", orgA.toString(), "roleCode", nobody));
+        assertThat(appointed.status()).as(appointed.toString()).isEqualTo(200);
+        Map<String, Object> task = jdbc.sql("""
+                select t.assigned_person_id, t.awaiting_assignment, tr.resolved_at is not null as resolved, tr.resolution_reason
+                from task_assignment t join task_reassignment tr on tr.task_id = t.id where t.request_id = :r""")
+                .param("r", id).query().singleRow();
+        assertThat(task.get("assigned_person_id")).isEqualTo(holder);
+        assertThat(task.get("awaiting_assignment")).isEqualTo(false);
+        assertThat(task.get("resolved")).isEqualTo(true);
+        assertThat((String) task.get("resolution_reason")).contains("تلقائياً");
+        assertThat(jdbc.sql("select count(*) from notification where person_id = :p and kind = 'TASK_ASSIGNED'")
+                .param("p", holder).query(Integer.class).single()).isEqualTo(1);
+        assertThat(login("holder").taskFor(id)).as("the appointed person can now decide it").isNotNull();
     }
 }

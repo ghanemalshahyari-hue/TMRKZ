@@ -240,6 +240,8 @@ public class GrantAdminService {
             detail.put("delegatedFrom", sponsor.toString());
         }
         audit.recordAs(ctx.actor(), "MEMBERSHIP_CREATED", "PERSON", person.toString(), null, detail, null);
+        // a task waiting because nobody held this role goes to the person appointed to it (owner, 29 Nov 2026; ADR-125)
+        realignment.getObject().releaseTo(person, in.roleCode(), clock.instant());
         if (rights != null && rights.contains(Right.FINALIZE)) {
             finalCompanion(ctx, id, person, home, targets, all, from, to);
         }
@@ -919,6 +921,7 @@ public class GrantAdminService {
             detail.put("validTo", g.validTo().toString());
         }
         audit.recordAs(ctx.actor(), "MEMBERSHIP_CREATED", "PERSON", g.personId().toString(), null, detail, null);
+        realignment.getObject().releaseTo(g.personId(), g.roleCode(), clock.instant());
     }
 
     /**

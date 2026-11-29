@@ -57,8 +57,10 @@ public class OrgController {
     }
 
     @GetMapping("/organizations/search")
-    public List<OrganizationService.OrgBranch> search(Actor actor, @RequestParam(required = false) String q) {
-        return orgs.search(access.context(actor), q);
+    public List<OrganizationService.OrgBranch> search(Actor actor, @RequestParam(required = false) String q,
+                                                      @RequestParam(required = false) List<UUID> under,
+                                                      @RequestParam(required = false) Integer limit) {
+        return orgs.search(access.context(actor), q, under, limit);
     }
 
     @GetMapping("/organizations/{id}/children")

@@ -86,9 +86,17 @@ public class Stations {
         return resolve(heldBy(p), unit, true, true);
     }
 
+    /**
+     * The platform's own roles never make their holder a decider of a request (owner, 29 Nov 2026: «developer or admin, if given
+     * the final approval, yes; if not among the final approval, the request does not reach them»): only grants of the approval
+     * roles themselves route and decide a stage — a platform account with such a grant decides like anyone else.
+     */
+    static final java.util.Set<String> PLATFORM_ROLES = java.util.Set.of("DEVELOPER", "SYSTEM_ADMIN");
+
     private List<RawGrant> heldBy(Permission p) {
         List<RawGrant> held = new ArrayList<>();
-        for (String code : jdbc.sql("select code from role_def where :p = any(permissions)").param("p", p.name()).query(String.class).list()) {
+        for (String code : jdbc.sql("select code from role_def where :p = any(permissions) and not (code = any(:platform))")
+                .param("p", p.name()).param("platform", PLATFORM_ROLES.toArray(new String[0])).query(String.class).list()) {
             grants.ofRole(code, clock.instant()).stream().filter(g -> g.permissions().contains(p)).forEach(held::add);
         }
         return held;

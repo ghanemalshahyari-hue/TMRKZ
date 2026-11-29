@@ -6,6 +6,9 @@ import { UnitTree } from '../tree/UnitTree';
 import { Dialog, DialogHead, Icon } from '../ui';
 import './unitsDialog.css';
 
+/** The most results one search shows; more are narrowed by typing more. */
+const SEARCH_CAP = 200;
+
 export type UnitChoice = { id: string; name: string; mode: 'ONE' | 'BRANCH' | 'LEVELS'; levels: number[] };
 
 /** A number of units, in Arabic. */
@@ -35,7 +38,7 @@ export function chainCoveredText(u: UnitChoice, units: number | undefined): stri
  * chosen units, each with its own reach. A newly ticked unit starts as «الوحدة فقط», so nothing widens without being chosen; a
  * final approver is given a whole unit with its levels, or every unit. The server still refuses what the granter may not give.
  */
-export function UnitsDialog({ roleName, home, value, everything, finalApprover, chain = false, person, onSave, onClose }: {
+export function UnitsDialog({ roleName, home, value, everything, finalApprover, chain = false, person, emptyMeans, requireUnit = false, onSave, onClose }: {
   roleName: string;
   home: { id: string; name: string };
   value: UnitChoice[];
@@ -44,6 +47,10 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
   /** «معتمد السلسلة الهرمية» (ADR-061, TNQL's dialog): «هذا المستوى فقط» (the default) or with every unit below it; no main unit. */
   chain?: boolean;
   person?: string;
+  /** What saving no unit means where it does not withdraw the role (a form's default reach); omitted: it withdraws the role. */
+  emptyMeans?: string;
+  /** A form that needs at least one unit: no unit is refused in the dialog. */
+  requireUnit?: boolean;
   onSave: (units: UnitChoice[], everything: boolean) => void;
   onClose: () => void;
 }) {
@@ -76,8 +83,9 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
         return mains.length ? mains : api.orgRoots(); // a hierarchy with no main units starts at its top
       },
       children: (id) => api.orgChildren(id),
+      // inside the granter's units on the server, up to SEARCH_CAP results (bug of 29 Nov 2026: 30 of the whole hierarchy)
       search: (q, signal) =>
-        api.orgSearch(q, signal).then((r) =>
+        api.orgSearch(q, signal, { under: [...mainRef.current], limit: SEARCH_CAP }).then((r) =>
           r
             .filter((h) => !mainRef.current.size || mainRef.current.has(h.id) || h.path?.some((x) => mainRef.current.has(x.id)))
             .map((h) => ({ item: h, path: (h.path ?? []).map((x) => x.name).join(' ‹ '), trail: (h.path ?? []).map((x) => x.id) })),
@@ -109,8 +117,14 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
     if (chain && dirty && !window.confirm('تغييرات غير محفوظة… إغلاق دون حفظ؟')) return;
     onClose();
   };
+  // no unit chosen never ends a grant silently (bug of 29 Nov 2026): with nothing held yet there is nothing to save; with units
+  // held, the first click says the role will be withdrawn and only a second click withdraws it
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const none = !all && rows.length === 0;
+  useEffect(() => setConfirmEmpty(false), [rows.length, all]);
   const save = () => {
-    if (chain && !rows.length && value.length && !window.confirm('لم تُحدَّد أي وحدة: سحب «' + roleName + '» من الجميع؟')) return;
+    if (none && (requireUnit || (!emptyMeans && !value.length && !everything))) return setError('اختر وحدة واحدة على الأقل، أو ألغِ.');
+    if (none && !confirmEmpty) return setConfirmEmpty(true);
     onSave(all ? [] : rows, all);
   };
   const patch = (id: string, p: Partial<UnitChoice>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
@@ -142,6 +156,7 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
                 searchLabel="ابحث عن وحدة"
                 search="ابحث عن وحدة بالاسم…"
                 testId="units-tree"
+                searchCap={SEARCH_CAP}
                 checked={chosen}
                 onCheck={toggleRow}
                 disabled={(o) => (isMain(o.id) ? 'الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها' : null)}
@@ -215,9 +230,16 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
       </div>
       <div className="dialog-actions">
         {error && <div className="error-text" role="alert">{error}</div>}
+        {confirmEmpty && (
+          <div className="error-text" role="alert" data-testid="units-empty-confirm">
+            {emptyMeans
+              ? <>لم تُحدَّد أي وحدة: {emptyMeans}. اضغط «تأكيد» للمتابعة، أو اختر وحدة.</>
+              : <>لم تُحدَّد أي وحدة: سيُسحب «{roleName}»{person ? ' من ' + person : ''}. اضغط «تأكيد السحب» للمتابعة، أو اختر وحدة.</>}
+          </div>
+        )}
         {chain && <span className="ud-count">المحدد: <b className="latin">{rows.length}</b></span>}
         <button className="button primary" disabled={(incomplete && !chain) || (chain && rows.some((r) => r.mode === 'LEVELS'))} onClick={save} data-testid="units-save">
-          {chain ? 'حفظ التعيين' : 'اعتماد الاختيار'}
+          {confirmEmpty ? (emptyMeans ? 'تأكيد' : 'تأكيد السحب') : chain ? 'حفظ التعيين' : 'اعتماد الاختيار'}
         </button>
         <button className="button" onClick={close}>إلغاء</button>
       </div>

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, onUnauthorized } from './api/client';
+import { ApiError, api, onUnauthorized } from './api/client';
 import type { SystemState, Me, OrgNode, Permission, RequestType, Settings, Site } from './api/types';
 import { RequestWizard } from './components/RequestWizard';
 import { TopNavigation } from './components/shell/TopNavigation';
@@ -48,6 +48,25 @@ const POLL_MS = 30_000;
  * The address names the view. An empty address opens the home dashboard; the retired «الخريطة والمرافق» route and any
  * unknown one open «المواقع» (#stationing), and the address shows the real route.
  */
+/** Who last worked in this tab: the page in the address is theirs. */
+const LAST_PERSON_KEY = 'tmrkz-last-person';
+
+/**
+ * Where a sign-in lands (bug of 29 Nov 2026: a person signing in opened «طلب مناطق انتشار», the page the previous person had left
+ * in the address): someone else than this tab's last person starts at home; the same person, back after the session ended,
+ * stays where he was, and so does a link opened in a new tab.
+ */
+function landFor(person: string) {
+  let last: string | null = null;
+  try {
+    last = sessionStorage.getItem(LAST_PERSON_KEY);
+  } catch {
+    /* private window */
+  }
+  // a new tab (nobody yet) keeps the address: a link opened before signing in still opens after it
+  if (last && last !== person) history.replaceState(null, '', '#home');
+}
+
 function viewFromHash(): View {
   const next = location.hash.replace('#', '').split(/[/?]/)[0];
   if (next === 'home' || !next) return 'home';
@@ -59,14 +78,43 @@ function viewFromHash(): View {
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [checking, setChecking] = useState(true);
+  const [waiting, setWaiting] = useState(false);
 
+  // only «no session» (401) shows the sign-in page (bug of 29 Nov 2026: a reload while the server restarted after a rebuild got
+  // a 502 and signed the person out though the session was still valid): the server unreachable is waited for and asked again
   useEffect(() => {
-    api
-      .me()
-      .then(setMe)
-      .catch(() => setMe(null))
-      .finally(() => setChecking(false));
-    return onUnauthorized(() => setMe(null));
+    let stop = false;
+    let tries = 0;
+    let timer: number | undefined;
+    const attempt = () =>
+      api
+        .me()
+        .then((m) => {
+          if (stop) return;
+          setMe(m);
+          setWaiting(false);
+          setChecking(false);
+        })
+        .catch((e: unknown) => {
+          if (stop) return;
+          const status = e instanceof ApiError ? e.status : 0;
+          if (status === 401 || status === 403 || tries >= 60) {
+            setMe(null);
+            setWaiting(false);
+            setChecking(false);
+            return;
+          }
+          tries++;
+          setWaiting(true);
+          timer = window.setTimeout(attempt, 3000);
+        });
+    attempt();
+    const off = onUnauthorized(() => setMe(null));
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+      off();
+    };
   }, []);
 
   // desktop notifications as in TNQL (ADR-050): for the signed-in person; at the sign-in page every toast closes
@@ -76,8 +124,8 @@ export function App() {
     return startDesktopNotifications(me.id);
   }, [checking, me?.id]);
 
-  if (checking) return <div className="login-shell"><div className="empty">جارٍ التحقق من الجلسة…</div></div>;
-  if (!me) return <LoginPage onLogin={setMe} />;
+  if (checking) return <div className="login-shell"><div className="empty" data-testid="session-check">{waiting ? 'الخادم غير متاح الآن (قد يُعاد تشغيله). تُستأنف جلستك تلقائياً عند عودته…' : 'جارٍ التحقق من الجلسة…'}</div></div>;
+  if (!me) return <LoginPage onLogin={(m) => (landFor(m.id), setMe(m))} />;
   return <Workspace me={me} setMe={setMe} />;
 }
 
@@ -145,6 +193,13 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       /* private window */
     }
   }, [view]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(LAST_PERSON_KEY, me.id);
+    } catch {
+      /* private window */
+    }
+  }, [me.id]);
   setSupportSeat(me.supportSeat);
   setSiteSetupRule(me.siteSetup);
   setGrantFacts(me.grants);

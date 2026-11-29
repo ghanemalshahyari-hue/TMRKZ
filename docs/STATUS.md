@@ -1765,3 +1765,32 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   (Copernicus GLO-30, 6,300 slope tiles) while the policy in force keeps «طبيعة الأرض» off until republished; the symbol standard
   APP6-D approved, 8 land-unit symbols in the catalog and assigned to the scenario units, the camp mark on S-0003…S-0010
   (`docs/evidence/scenario-home-20261129/scripts/symbols.mjs`).
+
+## The owner's answers of 29 Nov 2026 evening; faults 7–12 fixed (ADR-125)
+- **Decided and built:** «طبيعة الأرض» on (policy v2, the loaded Copernicus GLO-30 slopes); `developer`/`admin` route and decide a
+  stationing request only through an approval role given to them; a task waiting because nobody held its role is released to the
+  person appointed to it (`TaskRealignment.releaseTo`); «حذف المسودة» on the request page and in the map editor (`DELETE
+  /restationing-requests/{id}`, drafts only, audited); another unit's deployment area in force is occupied ground for a deployment
+  area — named by kind and camp number, brown and dashed on the map, only while a main or sub area is drawn; a camp is held to camps.
+- **Faults fixed:**
+  7. the units dialog search took 30 matches of the whole hierarchy and then dropped those outside the granter's units — now it
+     searches inside them on the server, up to 200, and says when more exist (`/organizations/search?under=&limit=`);
+  8. confirming the units dialog with no unit ended the grant silently — now a second, explicit «تأكيد السحب» (a form that needs a
+     unit refuses; the studio's form says the role keeps its default reach);
+  9. an approver without unit rights got an empty units list (and a 403 notice) on «متابعة الطلبات» — the request list is now on that
+     view, the units list hidden when there is none, the notice not shown;
+  10. a person signing in opened the page the previous person had left in the address — a different person now lands on home (the
+      same person, back after the session ended, and a link opened in a new tab keep their page);
+  11. the header named the first grant loaded («مدقق السجلات» for `developer`) — it names the role first in the roles' own order
+      (`developer` reads «مطور النظام (مؤقت)»); a reload while the server restarted showed the sign-in page — only «no session» (401)
+      does now, a server away is waited for; a page left open across a rebuild reloads itself once onto the new build;
+  12. «تحديد مواقع التمركز المبدئية» let the camp be drawn over other camps — the wizard now shows occupied ground and stops the
+      shape at it (a site's parent chain excepted, as the register's overlap rule allows), areas also at other units' areas.
+- **Tests:** backend `ExecutionIntegrityIT`, `StationingNextIT`, `RequestHealthIT`, `WorkflowGraphIT`, `RestationingWorkflowIT`,
+  `ApproverEditIT` 79/79 (with the platform exclusion and the release); `OccupiedGroundIT`, `RestationingWorkflowIT`, `SiteSetupIT`,
+  `ApproverEditIT`, `StationingNextIT`, `AccessWorkspaceIT`, `AccessAdminIT` 73/73; `MapWorkspaceAcceptanceIT`, `AuthorizationIT`,
+  `AccessAcceptanceIT` 39/39; frontend 447/447, type check, build. Edge on :8088: `humaid.breiki57850` («معتمد عمليات الوحدة», no
+  unit rights) sees RS-2026-0046 and RS-2026-0054 on «متابعة الطلبات», no units list; the next person signing in lands on `#home`.
+  Live API: other units' areas come back as occupied (4 main, 4 sub, beside 9 camps).
+- **Not run:** the full backend suite; the Edge acceptance scripts; `developer`'s header in the browser (its password is the
+  owner's).

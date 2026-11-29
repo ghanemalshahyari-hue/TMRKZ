@@ -267,18 +267,37 @@ public class OrganizationService {
 
     /** Search across the whole permitted tree (not only expanded branches); each match carries its path. */
     public List<OrgBranch> search(AccessContext ctx, String q) {
+        return search(ctx, q, List.of(), null);
+    }
+
+    /** The most a search returns at once; a longer list is narrowed by typing more. */
+    public static final int SEARCH_MAX = 200;
+
+    /**
+     * The search inside given units and their branches — the units a dialog starts from (bug of 29 Nov 2026: the search took the
+     * first 30 matches of the whole hierarchy, and a granter's dialog then dropped those outside his units, so a common name
+     * found few or none of his). {@code limit} up to {@link #SEARCH_MAX}, 30 when not given.
+     */
+    public List<OrgBranch> search(AccessContext ctx, String q, List<UUID> under, Integer limit) {
         requireOrgReader(ctx);
         String term = q == null ? "" : q.trim();
         if (term.length() < 2) {
             return List.of();
         }
         Set<UUID> visible = visibleOrgs(ctx);
+        boolean anywhere = under == null || under.isEmpty();
         List<UUID> hits = jdbc.sql("""
+                with recursive inside(id) as (
+                  select id from organization where id = any(string_to_array(:under, ',')::uuid[])
+                  union all select o.id from organization o join inside i on o.parent_id = i.id)
                 select id from organization where status = 'ACTIVE' and (name ilike :t or code ilike :t)
                   and (:all or id = any(string_to_array(:ids, ',')::uuid[]))
-                order by length(name), name limit 30""")
+                  and (:anywhere or id in (select id from inside))
+                order by length(name), name limit :limit""")
                 .param("t", "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
-                .param("all", visible == null).param("ids", visible == null ? "" : Db.ids(visible)).query(UUID.class).list();
+                .param("all", visible == null).param("ids", visible == null ? "" : Db.ids(visible))
+                .param("under", anywhere ? "" : Db.ids(under)).param("anywhere", anywhere)
+                .param("limit", limit == null ? 30 : Math.max(1, Math.min(SEARCH_MAX, limit))).query(UUID.class).list();
         return branches(hits, visible, true);
     }
 

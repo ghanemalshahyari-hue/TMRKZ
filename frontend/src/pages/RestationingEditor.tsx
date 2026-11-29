@@ -27,7 +27,7 @@ import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { VERDICT, connectors, discrepancy, maxFootprintOn, previewLeg, serverLegFor, type Connector, type ConnectorKind } from '../lib/terrainAnalysis';
 import { renderSymbol } from '../lib/unitSymbols';
 import { canOpen as flowCanOpen, completed, deriveRequesting, firstOpen, unitsAtSite, type FlowInput, type FlowStep } from '../lib/newRequestFlow';
-import { occupiedFeatures, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
+import { occupiedFeatures, occupiedFor, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
 import type { RefSite } from '../lib/sitesLayer';
 import { readyShape, type ShapeKind } from '../lib/shapeTransform';
 import { ToolGlyph } from '../components/stationing/ToolGlyph';
@@ -592,7 +592,9 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
     targetSite: loaded?.targetSite ?? null,
   };
   // every other unit's approved camp, from the server, named by number only (owner, 29 Nov 2026; ADR-113)
-  const occupied = useOccupiedGround(content.scope);
+  // a camp is held to other camps; other units' deployment areas bind deployment areas only (ADR-125)
+  const occAll = useOccupiedGround(content.scope);
+  const occupied = useMemo(() => occupiedFor(occAll, 'site'), [occAll]);
   const occupiedRef = useRef(occupied);
   occupiedRef.current = occupied;
   const occupiedFc = useMemo(() => occupiedFeatures(occupied), [occupied]);

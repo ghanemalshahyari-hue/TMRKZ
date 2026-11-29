@@ -539,6 +539,24 @@ class RestationingWorkflowIT extends RestationingTestBase {
         assertThat(created.status()).as(created.toString()).isEqualTo(200);
     }
 
+    @Test
+    @DisplayName("«حذف المسودة» (ADR-125): a draft never sent is removed by its unit's requester and audited; a sent request is not")
+    void deleteDraft() {
+        String draft = create("req", permanent(List.of(team)));
+        assertThat(login("req").get("/restationing-requests/" + draft).body().path("can").path("deleteDraft").asBoolean()).isTrue();
+        assertThat(login("apSec").delete("/restationing-requests/" + draft).status()).as("an approver does not delete it").isEqualTo(403);
+        Res gone = login("req").delete("/restationing-requests/" + draft);
+        assertThat(gone.status()).as(gone.toString()).isEqualTo(200);
+        assertThat(jdbc.sql("select count(*) from restationing_request where id = cast(:id as uuid)").param("id", draft).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from audit_event where action = 'RESTATIONING_DRAFT_DELETED' and entity_id = :id")
+                .param("id", draft).query(Integer.class).single()).isEqualTo(1);
+        // the unit may ask again at once
+        String sent = create("req", permanent(List.of(team)));
+        assertThat(login("req").post("/restationing-requests/" + sent + "/submit", Map.of()).status()).isEqualTo(200);
+        assertThat(login("req").get("/restationing-requests/" + sent).body().path("can").path("deleteDraft").asBoolean()).isFalse();
+        assertThat(login("req").delete("/restationing-requests/" + sent).status()).as("a sent request is cancelled, never deleted").isEqualTo(400);
+    }
+
     // ---- the proposed site geometry (owner, 4 Nov 2026) -----------------------------------------------------
 
     @Autowired

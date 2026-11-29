@@ -90,6 +90,8 @@ export function RestationingPage() {
   const [tick, setTick] = useState(0);
   // open beside the map on a desktop; on a tablet or phone it slides over the map only when asked for
   const [drawerOpen, setDrawerOpen] = useState(() => window.innerWidth > 1180);
+  // the list on «متابعة الطلبات» with no request open: open when the address asks for a filter (the menu, a home tile, a notice)
+  const [listOpen, setListOpen] = useState(() => /[?&]filter=/.test(location.hash));
   const [tab, setTab] = useState<ContextTab>('request');
   const [unitId, setUnitId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -243,7 +245,18 @@ export function RestationingPage() {
     // StartWorkspace with its drawer, request rail and «طلب جديد» link is retired; request creation and management live in
     // «＋ إنشاء» and «الطلبات». The old rail is still computed above (no cost) so entering a saved request keeps the shell
     // and its exit button behaviour unchanged.
-    return <StationingShell mode={null} onExit={null}><StationingPosture /></StationingShell>;
+    // «متابعة الطلبات» (bug of 29 Nov 2026): the request list is on this view too — an approver without unit rights had only an
+    // empty units list here and no way to his requests; choosing one opens it in the request workspace
+    return (
+      <StationingShell mode={null} onExit={null}>
+        <StationingPosture
+          requests={
+            <RequestDrawer items={items} selected={null} onSelect={select} open={listOpen} setOpen={setListOpen} canCreate={canCreate}
+              onCreate={() => setEditing({ id: null })} accessHref={app.can('REVIEW') ? '#accessInbox' : '#requestAccess'} />
+          }
+        />
+      </StationingShell>
+    );
   }
   return (
     <StationingShell mode={null} onExit={null}>
@@ -259,6 +272,11 @@ export function RestationingPage() {
         setHistoryOpen={setHistoryOpen}
         fitKey={fitKey}
         onChanged={reload}
+        onDeleted={() => {
+          setSelected(null);
+          history.replaceState(null, '', '#restationing?filter=mine');
+          reload();
+        }}
         onEdit={(part?: string) => setEditing({ id: selected, part: part ?? null })}
         onOpen={(x) => {
           select(x);
@@ -318,7 +336,7 @@ function FyiDistribution({ r, busy, act }: { r: RestationingRequest; busy: boole
   );
 }
 
-function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpen, setHistoryOpen, fitKey, onChanged, onEdit, onOpen }: {
+function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpen, setHistoryOpen, fitKey, onChanged, onDeleted, onEdit, onOpen }: {
   id: string;
   rail: ReactNode;
   tab: ContextTab;
@@ -329,6 +347,7 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
   setHistoryOpen: (o: boolean) => void;
   fitKey: number;
   onChanged: () => void;
+  onDeleted: () => void;
   onEdit: (part?: string) => void;
   onOpen: (id: string) => void;
 }) {
@@ -386,7 +405,7 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
           setTab={setTab}
           unitId={unitId}
           setUnitId={setUnitId}
-          requestContent={<RequestPanel r={r} checks={checks} busy={busy} act={act} reason={reason} setReason={setReason} onEdit={onEdit} onOpen={onOpen}
+          requestContent={<RequestPanel r={r} checks={checks} busy={busy} act={act} reason={reason} setReason={setReason} onEdit={onEdit} onOpen={onOpen} onDeleted={onDeleted}
             onEdited={(x) => { setR(x); api.restationingChecks(id).then(setChecks).catch(() => undefined); onChanged(); }} />}
         />
       }
@@ -413,7 +432,7 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
 }
 
 /** The request's details in the context panel: summary and facts, the server's actions, the checks and the lifecycle. */
-function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen, onEdited }: {
+function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen, onEdited, onDeleted }: {
   r: RestationingRequest;
   checks: RestationingChecks | null;
   busy: boolean;
@@ -423,9 +442,13 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
   onEdit: (part?: string) => void;
   onOpen: (id: string) => void;
   onEdited: (r: RestationingRequest) => void;
+  onDeleted: () => void;
 }) {
+  const app = useApp();
   const c = r.content;
   const [editPart, setEditPart] = useState<'primary' | 'alternative' | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const resubmit = r.state === 'RETURNED_FOR_CHANGES' || r.state === 'PAUSED_HIERARCHY_CHANGED';
   const excess = excessLines(r);
   return (
@@ -513,7 +536,7 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
       </section>
 
 
-      {(r.can.edit || r.can.submit || r.can.decide || !hasLifecycle(r)) && (
+      {(r.can.edit || r.can.submit || r.can.decide || r.can.deleteDraft || !hasLifecycle(r)) && (
       <section className="tz-card rs-actions" aria-label="الإجراءات">
         {r.can.edit && (
           <button className={'button' + (r.state === 'RETURNED_FOR_CHANGES' ? ' primary' : '')} onClick={() => onEdit()} disabled={busy} data-testid="edit-request">
@@ -532,6 +555,31 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
           <button className="button primary" disabled={busy} onClick={() => act(() => api.submitRestationing(r.id, reason), resubmit ? 'أُعيد الإرسال' : 'أُرسل الطلب')}>
             {r.state === 'PAUSED_HIERARCHY_CHANGED' ? 'تأكيد وإعادة بناء المسار' : resubmit ? 'إعادة الإرسال' : 'إرسال للاعتماد'}
           </button>
+        )}
+        {/* «حذف المسودة» (owner, 29 Nov 2026; ADR-125): a request never sent, removed after a second confirming click */}
+        {r.can.deleteDraft && !deleting && (
+          <button className="button danger" disabled={busy} onClick={() => setDeleting(true)} data-testid="delete-draft">
+            حذف المسودة
+          </button>
+        )}
+        {r.can.deleteDraft && deleting && (
+          <div className="rs-banner orange" data-testid="delete-draft-confirm">
+            <b>حذف المسودة {r.number}؟</b> لا تُستعاد بعد الحذف، ويبقى الحذف في سجل التدقيق.
+            <div className="flex" style={{ gap: 8, marginTop: 6 }}>
+              <button className="button danger" disabled={busy || dropping} data-testid="delete-draft-yes" onClick={async () => {
+                setDropping(true);
+                try {
+                  await api.deleteRestationingDraft(r.id);
+                  app.toast('حُذفت المسودة');
+                  onDeleted();
+                } catch (e) {
+                  app.toast((e as Error).message);
+                  setDropping(false);
+                }
+              }}>تأكيد الحذف</button>
+              <button className="button" disabled={dropping} onClick={() => setDeleting(false)}>تراجع</button>
+            </div>
+          </div>
         )}
         {r.can.decide && decidesExcess(r) && (
           <p className="micro" data-testid="final-decides-excess">قرارك يشمل ما يتجاوز المسموح أعلاه: الاعتماد يقبله، والإرجاع أو الرفض يردّه.</p>

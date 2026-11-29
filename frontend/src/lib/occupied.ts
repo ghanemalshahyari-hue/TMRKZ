@@ -10,7 +10,15 @@ import type { RefSite } from './sitesLayer';
  * the moving ones are stationed now (the register this person may read). A site where only moving units are stationed
  * is not occupied for this request. Immediate feedback only, on a drop — the server's occupancy check still decides.
  */
-export type OccupiedSite = { siteId: string; name: string; units: string[]; geometry: GeoJsonGeometry | null; lat: number | null; lng: number | null };
+export type OccupiedSite = {
+  siteId: string; name: string; units: string[]; geometry: GeoJsonGeometry | null; lat: number | null; lng: number | null;
+  /** AREA: another unit's deployment area in force — occupied for a deployment area, not for a camp (owner, 29 Nov 2026; ADR-125). */
+  kind?: 'SITE' | 'AREA';
+};
+
+/** What the step being drawn may not overlap: a camp only other camps; a deployment area camps and other units' areas. */
+export const occupiedFor = (occupied: OccupiedSite[], drawing: 'site' | 'area'): OccupiedSite[] =>
+  drawing === 'area' ? occupied : occupied.filter((o) => o.kind !== 'AREA');
 
 export function occupiedSites(current: StationingRecord[], sites: RefSite[], moving: string[]): OccupiedSite[] {
   const stay = new Set(moving);
@@ -37,6 +45,9 @@ export function occupiedSites(current: StationingRecord[], sites: RefSite[], mov
 
 /** How occupied ground is named on the map and in the warnings: its number only, never a unit (owner, 29 Nov 2026). */
 export const occupiedLabel = (number: string) => 'منطقة التمركز رقم ' + number;
+/** Another unit's deployment area, by its kind and the number of its camp (as the server names it). */
+export const occupiedAreaLabel = (number: string, role?: string | null) =>
+  (role === 'ALTERNATIVE' ? 'منطقة الانتشار الفرعية' : 'منطقة الانتشار الرئيسية') + ' لمنطقة التمركز رقم ' + number;
 
 /**
  * OCCUPIED GROUND FROM THE SERVER (owner, 29 Nov 2026; ADR-113): every unit's approved camp, also those outside what this
@@ -63,11 +74,13 @@ export function useOccupiedGround(moving: string[], enabled = true): OccupiedSit
   return list;
 }
 
-export function fromServer(r: { siteId: string; number: string; geometry: GeoJsonGeometry | null }): OccupiedSite {
+export function fromServer(r: { siteId: string; number: string; geometry: GeoJsonGeometry | null; kind?: string | null; role?: string | null }): OccupiedSite {
   const pt = r.geometry?.type === 'Point' ? (r.geometry.coordinates as number[]) : null;
+  const area = r.kind === 'AREA';
   return {
     siteId: r.siteId,
-    name: occupiedLabel(r.number),
+    kind: area ? 'AREA' : 'SITE',
+    name: area ? occupiedAreaLabel(r.number, r.role) : occupiedLabel(r.number),
     units: [],
     geometry: r.geometry && r.geometry.type !== 'Point' ? r.geometry : null,
     lat: pt ? pt[1] : null,
@@ -89,13 +102,23 @@ export function overlapsOccupied(proposed: SiteGeometry | null, occupied: Occupi
   );
 }
 
-/** The occupied sites as map features: a boundary (red hatch and outline) or a red marker, each with its label. */
+/** The occupied ground a single point falls on: inside a boundary, or on a marker's own spot (a few metres). */
+export function pointOnOccupied(p: { lat: number; lng: number }, occupied: OccupiedSite[]): OccupiedSite[] {
+  return occupied.filter((o) =>
+    o.geometry
+      ? rings(o.geometry).some((r) => pointInRing(p, r))
+      : o.lat != null && o.lng != null && Math.abs(o.lat - p.lat) < 5e-5 && Math.abs(o.lng - p.lng) < 5e-5,
+  );
+}
+
+/** The occupied sites as map features: a boundary (red hatch and outline) or a red marker, each with its label; another unit's
+ *  deployment area in a colour of its own (OCC_AREA). */
 export function occupiedFeatures(occupied: OccupiedSite[]): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: occupied.flatMap((o): GeoJSON.Feature[] =>
       o.geometry
-        ? [{ type: 'Feature', geometry: o.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role: 'OCC_SITE', name: o.name } }]
+        ? [{ type: 'Feature', geometry: o.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role: o.kind === 'AREA' ? 'OCC_AREA' : 'OCC_SITE', name: o.name } }]
         : o.lat != null && o.lng != null
           ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { role: 'OCC_MARKER', name: o.name } }]
           : [],

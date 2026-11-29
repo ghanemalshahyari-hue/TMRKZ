@@ -24,6 +24,8 @@ export const MAP_COLOURS = {
   BAND_ALTERNATIVE: '#2a6fa8',
   MOVE: '#3c4c59',
   OCCUPIED: '#c0392b',
+  /** another unit's deployment area in force: occupied for an area, in its own colour (owner, 29 Nov 2026; ADR-125) */
+  OCCUPIED_AREA: '#7a4b2a',
 } as const;
 
 /**
@@ -319,17 +321,20 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
         bindSiteClicks(m, () => interactive.current, (id, here) => onSite.current(id, here));
         m.addImage('tz-hatch-primary', hatch(MAP_COLOURS.PRIMARY).image, hatch(MAP_COLOURS.PRIMARY).options);
         m.addImage('tz-hatch-occupied', hatch(MAP_COLOURS.OCCUPIED).image, hatch(MAP_COLOURS.OCCUPIED).options);
+        m.addImage('tz-hatch-occupied-area', hatch(MAP_COLOURS.OCCUPIED_AREA).image, hatch(MAP_COLOURS.OCCUPIED_AREA).options);
         // occupied ground (other units' sites) above the registered sites, below the request's own shapes
         m.addSource('occ', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         addOverlayLayer(m, { id: 'occ-fill', type: 'fill', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'fill-pattern': 'tz-hatch-occupied' } });
         addOverlayLayer(m, { id: 'occ-line', type: 'line', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'line-color': MAP_COLOURS.OCCUPIED, 'line-width': 2.2 } });
+        addOverlayLayer(m, { id: 'occ-area-fill', type: 'fill', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'fill-pattern': 'tz-hatch-occupied-area', 'fill-opacity': 0.8 } });
+        addOverlayLayer(m, { id: 'occ-area-line', type: 'line', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'line-color': MAP_COLOURS.OCCUPIED_AREA, 'line-width': 2, 'line-dasharray': [3, 2] } });
         addOverlayLayer(m, { id: 'occ-marker', type: 'circle', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 8, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
         addOverlayLayer(m, {
           id: 'occ-label',
           type: 'symbol',
           source: 'occ',
           layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11.5, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30 },
-          paint: { 'text-color': '#8e1f17', 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 },
+          paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 },
         });
         m.addImage('tz-hatch-alternative', hatch(MAP_COLOURS.ALTERNATIVE).image, hatch(MAP_COLOURS.ALTERNATIVE).options);
         m.addImage('tz-arrow', arrow(MAP_COLOURS.MOVE).image, arrow(MAP_COLOURS.MOVE).options);

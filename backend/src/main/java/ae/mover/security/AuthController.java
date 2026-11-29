@@ -306,7 +306,11 @@ public class AuthController {
         me.put("hrFetchedAt", fetched == null ? null : fetched.toString());
         me.put("hrStale", "HR".equals(person.get("source")) && hrPeople.stale(fetched));
         me.put("initials", initials(actor.displayName()));
-        Grant primary = ctx.primaryGrant().orElse(null);
+        Map<String, Integer> roleOrder = new java.util.HashMap<>();
+        jdbc.sql("select code, sort_order from role_def").query((rs, n) -> roleOrder.put(rs.getString("code"), rs.getInt("sort_order"))).list();
+        // the developer account is named for what it is, though it also holds «مدير النظام» (so `admin` and `developer` read apart)
+        roleOrder.put("DEVELOPER", Integer.MIN_VALUE);
+        Grant primary = ctx.primaryGrant(roleOrder).orElse(null);
         me.put("primaryRole", primary == null ? null : Map.of("code", primary.roleCode(), "name", primary.roleName()));
         me.put("primaryOrg", primary == null ? null : Ref.of(primary.orgId(), primary.orgName()));
         me.put("permissions", ctx.permissions());
