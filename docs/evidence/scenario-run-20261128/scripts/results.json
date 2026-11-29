@@ -1,0 +1,2905 @@
+[
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-00",
+  "title": "المدير يملك تهيئة المواقع",
+  "pass": true,
+  "detail": {
+   "admin": true,
+   "may": true
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.156Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-S1-check",
+  "title": "فحص الخادم لموقع «معسكر بري التجريبي» للوحدة بري",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "problems": [],
+   "units": [
+    {
+     "organizationId": "c178a86d-43e5-4520-a2cb-9d9919827b32",
+     "name": "بري",
+     "ok": true,
+     "problems": [],
+     "legs": []
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.310Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-S1-save",
+  "title": "حفظ «معسكر بري التجريبي» والتمركز المبدئي لـبري",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "site": "S-0001",
+    "units": [
+     {
+      "organizationId": "c178a86d-43e5-4520-a2cb-9d9919827b32",
+      "name": "بري",
+      "stationingId": "91c71bdf-f854-42ac-b327-5592a3df7eca",
+      "areas": {
+       "PRIMARY": null,
+       "ALTERNATIVE": null
+      }
+     }
+    ]
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.374Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-S2-check",
+  "title": "فحص الخادم لموقع «معسكر بحر التجريبي» للوحدة بحر",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "problems": [],
+   "units": [
+    {
+     "organizationId": "e7f39599-c844-4027-89e7-e8dc6509964d",
+     "name": "بحر",
+     "ok": true,
+     "problems": [],
+     "legs": []
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.465Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-S2-save",
+  "title": "حفظ «معسكر بحر التجريبي» والتمركز المبدئي لـبحر",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "site": "S-0002",
+    "units": [
+     {
+      "organizationId": "e7f39599-c844-4027-89e7-e8dc6509964d",
+      "name": "بحر",
+      "stationingId": "5ed6e05a-3c77-44df-842e-cf50c7b2da02",
+      "areas": {
+       "PRIMARY": null,
+       "ALTERNATIVE": null
+      }
+     }
+    ]
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.544Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-S3-check",
+  "title": "فحص الخادم لموقع «قاعدة العمليات الجوية التجريبية» للوحدة العمليات",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "problems": [],
+   "units": [
+    {
+     "organizationId": "14abdfae-3644-4db7-93d1-5162a3133c87",
+     "name": "العمليات",
+     "ok": true,
+     "problems": [],
+     "legs": []
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.618Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-S3-save",
+  "title": "حفظ «قاعدة العمليات الجوية التجريبية» والتمركز المبدئي لـالعمليات",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "site": "S-0003",
+    "units": [
+     {
+      "organizationId": "14abdfae-3644-4db7-93d1-5162a3133c87",
+      "name": "العمليات",
+      "stationingId": "bb167f88-745c-47fc-bb94-4190efe0cd16",
+      "areas": {
+       "PRIMARY": null,
+       "ALTERNATIVE": null
+      }
+     }
+    ]
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.661Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-100058-stationed",
+  "title": "بري متمركزة الآن في «معسكر بري التجريبي»",
+  "pass": true,
+  "detail": {
+   "state": "DEPLOYMENT_MISSING",
+   "site": "معسكر بري التجريبي",
+   "actions": [
+    {
+     "action": "DEPLOYMENT_AREAS",
+     "allowed": true,
+     "reason": null,
+     "openRequest": null
+    },
+    {
+     "action": "RESTATIONING",
+     "allowed": true,
+     "reason": null,
+     "openRequest": null
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.878Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-100059-stationed",
+  "title": "بحر متمركزة الآن في «معسكر بحر التجريبي»",
+  "pass": true,
+  "detail": {
+   "state": "DEPLOYMENT_MISSING",
+   "site": "معسكر بحر التجريبي",
+   "actions": [
+    {
+     "action": "DEPLOYMENT_AREAS",
+     "allowed": true,
+     "reason": null,
+     "openRequest": null
+    },
+    {
+     "action": "RESTATIONING",
+     "allowed": true,
+     "reason": null,
+     "openRequest": null
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.879Z"
+ },
+ {
+  "phase": "1 تهيئة المواقع",
+  "id": "P1-100042-stationed",
+  "title": "العمليات متمركزة الآن في «قاعدة العمليات الجوية التجريبية»",
+  "pass": true,
+  "detail": {
+   "state": "DEPLOYMENT_MISSING",
+   "site": "قاعدة العمليات الجوية التجريبية",
+   "actions": [
+    {
+     "action": "DEPLOYMENT_AREAS",
+     "allowed": true,
+     "reason": null,
+     "openRequest": null
+    },
+    {
+     "action": "RESTATIONING",
+     "allowed": true,
+     "reason": null,
+     "openRequest": null
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:17:36.880Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-R1_requester_L8_bari-identity",
+  "title": "شما عمر هزاع المحيربي: مطابق لـOracle — بري (المستوى 8)، عقيد، مشرف",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4854129",
+   "unit": "بري",
+   "rank": "عقيد",
+   "position": "مشرف",
+   "source": "الموارد البشرية",
+   "level": 8,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بري"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:29.720Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-R1_requester_L8_bari-zero",
+  "title": "شما عمر هزاع المحيربي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:29.729Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A8_commander_L8_bari-identity",
+  "title": "سالم سلطان عبدالله العامري: مطابق لـOracle — بري (المستوى 8)، رائد، قائد الوحدة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4411788",
+   "unit": "بري",
+   "rank": "رائد",
+   "position": "قائد الوحدة",
+   "source": "الموارد البشرية",
+   "level": 8,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بري"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:29.974Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A8_commander_L8_bari-zero",
+  "title": "سالم سلطان عبدالله العامري: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:29.981Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A7_commander_L7_shuba2-identity",
+  "title": "غانم إبراهيم ماجد البريكي: مطابق لـOracle — شعبة اثنين (المستوى 7)، مقدم ركن، قائد الوحدة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4403869",
+   "unit": "شعبة اثنين",
+   "rank": "مقدم ركن",
+   "position": "قائد الوحدة",
+   "source": "الموارد البشرية",
+   "level": 7,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.214Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A7_commander_L7_shuba2-zero",
+  "title": "غانم إبراهيم ماجد البريكي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.226Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-OPS_L6_mudiriya-identity",
+  "title": "حارب مروان طارق الهاملي: مطابق لـOracle — مديرية (المستوى 6)، نقيب، عضو",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4617855",
+   "unit": "مديرية",
+   "rank": "نقيب",
+   "position": "عضو",
+   "source": "الموارد البشرية",
+   "level": 6,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.466Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-OPS_L6_mudiriya-zero",
+  "title": "حارب مروان طارق الهاملي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.473Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-UAM_L6_mudiriya-identity",
+  "title": "عبدالله منصور طارق الشامسي: مطابق لـOracle — مديرية (المستوى 6)، مقدم ركن، قائد لواء",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4577474",
+   "unit": "مديرية",
+   "rank": "مقدم ركن",
+   "position": "قائد لواء",
+   "source": "الموارد البشرية",
+   "level": 6,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.715Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-UAM_L6_mudiriya-zero",
+  "title": "عبدالله منصور طارق الشامسي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.721Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-V5_viewer_L5-identity",
+  "title": "هزاع يوسف إبراهيم المحيربي: مطابق لـOracle — Level 5-7-1-1-1 (المستوى 5)، رائد، مسؤول إداري",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4729184",
+   "unit": "Level 5-7-1-1-1",
+   "rank": "رائد",
+   "position": "مسؤول إداري",
+   "source": "الموارد البشرية",
+   "level": 5,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.954Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-V5_viewer_L5-zero",
+  "title": "هزاع يوسف إبراهيم المحيربي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:30.960Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-FYI_L8_bahr-identity",
+  "title": "مطر بدر جمعة المحيربي: مطابق لـOracle — بحر (المستوى 8)، جندي أول، قائد فصيلة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4491658",
+   "unit": "بحر",
+   "rank": "جندي أول",
+   "position": "قائد فصيلة",
+   "source": "الموارد البشرية",
+   "level": 8,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بحر"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.200Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-FYI_L8_bahr-zero",
+  "title": "مطر بدر جمعة المحيربي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.207Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-C8_commander_L8_bahr-identity",
+  "title": "عمر ماجد سيف العتيبي: مطابق لـOracle — بحر (المستوى 8)، رائد، قائد الوحدة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "N20000053",
+   "unit": "بحر",
+   "rank": "رائد",
+   "position": "قائد الوحدة",
+   "source": "الموارد البشرية",
+   "level": 8,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بحر"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.443Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-C8_commander_L8_bahr-zero",
+  "title": "عمر ماجد سيف العتيبي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.450Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-R2_requester_L8_air_ops-identity",
+  "title": "مروان يوسف ماجد الخييلي: مطابق لـOracle — العمليات (المستوى 8)، ملازم، قائد حضيرة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "N20029885",
+   "unit": "العمليات",
+   "rank": "ملازم",
+   "position": "قائد حضيرة",
+   "source": "الموارد البشرية",
+   "level": 8,
+   "path": "Level 1 (تجريبي) / Level 2-5 / Level 3-5-1 / Level 4-5-1-1 / Level 5-5-1-1-1 / الجوية / جناح إطفاء / العمليات"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.688Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-R2_requester_L8_air_ops-zero",
+  "title": "مروان يوسف ماجد الخييلي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.694Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A8_commander_L8_air_ops-identity",
+  "title": "زايد سالم عبدالله العامري: مطابق لـOracle — العمليات (المستوى 8)، رائد، قائد الوحدة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "N20000037",
+   "unit": "العمليات",
+   "rank": "رائد",
+   "position": "قائد الوحدة",
+   "source": "الموارد البشرية",
+   "level": 8,
+   "path": "Level 1 (تجريبي) / Level 2-5 / Level 3-5-1 / Level 4-5-1-1 / Level 5-5-1-1-1 / الجوية / جناح إطفاء / العمليات"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.939Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A8_commander_L8_air_ops-zero",
+  "title": "زايد سالم عبدالله العامري: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:31.945Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A7_commander_L7_air_wing-identity",
+  "title": "مطر عيسى عيسى البادي: مطابق لـOracle — جناح إطفاء (المستوى 7)، مقدم ركن، قائد الوحدة",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4285084",
+   "unit": "جناح إطفاء",
+   "rank": "مقدم ركن",
+   "position": "قائد الوحدة",
+   "source": "الموارد البشرية",
+   "level": 7,
+   "path": "Level 1 (تجريبي) / Level 2-5 / Level 3-5-1 / Level 4-5-1-1 / Level 5-5-1-1-1 / الجوية / جناح إطفاء"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:32.185Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-A7_commander_L7_air_wing-zero",
+  "title": "مطر عيسى عيسى البادي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:32.192Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-N1_newcomer_L7_shuba1-identity",
+  "title": "حسن زايد فيصل الجنيبي: مطابق لـOracle — شعبة واحد (المستوى 7)، رقيب أول، فني",
+  "pass": true,
+  "detail": {
+   "hrMatch": "MATCHED",
+   "employeeNo": "4750167",
+   "unit": "شعبة واحد",
+   "rank": "رقيب أول",
+   "position": "فني",
+   "source": "الموارد البشرية",
+   "level": 7,
+   "path": "Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة واحد"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:32.443Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-N1_newcomer_L7_shuba1-zero",
+  "title": "حسن زايد فيصل الجنيبي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد",
+  "pass": true,
+  "detail": {
+   "permissions": [],
+   "hub": 403,
+   "sites": 403,
+   "sitesCount": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:32.451Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-X1_retired_with_account_bari",
+  "title": "حساب متقاعد في Oracle (ماجد مبارك هزاع الغفلي) يُرفض دخوله",
+  "pass": true,
+  "detail": {
+   "status": 403,
+   "body": {
+    "code": "IDENTITY_NOT_LINKED",
+    "message": "سجلك غير نشط في مصدر الموارد البشرية.",
+    "details": {
+     "reason": "INACTIVE"
+    },
+    "traceId": "93cd3776-a2c7"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:32.877Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-X2-add",
+  "title": "إضافة غانم بدر منصور الأحبابي إلى وحدة بري برقمه",
+  "pass": true,
+  "detail": {
+   "already": true,
+   "created": false,
+   "personId": "b68bdf47-9763-43b0-912c-59f4cc27ab65"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:33.152Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-X2-nosignin",
+  "title": "غانم بدر منصور الأحبابي لا يستطيع الدخول (لا حساب له في الدليل)",
+  "pass": true,
+  "detail": {
+   "status": 401,
+   "body": {
+    "code": "IDENTITY_SIGN_IN_FAILED",
+    "message": "اسم المستخدم أو كلمة المرور غير صحيحة.",
+    "details": {},
+    "traceId": "a7c24763-2e07"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:33.358Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-X2-lookup",
+  "title": "غانم بدر منصور الأحبابي: يُعثر عليه في Oracle بالرقم N20000301 — بلا حساب في الدليل (أول تشغيل: يُستورد عند الحفظ؛ بعده: عضو في الوحدة)",
+  "pass": true,
+  "detail": {
+   "personId": "b68bdf47-9763-43b0-912c-59f4cc27ab65",
+   "employeeNo": "N20000301",
+   "displayName": "غانم بدر منصور الأحبابي",
+   "userId": null,
+   "positionTitle": "عضو",
+   "jobTitle": "مشغل اتصالات",
+   "hrStatus": "في الخدمة",
+   "unitName": "بري",
+   "inUnit": true,
+   "acting": false
+  },
+  "shot": null,
+  "at": "2026-11-28T11:18:42.080Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-A8_commander_L8_bari",
+  "title": "سالم سلطان عبدالله العامري يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:25.272Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-A8_commander_L8_bari",
+  "title": "سالم سلطان عبدالله العامري يطلب «CHAIN_APPROVER» (الوحدة: بري)",
+  "pass": true,
+  "detail": {
+   "id": "8e314449-da50-44b1-ae79-ee58c700b265",
+   "number": "MV-2026-0004"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:25.560Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-A8_commander_L8_bari",
+  "title": "سالم سلطان عبدالله العامري: الطلب MV-2026-0004 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:25.572Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-C8_commander_L8_bahr",
+  "title": "عمر ماجد سيف العتيبي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:25.816Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-C8_commander_L8_bahr",
+  "title": "عمر ماجد سيف العتيبي يطلب «CHAIN_APPROVER» (الوحدة: بحر)",
+  "pass": true,
+  "detail": {
+   "id": "ce8b1c51-9c55-4993-bdaa-e0ce884b8bc2",
+   "number": "MV-2026-0005"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:25.894Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-C8_commander_L8_bahr",
+  "title": "عمر ماجد سيف العتيبي: الطلب MV-2026-0005 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:25.909Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-A7_commander_L7_shuba2",
+  "title": "غانم إبراهيم ماجد البريكي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.143Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-A7_commander_L7_shuba2",
+  "title": "غانم إبراهيم ماجد البريكي يطلب «CHAIN_APPROVER» (الوحدة: شعبة اثنين)",
+  "pass": true,
+  "detail": {
+   "id": "f8de7bf7-3483-49e4-a36a-a71aecda685e",
+   "number": "MV-2026-0006"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.215Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-A7_commander_L7_shuba2",
+  "title": "غانم إبراهيم ماجد البريكي: الطلب MV-2026-0006 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.229Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-OPS_L6_mudiriya",
+  "title": "حارب مروان طارق الهاملي يرى «UNIT_OPERATIONS_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.453Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-OPS_L6_mudiriya",
+  "title": "حارب مروان طارق الهاملي يطلب «UNIT_OPERATIONS_APPROVER» (الوحدة وما تحتها: مديرية)",
+  "pass": true,
+  "detail": {
+   "id": "1f5f652f-9a5c-4915-8e4a-858bd0200424",
+   "number": "MV-2026-0007"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.527Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-OPS_L6_mudiriya",
+  "title": "حارب مروان طارق الهاملي: الطلب MV-2026-0007 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.538Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-N1_newcomer_L7_shuba1",
+  "title": "حسن زايد فيصل الجنيبي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.759Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-N1_newcomer_L7_shuba1",
+  "title": "حسن زايد فيصل الجنيبي يطلب «CHAIN_APPROVER» (الوحدة: شعبة واحد)",
+  "pass": true,
+  "detail": {
+   "id": "4d8b20ea-e890-418b-97b9-b34967813663",
+   "number": "MV-2026-0008"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.833Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-N1_newcomer_L7_shuba1",
+  "title": "حسن زايد فيصل الجنيبي: الطلب MV-2026-0008 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:26.846Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-A8_commander_L8_air_ops",
+  "title": "زايد سالم عبدالله العامري يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:27.070Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-A8_commander_L8_air_ops",
+  "title": "زايد سالم عبدالله العامري يطلب «CHAIN_APPROVER» (الوحدة: العمليات)",
+  "pass": true,
+  "detail": {
+   "id": "fc7f4279-855a-41cf-8dfa-153c60ecb8cf",
+   "number": "MV-2026-0009"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:27.142Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-A8_commander_L8_air_ops",
+  "title": "زايد سالم عبدالله العامري: الطلب MV-2026-0009 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:27.153Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-offer-A7_commander_L7_air_wing",
+  "title": "مطر عيسى عيسى البادي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب",
+  "pass": true,
+  "detail": {
+   "requestable": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER",
+    "FYI_RECEIVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:27.369Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-A7_commander_L7_air_wing",
+  "title": "مطر عيسى عيسى البادي يطلب «CHAIN_APPROVER» (الوحدة: جناح إطفاء)",
+  "pass": true,
+  "detail": {
+   "id": "903cceb6-1b2d-4f04-b980-ae9cfbd49d31",
+   "number": "MV-2026-0010"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:27.436Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-pending-A7_commander_L7_air_wing",
+  "title": "مطر عيسى عيسى البادي: الطلب MV-2026-0010 يظهر له قيد الانتظار",
+  "pass": true,
+  "detail": {
+   "code": "AT_FINAL",
+   "text": "بانتظار الاعتماد النهائي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:27.449Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-grant-UAM_L6_mudiriya-UNIT_ACCESS_MANAGER",
+  "title": "المدير يمنح عبدالله منصور طارق الشامسي «UNIT_ACCESS_MANAGER» على مديرية وما تحتها",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "id": "f7cddfd9-3b04-4559-aa72-b5a7d003965b",
+    "scopeText": "الجهة «مديرية» وفروعها"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:36.286Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-grant-R1_requester_L8_bari-STATIONING_REQUESTER",
+  "title": "المدير يمنح شما عمر هزاع المحيربي «STATIONING_REQUESTER» على بري",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "id": "4591a168-4bc3-40f8-bd56-ec5f2cf0450c",
+    "scopeText": "الجهة «بري» وحدها"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:36.311Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-grant-FYI_L8_bahr-STATIONING_REQUESTER",
+  "title": "المدير يمنح مطر بدر جمعة المحيربي «STATIONING_REQUESTER» على بحر",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "id": "4b7f7cfe-2fdb-4654-82a8-567c41af69d4",
+    "scopeText": "الجهة «بحر» وحدها"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:36.325Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-grant-R2_requester_L8_air_ops-STATIONING_REQUESTER",
+  "title": "المدير يمنح مروان يوسف ماجد الخييلي «STATIONING_REQUESTER» على العمليات",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "id": "4a6d2778-413d-4bfc-8cef-b5bf9ee93b44",
+    "scopeText": "الجهة «العمليات» وحدها"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:36.342Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-grant-V5_viewer_L5-POSTURE_VIEWER",
+  "title": "المدير يمنح هزاع يوسف إبراهيم المحيربي «POSTURE_VIEWER» على Level 5-7-1-1-1 وما تحتها",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": {
+    "id": "8045a77b-183b-4a7a-8491-a8f9c62c412f",
+    "scopeText": "الجهة «Level 5-7-1-1-1» وفروعها"
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:19:36.357Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-grant-HQ",
+  "title": "المدير يعيّن زايد إبراهيم ذياب السويدي (قائد المستوى 1) «معتمد طلبات الصلاحية» على كل الوحدات",
+  "pass": true,
+  "detail": "already held",
+  "shot": null,
+  "at": "2026-11-28T11:22:23.569Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-routed",
+  "title": "طلبات الصلاحية المرسلة قبل تعيين المعتمد تنتظر الإسناد عند مسؤولي الصلاحيات («مهام بانتظار الإسناد»)",
+  "pass": true,
+  "detail": {
+   "pending": [
+    [
+     "MV-2026-0004",
+     "اعتماد طلبات الصلاحية",
+     "بري",
+     "NO_HOLDER"
+    ],
+    [
+     "MV-2026-0005",
+     "اعتماد طلبات الصلاحية",
+     "بحر",
+     "NO_HOLDER"
+    ],
+    [
+     "MV-2026-0006",
+     "اعتماد طلبات الصلاحية",
+     "شعبة اثنين",
+     "NO_HOLDER"
+    ],
+    [
+     "MV-2026-0007",
+     "اعتماد طلبات الصلاحية",
+     "مديرية",
+     "NO_HOLDER"
+    ],
+    [
+     "MV-2026-0008",
+     "اعتماد طلبات الصلاحية",
+     "شعبة واحد",
+     "NO_HOLDER"
+    ],
+    [
+     "MV-2026-0009",
+     "اعتماد طلبات الصلاحية",
+     "العمليات",
+     "NO_HOLDER"
+    ],
+    [
+     "MV-2026-0010",
+     "اعتماد طلبات الصلاحية",
+     "جناح إطفاء",
+     "NO_HOLDER"
+    ]
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.593Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0004",
+  "title": "إسناد MV-2026-0004 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.630Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0005",
+  "title": "إسناد MV-2026-0005 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.674Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0006",
+  "title": "إسناد MV-2026-0006 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.715Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0007",
+  "title": "إسناد MV-2026-0007 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.747Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0008",
+  "title": "إسناد MV-2026-0008 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.778Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0009",
+  "title": "إسناد MV-2026-0009 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.809Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-assign-MV-2026-0010",
+  "title": "إسناد MV-2026-0010 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين",
+  "pass": true,
+  "detail": {
+   "candidates": 1,
+   "status": 204,
+   "body": null
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:23.852Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-hq-inbox",
+  "title": "معتمد طلبات الصلاحية يرى الطلبات السبعة في صندوقه",
+  "pass": true,
+  "detail": {
+   "inbox": [
+    {
+     "n": "MV-2026-0004",
+     "person": "سالم سلطان عبدالله العامري",
+     "unit": "بري",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    },
+    {
+     "n": "MV-2026-0005",
+     "person": "عمر ماجد سيف العتيبي",
+     "unit": "بحر",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    },
+    {
+     "n": "MV-2026-0006",
+     "person": "غانم إبراهيم ماجد البريكي",
+     "unit": "شعبة اثنين",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    },
+    {
+     "n": "MV-2026-0007",
+     "person": "حارب مروان طارق الهاملي",
+     "unit": "مديرية",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    },
+    {
+     "n": "MV-2026-0008",
+     "person": "حسن زايد فيصل الجنيبي",
+     "unit": "شعبة واحد",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    },
+    {
+     "n": "MV-2026-0009",
+     "person": "زايد سالم عبدالله العامري",
+     "unit": "العمليات",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    },
+    {
+     "n": "MV-2026-0010",
+     "person": "مطر عيسى عيسى البادي",
+     "unit": "جناح إطفاء",
+     "final": true,
+     "skipped": "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.201Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-skip-recorded",
+  "title": "الطلبات المرسلة قبل وجود مسؤول صلاحيات للفرع مسجّل عليها «تم التجاوز»",
+  "pass": true,
+  "detail": {
+   "skipped": [
+    [
+     "MV-2026-0004",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ],
+    [
+     "MV-2026-0005",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ],
+    [
+     "MV-2026-0006",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ],
+    [
+     "MV-2026-0007",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ],
+    [
+     "MV-2026-0008",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ],
+    [
+     "MV-2026-0009",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ],
+    [
+     "MV-2026-0010",
+     "تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة"
+    ]
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.202Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-A8_commander_L8_bari",
+  "title": "اعتماد طلب سالم سلطان عبدالله العامري (MV-2026-0004)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.505Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-C8_commander_L8_bahr",
+  "title": "اعتماد طلب عمر ماجد سيف العتيبي (MV-2026-0005)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.613Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-A7_commander_L7_shuba2",
+  "title": "اعتماد طلب غانم إبراهيم ماجد البريكي (MV-2026-0006)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.699Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-OPS_L6_mudiriya",
+  "title": "اعتماد طلب حارب مروان طارق الهاملي (MV-2026-0007)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.791Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-N1_newcomer_L7_shuba1",
+  "title": "رفض طلب حسن زايد فيصل الجنيبي (MV-2026-0008)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "REJECTED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.866Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-A8_commander_L8_air_ops",
+  "title": "اعتماد طلب زايد سالم عبدالله العامري (MV-2026-0009)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:24.995Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-decide-A7_commander_L7_air_wing",
+  "title": "اعتماد طلب مطر عيسى عيسى البادي (MV-2026-0010)",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:25.162Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-A8_commander_L8_bari",
+  "title": "سالم سلطان عبدالله العامري: يحمل «CHAIN_APPROVER» بعد الاعتماد",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "APPROVED",
+    "text": "تم اعتماد الصلاحيات وتفعيلها"
+   },
+   "held": [
+    "CHAIN_APPROVER"
+   ],
+   "perms": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:25.387Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-C8_commander_L8_bahr",
+  "title": "عمر ماجد سيف العتيبي: يحمل «CHAIN_APPROVER» بعد الاعتماد",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "APPROVED",
+    "text": "تم اعتماد الصلاحيات وتفعيلها"
+   },
+   "held": [
+    "CHAIN_APPROVER"
+   ],
+   "perms": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:25.615Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-A7_commander_L7_shuba2",
+  "title": "غانم إبراهيم ماجد البريكي: يحمل «CHAIN_APPROVER» بعد الاعتماد",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "APPROVED",
+    "text": "تم اعتماد الصلاحيات وتفعيلها"
+   },
+   "held": [
+    "CHAIN_APPROVER"
+   ],
+   "perms": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:25.841Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-OPS_L6_mudiriya",
+  "title": "حارب مروان طارق الهاملي: يحمل «UNIT_OPERATIONS_APPROVER» بعد الاعتماد",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "APPROVED",
+    "text": "تم اعتماد الصلاحيات وتفعيلها"
+   },
+   "held": [
+    "UNIT_OPERATIONS_APPROVER"
+   ],
+   "perms": [
+    "VIEW",
+    "REVIEW",
+    "MANAGE_FACILITIES",
+    "MANAGE_SITE_LINKS",
+    "DECIDE_UNIT_OPERATIONS"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:26.071Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-N1_newcomer_L7_shuba1",
+  "title": "حسن زايد فيصل الجنيبي: الطلب مرفوض والسبب ظاهر له، ولا صلاحية",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "REJECTED",
+    "text": "تم الرفض"
+   },
+   "perms": [],
+   "note": [
+    "الاعتماد ليس من مهام منصبك (فني)؛ اطلب «للعلم» إن احتجت الاطلاع"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:26.300Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-A8_commander_L8_air_ops",
+  "title": "زايد سالم عبدالله العامري: يحمل «CHAIN_APPROVER» بعد الاعتماد",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "APPROVED",
+    "text": "تم اعتماد الصلاحيات وتفعيلها"
+   },
+   "held": [
+    "CHAIN_APPROVER"
+   ],
+   "perms": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:26.512Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-held-A7_commander_L7_air_wing",
+  "title": "مطر عيسى عيسى البادي: يحمل «CHAIN_APPROVER» بعد الاعتماد",
+  "pass": true,
+  "detail": {
+   "overall": {
+    "code": "APPROVED",
+    "text": "تم اعتماد الصلاحيات وتفعيلها"
+   },
+   "held": [
+    "CHAIN_APPROVER"
+   ],
+   "perms": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:26.740Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-ask-N1-fyi",
+  "title": "حسن زايد فيصل الجنيبي يطلب «للعلم»",
+  "pass": true,
+  "detail": {
+   "id": "768e37db-d6b6-49a7-b6d5-f23684303c41",
+   "number": "MV-2026-0011"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:27.036Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-uam-sees",
+  "title": "مسؤول صلاحيات المديرية يرى طلب حسن زايد فيصل الجنيبي للمراجعة (ليس نهائياً)",
+  "pass": true,
+  "detail": {
+   "inbox": [
+    {
+     "n": "MV-2026-0011",
+     "final": false,
+     "person": "حسن زايد فيصل الجنيبي"
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:27.272Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-uam-advises",
+  "title": "مسؤول الصلاحيات يوصي بالموافقة ويُحال الطلب إلى الاعتماد النهائي",
+  "pass": true,
+  "detail": {
+   "status": "SUBMITTED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:27.356Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-hq-final-fyi",
+  "title": "الطلب يصل إلى معتمد طلبات الصلاحية بعد التوصية",
+  "pass": true,
+  "detail": {
+   "taskId": "230bf93c-6f04-4c31-b8f6-3c2c9f01ce7a",
+   "requestId": "768e37db-d6b6-49a7-b6d5-f23684303c41",
+   "number": "MV-2026-0011",
+   "stage": "اعتماد طلبات الصلاحية",
+   "final": true,
+   "person": "حسن زايد فيصل الجنيبي",
+   "employeeNo": "4750167",
+   "unit": "شعبة واحد",
+   "unitId": "c6097809-0bf6-42cd-93d2-2271db0ff4d8",
+   "movedTo": null,
+   "reason": "الاطلاع على قرارات التمركز في الشعبة",
+   "submittedAt": "2026-11-28T11:22:26.914887Z",
+   "requested": [
+    {
+     "name": "للعلم",
+     "code": "FYI_RECEIVER"
+    }
+   ],
+   "recommended": [
+    {
+     "name": "للعلم",
+     "code": "FYI_RECEIVER"
+    }
+   ],
+   "reviewedBy": "عبدالله منصور طارق الشامسي",
+   "offered": [
+    {
+     "name": "معتمد السلسلة الهرمية",
+     "code": "CHAIN_APPROVER"
+    },
+    {
+     "name": "معتمد عمليات الوحدة",
+     "code": "UNIT_OPERATIONS_APPROVER"
+    },
+    {
+     "name": "للعلم",
+     "code": "FYI_RECEIVER"
+    }
+   ],
+   "recommendReject": false,
+   "reviewNote": "أوصي بالموافقة",
+   "personActive": true,
+   "scope": {
+    "ids": [],
+    "mode": "UNIT"
+   },
+   "proposedScope": {
+    "ids": [],
+    "mode": "UNIT"
+   },
+   "reviewSkipped": null,
+   "scopeUnits": [
+    {
+     "id": "c6097809-0bf6-42cd-93d2-2271db0ff4d8",
+     "name": "شعبة واحد",
+     "depth": 0
+    }
+   ],
+   "scopeSites": [],
+   "scopeNames": [],
+   "extras": [],
+   "seats": [
+    "CHAIN_APPROVER",
+    "UNIT_OPERATIONS_APPROVER"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:27.597Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-hq-approves-fyi",
+  "title": "اعتماد «للعلم» لـحسن زايد فيصل الجنيبي",
+  "pass": true,
+  "detail": {
+   "status": "APPROVED"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:27.749Z"
+ },
+ {
+  "phase": "3 الصلاحيات",
+  "id": "P3-N1-holds-fyi",
+  "title": "حسن زايد فيصل الجنيبي يحمل «للعلم» الآن",
+  "pass": true,
+  "detail": {
+   "perms": [
+    "VIEW_SUMMARY"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:22:27.975Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-R1_requester_L8_bari-hub",
+  "title": "شما عمر هزاع المحيربي (مقدم الطلب، المستوى 8) يرى وحدته «بري» فقط ويستطيع طلب مناطق انتشار وإعادة تمركز لها",
+  "pass": true,
+  "detail": [
+   {
+    "name": "بري",
+    "can": [
+     "DEPLOYMENT_AREAS",
+     "RESTATIONING",
+     "SITE_REGISTRATION"
+    ],
+    "why": []
+   }
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:23:05.853Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-R1_requester_L8_bari-sites",
+  "title": "شما عمر هزاع المحيربي يرى موقع وحدته",
+  "pass": true,
+  "detail": {
+   "sites": [
+    "معسكر بري التجريبي"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.855Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-FYI_L8_bahr-hub",
+  "title": "مطر بدر جمعة المحيربي (مقدم الطلب، المستوى 8) يرى وحدته «بحر» فقط ويستطيع طلب مناطق انتشار وإعادة تمركز لها",
+  "pass": true,
+  "detail": [
+   {
+    "name": "بحر",
+    "can": [
+     "DEPLOYMENT_AREAS",
+     "RESTATIONING",
+     "SITE_REGISTRATION"
+    ],
+    "why": []
+   }
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:23:05.856Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-FYI_L8_bahr-sites",
+  "title": "مطر بدر جمعة المحيربي يرى موقع وحدته",
+  "pass": true,
+  "detail": {
+   "sites": [
+    "معسكر بحر التجريبي"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.857Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-R2_requester_L8_air_ops-hub",
+  "title": "مروان يوسف ماجد الخييلي (مقدم الطلب، المستوى 8) يرى وحدته «العمليات» فقط ويستطيع طلب مناطق انتشار وإعادة تمركز لها",
+  "pass": true,
+  "detail": [
+   {
+    "name": "العمليات",
+    "can": [
+     "DEPLOYMENT_AREAS",
+     "RESTATIONING",
+     "SITE_REGISTRATION"
+    ],
+    "why": []
+   }
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:23:05.859Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-R2_requester_L8_air_ops-sites",
+  "title": "مروان يوسف ماجد الخييلي يرى موقع وحدته",
+  "pass": true,
+  "detail": {
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.861Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-A8_commander_L8_bari-nocreate",
+  "title": "سالم سلطان عبدالله العامري (معتمد) لا يستطيع بدء طلب تمركز",
+  "pass": true,
+  "detail": {
+   "hub": []
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.862Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-A7_commander_L7_shuba2-nocreate",
+  "title": "غانم إبراهيم ماجد البريكي (معتمد) لا يستطيع بدء طلب تمركز",
+  "pass": true,
+  "detail": {
+   "hub": []
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.863Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-OPS_L6_mudiriya-nocreate",
+  "title": "حارب مروان طارق الهاملي (معتمد) لا يستطيع بدء طلب تمركز",
+  "pass": true,
+  "detail": {
+   "hub": []
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.865Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-C8_commander_L8_bahr-nocreate",
+  "title": "عمر ماجد سيف العتيبي (معتمد) لا يستطيع بدء طلب تمركز",
+  "pass": true,
+  "detail": {
+   "hub": []
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.866Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-V5-branch",
+  "title": "هزاع يوسف إبراهيم المحيربي (المستوى 5، متابعة الموقف على وحدته وما تحتها) يرى وحدات فرعه كلها",
+  "pass": true,
+  "detail": {
+   "posture": [
+    "Level 5-7-1-1-1",
+    "مديرية",
+    "رئاسة",
+    "شعبة اثنين",
+    "بحر",
+    "بري",
+    "شعبة واحد"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.867Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-V5-not-air",
+  "title": "هزاع يوسف إبراهيم المحيربي لا يرى وحدات فرع آخر (الجوية)",
+  "pass": true,
+  "detail": {
+   "posture": [
+    "Level 5-7-1-1-1",
+    "مديرية",
+    "رئاسة",
+    "شعبة اثنين",
+    "بحر",
+    "بري",
+    "شعبة واحد"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.869Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-N1_newcomer_L7_shuba1-nothing",
+  "title": "حسن زايد فيصل الجنيبي لا يرى طلبات تمركز ولا مواقع ولا يستطيع الطلب",
+  "pass": true,
+  "detail": {
+   "name": "حسن زايد فيصل الجنيبي",
+   "permissions": [
+    "VIEW_SUMMARY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "MV-2026-0011 شعبة واحد معتمد ومفعّل",
+    "MV-2026-0008 شعبة واحد مرفوض"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.870Z"
+ },
+ {
+  "phase": "4 ما يراه كل شخص — قبل الطلبات",
+  "id": "P4-HQ_access_final-nothing",
+  "title": "زايد إبراهيم ذياب السويدي لا يرى طلبات تمركز ولا مواقع ولا يستطيع الطلب",
+  "pass": true,
+  "detail": {
+   "name": "زايد إبراهيم ذياب السويدي",
+   "permissions": [
+    "REVIEW",
+    "APPROVE"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:05.871Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-create",
+  "title": "مطر بدر جمعة المحيربي ينشئ طلب مناطق انتشار لوحدته بحر",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "number": "RS-2026-0005"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:52.497Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-checks",
+  "title": "فحص الخادم قبل الإرسال: بلا مشكلات، المسافات ضمن السياسة (الرئيسية 5993 م، الفرعية 4002 م)",
+  "pass": true,
+  "detail": {
+   "problems": [],
+   "legs": [
+    [
+     "primary",
+     "OK",
+     5993
+    ],
+    [
+     "alternative",
+     "OK",
+     4002
+    ]
+   ],
+   "route": [
+    "اعتماد المركز",
+    "اعتماد الإدارة",
+    "اعتماد عمليات الوحدة",
+    "الاعتماد النهائي"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:52.521Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-submit",
+  "title": "إرسال RS-2026-0005 للاعتماد — مسار الاعتماد من الوحدة الطالبة",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "state": "UNDER_REVIEW",
+   "route": [
+    "اعتماد المركز — [object Object]",
+    "اعتماد الإدارة — [object Object]",
+    "اعتماد عمليات الوحدة",
+    "الاعتماد النهائي"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:52.583Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-hidden-R2_requester_L8_air_ops",
+  "title": "مروان يوسف ماجد الخييلي (خارج السلسلة) لا يستطيع فتح RS-2026-0005",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:52.802Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-hidden-A8_commander_L8_air_ops",
+  "title": "زايد سالم عبدالله العامري (خارج السلسلة) لا يستطيع فتح RS-2026-0005",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:53.029Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-hidden-R1_requester_L8_bari",
+  "title": "شما عمر هزاع المحيربي (خارج السلسلة) لا يستطيع فتح RS-2026-0005",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:53.255Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-approve-step1",
+  "title": "RS-2026-0005: عمر ماجد سيف العتيبي يعتمد مرحلة «اعتماد المركز»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:54.921Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-approve-step2",
+  "title": "RS-2026-0005: غانم إبراهيم ماجد البريكي يعتمد مرحلة «اعتماد الإدارة»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:56.614Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-approve-step3",
+  "title": "RS-2026-0005: حارب مروان طارق الهاملي يعتمد مرحلة «اعتماد عمليات الوحدة»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:23:58.194Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-grant-F6_final_mudiriya",
+  "title": "المدير يعيّن فيصل غانم عادل الريسي (قائد مديرية، المستوى 6) «المعتمد النهائي» على مديرية وما تحتها",
+  "pass": true,
+  "detail": {
+   "id": "b25bcbc3-5e7c-4695-9773-eb265439f254",
+   "scopeText": "الجهة «مديرية» وفروعها"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:24:36.575Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-grant-F6_final_air",
+  "title": "المدير يعيّن درويش مطر ذياب الكعبي (قائد الجوية، المستوى 6) «المعتمد النهائي» على الجوية وما تحتها",
+  "pass": true,
+  "detail": {
+   "id": "09f47f60-1f7e-43d6-afb3-6ee2ee0e0d3e",
+   "scopeText": "الجهة «الجوية» وفروعها"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:24:37.058Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-final-approve-step1",
+  "title": "RS-2026-0005: فيصل غانم عادل الريسي يعتمد مرحلة «الاعتماد النهائي»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "ACTIVATED_PERMANENT"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:24:55.893Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-final",
+  "title": "RS-2026-0005 بعد الاعتماد النهائي: ACTIVATED_PERMANENT",
+  "pass": true,
+  "detail": {
+   "state": "ACTIVATED_PERMANENT",
+   "trail": [
+    {
+     "who": "فيصل غانم عادل الريسي",
+     "key": "F6_final_mudiriya",
+     "stage": "الاعتماد النهائي",
+     "stageKind": "FINAL",
+     "status": 200,
+     "after": "ACTIVATED_PERMANENT",
+     "others": []
+    },
+    {
+     "state": "ACTIVATED_PERMANENT",
+     "stage": null,
+     "holders": []
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:24:56.996Z"
+ },
+ {
+  "phase": "5 طلب مناطق انتشار — بحر",
+  "id": "P5-areas-active",
+  "title": "منطقتا انتشار بحر نافذتان الآن — يراهما متابع الموقف (المستوى 5) على الخريطة",
+  "pass": true,
+  "detail": {
+   "keys": [
+    "id",
+    "code",
+    "name",
+    "state",
+    "kind",
+    "plannedEnd",
+    "site",
+    "primary",
+    "alternative",
+    "request"
+   ],
+   "unitKeys": [
+    "id",
+    "code",
+    "name",
+    "state",
+    "kind",
+    "plannedEnd",
+    "site",
+    "primary",
+    "alternative",
+    "request"
+   ],
+   "state": "DEPLOYMENT_COMPLETE",
+   "site": "معسكر بحر التجريبي"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:25:07.274Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — فحص الخادم",
+  "id": "P6-server-site-blocks",
+  "title": "الخادم يمنع منطقة انتشار فوق موقع وحدة أخرى متمركزة (معسكر بحر): «تتداخل مع أرض مشغولة — يجب نقلها إلى أرض خالية»",
+  "pass": true,
+  "detail": {
+   "problems": [
+    "منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية."
+   ],
+   "primary": {
+    "status": "NEEDS_EXCEPTION",
+    "d": 9013,
+    "conflicts": [
+     "معسكر بحر التجريبي"
+    ]
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:29:14.457Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — فحص الخادم",
+  "id": "P6-server-area-not-occupied",
+  "title": "منطقة انتشار وحدة أخرى (فرعية بحر) ليست «أرضاً مشغولة» في قاعدة الخادم الحالية (O-08 = المواقع المشغولة) — ملاحظة للمالك",
+  "pass": true,
+  "detail": {
+   "problems": [],
+   "primary": {
+    "status": "OK",
+    "d": 7814,
+    "conflicts": []
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:29:14.460Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — فحص الخادم",
+  "id": "P6-server-free-ok",
+  "title": "الأرض الخالية على 6 كم من معسكر بري مقبولة بلا مشكلات",
+  "pass": true,
+  "detail": {
+   "problems": [],
+   "primary": {
+    "status": "OK",
+    "d": 5993,
+    "conflicts": []
+   }
+  },
+  "shot": null,
+  "at": "2026-11-28T11:29:14.462Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — فحص الخادم",
+  "id": "P6-grant-RB",
+  "title": "المدير يمنح سلطان خالد فهد الدهماني (شعبة اثنين، المستوى 7) «مقدم الطلب» على الشعبة وما تحتها (بري وبحر)",
+  "pass": true,
+  "detail": {
+   "id": "7c1a823e-2a73-4901-9c5b-a3058bfc96c2",
+   "scopeText": "الجهة «شعبة اثنين» وفروعها"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:31:05.329Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — فحص الخادم",
+  "id": "P6-RB-hub",
+  "title": "سلطان خالد فهد الدهماني يرى بري وبحر في مركز الطلبات (يطلب لأي منهما)",
+  "pass": true,
+  "detail": [
+   "شعبة اثنين:NO_STATIONING",
+   "بحر:DEPLOYMENT_COMPLETE",
+   "بري:DEPLOYMENT_REQUEST_PENDING"
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:31:05.622Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-one-open",
+  "title": "طلب جديد لوحدة لها طلب مناطق انتشار جارٍ يُمنع، والسبب ظاهر («بري لها طلب مناطق انتشار جارٍ»)",
+  "pass": true,
+  "detail": {
+   "text": "→ رجوع طلب مناطق انتشار 1 الموقع 2 الرئيسية 3 الفرعية 4 مراجعة وإرسال اختر الموقع من القائمة أو من الخريطة، ثم الوحدة المتمركزة فيه: يبدأ الطلب من هذا الموقع. ◂ معسكر بحر التجريبي S-0002 وحدة واحدة ▾ معسكر بري التجريبي S-0001 وحدة واحدة المختار لا وحدة لك تُطلب لها مناطق انتشار في هذا الموقع. بري له"
+  },
+  "shot": "shots/6b-01-open-request-blocks-new.png",
+  "at": "2026-11-28T11:38:06.513Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-camps",
+  "title": "مقدم الطلب على مستوى الشعبة يرى معسكري بري وبحر في الخطوة 1",
+  "pass": true,
+  "detail": {},
+  "shot": null,
+  "at": "2026-11-28T11:38:06.515Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-edit-unit-draft",
+  "title": "مقدم طلب آخر للوحدة يفتح مسودتها بـ«تعديل الطلب» (الطلب للوحدة لا لمنشئه)",
+  "pass": true,
+  "detail": {},
+  "shot": null,
+  "at": "2026-11-28T11:38:06.747Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-red",
+  "title": "معسكر بحر (وحدة أخرى متمركزة) يظهر أحمر «أرض مشغولة» على خريطة طلب بري",
+  "pass": true,
+  "detail": {
+   "occFeatures": 1,
+   "rendered": [
+    "occ-line:أرض مشغولة: معسكر بحر التجريبي",
+    "occ-fill:أرض مشغولة: معسكر بحر التجريبي"
+   ]
+  },
+  "shot": "shots/6b-02-occupied-red.png",
+  "at": "2026-11-28T11:38:14.362Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-refused",
+  "title": "سحب الرئيسية فوق معسكر بحر: «» و«التالي» لا يتقدم",
+  "pass": false,
+  "detail": {
+   "chip": "",
+   "nextDisabled": false,
+   "why": ""
+  },
+  "shot": "shots/6b-03-dragged-onto-occupied.png",
+  "at": "2026-11-28T11:39:16.517Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-beyond-warning",
+  "title": "وعلى بُعد 9 كم (أبعد من 8 كم) تظهر الرئيسية بتنبيه «أبعد من الحد الأقصى» ولا تُمنع للمسافة (ADR-111)",
+  "pass": false,
+  "detail": {
+   "chips": "6 كم\n89,945 م²\n300 م × 299 م\n✓ ضمن المسموح\nⓘ"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:39:16.518Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-free",
+  "title": "بعد سحبها إلى أرض خالية: تختفي «أرض مشغولة» ويتقدم «التالي»",
+  "pass": true,
+  "detail": {
+   "chips": "6 كم\n89,945 م²\n300 م × 299 م\n✓ ضمن المسموح\nⓘ"
+  },
+  "shot": "shots/6b-04-dragged-to-free.png",
+  "at": "2026-11-28T11:39:18.637Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-drag-refused",
+  "title": "سحبها مرة أخرى فوق معسكر بحر: تعود عبارة المنع ولا يتقدم «التالي»",
+  "pass": false,
+  "detail": {
+   "chip": ""
+  },
+  "shot": "shots/6b-05-dragged-back-onto-occupied.png",
+  "at": "2026-11-28T11:39:50.746Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-sub",
+  "title": "الفرعية على 4 كم من الرئيسية ضمن 3–5 كم",
+  "pass": true,
+  "detail": {
+   "chips": "4 كم\n89,945 م²\n300 م × 299 م\n✓ ضمن المسموح\nⓘ"
+  },
+  "shot": "shots/6b-06-sub-area.png",
+  "at": "2026-11-28T11:39:55.427Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6b-sent",
+  "title": "أُرسل الطلب RS-2026-0006 للاعتماد من الواجهة",
+  "pass": true,
+  "detail": {
+   "text": "→ رجوع\nطلب مناطق انتشار RS-2026-0006\nمعسكر بري التجريبي\nبري — يبدأ الطلب من هذا الموقع، ولا يتغير.\n✓\nالموقع\n✓\nالرئيسية\n✓\nالفرعية\n4\nمراجعة وإرسال\nالوحدة\nبري\nالموقع الحالي\nمعسكر بري التجريبي — لا يتغير\nمنطقة الانتشار الرئيسية\n6 كم من مركز الموقع الحالي · 89,945 م² · ✓ ضمن المسموح\nمنطقة الانتشار الفرعية\n4 كم من مركز منطقة الانتشار الرئيسية · 89,945 م² · ✓ ضمن المسموح\nعند التفعيل\nيثبت منطقتي الانتشار "
+  },
+  "shot": "shots/6b-08-sent.png",
+  "at": "2026-11-28T11:40:00.586Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6c-drop",
+  "title": "شكل جاهز يُوضع مباشرة فوق معسكر بحر: «✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية» و«التالي» لا يتقدم",
+  "pass": true,
+  "detail": {
+   "occ": "✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية",
+   "next": true,
+   "why": "موقع التمركز الجديد تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية"
+  },
+  "shot": "shots/6c-01-site-dropped-on-occupied.png",
+  "at": "2026-11-28T11:42:09.662Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6c-free",
+  "title": "سحب الموقع الجديد إلى أرض خالية: تختفي «أرض مشغولة» ويتقدم «التالي»",
+  "pass": true,
+  "detail": {
+   "occ": "",
+   "next": false,
+   "why": "",
+   "chips": "5.4 كم من الموقع الحالي\n160,322 م²\n400 م × 400 م\n✓ ضمن الحد الأقصى"
+  },
+  "shot": "shots/6c-02-site-dragged-to-free.png",
+  "at": "2026-11-28T11:43:11.827Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6c-drag",
+  "title": "سحب الموقع الجديد فوق معسكر بحر: «✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية» و«التالي» لا يتقدم",
+  "pass": true,
+  "detail": {
+   "occ": "✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية",
+   "next": true,
+   "why": "موقع التمركز الجديد تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية"
+  },
+  "shot": "shots/6c-03-site-dragged-onto-occupied.png",
+  "at": "2026-11-28T11:43:13.959Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6c-back",
+  "title": "وإعادته إلى الأرض الخالية تعيد السماح بالتقدم",
+  "pass": true,
+  "detail": {
+   "occ": "",
+   "next": false,
+   "why": ""
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:16.052Z"
+ },
+ {
+  "phase": "6 الأرض المشغولة — على الخريطة",
+  "id": "P6c-main-drop",
+  "title": "منطقة الانتشار الرئيسية فوق معسكر بحر: «✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية» و«التالي» لا يتقدم",
+  "pass": true,
+  "detail": {
+   "occ": "✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية",
+   "next": true,
+   "why": "منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية"
+  },
+  "shot": "shots/6c-04-main-area-on-occupied.png",
+  "at": "2026-11-28T11:44:19.201Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-sees-R1_requester_L8_bari",
+  "title": "شما عمر هزاع المحيربي يرى RS-2026-0006",
+  "pass": true,
+  "detail": {
+   "status": 200
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:46.311Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-sees-RB_branch_requester_L7",
+  "title": "سلطان خالد فهد الدهماني يرى RS-2026-0006",
+  "pass": true,
+  "detail": {
+   "status": 200
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:46.550Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-sees-R2_requester_L8_air_ops",
+  "title": "مروان يوسف ماجد الخييلي لا يرى RS-2026-0006",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:46.770Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-sees-C8_commander_L8_bahr",
+  "title": "عمر ماجد سيف العتيبي لا يرى RS-2026-0006",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:46.992Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-approve-step1",
+  "title": "RS-2026-0006: سالم سلطان عبدالله العامري يعتمد مرحلة «اعتماد المركز»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:48.696Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-approve-step2",
+  "title": "RS-2026-0006: غانم إبراهيم ماجد البريكي يعتمد مرحلة «اعتماد الإدارة»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:50.401Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-approve-step3",
+  "title": "RS-2026-0006: حارب مروان طارق الهاملي يعتمد مرحلة «اعتماد عمليات الوحدة»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:52.071Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-approve-step4",
+  "title": "RS-2026-0006: فيصل غانم عادل الريسي يعتمد مرحلة «الاعتماد النهائي»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "ACTIVATED_PERMANENT"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:53.684Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-final",
+  "title": "RS-2026-0006 بعد آخر اعتماد: ACTIVATED_PERMANENT",
+  "pass": true,
+  "detail": {
+   "state": "ACTIVATED_PERMANENT",
+   "trail": [
+    {
+     "who": "سالم سلطان عبدالله العامري",
+     "key": "A8_commander_L8_bari",
+     "stage": "اعتماد المركز",
+     "stageKind": "HIERARCHY",
+     "status": 200,
+     "after": "UNDER_REVIEW",
+     "others": []
+    },
+    {
+     "who": "غانم إبراهيم ماجد البريكي",
+     "key": "A7_commander_L7_shuba2",
+     "stage": "اعتماد الإدارة",
+     "stageKind": "HIERARCHY",
+     "status": 200,
+     "after": "UNDER_REVIEW",
+     "others": []
+    },
+    {
+     "who": "حارب مروان طارق الهاملي",
+     "key": "OPS_L6_mudiriya",
+     "stage": "اعتماد عمليات الوحدة",
+     "stageKind": "UNIT_OPERATIONS",
+     "status": 200,
+     "after": "UNDER_REVIEW",
+     "others": []
+    },
+    {
+     "who": "فيصل غانم عادل الريسي",
+     "key": "F6_final_mudiriya",
+     "stage": "الاعتماد النهائي",
+     "stageKind": "FINAL",
+     "status": 200,
+     "after": "ACTIVATED_PERMANENT",
+     "others": []
+    },
+    {
+     "state": "ACTIVATED_PERMANENT",
+     "stage": null,
+     "holders": []
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:55.349Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6d-areas",
+  "title": "منطقتا انتشار بري نافذتان ويراهما متابع الموقف (المستوى 5)",
+  "pass": true,
+  "detail": {
+   "state": "DEPLOYMENT_COMPLETE"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:44:55.574Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-server-blocks-unseen",
+  "title": "مروان يوسف ماجد الخييلي لا يرى معسكر بري، والخادم يمنع منطقته فوقه رغم ذلك",
+  "pass": true,
+  "detail": {
+   "problems": [
+    "منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة: معسكر بري التجريبي — يجب نقلها إلى أرض خالية."
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:16.770Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-not-visible",
+  "title": "مروان يوسف ماجد الخييلي لا يرى مواقع فرع آخر",
+  "pass": true,
+  "detail": {
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:16.785Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-free-ok",
+  "title": "على أرض خالية: لا مشكلات",
+  "pass": true,
+  "detail": {
+   "problems": [],
+   "legs": [
+    [
+     "primary",
+     "OK",
+     6003
+    ],
+    [
+     "alternative",
+     "OK",
+     3995
+    ]
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:16.843Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-submit",
+  "title": "إرسال RS-2026-0007",
+  "pass": true,
+  "detail": {
+   "state": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:16.897Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-hidden-A7_commander_L7_shuba2",
+  "title": "غانم إبراهيم ماجد البريكي (فرع المديرية) لا يرى طلب الفرع الجوي",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:17.129Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-hidden-OPS_L6_mudiriya",
+  "title": "حارب مروان طارق الهاملي (فرع المديرية) لا يرى طلب الفرع الجوي",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:17.364Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-hidden-F6_final_mudiriya",
+  "title": "فيصل غانم عادل الريسي (فرع المديرية) لا يرى طلب الفرع الجوي",
+  "pass": true,
+  "detail": {
+   "status": 404
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:17.586Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-approve-step1",
+  "title": "RS-2026-0007: زايد سالم عبدالله العامري يعتمد مرحلة «اعتماد المركز»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:18.741Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-approve-step2",
+  "title": "RS-2026-0007: مطر عيسى عيسى البادي يعتمد مرحلة «اعتماد الإدارة»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:45:19.961Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-health-no-holder",
+  "title": "صحة الطلبات تكشف أن «اعتماد عمليات الوحدة» لا يحمله أحد يغطي العمليات الجوية (STUCK / NO_HOLDER) — بعد الإصلاح",
+  "pass": true,
+  "detail": {
+   "health": "STUCK",
+   "reason": {
+    "code": "NO_HOLDER",
+    "message": "لا يوجد حامل صالح للمقعد «DECIDE_UNIT_OPERATIONS» في الوحدة المعنية."
+   },
+   "repairs": [
+    {
+     "code": "ASSIGN_HOLDER",
+     "label": "فتح «مركز الصلاحيات» لإسناد المقعد",
+     "endpoint": "/#permissions",
+     "why": "يحتاج صلاحية MANAGE_ACCESS. النظام لا يصلح هذا تلقائياً."
+    }
+   ]
+  },
+  "shot": null,
+  "at": "2026-11-28T11:47:08.956Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-grant-ops-air",
+  "title": "المدير يعيّن غانم عبدالله ماجد المرزوقي «معتمد عمليات الوحدة» على الجوية وما تحتها",
+  "pass": true,
+  "detail": {
+   "scopeText": "الجهة «الجوية» وفروعها",
+   "id": "4b044085-3f2b-45f6-9af1-9b874655577e"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:47:24.460Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-approve-b-step1",
+  "title": "RS-2026-0007: غانم عبدالله ماجد المرزوقي يعتمد مرحلة «اعتماد عمليات الوحدة»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "UNDER_REVIEW"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:47:25.931Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-approve-b-step2",
+  "title": "RS-2026-0007: درويش مطر ذياب الكعبي يعتمد مرحلة «الاعتماد النهائي»",
+  "pass": true,
+  "detail": {
+   "status": 200,
+   "body": "ACTIVATED_PERMANENT"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:47:27.215Z"
+ },
+ {
+  "phase": "8 الفرع الجوي — طلب مناطق انتشار",
+  "id": "P7-final",
+  "title": "RS-2026-0007 بعد آخر اعتماد: ACTIVATED_PERMANENT",
+  "pass": true,
+  "detail": {
+   "state": "ACTIVATED_PERMANENT",
+   "trail": [
+    {
+     "who": "غانم عبدالله ماجد المرزوقي",
+     "key": "OPS_air",
+     "stage": "اعتماد عمليات الوحدة",
+     "stageKind": "UNIT_OPERATIONS",
+     "status": 200,
+     "after": "UNDER_REVIEW",
+     "others": []
+    },
+    {
+     "who": "درويش مطر ذياب الكعبي",
+     "key": "F6_final_air",
+     "stage": "الاعتماد النهائي",
+     "stageKind": "FINAL",
+     "status": 200,
+     "after": "ACTIVATED_PERMANENT",
+     "others": []
+    },
+    {
+     "state": "ACTIVATED_PERMANENT",
+     "stage": null,
+     "holders": []
+    }
+   ],
+   "health": "HEALTHY"
+  },
+  "shot": null,
+  "at": "2026-11-28T11:47:28.418Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-R1",
+  "title": "شما عمر هزاع المحيربي (بري) يرى طلب بري فقط من طلبات التمركز",
+  "pass": true,
+  "detail": [
+   "RS-2026-0006 بري ACTIVATED_PERMANENT"
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:47:59.798Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-RB",
+  "title": "سلطان خالد فهد الدهماني (الشعبة) يرى طلبي بري وبحر ولا يرى الجوي",
+  "pass": true,
+  "detail": [
+   "RS-2026-0006 بري ACTIVATED_PERMANENT",
+   "RS-2026-0005 بحر ACTIVATED_PERMANENT"
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:47:59.800Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-OPS",
+  "title": "حارب مروان طارق الهاملي (المديرية) يرى طلبي فرعه ولا يرى الجوي",
+  "pass": true,
+  "detail": [
+   "RS-2026-0006 بري ACTIVATED_PERMANENT",
+   "RS-2026-0005 بحر ACTIVATED_PERMANENT",
+   "MV-2026-0007 مديرية معتمد ومفعّل"
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:47:59.802Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-AIR",
+  "title": "زايد سالم عبدالله العامري (العمليات الجوية) يرى طلب الجوي ولا يرى طلبات المديرية",
+  "pass": true,
+  "detail": [
+   "RS-2026-0007 العمليات ACTIVATED_PERMANENT",
+   "MV-2026-0009 العمليات معتمد ومفعّل"
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:47:59.804Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-turn-empty",
+  "title": "لا أحد لديه شيء «بانتظار اعتمادي» بعد اكتمال الطلبات",
+  "pass": true,
+  "detail": {
+   "R1_requester_L8_bari": [],
+   "A8_commander_L8_bari": [],
+   "A7_commander_L7_shuba2": [],
+   "OPS_L6_mudiriya": [],
+   "UAM_L6_mudiriya": [],
+   "V5_viewer_L5": [],
+   "FYI_L8_bahr": [],
+   "C8_commander_L8_bahr": [],
+   "R2_requester_L8_air_ops": [],
+   "A8_commander_L8_air_ops": [],
+   "A7_commander_L7_air_wing": [],
+   "N1_newcomer_L7_shuba1": [],
+   "HQ_access_final": [],
+   "F6_final_mudiriya": [],
+   "F6_final_air": [],
+   "RB_branch_requester_L7": [],
+   "OPS_air": []
+  },
+  "shot": null,
+  "at": "2026-11-28T11:47:59.806Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-R1-hub",
+  "title": "بعد التفعيل: بري لا تستطيع طلب مناطق انتشار جديدة (لها منطقتان نافذتان) وتستطيع إعادة التمركز",
+  "pass": true,
+  "detail": [
+   {
+    "name": "بري",
+    "can": [
+     "RESTATIONING",
+     "SITE_REGISTRATION"
+    ],
+    "why": [
+     "للوحدة منطقتا انتشار نافذتان."
+    ]
+   }
+  ],
+  "shot": null,
+  "at": "2026-11-28T11:47:59.808Z"
+ },
+ {
+  "phase": "2 الدخول الأول عبر الدليل",
+  "id": "P2-ui-zero",
+  "title": "شخص جديد يدخل أول مرة: صفحة «طلب صلاحية» فقط، وبطاقته من Oracle (الوحدة بري، الرتبة، المنصب، الرقم)",
+  "pass": true,
+  "detail": {
+   "text": "بياناتي الاسم مطر سعود سيف البادي اسم المستخدم الرقم 4171107 الوحدة بري سجل الموارد البشرية مطابق · آخر تحديث 28 نوفمبر 2026، 15:48 تحديث بياناتي من الموارد البشرية طلب صلاحية تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة. لم تقدم طلب صلاحية الاسم مطر سعود سيف البادي الرقم 4171107 الرتبة رقيب المنصب حارس الوحدة بري رقم المستخدم matar.badi653 مصدر البيانات ال"
+  },
+  "shot": "shots/10-first-signin-zero-access.png",
+  "at": "2026-11-28T11:48:24.531Z"
+ },
+ {
+  "phase": "6 طلب مناطق انتشار — بري (من الواجهة)",
+  "id": "P6-ui-route",
+  "title": "صفحة الطلب تعرض مسار الاعتماد: المركز، الإدارة، عمليات الوحدة، الاعتماد النهائي — مُعتمدة كلها",
+  "pass": true,
+  "detail": {
+   "text": "مساحة التمركز الطلب الوحدات التابعة المواقع المرتبطة مناطق انتشار بري — طلب مقدم الطلب على مستوى الشعبة الوحدات بري الموقع الحالي معسكر بري التجريبي ما يتغير منطقتا الانتشار فقط النفاذ فور الاعتماد النهائي نسخة السياسة 1 مقدم الطلب شما عمر هزاع المحيربي النفاذ 28 نوفمبر 2026 · معسكر بري التجريبي الأختام طباعة سجل الاعتماد Level 2-7 مديرية اعتماد عمليات الوحدة حارب مروان طارق الهاملي عضو RS-2026-0006 ٢٨‏/١١‏/٢٠٢٦ ١٥:٤٤ ختم عمليات الوحدة مديرية Level 2-7 معتمد نهائياً فيصل غانم عادل الريسي قائد الوحدة RS-2026-0006 ٢٨‏/١١‏/٢٠٢٦ — ١٥:٤٤ ختم الاعتماد النهائي الختم إثبات مرئي للاعتماد المسجل في سجل "
+  },
+  "shot": "shots/11-bari-request-route.png",
+  "at": "2026-11-28T11:48:30.050Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-ui-posture",
+  "title": "متابع الموقف (المستوى 5) يرى معسكري بري وبحر ومناطقهما على خريطة الموقف",
+  "pass": true,
+  "detail": {
+   "text": "الموقف العملياتي مواقع الوحدات وتمركزها ومناطق الانتشار الخريطة كاملة © OpenStreetMap contributors (ODbL) · Protomaps — أسماء الطرق من OpenStreetMap وليست أسماء رسمية | produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS "
+  },
+  "shot": "shots/12-posture-level5.png",
+  "at": "2026-11-28T11:48:39.722Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-ui-admin-home",
+  "title": "الصفحة الرئيسية للمدير: 75 وحدة و3 مواقع و3 وحدات متمركزة",
+  "pass": true,
+  "detail": {
+   "text": "منصة إدارة التمركز والمواقع والاعتمادات مدير النظام · مدير النظام · المؤسسة (تهيئة أولى) 0 طلبات قيد الاعتماد 0 طلبات معادة للتعديل 0 التمركز المؤقت النشط 3 الوحدات المتمركزة حالياً 3 المواقع 75 الوحدات ما يحتاج انتباهك الآن لا يوجد ما يحتاج انتباهك. صحة النظام فتح ← 1 أشخاص بلا وحدة محلية آخر طلبات"
+  },
+  "shot": "shots/13-admin-home.png",
+  "at": "2026-11-28T11:48:45.114Z"
+ },
+ {
+  "phase": "7 ما يراه كل شخص — بعد الطلبات",
+  "id": "P9-posture-counts",
+  "title": "صفحة الموقف لمتابع المستوى 5 تعرض إجمالي وحداته (7) وحالاتها من الخادم فور فتحها — بعد الإصلاح (كانت 0)",
+  "pass": true,
+  "detail": {},
+  "shot": "shots/12b-posture-level5-later.png",
+  "at": "2026-11-28T11:50:40.322Z"
+ },
+ {
+  "phase": "9 التنظيف",
+  "id": "P10-units",
+  "title": "بقيت الوحدات الـ75 فقط: لا مواقع ولا تمركز",
+  "pass": true,
+  "detail": {
+   "units": 75,
+   "sites": 0
+  },
+  "shot": null,
+  "at": "2026-11-28T11:54:48.359Z"
+ },
+ {
+  "phase": "9 التنظيف",
+  "id": "P10-people",
+  "title": "أشخاص السيناريو أُزيلوا: من يدخل منهم يبدأ من الصفر (بلا صلاحيات ولا طلبات)",
+  "pass": true,
+  "detail": {
+   "perms": [],
+   "requests": 0
+  },
+  "shot": null,
+  "at": "2026-11-28T11:54:49.182Z"
+ }
+]

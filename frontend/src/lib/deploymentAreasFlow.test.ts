@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AREA_NAME, RESTATION_STEPS, areaStepProblem, areaVerdict, campTree, flowStepProblem, isFlowPurpose, measuredFrom, overReason, requestIntoFlow, requestingUnitOf, restationingChoices, siteShapeKind, startStep, unitChoices, unitForest, verdictOf,
-  largestTerrainAddM, reachOf, reachText, reachFor, STOPS_AT_REACH, BEYOND_MAX,
+  largestTerrainAddM, reachOf, reachText, reachFor, STOPS_AT_REACH, BEYOND_MAX, occupiedText,
 } from './deploymentAreasFlow';
 import { destination, distanceM, withinM } from './geo';
 
@@ -231,5 +231,12 @@ describe('a main area may go past its maximum with a warning; a sub-area may not
     // once the ground under it is assessed, the server's effective maximum there
     expect(reachFor('primary', leg, withException, 9000).maxM).toBe(9000);
     expect(reachText(reachFor('primary', leg, withException, 9000))).not.toContain('استثناء');
+  });
+});
+
+describe('occupied ground on the request map (stationing model §11, O-08; 28 Nov 2026)', () => {
+  it("says what the server says, with every occupied site's name", () => {
+    expect(occupiedText(['معسكر بحر التجريبي'])).toBe('تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية');
+    expect(occupiedText(['أ', 'ب'])).toContain('أ، ب');
   });
 });

@@ -1665,3 +1665,16 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   is drawn around the country instead of cropping the view, so the whole country shows in a box of any shape with no empty
   edge; every full-height screen now fills the window (the page's 0.9 zoom had left a tenth of it empty), and the home map
   grows into the free height.
+
+## Scenario run with directory people of every level; three corrections (28 Nov 2026; owner; ADR-112)
+- **Run (on :8088, then wiped back to the units):** 15 directory people (levels 1–8, two branches) signed in for the first time
+  (matched to Oracle, unit and level right, zero access enforced; a retired account refused; an Oracle-only person added by
+  number); access asked on «طلب صلاحية», advised by the branch access manager, decided by the access final approver (tasks made
+  before any holder assigned from «مهام بانتظار الإسناد»); what each level sees and may ask for; three deployment-area requests
+  through level 8, level 7, unit operations and the final approval, each by the right person only; occupied ground red, drop and
+  drag onto it refused; the air branch stalled at a stage with no holder until one was appointed. Report:
+  `docs/evidence/scenario-run-20261128/report.html`.
+- **Corrected (ADR-112):** occupied ground on the map-first request page; «صحة الطلبات» for unit operations / final; the posture
+  totals.
+- **Open for the owner:** another unit's deployment area is not occupied ground; a unit-level requester does not see other units'
+  camps; drafts cannot be withdrawn; waiting tasks are not released when a holder is appointed later.

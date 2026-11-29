@@ -10,6 +10,7 @@ import { MapFrame } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
 import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
+import { occupiedFeatures, occupiedSites, overlapsOccupied } from '../lib/occupied';
 import { SlopeControl } from '../components/workspace/TerrainPanel';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
@@ -19,7 +20,7 @@ import {
   AREA_NAME, FLOW_STAGES, FLOW_STEPS, areaChip, areaVerdict, campTree, flowStepProblem, kmChip, measuredFrom, overReason, rangeText, requestingUnitOf,
   restationingChoices, siteShapeKind, startStep, unitChoices, unitForest, verdictOf,
   type AreaRole, type CampNode, type FlowPurpose, type UnitNode,
-  requestIntoFlow, type FlowKind, reachFor, reachText, BEYOND_MAX, STOPS_AT_REACH,
+  requestIntoFlow, type FlowKind, reachFor, reachText, BEYOND_MAX, STOPS_AT_REACH, occupiedText,
 } from '../lib/deploymentAreasFlow';
 import { distanceM, withinM, type LatLng } from '../lib/geo';
 import { PURPOSE_WRITES } from '../lib/requestPurpose';
@@ -194,6 +195,16 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   // the units of the request: the one unit, or the units that move with the unit asking for them
   const scopeIds = isRS ? picked : unitId ? [unitId] : [];
   const scopeUnits = scopeIds.map(byId).filter((u): u is HubUnit => !!u);
+  // OCCUPIED GROUND (stationing model §11, O-08; as «طلب إعادة تمركز» drew it before the map-first flow): the sites where units
+  // other than the requesting ones are stationed now, from the register this person may read, in red on the map; a new site
+  // or an area dropped on one says so and the request does not move on. Checked on a drop, never per frame; the server's
+  // occupancy check still decides on every save.
+  const occupied = useMemo(() => occupiedSites(registered.current, registered.all, scopeIds), [registered.current, registered.all, scopeIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const occupiedFc = useMemo(() => occupiedFeatures(occupied), [occupied]);
+  const occHits = useMemo(() => {
+    const on = (g: unknown) => (g ? overlapsOccupied(g as SiteGeometry, occupied).map((o) => o.name) : []);
+    return { site: on(newSite), primary: on(areas.primary), alternative: on(areas.alternative) } as Record<Target, string[]>;
+  }, [occupied, newSite, areas.primary, areas.alternative]);
   const sameAsSaved = !!loaded && scopeIds.length === loaded.content.scope.length && scopeIds.every((id) => loaded.content.scope.includes(id));
   // a saved request keeps its requesting unit while its units are as saved (the server checks again on every save)
   const requester = isRS ? requestingUnitOf(picked, units ?? []) ?? (sameAsSaved && loaded ? ({ id: loaded.requestingUnit.id, name: loaded.requestingUnit.name } as HubUnit) : null) : byId(unitId) ?? (sameAsSaved && loaded ? ({ id: loaded.requestingUnit.id, name: loaded.requestingUnit.name } as HubUnit) : null);
@@ -612,7 +623,15 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
       setBusy(false);
     }
   };
-  const problemFor = (to: number) => flowStepProblem(purpose, { units: scopeIds.length, requester: !!requester, site: newSite, primary: areas.primary, alternative: areas.alternative, kind, start, end }, to);
+  const occupiedProblem = (to: number) => {
+    for (const t of ['site', 'primary', 'alternative'] as Target[]) {
+      const at = stages.indexOf(t as (typeof stages)[number]);
+      if (at >= 0 && to > at + 1 && occHits[t].length) return `${t === 'site' ? SITE_NAME : AREA_NAME[t as AreaRole]} ${occupiedText(occHits[t])}`;
+    }
+    return '';
+  };
+  const problemFor = (to: number) =>
+    flowStepProblem(purpose, { units: scopeIds.length, requester: !!requester, site: newSite, primary: areas.primary, alternative: areas.alternative, kind, start, end }, to) || occupiedProblem(to);
   const goStep = (to: number) => {
     const p = problemFor(to);
     if (p && to > step) return setErr(p);
@@ -745,6 +764,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
           {dimsChip(r)}
           {x.verdict && <span className={'da-chip is-' + x.verdict.tone}>{x.verdict.text}</span>}
           {av && <span className={'da-chip is-' + av.tone} data-testid={`area-verdict-${r}`}>{av.text}</span>}
+          {occHits[r].length > 0 && <span className="da-chip is-bad" data-testid={`occupied-${r}`}>✗ {occupiedText(occHits[r])}</span>}
           {assessedOf(r)?.moved && <span className="da-chip is-warn" data-testid={`reach-moved-${r}`}>أُعيدت إلى أقصى مسافة</span>}
           <button type="button" className={'da-chip da-info' + (info === r ? ' on' : '')} aria-expanded={info === r} aria-label="التفاصيل" data-testid={`info-${r}`} onClick={() => setInfo(info === r ? null : r)}>ⓘ</button>
         </div>
@@ -819,6 +839,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
           <span className="da-chip">{areaChip(siteMeasure.area)}</span>
           {dimsChip('site')}
           <span className={'da-chip is-' + (siteOver ? 'warn' : 'ok')} data-testid="site-verdict">{siteOver ? '! أكبر من الحد الأقصى' : '✓ ضمن الحد الأقصى'}</span>
+          {occHits.site.length > 0 && <span className="da-chip is-bad" data-testid="occupied-site">✗ {occupiedText(occHits.site)}</span>}
         </div>
       )}
       {siteOver && maxSite != null && (
@@ -985,7 +1006,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
             <RequestMap view={view} terrain3d={terrain3d} request={preview} checks={legChecks} mode={mode} fitMaxZoom={12} hideSite={!isRS} fit={false} onMap={onMap}
               referenceInteractive={step === 1 || (!placing && !drawing)} fitSites={fitAll} highlight={campId}
               pick={placing || drawing || (isRS && stage !== 'pick') ? null : { selectedId: campId, onPick: (sid) => { if (sid) chooseOnMap(sid); } }}
-              focus={focusReq} />
+              focus={focusReq} occupied={step > 1 && occupied.length ? occupiedFc : null} />
           )}
           {mapReady && areasOn && <SlopeControl on={slopeOn} setOn={setSlopeOn} limits={slopeLimits} available={!!terrain3d} inside={slopeInside} />}
           {placing && (

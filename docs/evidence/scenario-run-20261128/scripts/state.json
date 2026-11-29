@@ -1,0 +1,1143 @@
+{
+ "sites": {
+  "S1": {
+   "siteId": "e262e088-c40f-4141-b571-429fa206d834",
+   "code": "S-0001",
+   "name": "معسكر بري التجريبي",
+   "unitId": "c178a86d-43e5-4520-a2cb-9d9919827b32",
+   "unitName": "بري",
+   "unit": "100058",
+   "at": {
+    "lat": 24.6,
+    "lng": 55
+   }
+  },
+  "S2": {
+   "siteId": "71ae7eec-4ee1-48f7-884f-77277a893d80",
+   "code": "S-0002",
+   "name": "معسكر بحر التجريبي",
+   "unitId": "e7f39599-c844-4027-89e7-e8dc6509964d",
+   "unitName": "بحر",
+   "unit": "100059",
+   "at": {
+    "lat": 24.6,
+    "lng": 55.089
+   }
+  },
+  "S3": {
+   "siteId": "a40f7637-37fe-4994-9a0e-b07345e1e94a",
+   "code": "S-0003",
+   "name": "قاعدة العمليات الجوية التجريبية",
+   "unitId": "14abdfae-3644-4db7-93d1-5162a3133c87",
+   "unitName": "العمليات",
+   "unit": "100042",
+   "at": {
+    "lat": 24.7,
+    "lng": 55.06
+   }
+  }
+ },
+ "people": {
+  "R1_requester_L8_bari": {
+   "personId": "543e921f-3d01-4a35-9eb8-7e683d11535f",
+   "uid": "shamma.muhairbi146591",
+   "name": "شما عمر هزاع المحيربي",
+   "unitId": "c178a86d-43e5-4520-a2cb-9d9919827b32",
+   "unit": "100058"
+  },
+  "A8_commander_L8_bari": {
+   "personId": "64e2c202-35e8-42b2-a81b-1c030514e6af",
+   "uid": "salem.ameri52",
+   "name": "سالم سلطان عبدالله العامري",
+   "unitId": "c178a86d-43e5-4520-a2cb-9d9919827b32",
+   "unit": "100058"
+  },
+  "A7_commander_L7_shuba2": {
+   "personId": "479c7151-6c3b-461c-a0d2-5ec82b5430e4",
+   "uid": "ghanem.breiki51",
+   "name": "غانم إبراهيم ماجد البريكي",
+   "unitId": "0f07f0a6-0a26-4e33-b8cd-9ed431f1faa1",
+   "unit": "100057"
+  },
+  "OPS_L6_mudiriya": {
+   "personId": "b9d19095-3f2a-43de-9478-1e89c6213668",
+   "uid": "hareb.hameli58545",
+   "name": "حارب مروان طارق الهاملي",
+   "unitId": "4e5512fa-beee-4070-ac3e-18b79838f220",
+   "unit": "100054"
+  },
+  "UAM_L6_mudiriya": {
+   "personId": "12e4dc6b-96fb-4e5e-b3d5-008a97032544",
+   "uid": "abdulla.shamsi162846",
+   "name": "عبدالله منصور طارق الشامسي",
+   "unitId": "4e5512fa-beee-4070-ac3e-18b79838f220",
+   "unit": "100054"
+  },
+  "V5_viewer_L5": {
+   "personId": "cc87c6ff-cc5f-425e-b68d-4eb18accdcda",
+   "uid": "hazza.muhairbi243936",
+   "name": "هزاع يوسف إبراهيم المحيربي",
+   "unitId": "c0d7822d-1079-4063-a10f-f176af1fa2f7",
+   "unit": "100053"
+  },
+  "FYI_L8_bahr": {
+   "personId": "0975a834-84c1-4b8d-8d6c-22ceceb7af80",
+   "uid": "matar.muhairbi21782",
+   "name": "مطر بدر جمعة المحيربي",
+   "unitId": "e7f39599-c844-4027-89e7-e8dc6509964d",
+   "unit": "100059"
+  },
+  "C8_commander_L8_bahr": {
+   "personId": "d691b95f-f2dd-49b0-ab33-dbe6df12483a",
+   "uid": "omar.otaibi53",
+   "name": "عمر ماجد سيف العتيبي",
+   "unitId": "e7f39599-c844-4027-89e7-e8dc6509964d",
+   "unit": "100059"
+  },
+  "R2_requester_L8_air_ops": {
+   "personId": "cad74f75-4f1b-4aa3-80ab-4de4f4f3d728",
+   "uid": "marwan.khyeli29885",
+   "name": "مروان يوسف ماجد الخييلي",
+   "unitId": "14abdfae-3644-4db7-93d1-5162a3133c87",
+   "unit": "100042"
+  },
+  "A8_commander_L8_air_ops": {
+   "personId": "2a8f2ae5-7307-4789-9790-22ae2420246b",
+   "uid": "zayed.ameri37",
+   "name": "زايد سالم عبدالله العامري",
+   "unitId": "14abdfae-3644-4db7-93d1-5162a3133c87",
+   "unit": "100042"
+  },
+  "A7_commander_L7_air_wing": {
+   "personId": "f0f4b01b-df9f-40c2-9c76-3d8fc1e2c2e7",
+   "uid": "matar.badi36",
+   "name": "مطر عيسى عيسى البادي",
+   "unitId": "341b5430-d2df-4d63-84bd-318d5a8d640c",
+   "unit": "100041"
+  },
+  "N1_newcomer_L7_shuba1": {
+   "personId": "1edaf5a3-303a-43eb-8cbe-5520310a7857",
+   "uid": "hassan.junaibi202393",
+   "name": "حسن زايد فيصل الجنيبي",
+   "unitId": "c6097809-0bf6-42cd-93d2-2271db0ff4d8",
+   "unit": "100056"
+  },
+  "X2_oracle_only_bari": {
+   "personId": "b68bdf47-9763-43b0-912c-59f4cc27ab65",
+   "name": "غانم بدر منصور الأحبابي",
+   "unit": "100058"
+  },
+  "HQ_access_final": {
+   "personId": "9d5b02a4-d3b3-4ea7-b8e7-558a4353206b",
+   "uid": "zayed.suwaidi1",
+   "name": "زايد إبراهيم ذياب السويدي",
+   "unitId": "9e6c03ec-fc1e-43e1-8f2a-e6a7007cd508",
+   "unit": "100000"
+  },
+  "F6_final_mudiriya": {
+   "personId": "1ee72a52-7758-46cf-bbfb-1ce426ebea72",
+   "uid": "faisal.raisi48",
+   "name": "فيصل غانم عادل الريسي",
+   "unitId": "4e5512fa-beee-4070-ac3e-18b79838f220",
+   "unit": "100054"
+  },
+  "F6_final_air": {
+   "personId": "28b22bf3-a555-4555-a843-d73194351497",
+   "uid": "darwish.kaabi33",
+   "name": "درويش مطر ذياب الكعبي",
+   "unitId": "a5987ec5-5ca7-445c-a1f8-d51d8fd6f79a",
+   "unit": "100038"
+  },
+  "RB_branch_requester_L7": {
+   "personId": "861b7774-bfcc-428f-9e4f-64f0c118e320",
+   "uid": "sultan.dhahmani1023",
+   "name": "سلطان خالد فهد الدهماني",
+   "unitId": "0f07f0a6-0a26-4e33-b8cd-9ed431f1faa1",
+   "unit": "100057"
+  },
+  "OPS_air": {
+   "personId": "fbd5c37c-d6f2-4134-b6e4-79c02466eba5",
+   "uid": "ghanem.marzouqi214",
+   "name": "غانم عبدالله ماجد المرزوقي",
+   "unitId": "a5987ec5-5ca7-445c-a1f8-d51d8fd6f79a",
+   "unit": "100038"
+  }
+ },
+ "grants": {
+  "UAM": {
+   "id": "f7cddfd9-3b04-4559-aa72-b5a7d003965b",
+   "scopeText": "الجهة «مديرية» وفروعها"
+  },
+  "R1": {
+   "id": "4591a168-4bc3-40f8-bd56-ec5f2cf0450c",
+   "scopeText": "الجهة «بري» وحدها"
+  },
+  "R0": {
+   "id": "4b7f7cfe-2fdb-4654-82a8-567c41af69d4",
+   "scopeText": "الجهة «بحر» وحدها"
+  },
+  "R2": {
+   "id": "4a6d2778-413d-4bfc-8cef-b5bf9ee93b44",
+   "scopeText": "الجهة «العمليات» وحدها"
+  },
+  "V5": {
+   "id": "8045a77b-183b-4a7a-8491-a8f9c62c412f",
+   "scopeText": "الجهة «Level 5-7-1-1-1» وفروعها"
+  }
+ },
+ "asks": {
+  "A8_commander_L8_bari": {
+   "id": "8e314449-da50-44b1-ae79-ee58c700b265",
+   "number": "MV-2026-0004",
+   "role": "CHAIN_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  },
+  "C8_commander_L8_bahr": {
+   "id": "ce8b1c51-9c55-4993-bdaa-e0ce884b8bc2",
+   "number": "MV-2026-0005",
+   "role": "CHAIN_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  },
+  "A7_commander_L7_shuba2": {
+   "id": "f8de7bf7-3483-49e4-a36a-a71aecda685e",
+   "number": "MV-2026-0006",
+   "role": "CHAIN_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  },
+  "OPS_L6_mudiriya": {
+   "id": "1f5f652f-9a5c-4915-8e4a-858bd0200424",
+   "number": "MV-2026-0007",
+   "role": "UNIT_OPERATIONS_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  },
+  "N1_newcomer_L7_shuba1": {
+   "id": "4d8b20ea-e890-418b-97b9-b34967813663",
+   "number": "MV-2026-0008",
+   "role": "CHAIN_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  },
+  "A8_commander_L8_air_ops": {
+   "id": "fc7f4279-855a-41cf-8dfa-153c60ecb8cf",
+   "number": "MV-2026-0009",
+   "role": "CHAIN_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  },
+  "A7_commander_L7_air_wing": {
+   "id": "903cceb6-1b2d-4f04-b980-ae9cfbd49d31",
+   "number": "MV-2026-0010",
+   "role": "CHAIN_APPROVER",
+   "overall": {
+    "code": "AT_FINAL",
+    "text": "بانتظار الاعتماد النهائي"
+   }
+  }
+ },
+ "units": {
+  "100041": {
+   "id": "341b5430-d2df-4d63-84bd-318d5a8d640c",
+   "name": "جناح إطفاء"
+  },
+  "100042": {
+   "id": "14abdfae-3644-4db7-93d1-5162a3133c87",
+   "name": "العمليات"
+  },
+  "100053": {
+   "id": "c0d7822d-1079-4063-a10f-f176af1fa2f7",
+   "name": "Level 5-7-1-1-1"
+  },
+  "100054": {
+   "id": "4e5512fa-beee-4070-ac3e-18b79838f220",
+   "name": "مديرية"
+  },
+  "100056": {
+   "id": "c6097809-0bf6-42cd-93d2-2271db0ff4d8",
+   "name": "شعبة واحد"
+  },
+  "100057": {
+   "id": "0f07f0a6-0a26-4e33-b8cd-9ed431f1faa1",
+   "name": "شعبة اثنين"
+  },
+  "100058": {
+   "id": "c178a86d-43e5-4520-a2cb-9d9919827b32",
+   "name": "بري"
+  },
+  "100059": {
+   "id": "e7f39599-c844-4027-89e7-e8dc6509964d",
+   "name": "بحر"
+  }
+ },
+ "view_before": {
+  "R1_requester_L8_bari": {
+   "name": "شما عمر هزاع المحيربي",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "بري",
+     "can": [
+      "DEPLOYMENT_AREAS",
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": []
+    }
+   ],
+   "sites": [
+    "معسكر بري التجريبي"
+   ],
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A8_commander_L8_bari": {
+   "name": "سالم سلطان عبدالله العامري",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بري التجريبي"
+   ],
+   "requests": [
+    "MV-2026-0004 بري معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A7_commander_L7_shuba2": {
+   "name": "غانم إبراهيم ماجد البريكي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "MV-2026-0006 شعبة اثنين معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "OPS_L6_mudiriya": {
+   "name": "حارب مروان طارق الهاملي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "MANAGE_FACILITIES",
+    "MANAGE_SITE_LINKS",
+    "DECIDE_UNIT_OPERATIONS"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بري التجريبي",
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "MV-2026-0007 مديرية معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "UAM_L6_mudiriya": {
+   "name": "عبدالله منصور طارق الشامسي",
+   "permissions": [
+    "REVIEW",
+    "MANAGE_ACCESS"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "V5_viewer_L5": {
+   "name": "هزاع يوسف إبراهيم المحيربي",
+   "permissions": [
+    "VIEW_OPERATIONAL_POSTURE"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": [
+    "Level 5-7-1-1-1",
+    "مديرية",
+    "رئاسة",
+    "شعبة اثنين",
+    "بحر",
+    "بري",
+    "شعبة واحد"
+   ]
+  },
+  "FYI_L8_bahr": {
+   "name": "مطر بدر جمعة المحيربي",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "بحر",
+     "can": [
+      "DEPLOYMENT_AREAS",
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": []
+    }
+   ],
+   "sites": [
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "C8_commander_L8_bahr": {
+   "name": "عمر ماجد سيف العتيبي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "MV-2026-0005 بحر معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "R2_requester_L8_air_ops": {
+   "name": "مروان يوسف ماجد الخييلي",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "العمليات",
+     "can": [
+      "DEPLOYMENT_AREAS",
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": []
+    }
+   ],
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ],
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A8_commander_L8_air_ops": {
+   "name": "زايد سالم عبدالله العامري",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ],
+   "requests": [
+    "MV-2026-0009 العمليات معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A7_commander_L7_air_wing": {
+   "name": "مطر عيسى عيسى البادي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "MV-2026-0010 جناح إطفاء معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "N1_newcomer_L7_shuba1": {
+   "name": "حسن زايد فيصل الجنيبي",
+   "permissions": [
+    "VIEW_SUMMARY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "MV-2026-0011 شعبة واحد معتمد ومفعّل",
+    "MV-2026-0008 شعبة واحد مرفوض"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "HQ_access_final": {
+   "name": "زايد إبراهيم ذياب السويدي",
+   "permissions": [
+    "REVIEW",
+    "APPROVE"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  }
+ },
+ "bahr": {
+  "id": "4f61fa5d-3d07-4042-9cf8-fdbc5c422f7c",
+  "number": "RS-2026-0005",
+  "primary": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      55.087518663015736,
+      24.544544634806133
+     ],
+     [
+      55.09048133698426,
+      24.544544634806133
+     ],
+     [
+      55.09048133698426,
+      24.547249774571686
+     ],
+     [
+      55.087518663015736,
+      24.547249774571686
+     ],
+     [
+      55.087518663015736,
+      24.544544634806133
+     ]
+    ]
+   ]
+  },
+  "alternative": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      55.04801634343541,
+      24.544544634806133
+     ],
+     [
+      55.05097901740393,
+      24.544544634806133
+     ],
+     [
+      55.05097901740393,
+      24.547249774571686
+     ],
+     [
+      55.04801634343541,
+      24.547249774571686
+     ],
+     [
+      55.04801634343541,
+      24.544544634806133
+     ]
+    ]
+   ]
+  },
+  "trail": [
+   {
+    "who": "عمر ماجد سيف العتيبي",
+    "key": "C8_commander_L8_bahr",
+    "stage": "اعتماد المركز",
+    "stageKind": "HIERARCHY",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "غانم إبراهيم ماجد البريكي",
+    "key": "A7_commander_L7_shuba2",
+    "stage": "اعتماد الإدارة",
+    "stageKind": "HIERARCHY",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "حارب مروان طارق الهاملي",
+    "key": "OPS_L6_mudiriya",
+    "stage": "اعتماد عمليات الوحدة",
+    "stageKind": "UNIT_OPERATIONS",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "state": "UNDER_REVIEW",
+    "stage": null,
+    "holders": []
+   },
+   {
+    "who": "فيصل غانم عادل الريسي",
+    "key": "F6_final_mudiriya",
+    "stage": "الاعتماد النهائي",
+    "stageKind": "FINAL",
+    "status": 200,
+    "after": "ACTIVATED_PERMANENT",
+    "others": []
+   },
+   {
+    "state": "ACTIVATED_PERMANENT",
+    "stage": null,
+    "holders": []
+   }
+  ],
+  "routed": []
+ },
+ "bari": {
+  "number": "RS-2026-0006",
+  "id": "ed51dd2b-acbd-49f7-91ea-5dea2b90109c",
+  "trail": [
+   {
+    "who": "سالم سلطان عبدالله العامري",
+    "key": "A8_commander_L8_bari",
+    "stage": "اعتماد المركز",
+    "stageKind": "HIERARCHY",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "غانم إبراهيم ماجد البريكي",
+    "key": "A7_commander_L7_shuba2",
+    "stage": "اعتماد الإدارة",
+    "stageKind": "HIERARCHY",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "حارب مروان طارق الهاملي",
+    "key": "OPS_L6_mudiriya",
+    "stage": "اعتماد عمليات الوحدة",
+    "stageKind": "UNIT_OPERATIONS",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "فيصل غانم عادل الريسي",
+    "key": "F6_final_mudiriya",
+    "stage": "الاعتماد النهائي",
+    "stageKind": "FINAL",
+    "status": 200,
+    "after": "ACTIVATED_PERMANENT",
+    "others": []
+   },
+   {
+    "state": "ACTIVATED_PERMANENT",
+    "stage": null,
+    "holders": []
+   }
+  ],
+  "primary": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      54.998517382,
+      24.652750225
+     ],
+     [
+      55.001482618,
+      24.652750225
+     ],
+     [
+      55.001482618,
+      24.655455365
+     ],
+     [
+      54.998517382,
+      24.655455365
+     ],
+     [
+      54.998517382,
+      24.652750225
+     ]
+    ]
+   ]
+  },
+  "alternative": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      55.038053871,
+      24.652750225
+     ],
+     [
+      55.041019108,
+      24.652750225
+     ],
+     [
+      55.041019108,
+      24.655455365
+     ],
+     [
+      55.038053871,
+      24.655455365
+     ],
+     [
+      55.038053871,
+      24.652750225
+     ]
+    ]
+   ]
+  }
+ },
+ "air": {
+  "id": "70f4cd6f-b50e-4a05-aa32-03aac5e88dfc",
+  "number": "RS-2026-0007",
+  "trail": [
+   {
+    "who": "زايد سالم عبدالله العامري",
+    "key": "A8_commander_L8_air_ops",
+    "stage": "اعتماد المركز",
+    "stageKind": "HIERARCHY",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "مطر عيسى عيسى البادي",
+    "key": "A7_commander_L7_air_wing",
+    "stage": "اعتماد الإدارة",
+    "stageKind": "HIERARCHY",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "state": "UNDER_REVIEW",
+    "stage": null,
+    "holders": []
+   },
+   {
+    "who": "غانم عبدالله ماجد المرزوقي",
+    "key": "OPS_air",
+    "stage": "اعتماد عمليات الوحدة",
+    "stageKind": "UNIT_OPERATIONS",
+    "status": 200,
+    "after": "UNDER_REVIEW",
+    "others": []
+   },
+   {
+    "who": "درويش مطر ذياب الكعبي",
+    "key": "F6_final_air",
+    "stage": "الاعتماد النهائي",
+    "stageKind": "FINAL",
+    "status": 200,
+    "after": "ACTIVATED_PERMANENT",
+    "others": []
+   },
+   {
+    "state": "ACTIVATED_PERMANENT",
+    "stage": null,
+    "holders": []
+   }
+  ]
+ },
+ "view_after": {
+  "R1_requester_L8_bari": {
+   "name": "شما عمر هزاع المحيربي",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "بري",
+     "can": [
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": [
+      "للوحدة منطقتا انتشار نافذتان."
+     ]
+    }
+   ],
+   "sites": [
+    "معسكر بري التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0006 بري ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A8_commander_L8_bari": {
+   "name": "سالم سلطان عبدالله العامري",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بري التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0006 بري ACTIVATED_PERMANENT",
+    "MV-2026-0004 بري معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A7_commander_L7_shuba2": {
+   "name": "غانم إبراهيم ماجد البريكي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "RS-2026-0006 بري ACTIVATED_PERMANENT",
+    "RS-2026-0005 بحر ACTIVATED_PERMANENT",
+    "MV-2026-0006 شعبة اثنين معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "OPS_L6_mudiriya": {
+   "name": "حارب مروان طارق الهاملي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "MANAGE_FACILITIES",
+    "MANAGE_SITE_LINKS",
+    "DECIDE_UNIT_OPERATIONS"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بري التجريبي",
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0006 بري ACTIVATED_PERMANENT",
+    "RS-2026-0005 بحر ACTIVATED_PERMANENT",
+    "MV-2026-0007 مديرية معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "UAM_L6_mudiriya": {
+   "name": "عبدالله منصور طارق الشامسي",
+   "permissions": [
+    "REVIEW",
+    "MANAGE_ACCESS"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "V5_viewer_L5": {
+   "name": "هزاع يوسف إبراهيم المحيربي",
+   "permissions": [
+    "VIEW_OPERATIONAL_POSTURE"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": [
+    "Level 5-7-1-1-1",
+    "مديرية",
+    "رئاسة",
+    "شعبة اثنين",
+    "بحر",
+    "بري",
+    "شعبة واحد"
+   ]
+  },
+  "FYI_L8_bahr": {
+   "name": "مطر بدر جمعة المحيربي",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "بحر",
+     "can": [
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": [
+      "للوحدة منطقتا انتشار نافذتان."
+     ]
+    }
+   ],
+   "sites": [
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0005 بحر ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "C8_commander_L8_bahr": {
+   "name": "عمر ماجد سيف العتيبي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0005 بحر ACTIVATED_PERMANENT",
+    "MV-2026-0005 بحر معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "R2_requester_L8_air_ops": {
+   "name": "مروان يوسف ماجد الخييلي",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "العمليات",
+     "can": [
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": [
+      "للوحدة منطقتا انتشار نافذتان."
+     ]
+    }
+   ],
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ],
+   "requests": [
+    "RS-2026-0007 العمليات ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A8_commander_L8_air_ops": {
+   "name": "زايد سالم عبدالله العامري",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ],
+   "requests": [
+    "RS-2026-0007 العمليات ACTIVATED_PERMANENT",
+    "MV-2026-0009 العمليات معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "A7_commander_L7_air_wing": {
+   "name": "مطر عيسى عيسى البادي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE_HIERARCHY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "RS-2026-0007 العمليات ACTIVATED_PERMANENT",
+    "MV-2026-0010 جناح إطفاء معتمد ومفعّل"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "N1_newcomer_L7_shuba1": {
+   "name": "حسن زايد فيصل الجنيبي",
+   "permissions": [
+    "VIEW_SUMMARY"
+   ],
+   "hubUnits": [],
+   "sites": [],
+   "requests": [
+    "MV-2026-0011 شعبة واحد معتمد ومفعّل",
+    "MV-2026-0008 شعبة واحد مرفوض"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "HQ_access_final": {
+   "name": "زايد إبراهيم ذياب السويدي",
+   "permissions": [
+    "REVIEW",
+    "APPROVE"
+   ],
+   "hubUnits": [],
+   "sites": 403,
+   "requests": [],
+   "myTurn": [],
+   "posture": 403
+  },
+  "F6_final_mudiriya": {
+   "name": "فيصل غانم عادل الريسي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE",
+    "EXPORT",
+    "FINAL_APPROVE_STATIONING"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "معسكر بري التجريبي",
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0006 بري ACTIVATED_PERMANENT",
+    "RS-2026-0005 بحر ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "F6_final_air": {
+   "name": "درويش مطر ذياب الكعبي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "APPROVE",
+    "EXPORT",
+    "FINAL_APPROVE_STATIONING"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ],
+   "requests": [
+    "RS-2026-0007 العمليات ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "RB_branch_requester_L7": {
+   "name": "سلطان خالد فهد الدهماني",
+   "permissions": [
+    "VIEW",
+    "CREATE_RESTATIONING",
+    "REQUEST_SITE_REGISTRATION"
+   ],
+   "hubUnits": [
+    {
+     "name": "شعبة اثنين",
+     "can": [
+      "SITE_REGISTRATION"
+     ],
+     "why": [
+      "لا تمركز حالي للوحدة؛ يُسجَّل تمركزها الأولي من «تهيئة المواقع».",
+      "لا تمركز حالي للوحدة؛ يُسجَّل تمركزها الأولي من «تهيئة المواقع»."
+     ]
+    },
+    {
+     "name": "بحر",
+     "can": [
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": [
+      "للوحدة منطقتا انتشار نافذتان."
+     ]
+    },
+    {
+     "name": "بري",
+     "can": [
+      "RESTATIONING",
+      "SITE_REGISTRATION"
+     ],
+     "why": [
+      "للوحدة منطقتا انتشار نافذتان."
+     ]
+    }
+   ],
+   "sites": [
+    "معسكر بري التجريبي",
+    "معسكر بحر التجريبي"
+   ],
+   "requests": [
+    "RS-2026-0006 بري ACTIVATED_PERMANENT",
+    "RS-2026-0005 بحر ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  },
+  "OPS_air": {
+   "name": "غانم عبدالله ماجد المرزوقي",
+   "permissions": [
+    "VIEW",
+    "REVIEW",
+    "MANAGE_FACILITIES",
+    "MANAGE_SITE_LINKS",
+    "DECIDE_UNIT_OPERATIONS"
+   ],
+   "hubUnits": [],
+   "sites": [
+    "قاعدة العمليات الجوية التجريبية"
+   ],
+   "requests": [
+    "RS-2026-0007 العمليات ACTIVATED_PERMANENT"
+   ],
+   "myTurn": [],
+   "posture": 403
+  }
+ }
+}

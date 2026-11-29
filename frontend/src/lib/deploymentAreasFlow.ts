@@ -360,3 +360,8 @@ export function reachFor(role: AreaRole, leg: ReachLeg, policy: ReachPolicy, ass
   const r = reachOf(leg, policy, assessedMaxM);
   return STOPS_AT_REACH[role] ? r : { ...r, exceptionM: 0, maxM: r.maxM - r.exceptionM };
 }
+
+/** «تتداخل مع أرض مشغولة: معسكر … — يجب نقلها إلى أرض خالية» (stationing model §11/§151, O-08): the server's own wording. */
+export function occupiedText(names: string[]): string {
+  return `تتداخل مع أرض مشغولة: ${names.join('، ')} — يجب نقلها إلى أرض خالية`;
+}

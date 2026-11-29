@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import ae.mover.access.AccessContext;
 import ae.mover.access.Permission;
+import ae.mover.access.Stations;
 import ae.mover.audit.AuditService;
 import ae.mover.common.ApiException;
 import ae.mover.common.Db;
@@ -63,16 +64,18 @@ public class RequestHealthService {
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final Clock clock;
+    private final Stations stations;
 
     // The last scan result in memory: on an installation of a few thousand requests this is enough; a table comes with
     // the first real scale demand.
     private volatile Map<UUID, Row> lastScan = new ConcurrentHashMap<>();
     private volatile Instant lastScanAt = Instant.EPOCH;
 
-    public RequestHealthService(JdbcClient jdbc, AuditService audit, Clock clock) {
+    public RequestHealthService(JdbcClient jdbc, AuditService audit, Clock clock, Stations stations) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
+        this.stations = stations;
     }
 
     /** The small summary for the admin's home widget. All reads, no writes. */
@@ -204,7 +207,10 @@ public class RequestHealthService {
             // right permission and is still active.
             String permission = (String) firstOpen.get().get("permission");
             UUID stageUnit = (UUID) firstOpen.get().get("unit_id");
-            long validHolders = stageUnit == null ? 1L : jdbc.sql("""
+            // unit operations and the final approval have no unit of their own: the nearest scope covering the requesting unit
+            // decides them (owner, 16 Nov 2026), so those holders are counted — as the route simulator counts them. Before
+            // 28 Nov 2026 such a stage was always taken as held, and a request no one could decide showed «HEALTHY».
+            long validHolders = stageUnit == null ? stations.nearestPeople(Permission.valueOf(permission), requestingUnit).size() : jdbc.sql("""
                     select count(distinct m.person_id) from membership m
                       join role_def r on r.code = m.role_code
                       join person p on p.id = m.person_id and p.status = 'ACTIVE'

@@ -3305,3 +3305,33 @@ zoom that fits the country must zoom in: on the owner's 2,100 × 540-pixel home 
 430/430; Edge on :8088 at 1910×963@2, 1440×1000, 2560×1300 and 1000×1100 after reload, zoom-out and drags: the edges hold land,
 sand and sea only; the home page at 1910×963, 1920×1200 and 1440×900 fills the window (no empty space, no scroll); the
 re-stationing, stationing, posture and site-setup screens fill the window with no page scroll.
+
+## ADR-112 Three corrections from the owner's scenario run (28 Nov 2026)
+
+**Owner (28 Nov).** A dedicated scenario run on :8088 with directory people of several levels — first sign-in, access requests,
+what each level sees and may ask for, deployment-area requests through every approval, occupied ground in red and refused when
+dragged — then fix what does not work, without changing the design.
+
+**Corrections (behaviour the model already required; no rule changed).**
+1. **Occupied ground on the map-first request page** (`DeploymentAreasRequest.tsx`): the stationing model says occupied ground
+   shows red while editing (§11) and refuses with «يجب نقلها إلى أرض خالية» (O-08); the earlier re-stationing editor did, the
+   map-first page (phases 3–4) did not. Now the sites where other units are stationed (from the register the person may read,
+   `lib/occupied.ts`, as before) are drawn red during the site and area steps; a new site or area dropped or dragged onto one shows
+   «✗ تتداخل مع أرض مشغولة: … — يجب نقلها إلى أرض خالية» and «التالي» does not move on. Checked on a drop, never per frame;
+   the server's occupancy check still decides on every save (unchanged).
+2. **«صحة الطلبات»** (`RequestHealthService`): a stage with no unit of its own (unit operations, the final approval) was always
+   counted as held, so a request nobody could decide showed «HEALTHY». It now counts the nearest scope covering the requesting
+   unit (`Stations.nearestPeople`), as the route simulator and the approval engine do → `STUCK` / `NO_HOLDER` with the repair hint.
+3. **«الموقف العملياتي»** (`PosturePage.tsx`): the totals of the dock and «الوحدات (n)» counted the lazily filled unit list (site-hub
+   redesign) and read 0 until something was opened; they now come from the overview the server already sends (`unitsTotal`,
+   `summary`, `sitesTotal`).
+
+**Not changed (questions for the owner).** Another unit's deployment area is not «occupied ground» (O-08 counts sites): an area
+may overlap another unit's area. A unit-level requester reads only his own camp, so other units' camps are not drawn for him (the
+server still refuses an overlap). A draft cannot be withdrawn and blocks its unit's next request until sent. Tasks made while a
+role had no holder wait in «مهام بانتظار الإسناد» until an access manager assigns them — appointing a holder later does not
+release them by itself. The platform `admin` does not decide access requests (that is «معتمد طلبات الصلاحية»).
+
+**Evidence.** Scenario run: 15 directory people across levels 1–8, 3 sites, 3 deployment-area requests through 4 stages each,
+130+ checks (report `docs/evidence/scenario-run-20261128/`); `RequestHealthIT` 1/1 (new), `RestationingWorkflowIT` 17/17,
+`StationingNextIT` 14/14; frontend 431/431; Edge: occupied camp red, drop and drag onto it refused, back to free ground accepted.

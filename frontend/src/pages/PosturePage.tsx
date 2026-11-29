@@ -1154,7 +1154,16 @@ export function PosturePage() {
     if (map.getLayer('posture-sub-fill')) map.setPaintProperty('posture-sub-fill', 'fill-opacity', op * 0.28 as never);
   }, [map, layers, areaOpacity, unit]);
 
-  const counts = useMemo(() => postureCounts(units ?? []), [units]);
+  // The totals of the dock and of «الوحدات (n)» are the server's (the overview's unitsTotal and summary): the `units` list is
+  // filled lazily from the sites and units opened (site-hub redesign), so counting it alone said 0 until something was
+  // opened (found 28 Nov 2026). What only the list knows (areas present) still comes from it.
+  const counts = useMemo(() => {
+    const local = postureCounts(units ?? []);
+    if (!overview?.summary) return local;
+    const s = overview.summary;
+    return { ...local, all: overview.unitsTotal, complete: s.complete, incomplete: s.incomplete, noStationing: s.noStationing,
+      temporary: s.temporary, expiring: s.expiring, requests: s.pending, sites: overview.sitesTotal };
+  }, [units, overview]);
   /**
    * Pending union — `pendingAll` from the server (full projection, clickable to reveal proposal geometry) plus one
    * row per unit whose `.request` summary is NOT already in `pendingAll` (the operator lacks that request's read

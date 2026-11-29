@@ -1,0 +1,11 @@
+import { pathToFileURL } from 'node:url';
+import { ROOT, SCN } from './lib.mjs';
+const { chromium } = await import(pathToFileURL(`${ROOT}/tests/acceptance/node_modules/playwright-core/index.mjs`).href);
+const b = await chromium.launch({ channel: 'msedge', headless: true });
+const p = await (await b.newContext({ viewport: { width: 1280, height: 1600 } })).newPage();
+await p.goto(pathToFileURL(`${ROOT}/docs/evidence/scenario-run-20261128/report.html`).href);
+await p.waitForTimeout(800); for (let y = 0; y < 30000; y += 900) { await p.evaluate((v) => window.scrollTo(0, v), y); await p.waitForTimeout(120); } await p.waitForTimeout(1500); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(500);
+await p.screenshot({ path: `${SCN}/report-top.png` });
+const broken = await p.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src));
+console.log('images', await p.evaluate(() => document.images.length), 'broken', broken.length);
+await b.close();

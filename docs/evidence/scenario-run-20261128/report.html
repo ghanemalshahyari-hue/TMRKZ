@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقرير سيناريو الاختبار الشامل — تمركز — 28 نوفمبر 2026</title>
+<style>
+:root{--ink:#1f2a33;--muted:#5b6670;--line:#e3ddd2;--paper:#fffdf8;--bg:#f6f2ea;--good:#2f7d4f;--bad:#b23a2e;--warn:#b7791f;--accent:#7a4e1d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 "Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:34px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}h3{font-size:16px;margin:0 0 6px}
+.muted{color:var(--muted)}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:10px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:26px}.kpi span{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}th{background:#efe8dc;font-weight:600}
+.ok{color:var(--good);font-weight:700}.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:700}
+.badge{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12.5px;border:1px solid var(--line)}.badge.good{background:#e7f3ea;color:var(--good);border-color:#c5e2cf}.badge.mixed{background:#fdf3e1;color:var(--warn);border-color:#f0d9ad}
+.id{font:12px Consolas,monospace;color:var(--muted);margin-inline-end:6px}td.m{width:34px;text-align:center;font-size:17px}
+details.phase{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:6px 12px}details.phase>summary{cursor:pointer;padding:6px 0}details.phase table{border:0;margin:6px 0 10px}
+details details summary{cursor:pointer;color:var(--muted);font-size:12.5px}pre{white-space:pre-wrap;direction:ltr;text-align:left;font:12px Consolas,monospace;background:#f7f4ee;border-radius:8px;padding:8px;max-height:260px;overflow:auto}
+.note{background:#fdf3e1;border-inline-start:3px solid var(--warn);padding:6px 10px;border-radius:6px;margin:6px 0;font-size:13.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px}figure img{width:100%;border-radius:6px;display:block}figcaption{font-size:13px;color:var(--muted);padding-top:6px}
+ol.trail{margin:6px 0;padding-inline-start:20px}.fix{border-inline-start:4px solid var(--good)}.q{border-inline-start:4px solid var(--warn)}
+@media (max-width:820px){.kpis{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>تقرير سيناريو الاختبار الشامل</h1>
+<p class="muted">تمركز على http://localhost:8088 — 28 نوفمبر 2026 · أشخاص الدليل الحقيقيون (الدليل المحلي) مع بيانات Oracle (HR_AI، 300,000 شخص اصطناعي) · بيانات اختبارية خيالية فقط، أُزيلت بعد التشغيل</p>
+
+<div class="kpis">
+<div class="kpi"><b>180</b><span>فحصاً آلياً</span></div>
+<div class="kpi"><b class="ok">177</b><span>نجح</span></div>
+<div class="kpi"><b class="warn">3</b><span>أُعيد في سكربت الاختبار (نجح في الإعادة)</span></div>
+<div class="kpi"><b>3</b><span>أعطال في التطبيق أُصلحت</span></div>
+</div>
+
+<div class="card"><h3>الخلاصة</h3>
+<ul>
+<li><b>الدخول الأول عبر الدليل يعمل لكل المستويات</b> (1، 5، 6، 7، 8): يُطابَق الشخص مع Oracle، وتظهر وحدته ومستواه ورتبته ومنصبه، ويبدأ بلا أي صلاحية حتى يُعتمد له شيء. المتقاعد يُرفض، ومن ليس له حساب في الدليل يُضاف برقمه ولا يستطيع الدخول.</li>
+<li><b>طلب الصلاحية واعتماده يعمل</b>: يطلب الشخص دوره، يوصي مسؤول صلاحيات الفرع، ويعتمد «معتمد طلبات الصلاحية»؛ والرفض يصل بسببه.</li>
+<li><b>كل مستوى يرى ما يخصه فقط</b>: مقدم الطلب يرى وحدته، معتمد الفرع يرى فرعه، والفرع الجوي لا يرى المديرية والعكس.</li>
+<li><b>ثلاثة طلبات مناطق انتشار مرّت بكل مراحلها</b> (المركز ← الإدارة ← عمليات الوحدة ← الاعتماد النهائي)، وكل مرحلة لا تظهر إلا لصاحبها.</li>
+<li><b>الأرض المشغولة</b>: كانت لا تظهر على شاشة الطلب الجديدة — <b>أُصلح</b>: معسكر وحدة أخرى يظهر أحمر، ووضع المنطقة أو سحبها فوقه يُرفض بعبارة «يجب نقلها إلى أرض خالية» ولا يتقدم «التالي».</li>
+<li>أُصلح أيضاً: «صحة الطلبات» لم تكشف طلباً متوقفاً بلا معتمد، وصفحة «الموقف العملياتي» كانت تعرض صفر وحدات.</li>
+<li><b>أُعيدت البيانات</b> إلى الوحدات الـ75 والإعدادات وسجل التدقيق والمدير فقط.</li>
+</ul></div>
+
+<h2>الأشخاص المختبَرون</h2>
+<table><tr><th>الاسم (من Oracle)</th><th>اسم المستخدم</th><th>الوحدة</th><th>المستوى</th><th>دوره في السيناريو</th><th>كيف حصل عليه</th></tr><tr><td>شما عمر هزاع المحيربي</td><td dir="ltr">shamma.muhairbi146591</td><td>بري</td><td>8</td><td>مقدم الطلب لوحدة بري</td><td>منحه المدير مباشرة (دور لا يُطلب)</td></tr><tr><td>سالم سلطان عبدالله العامري</td><td dir="ltr">salem.ameri52</td><td>بري</td><td>8</td><td>معتمد السلسلة الهرمية — اعتماد المركز (بري)</td><td>طلبه بنفسه عبر «طلب صلاحية» واعتُمد</td></tr><tr><td>غانم إبراهيم ماجد البريكي</td><td dir="ltr">ghanem.breiki51</td><td>شعبة اثنين</td><td>7</td><td>معتمد السلسلة الهرمية — اعتماد الإدارة (شعبة اثنين)</td><td>طلبه واعتُمد</td></tr><tr><td>حارب مروان طارق الهاملي</td><td dir="ltr">hareb.hameli58545</td><td>مديرية</td><td>6</td><td>معتمد عمليات الوحدة على المديرية وما تحتها</td><td>طلبه واعتُمد</td></tr><tr><td>عبدالله منصور طارق الشامسي</td><td dir="ltr">abdulla.shamsi162846</td><td>مديرية</td><td>6</td><td>مدير صلاحيات الوحدة على المديرية وما تحتها (يوصي في طلبات الصلاحية)</td><td>منحه المدير مباشرة</td></tr><tr><td>هزاع يوسف إبراهيم المحيربي</td><td dir="ltr">hazza.muhairbi243936</td><td>Level 5-7-1-1-1</td><td>5</td><td>متابعة الموقف العملياتي على المستوى 5 وما تحته</td><td>منحه المدير مباشرة</td></tr><tr><td>مطر بدر جمعة المحيربي</td><td dir="ltr">matar.muhairbi21782</td><td>بحر</td><td>8</td><td>مقدم الطلب لوحدة بحر</td><td>منحه المدير مباشرة</td></tr><tr><td>عمر ماجد سيف العتيبي</td><td dir="ltr">omar.otaibi53</td><td>بحر</td><td>8</td><td>معتمد السلسلة الهرمية — اعتماد المركز (بحر)</td><td>طلبه واعتُمد</td></tr><tr><td>مروان يوسف ماجد الخييلي</td><td dir="ltr">marwan.khyeli29885</td><td>العمليات</td><td>8</td><td>مقدم الطلب لوحدة العمليات (الجوية)</td><td>منحه المدير مباشرة</td></tr><tr><td>زايد سالم عبدالله العامري</td><td dir="ltr">zayed.ameri37</td><td>العمليات</td><td>8</td><td>معتمد السلسلة الهرمية — اعتماد المركز (العمليات الجوية)</td><td>طلبه واعتُمد</td></tr><tr><td>مطر عيسى عيسى البادي</td><td dir="ltr">matar.badi36</td><td>جناح إطفاء</td><td>7</td><td>معتمد السلسلة الهرمية — اعتماد الإدارة (جناح إطفاء)</td><td>طلبه واعتُمد</td></tr><tr><td>حسن زايد فيصل الجنيبي</td><td dir="ltr">hassan.junaibi202393</td><td>شعبة واحد</td><td>7</td><td>للعلم (بعد رفض طلبه «معتمد السلسلة»)</td><td>طلبه، أوصى به مسؤول الصلاحيات، واعتُمد</td></tr><tr><td>غانم بدر منصور الأحبابي</td><td dir="ltr">—</td><td>بري</td><td>8</td><td>بلا حساب في الدليل</td><td>أضافه المدير برقمه من Oracle؛ لا يستطيع الدخول</td></tr><tr><td>زايد إبراهيم ذياب السويدي</td><td dir="ltr">zayed.suwaidi1</td><td>Level 1 (تجريبي)</td><td>1</td><td>معتمد طلبات الصلاحية على كل الوحدات</td><td>عيّنه المدير</td></tr><tr><td>فيصل غانم عادل الريسي</td><td dir="ltr">faisal.raisi48</td><td>مديرية</td><td>6</td><td>المعتمد النهائي على المديرية وما تحتها</td><td>عيّنه المدير (دور لا يُطلب)</td></tr><tr><td>درويش مطر ذياب الكعبي</td><td dir="ltr">darwish.kaabi33</td><td>الجوية</td><td>6</td><td>المعتمد النهائي على الجوية وما تحتها</td><td>عيّنه المدير</td></tr><tr><td>سلطان خالد فهد الدهماني</td><td dir="ltr">sultan.dhahmani1023</td><td>شعبة اثنين</td><td>7</td><td>مقدم الطلب على شعبة اثنين وما تحتها (بري وبحر)</td><td>منحه المدير مباشرة</td></tr><tr><td>غانم عبدالله ماجد المرزوقي</td><td dir="ltr">ghanem.marzouqi214</td><td>الجوية</td><td>6</td><td>معتمد عمليات الوحدة على الجوية وما تحتها</td><td>عيّنه المدير حين توقف الطلب الجوي</td></tr>
+<tr><td>ماجد مبارك هزاع الغفلي</td><td dir="ltr">majid.ghafli1319</td><td>بري</td><td>8</td><td>متقاعد في Oracle وحسابه في الدليل يعمل</td><td>رُفض دخوله: «سجلك غير نشط»</td></tr></table>
+
+<h2>ما يراه كل شخص بعد اكتمال الطلبات</h2>
+<table><tr><th>الشخص</th><th>المستوى</th><th>ما يستطيع طلبه</th><th>المواقع التي يراها</th><th>طلبات التمركز التي يراها</th><th>الموقف العملياتي</th></tr><tr><td>شما عمر هزاع المحيربي</td><td>8</td><td>بري: إعادة تمركز، تسجيل موقع</td><td>معسكر بري التجريبي</td><td>RS-2026-0006</td><td>لا صلاحية</td></tr><tr><td>سالم سلطان عبدالله العامري</td><td>8</td><td>—</td><td>معسكر بري التجريبي</td><td>RS-2026-0006</td><td>لا صلاحية</td></tr><tr><td>غانم إبراهيم ماجد البريكي</td><td>7</td><td>—</td><td>—</td><td>RS-2026-0006، RS-2026-0005</td><td>لا صلاحية</td></tr><tr><td>حارب مروان طارق الهاملي</td><td>6</td><td>—</td><td>معسكر بري التجريبي، معسكر بحر التجريبي</td><td>RS-2026-0006، RS-2026-0005</td><td>لا صلاحية</td></tr><tr><td>عبدالله منصور طارق الشامسي</td><td>6</td><td>—</td><td>لا صلاحية</td><td>—</td><td>لا صلاحية</td></tr><tr><td>هزاع يوسف إبراهيم المحيربي</td><td>5</td><td>—</td><td>لا صلاحية</td><td>—</td><td>7 وحدات</td></tr><tr><td>مطر بدر جمعة المحيربي</td><td>8</td><td>بحر: إعادة تمركز، تسجيل موقع</td><td>معسكر بحر التجريبي</td><td>RS-2026-0005</td><td>لا صلاحية</td></tr><tr><td>عمر ماجد سيف العتيبي</td><td>8</td><td>—</td><td>معسكر بحر التجريبي</td><td>RS-2026-0005</td><td>لا صلاحية</td></tr><tr><td>مروان يوسف ماجد الخييلي</td><td>8</td><td>العمليات: إعادة تمركز، تسجيل موقع</td><td>قاعدة العمليات الجوية التجريبية</td><td>RS-2026-0007</td><td>لا صلاحية</td></tr><tr><td>زايد سالم عبدالله العامري</td><td>8</td><td>—</td><td>قاعدة العمليات الجوية التجريبية</td><td>RS-2026-0007</td><td>لا صلاحية</td></tr><tr><td>مطر عيسى عيسى البادي</td><td>7</td><td>—</td><td>—</td><td>RS-2026-0007</td><td>لا صلاحية</td></tr><tr><td>حسن زايد فيصل الجنيبي</td><td>7</td><td>—</td><td>—</td><td>—</td><td>لا صلاحية</td></tr><tr><td>زايد إبراهيم ذياب السويدي</td><td>1</td><td>—</td><td>لا صلاحية</td><td>—</td><td>لا صلاحية</td></tr><tr><td>فيصل غانم عادل الريسي</td><td>6</td><td>—</td><td>معسكر بري التجريبي، معسكر بحر التجريبي</td><td>RS-2026-0006، RS-2026-0005</td><td>لا صلاحية</td></tr><tr><td>درويش مطر ذياب الكعبي</td><td>6</td><td>—</td><td>قاعدة العمليات الجوية التجريبية</td><td>RS-2026-0007</td><td>لا صلاحية</td></tr><tr><td>سلطان خالد فهد الدهماني</td><td>7</td><td>شعبة اثنين: تسجيل موقع · بحر: إعادة تمركز، تسجيل موقع · بري: إعادة تمركز، تسجيل موقع</td><td>معسكر بري التجريبي، معسكر بحر التجريبي</td><td>RS-2026-0006، RS-2026-0005</td><td>لا صلاحية</td></tr><tr><td>غانم عبدالله ماجد المرزوقي</td><td>6</td><td>—</td><td>قاعدة العمليات الجوية التجريبية</td><td>RS-2026-0007</td><td>لا صلاحية</td></tr></table>
+
+<h2>رحلة كل طلب ومن اعتمد كل مرحلة</h2>
+<div class="grid2"><div class="card"><h3>RS-2026-0005 — بحر</h3><p class="muted">أرسله مقدم الطلب لبحر عبر الخادم؛ صار أرضاً «نافذة» لبحر</p><ol class="trail"><li><b>1. اعتماد المركز</b> — عمر ماجد سيف العتيبي <span class="ok">✓</span></li><li><b>2. اعتماد الإدارة</b> — غانم إبراهيم ماجد البريكي <span class="ok">✓</span></li><li><b>3. اعتماد عمليات الوحدة</b> — حارب مروان طارق الهاملي <span class="ok">✓</span></li><li><b>4. الاعتماد النهائي</b> — فيصل غانم عادل الريسي <span class="ok">✓</span></li></ol><p><span class="badge good">مفعّل — دائم</span></p></div><div class="card"><h3>RS-2026-0006 — بري (من الواجهة)</h3><p class="muted">أكمله وأرسله مقدم الطلب على مستوى الشعبة من الشاشة بعد اختبار الأرض المشغولة</p><ol class="trail"><li><b>1. اعتماد المركز</b> — سالم سلطان عبدالله العامري <span class="ok">✓</span></li><li><b>2. اعتماد الإدارة</b> — غانم إبراهيم ماجد البريكي <span class="ok">✓</span></li><li><b>3. اعتماد عمليات الوحدة</b> — حارب مروان طارق الهاملي <span class="ok">✓</span></li><li><b>4. الاعتماد النهائي</b> — فيصل غانم عادل الريسي <span class="ok">✓</span></li></ol><p><span class="badge good">مفعّل — دائم</span></p></div><div class="card"><h3>RS-2026-0007 — العمليات الجوية</h3><p class="muted">توقف عند «اعتماد عمليات الوحدة» لعدم وجود معتمد للفرع الجوي، ثم أكمل بعد تعيينه</p><ol class="trail"><li><b>1. اعتماد المركز</b> — زايد سالم عبدالله العامري <span class="ok">✓</span></li><li><b>2. اعتماد الإدارة</b> — مطر عيسى عيسى البادي <span class="ok">✓</span></li><li><b>3. اعتماد عمليات الوحدة</b> — غانم عبدالله ماجد المرزوقي <span class="ok">✓</span></li><li><b>4. الاعتماد النهائي</b> — درويش مطر ذياب الكعبي <span class="ok">✓</span></li></ol><p><span class="badge good">مفعّل — دائم</span></p></div></div>
+
+<h2>الأعطال التي وُجدت وأُصلحت (دون تغيير التصميم)</h2>
+<div class="card fix"><h3>1. الأرض المشغولة لا تظهر ولا تُمنع على شاشة الطلب (منذ شاشات «الخريطة أولاً»)</h3>
+<p>نموذج التمركز يقول: «الأرض المشغولة تظهر بالأحمر أثناء التحرير» و«منع بعبارة يجب نقلها إلى أرض خالية» (O-08). المحرر القديم كان يفعل ذلك، والشاشة الجديدة لطلب مناطق الانتشار وإعادة التمركز لم تكن تمرر الأرض المشغولة للخريطة؛ كان المستخدم يعرف فقط عند الإرسال. الآن: معسكرات الوحدات الأخرى المتمركزة تظهر حمراء، ووضع الموقع الجديد أو أي منطقة فوقها أو سحبها إليها يُظهر «✗ تتداخل مع أرض مشغولة» ويوقف «التالي»، وإعادتها لأرض خالية تعيد التقدم. الخادم ما زال يفحص كل حفظ.</p>
+<div class="grid2"><figure><a href="shots/6b-02-occupied-red.png" target="_blank"><img src="shots/6b-02-occupied-red.png" alt="معسكر بحر يظهر «أرض مشغولة» على خريطة طلب بري" loading="lazy"></a><figcaption>معسكر بحر يظهر «أرض مشغولة» على خريطة طلب بري</figcaption></figure><figure><a href="shots/6c-01-site-dropped-on-occupied.png" target="_blank"><img src="shots/6c-01-site-dropped-on-occupied.png" alt="شكل يوضع فوق معسكر بحر: يُرفض" loading="lazy"></a><figcaption>شكل يوضع فوق معسكر بحر: يُرفض</figcaption></figure><figure><a href="shots/6c-03-site-dragged-onto-occupied.png" target="_blank"><img src="shots/6c-03-site-dragged-onto-occupied.png" alt="سحب الموقع فوق معسكر بحر: يُرفض و«التالي» متوقف" loading="lazy"></a><figcaption>سحب الموقع فوق معسكر بحر: يُرفض و«التالي» متوقف</figcaption></figure><figure><a href="shots/6c-02-site-dragged-to-free.png" target="_blank"><img src="shots/6c-02-site-dragged-to-free.png" alt="إعادته إلى أرض خالية: يُقبل" loading="lazy"></a><figcaption>إعادته إلى أرض خالية: يُقبل</figcaption></figure><figure><a href="shots/6c-04-main-area-on-occupied.png" target="_blank"><img src="shots/6c-04-main-area-on-occupied.png" alt="منطقة الانتشار الرئيسية فوق المعسكر: تُرفض" loading="lazy"></a><figcaption>منطقة الانتشار الرئيسية فوق المعسكر: تُرفض</figcaption></figure><figure><a href="shots/6b-01-open-request-blocks-new.png" target="_blank"><img src="shots/6b-01-open-request-blocks-new.png" alt="وحدة لها طلب جارٍ لا يُفتح لها طلب ثانٍ" loading="lazy"></a><figcaption>وحدة لها طلب جارٍ لا يُفتح لها طلب ثانٍ</figcaption></figure></div></div>
+<div class="card fix"><h3>2. «صحة الطلبات» لا تكشف طلباً متوقفاً بلا معتمد</h3>
+<p>توقف طلب الفرع الجوي عند «اعتماد عمليات الوحدة» لأن أحداً لا يحمل هذا الدور للفرع الجوي، لكن «صحة الطلبات» قالت «سليم — ينتظر قرار». السبب: مرحلتا عمليات الوحدة والاعتماد النهائي بلا وحدة خاصة، وكانت الخدمة تعتبرهما محمولتين دائماً. الآن تعدّ أصحاب أقرب نطاق يغطي الوحدة الطالبة (كما يفعل محرك الاعتماد ومحاكي المسار) فتظهر «متوقف — لا يوجد حامل صالح للمقعد» مع رابط «مركز الصلاحيات». اختبار جديد: RequestHealthIT.</p></div>
+<div class="card fix"><h3>3. «الموقف العملياتي» يعرض «الوحدات (0)» وإجماليات صفرية</h3>
+<p>متابع الموقف على المستوى 5 يرى 7 وحدات من الخادم، لكن الصفحة كانت تعدّ القائمة التي تُملأ فقط عند فتح موقع أو وحدة. الآن الإجماليات من ملخص الخادم نفسه.</p>
+<div class="grid2"><figure><a href="shots/12-posture-level5.png" target="_blank"><img src="shots/12-posture-level5.png" alt="قبل الإصلاح: الوحدات (0) وكل الإجماليات 0" loading="lazy"></a><figcaption>قبل الإصلاح: الوحدات (0) وكل الإجماليات 0</figcaption></figure><figure><a href="shots/12b-posture-level5-later.png" target="_blank"><img src="shots/12b-posture-level5-later.png" alt="بعد الإصلاح: الوحدات (7) والإجماليات الصحيحة" loading="lazy"></a><figcaption>بعد الإصلاح: الوحدات (7) والإجماليات الصحيحة</figcaption></figure></div></div>
+
+<h2>ملاحظات وأسئلة لم أغيّرها (قرارك)</h2>
+<div class="card q"><ol>
+<li><b>منطقة انتشار وحدة أخرى ليست «أرضاً مشغولة»</b>: القاعدة الحالية (O-08) تعدّ المواقع المشغولة فقط؛ فيمكن أن تتداخل منطقة انتشار مع منطقة وحدة أخرى. هل تريد منع تداخل مناطق الانتشار أيضاً؟</li>
+<li><b>مقدم الطلب على مستوى وحدته لا يرى معسكرات الوحدات الأخرى</b> (حسب نطاق رؤيته)، فلا تظهر له حمراء — لكن الخادم يمنع التداخل عند الحفظ. هل تريد إظهار كل الأرض المشغولة لكل مقدم طلب دون أسماء؟</li>
+<li><b>المسودة لا يمكن سحبها أو حذفها</b>، وتمنع طلباً جديداً للوحدة حتى تُرسل («للوحدة طلب جارٍ»).</li>
+<li><b>المهام التي أُنشئت قبل وجود صاحب الدور</b> (مثل طلبات الصلاحية قبل تعيين «معتمد طلبات الصلاحية») تنتظر في «مهام بانتظار الإسناد» حتى يسندها مسؤول الصلاحيات؛ تعيين صاحب الدور لاحقاً لا يحررها تلقائياً.</li>
+<li><b>المدير (admin) لا يعتمد طلبات الصلاحية</b> — هذا لـ«معتمد طلبات الصلاحية»؛ بعد تصفير البيانات يجب تعيينه أولاً، وكذلك «المعتمد النهائي» و«معتمد عمليات الوحدة» لكل فرع.</li>
+</ol></div>
+
+<h2>صور من الشاشات</h2>
+<div class="grid2"><figure><a href="shots/10-first-signin-zero-access.png" target="_blank"><img src="shots/10-first-signin-zero-access.png" alt="شخص جديد يدخل أول مرة: «طلب صلاحية» وبطاقته من Oracle" loading="lazy"></a><figcaption>شخص جديد يدخل أول مرة: «طلب صلاحية» وبطاقته من Oracle</figcaption></figure><figure><a href="shots/11-bari-request-route.png" target="_blank"><img src="shots/11-bari-request-route.png" alt="صفحة طلب بري: مسار الاعتماد مكتملاً" loading="lazy"></a><figcaption>صفحة طلب بري: مسار الاعتماد مكتملاً</figcaption></figure><figure><a href="shots/13-admin-home.png" target="_blank"><img src="shots/13-admin-home.png" alt="الصفحة الرئيسية للمدير أثناء السيناريو" loading="lazy"></a><figcaption>الصفحة الرئيسية للمدير أثناء السيناريو</figcaption></figure><figure><a href="shots/6b-08-sent.png" target="_blank"><img src="shots/6b-08-sent.png" alt="إرسال طلب بري من الواجهة" loading="lazy"></a><figcaption>إرسال طلب بري من الواجهة</figcaption></figure></div>
+
+<h2>كل الفحوص حسب المرحلة</h2>
+<p class="muted">✓ نجح · ↻ محاولة في سكربت الاختبار أُعيدت ونجحت · كل سطر يفتح تفاصيله</p>
+<details class="phase"><summary><b>1 تهيئة المواقع</b> <span class="badge good">10/10</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-00</span> المدير يملك تهيئة المواقع<details><summary>التفاصيل</summary><pre>{
+ &quot;admin&quot;: true,
+ &quot;may&quot;: true
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-S1-check</span> فحص الخادم لموقع «معسكر بري التجريبي» للوحدة بري<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;problems&quot;: [],
+ &quot;units&quot;: [
+  {
+   &quot;organizationId&quot;: &quot;c178a86d-43e5-4520-a2cb-9d9919827b32&quot;,
+   &quot;name&quot;: &quot;بري&quot;,
+   &quot;ok&quot;: true,
+   &quot;problems&quot;: [],
+   &quot;legs&quot;: []
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-S1-save</span> حفظ «معسكر بري التجريبي» والتمركز المبدئي لـبري<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;site&quot;: &quot;S-0001&quot;,
+  &quot;units&quot;: [
+   {
+    &quot;organizationId&quot;: &quot;c178a86d-43e5-4520-a2cb-9d9919827b32&quot;,
+    &quot;name&quot;: &quot;بري&quot;,
+    &quot;stationingId&quot;: &quot;91c71bdf-f854-42ac-b327-5592a3df7eca&quot;,
+    &quot;areas&quot;: {
+     &quot;PRIMARY&quot;: null,
+     &quot;ALTERNATIVE&quot;: null
+    }
+   }
+  ]
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-S2-check</span> فحص الخادم لموقع «معسكر بحر التجريبي» للوحدة بحر<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;problems&quot;: [],
+ &quot;units&quot;: [
+  {
+   &quot;organizationId&quot;: &quot;e7f39599-c844-4027-89e7-e8dc6509964d&quot;,
+   &quot;name&quot;: &quot;بحر&quot;,
+   &quot;ok&quot;: true,
+   &quot;problems&quot;: [],
+   &quot;legs&quot;: []
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-S2-save</span> حفظ «معسكر بحر التجريبي» والتمركز المبدئي لـبحر<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;site&quot;: &quot;S-0002&quot;,
+  &quot;units&quot;: [
+   {
+    &quot;organizationId&quot;: &quot;e7f39599-c844-4027-89e7-e8dc6509964d&quot;,
+    &quot;name&quot;: &quot;بحر&quot;,
+    &quot;stationingId&quot;: &quot;5ed6e05a-3c77-44df-842e-cf50c7b2da02&quot;,
+    &quot;areas&quot;: {
+     &quot;PRIMARY&quot;: null,
+     &quot;ALTERNATIVE&quot;: null
+    }
+   }
+  ]
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-S3-check</span> فحص الخادم لموقع «قاعدة العمليات الجوية التجريبية» للوحدة العمليات<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;problems&quot;: [],
+ &quot;units&quot;: [
+  {
+   &quot;organizationId&quot;: &quot;14abdfae-3644-4db7-93d1-5162a3133c87&quot;,
+   &quot;name&quot;: &quot;العمليات&quot;,
+   &quot;ok&quot;: true,
+   &quot;problems&quot;: [],
+   &quot;legs&quot;: []
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-S3-save</span> حفظ «قاعدة العمليات الجوية التجريبية» والتمركز المبدئي لـالعمليات<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;site&quot;: &quot;S-0003&quot;,
+  &quot;units&quot;: [
+   {
+    &quot;organizationId&quot;: &quot;14abdfae-3644-4db7-93d1-5162a3133c87&quot;,
+    &quot;name&quot;: &quot;العمليات&quot;,
+    &quot;stationingId&quot;: &quot;bb167f88-745c-47fc-bb94-4190efe0cd16&quot;,
+    &quot;areas&quot;: {
+     &quot;PRIMARY&quot;: null,
+     &quot;ALTERNATIVE&quot;: null
+    }
+   }
+  ]
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-100058-stationed</span> بري متمركزة الآن في «معسكر بري التجريبي»<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;DEPLOYMENT_MISSING&quot;,
+ &quot;site&quot;: &quot;معسكر بري التجريبي&quot;,
+ &quot;actions&quot;: [
+  {
+   &quot;action&quot;: &quot;DEPLOYMENT_AREAS&quot;,
+   &quot;allowed&quot;: true,
+   &quot;reason&quot;: null,
+   &quot;openRequest&quot;: null
+  },
+  {
+   &quot;action&quot;: &quot;RESTATIONING&quot;,
+   &quot;allowed&quot;: true,
+   &quot;reason&quot;: null,
+   &quot;openRequest&quot;: null
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-100059-stationed</span> بحر متمركزة الآن في «معسكر بحر التجريبي»<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;DEPLOYMENT_MISSING&quot;,
+ &quot;site&quot;: &quot;معسكر بحر التجريبي&quot;,
+ &quot;actions&quot;: [
+  {
+   &quot;action&quot;: &quot;DEPLOYMENT_AREAS&quot;,
+   &quot;allowed&quot;: true,
+   &quot;reason&quot;: null,
+   &quot;openRequest&quot;: null
+  },
+  {
+   &quot;action&quot;: &quot;RESTATIONING&quot;,
+   &quot;allowed&quot;: true,
+   &quot;reason&quot;: null,
+   &quot;openRequest&quot;: null
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P1-100042-stationed</span> العمليات متمركزة الآن في «قاعدة العمليات الجوية التجريبية»<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;DEPLOYMENT_MISSING&quot;,
+ &quot;site&quot;: &quot;قاعدة العمليات الجوية التجريبية&quot;,
+ &quot;actions&quot;: [
+  {
+   &quot;action&quot;: &quot;DEPLOYMENT_AREAS&quot;,
+   &quot;allowed&quot;: true,
+   &quot;reason&quot;: null,
+   &quot;openRequest&quot;: null
+  },
+  {
+   &quot;action&quot;: &quot;RESTATIONING&quot;,
+   &quot;allowed&quot;: true,
+   &quot;reason&quot;: null,
+   &quot;openRequest&quot;: null
+  }
+ ]
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>2 الدخول الأول عبر الدليل</b> <span class="badge good">29/29</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-R1_requester_L8_bari-identity</span> شما عمر هزاع المحيربي: مطابق لـOracle — بري (المستوى 8)، عقيد، مشرف<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4854129&quot;,
+ &quot;unit&quot;: &quot;بري&quot;,
+ &quot;rank&quot;: &quot;عقيد&quot;,
+ &quot;position&quot;: &quot;مشرف&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 8,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بري&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-R1_requester_L8_bari-zero</span> شما عمر هزاع المحيربي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A8_commander_L8_bari-identity</span> سالم سلطان عبدالله العامري: مطابق لـOracle — بري (المستوى 8)، رائد، قائد الوحدة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4411788&quot;,
+ &quot;unit&quot;: &quot;بري&quot;,
+ &quot;rank&quot;: &quot;رائد&quot;,
+ &quot;position&quot;: &quot;قائد الوحدة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 8,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بري&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A8_commander_L8_bari-zero</span> سالم سلطان عبدالله العامري: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A7_commander_L7_shuba2-identity</span> غانم إبراهيم ماجد البريكي: مطابق لـOracle — شعبة اثنين (المستوى 7)، مقدم ركن، قائد الوحدة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4403869&quot;,
+ &quot;unit&quot;: &quot;شعبة اثنين&quot;,
+ &quot;rank&quot;: &quot;مقدم ركن&quot;,
+ &quot;position&quot;: &quot;قائد الوحدة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 7,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A7_commander_L7_shuba2-zero</span> غانم إبراهيم ماجد البريكي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-OPS_L6_mudiriya-identity</span> حارب مروان طارق الهاملي: مطابق لـOracle — مديرية (المستوى 6)، نقيب، عضو<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4617855&quot;,
+ &quot;unit&quot;: &quot;مديرية&quot;,
+ &quot;rank&quot;: &quot;نقيب&quot;,
+ &quot;position&quot;: &quot;عضو&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 6,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-OPS_L6_mudiriya-zero</span> حارب مروان طارق الهاملي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-UAM_L6_mudiriya-identity</span> عبدالله منصور طارق الشامسي: مطابق لـOracle — مديرية (المستوى 6)، مقدم ركن، قائد لواء<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4577474&quot;,
+ &quot;unit&quot;: &quot;مديرية&quot;,
+ &quot;rank&quot;: &quot;مقدم ركن&quot;,
+ &quot;position&quot;: &quot;قائد لواء&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 6,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-UAM_L6_mudiriya-zero</span> عبدالله منصور طارق الشامسي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-V5_viewer_L5-identity</span> هزاع يوسف إبراهيم المحيربي: مطابق لـOracle — Level 5-7-1-1-1 (المستوى 5)، رائد، مسؤول إداري<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4729184&quot;,
+ &quot;unit&quot;: &quot;Level 5-7-1-1-1&quot;,
+ &quot;rank&quot;: &quot;رائد&quot;,
+ &quot;position&quot;: &quot;مسؤول إداري&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 5,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-V5_viewer_L5-zero</span> هزاع يوسف إبراهيم المحيربي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-FYI_L8_bahr-identity</span> مطر بدر جمعة المحيربي: مطابق لـOracle — بحر (المستوى 8)، جندي أول، قائد فصيلة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4491658&quot;,
+ &quot;unit&quot;: &quot;بحر&quot;,
+ &quot;rank&quot;: &quot;جندي أول&quot;,
+ &quot;position&quot;: &quot;قائد فصيلة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 8,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بحر&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-FYI_L8_bahr-zero</span> مطر بدر جمعة المحيربي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-C8_commander_L8_bahr-identity</span> عمر ماجد سيف العتيبي: مطابق لـOracle — بحر (المستوى 8)، رائد، قائد الوحدة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;N20000053&quot;,
+ &quot;unit&quot;: &quot;بحر&quot;,
+ &quot;rank&quot;: &quot;رائد&quot;,
+ &quot;position&quot;: &quot;قائد الوحدة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 8,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة اثنين / بحر&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-C8_commander_L8_bahr-zero</span> عمر ماجد سيف العتيبي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-R2_requester_L8_air_ops-identity</span> مروان يوسف ماجد الخييلي: مطابق لـOracle — العمليات (المستوى 8)، ملازم، قائد حضيرة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;N20029885&quot;,
+ &quot;unit&quot;: &quot;العمليات&quot;,
+ &quot;rank&quot;: &quot;ملازم&quot;,
+ &quot;position&quot;: &quot;قائد حضيرة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 8,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-5 / Level 3-5-1 / Level 4-5-1-1 / Level 5-5-1-1-1 / الجوية / جناح إطفاء / العمليات&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-R2_requester_L8_air_ops-zero</span> مروان يوسف ماجد الخييلي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A8_commander_L8_air_ops-identity</span> زايد سالم عبدالله العامري: مطابق لـOracle — العمليات (المستوى 8)، رائد، قائد الوحدة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;N20000037&quot;,
+ &quot;unit&quot;: &quot;العمليات&quot;,
+ &quot;rank&quot;: &quot;رائد&quot;,
+ &quot;position&quot;: &quot;قائد الوحدة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 8,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-5 / Level 3-5-1 / Level 4-5-1-1 / Level 5-5-1-1-1 / الجوية / جناح إطفاء / العمليات&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A8_commander_L8_air_ops-zero</span> زايد سالم عبدالله العامري: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A7_commander_L7_air_wing-identity</span> مطر عيسى عيسى البادي: مطابق لـOracle — جناح إطفاء (المستوى 7)، مقدم ركن، قائد الوحدة<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4285084&quot;,
+ &quot;unit&quot;: &quot;جناح إطفاء&quot;,
+ &quot;rank&quot;: &quot;مقدم ركن&quot;,
+ &quot;position&quot;: &quot;قائد الوحدة&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 7,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-5 / Level 3-5-1 / Level 4-5-1-1 / Level 5-5-1-1-1 / الجوية / جناح إطفاء&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-A7_commander_L7_air_wing-zero</span> مطر عيسى عيسى البادي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-N1_newcomer_L7_shuba1-identity</span> حسن زايد فيصل الجنيبي: مطابق لـOracle — شعبة واحد (المستوى 7)، رقيب أول، فني<details><summary>التفاصيل</summary><pre>{
+ &quot;hrMatch&quot;: &quot;MATCHED&quot;,
+ &quot;employeeNo&quot;: &quot;4750167&quot;,
+ &quot;unit&quot;: &quot;شعبة واحد&quot;,
+ &quot;rank&quot;: &quot;رقيب أول&quot;,
+ &quot;position&quot;: &quot;فني&quot;,
+ &quot;source&quot;: &quot;الموارد البشرية&quot;,
+ &quot;level&quot;: 7,
+ &quot;path&quot;: &quot;Level 1 (تجريبي) / Level 2-7 / Level 3-7-1 / Level 4-7-1-1 / Level 5-7-1-1-1 / مديرية / شعبة واحد&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-N1_newcomer_L7_shuba1-zero</span> حسن زايد فيصل الجنيبي: بلا صلاحيات — لا طلبات ولا مواقع قبل الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;permissions&quot;: [],
+ &quot;hub&quot;: 403,
+ &quot;sites&quot;: 403,
+ &quot;sitesCount&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-X1_retired_with_account_bari</span> حساب متقاعد في Oracle (ماجد مبارك هزاع الغفلي) يُرفض دخوله<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 403,
+ &quot;body&quot;: {
+  &quot;code&quot;: &quot;IDENTITY_NOT_LINKED&quot;,
+  &quot;message&quot;: &quot;سجلك غير نشط في مصدر الموارد البشرية.&quot;,
+  &quot;details&quot;: {
+   &quot;reason&quot;: &quot;INACTIVE&quot;
+  },
+  &quot;traceId&quot;: &quot;93cd3776-a2c7&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-X2-add</span> إضافة غانم بدر منصور الأحبابي إلى وحدة بري برقمه<details><summary>التفاصيل</summary><pre>{
+ &quot;already&quot;: true,
+ &quot;created&quot;: false,
+ &quot;personId&quot;: &quot;b68bdf47-9763-43b0-912c-59f4cc27ab65&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-X2-nosignin</span> غانم بدر منصور الأحبابي لا يستطيع الدخول (لا حساب له في الدليل)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 401,
+ &quot;body&quot;: {
+  &quot;code&quot;: &quot;IDENTITY_SIGN_IN_FAILED&quot;,
+  &quot;message&quot;: &quot;اسم المستخدم أو كلمة المرور غير صحيحة.&quot;,
+  &quot;details&quot;: {},
+  &quot;traceId&quot;: &quot;a7c24763-2e07&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-X2-lookup</span> غانم بدر منصور الأحبابي: يُعثر عليه في Oracle بالرقم N20000301 — بلا حساب في الدليل (أول تشغيل: يُستورد عند الحفظ؛ بعده: عضو في الوحدة)<details><summary>التفاصيل</summary><pre>{
+ &quot;personId&quot;: &quot;b68bdf47-9763-43b0-912c-59f4cc27ab65&quot;,
+ &quot;employeeNo&quot;: &quot;N20000301&quot;,
+ &quot;displayName&quot;: &quot;غانم بدر منصور الأحبابي&quot;,
+ &quot;userId&quot;: null,
+ &quot;positionTitle&quot;: &quot;عضو&quot;,
+ &quot;jobTitle&quot;: &quot;مشغل اتصالات&quot;,
+ &quot;hrStatus&quot;: &quot;في الخدمة&quot;,
+ &quot;unitName&quot;: &quot;بري&quot;,
+ &quot;inUnit&quot;: true,
+ &quot;acting&quot;: false
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P2-ui-zero</span> شخص جديد يدخل أول مرة: صفحة «طلب صلاحية» فقط، وبطاقته من Oracle (الوحدة بري، الرتبة، المنصب، الرقم) <a href="shots/10-first-signin-zero-access.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;text&quot;: &quot;بياناتي الاسم مطر سعود سيف البادي اسم المستخدم الرقم 4171107 الوحدة بري سجل الموارد البشرية مطابق · آخر تحديث 28 نوفمبر 2026، 15:48 تحديث بياناتي من الموارد البشرية طلب صلاحية تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة. لم تقدم طلب صلاحية الاسم مطر سعود سيف البادي الرقم 4171107 الرتبة رقيب المنصب حارس الوحدة بري رقم المستخدم matar.badi653 مصدر البيانات ال&quot;
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>3 الصلاحيات</b> <span class="badge good">57/57</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-A8_commander_L8_bari</span> سالم سلطان عبدالله العامري يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-A8_commander_L8_bari</span> سالم سلطان عبدالله العامري يطلب «CHAIN_APPROVER» (الوحدة: بري)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;8e314449-da50-44b1-ae79-ee58c700b265&quot;,
+ &quot;number&quot;: &quot;MV-2026-0004&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-A8_commander_L8_bari</span> سالم سلطان عبدالله العامري: الطلب MV-2026-0004 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-C8_commander_L8_bahr</span> عمر ماجد سيف العتيبي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-C8_commander_L8_bahr</span> عمر ماجد سيف العتيبي يطلب «CHAIN_APPROVER» (الوحدة: بحر)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;ce8b1c51-9c55-4993-bdaa-e0ce884b8bc2&quot;,
+ &quot;number&quot;: &quot;MV-2026-0005&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-C8_commander_L8_bahr</span> عمر ماجد سيف العتيبي: الطلب MV-2026-0005 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-A7_commander_L7_shuba2</span> غانم إبراهيم ماجد البريكي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-A7_commander_L7_shuba2</span> غانم إبراهيم ماجد البريكي يطلب «CHAIN_APPROVER» (الوحدة: شعبة اثنين)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;f8de7bf7-3483-49e4-a36a-a71aecda685e&quot;,
+ &quot;number&quot;: &quot;MV-2026-0006&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-A7_commander_L7_shuba2</span> غانم إبراهيم ماجد البريكي: الطلب MV-2026-0006 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-OPS_L6_mudiriya</span> حارب مروان طارق الهاملي يرى «UNIT_OPERATIONS_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-OPS_L6_mudiriya</span> حارب مروان طارق الهاملي يطلب «UNIT_OPERATIONS_APPROVER» (الوحدة وما تحتها: مديرية)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;1f5f652f-9a5c-4915-8e4a-858bd0200424&quot;,
+ &quot;number&quot;: &quot;MV-2026-0007&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-OPS_L6_mudiriya</span> حارب مروان طارق الهاملي: الطلب MV-2026-0007 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-N1_newcomer_L7_shuba1</span> حسن زايد فيصل الجنيبي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-N1_newcomer_L7_shuba1</span> حسن زايد فيصل الجنيبي يطلب «CHAIN_APPROVER» (الوحدة: شعبة واحد)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;4d8b20ea-e890-418b-97b9-b34967813663&quot;,
+ &quot;number&quot;: &quot;MV-2026-0008&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-N1_newcomer_L7_shuba1</span> حسن زايد فيصل الجنيبي: الطلب MV-2026-0008 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-A8_commander_L8_air_ops</span> زايد سالم عبدالله العامري يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-A8_commander_L8_air_ops</span> زايد سالم عبدالله العامري يطلب «CHAIN_APPROVER» (الوحدة: العمليات)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;fc7f4279-855a-41cf-8dfa-153c60ecb8cf&quot;,
+ &quot;number&quot;: &quot;MV-2026-0009&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-A8_commander_L8_air_ops</span> زايد سالم عبدالله العامري: الطلب MV-2026-0009 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-offer-A7_commander_L7_air_wing</span> مطر عيسى عيسى البادي يرى «CHAIN_APPROVER» ضمن الصلاحيات المتاحة للطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;requestable&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;,
+  &quot;FYI_RECEIVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-A7_commander_L7_air_wing</span> مطر عيسى عيسى البادي يطلب «CHAIN_APPROVER» (الوحدة: جناح إطفاء)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;903cceb6-1b2d-4f04-b980-ae9cfbd49d31&quot;,
+ &quot;number&quot;: &quot;MV-2026-0010&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-pending-A7_commander_L7_air_wing</span> مطر عيسى عيسى البادي: الطلب MV-2026-0010 يظهر له قيد الانتظار<details><summary>التفاصيل</summary><pre>{
+ &quot;code&quot;: &quot;AT_FINAL&quot;,
+ &quot;text&quot;: &quot;بانتظار الاعتماد النهائي&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-grant-UAM_L6_mudiriya-UNIT_ACCESS_MANAGER</span> المدير يمنح عبدالله منصور طارق الشامسي «UNIT_ACCESS_MANAGER» على مديرية وما تحتها<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;id&quot;: &quot;f7cddfd9-3b04-4559-aa72-b5a7d003965b&quot;,
+  &quot;scopeText&quot;: &quot;الجهة «مديرية» وفروعها&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-grant-R1_requester_L8_bari-STATIONING_REQUESTER</span> المدير يمنح شما عمر هزاع المحيربي «STATIONING_REQUESTER» على بري<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;id&quot;: &quot;4591a168-4bc3-40f8-bd56-ec5f2cf0450c&quot;,
+  &quot;scopeText&quot;: &quot;الجهة «بري» وحدها&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-grant-FYI_L8_bahr-STATIONING_REQUESTER</span> المدير يمنح مطر بدر جمعة المحيربي «STATIONING_REQUESTER» على بحر<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;id&quot;: &quot;4b7f7cfe-2fdb-4654-82a8-567c41af69d4&quot;,
+  &quot;scopeText&quot;: &quot;الجهة «بحر» وحدها&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-grant-R2_requester_L8_air_ops-STATIONING_REQUESTER</span> المدير يمنح مروان يوسف ماجد الخييلي «STATIONING_REQUESTER» على العمليات<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;id&quot;: &quot;4a6d2778-413d-4bfc-8cef-b5bf9ee93b44&quot;,
+  &quot;scopeText&quot;: &quot;الجهة «العمليات» وحدها&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-grant-V5_viewer_L5-POSTURE_VIEWER</span> المدير يمنح هزاع يوسف إبراهيم المحيربي «POSTURE_VIEWER» على Level 5-7-1-1-1 وما تحتها<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: {
+  &quot;id&quot;: &quot;8045a77b-183b-4a7a-8491-a8f9c62c412f&quot;,
+  &quot;scopeText&quot;: &quot;الجهة «Level 5-7-1-1-1» وفروعها&quot;
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-grant-HQ</span> المدير يعيّن زايد إبراهيم ذياب السويدي (قائد المستوى 1) «معتمد طلبات الصلاحية» على كل الوحدات<details><summary>التفاصيل</summary><pre>&quot;already held&quot;</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-routed</span> طلبات الصلاحية المرسلة قبل تعيين المعتمد تنتظر الإسناد عند مسؤولي الصلاحيات («مهام بانتظار الإسناد»)<details><summary>التفاصيل</summary><pre>{
+ &quot;pending&quot;: [
+  [
+   &quot;MV-2026-0004&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;بري&quot;,
+   &quot;NO_HOLDER&quot;
+  ],
+  [
+   &quot;MV-2026-0005&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;بحر&quot;,
+   &quot;NO_HOLDER&quot;
+  ],
+  [
+   &quot;MV-2026-0006&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;شعبة اثنين&quot;,
+   &quot;NO_HOLDER&quot;
+  ],
+  [
+   &quot;MV-2026-0007&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;مديرية&quot;,
+   &quot;NO_HOLDER&quot;
+  ],
+  [
+   &quot;MV-2026-0008&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;شعبة واحد&quot;,
+   &quot;NO_HOLDER&quot;
+  ],
+  [
+   &quot;MV-2026-0009&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;العمليات&quot;,
+   &quot;NO_HOLDER&quot;
+  ],
+  [
+   &quot;MV-2026-0010&quot;,
+   &quot;اعتماد طلبات الصلاحية&quot;,
+   &quot;جناح إطفاء&quot;,
+   &quot;NO_HOLDER&quot;
+  ]
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0004</span> إسناد MV-2026-0004 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0005</span> إسناد MV-2026-0005 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0006</span> إسناد MV-2026-0006 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0007</span> إسناد MV-2026-0007 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0008</span> إسناد MV-2026-0008 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0009</span> إسناد MV-2026-0009 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-assign-MV-2026-0010</span> إسناد MV-2026-0010 إلى زايد إبراهيم ذياب السويدي من قائمة المخوّلين<details><summary>التفاصيل</summary><pre>{
+ &quot;candidates&quot;: 1,
+ &quot;status&quot;: 204,
+ &quot;body&quot;: null
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-hq-inbox</span> معتمد طلبات الصلاحية يرى الطلبات السبعة في صندوقه<details><summary>التفاصيل</summary><pre>{
+ &quot;inbox&quot;: [
+  {
+   &quot;n&quot;: &quot;MV-2026-0004&quot;,
+   &quot;person&quot;: &quot;سالم سلطان عبدالله العامري&quot;,
+   &quot;unit&quot;: &quot;بري&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  },
+  {
+   &quot;n&quot;: &quot;MV-2026-0005&quot;,
+   &quot;person&quot;: &quot;عمر ماجد سيف العتيبي&quot;,
+   &quot;unit&quot;: &quot;بحر&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  },
+  {
+   &quot;n&quot;: &quot;MV-2026-0006&quot;,
+   &quot;person&quot;: &quot;غانم إبراهيم ماجد البريكي&quot;,
+   &quot;unit&quot;: &quot;شعبة اثنين&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  },
+  {
+   &quot;n&quot;: &quot;MV-2026-0007&quot;,
+   &quot;person&quot;: &quot;حارب مروان طارق الهاملي&quot;,
+   &quot;unit&quot;: &quot;مديرية&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  },
+  {
+   &quot;n&quot;: &quot;MV-2026-0008&quot;,
+   &quot;person&quot;: &quot;حسن زايد فيصل الجنيبي&quot;,
+   &quot;unit&quot;: &quot;شعبة واحد&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  },
+  {
+   &quot;n&quot;: &quot;MV-2026-0009&quot;,
+   &quot;person&quot;: &quot;زايد سالم عبدالله العامري&quot;,
+   &quot;unit&quot;: &quot;العمليات&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  },
+  {
+   &quot;n&quot;: &quot;MV-2026-0010&quot;,
+   &quot;person&quot;: &quot;مطر عيسى عيسى البادي&quot;,
+   &quot;unit&quot;: &quot;جناح إطفاء&quot;,
+   &quot;final&quot;: true,
+   &quot;skipped&quot;: &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-skip-recorded</span> الطلبات المرسلة قبل وجود مسؤول صلاحيات للفرع مسجّل عليها «تم التجاوز»<details><summary>التفاصيل</summary><pre>{
+ &quot;skipped&quot;: [
+  [
+   &quot;MV-2026-0004&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ],
+  [
+   &quot;MV-2026-0005&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ],
+  [
+   &quot;MV-2026-0006&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ],
+  [
+   &quot;MV-2026-0007&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ],
+  [
+   &quot;MV-2026-0008&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ],
+  [
+   &quot;MV-2026-0009&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ],
+  [
+   &quot;MV-2026-0010&quot;,
+   &quot;تم التجاوز — لا يوجد مسؤول صلاحيات يغطي الوحدة&quot;
+  ]
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-A8_commander_L8_bari</span> اعتماد طلب سالم سلطان عبدالله العامري (MV-2026-0004)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-C8_commander_L8_bahr</span> اعتماد طلب عمر ماجد سيف العتيبي (MV-2026-0005)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-A7_commander_L7_shuba2</span> اعتماد طلب غانم إبراهيم ماجد البريكي (MV-2026-0006)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-OPS_L6_mudiriya</span> اعتماد طلب حارب مروان طارق الهاملي (MV-2026-0007)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-N1_newcomer_L7_shuba1</span> رفض طلب حسن زايد فيصل الجنيبي (MV-2026-0008)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;REJECTED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-A8_commander_L8_air_ops</span> اعتماد طلب زايد سالم عبدالله العامري (MV-2026-0009)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-decide-A7_commander_L7_air_wing</span> اعتماد طلب مطر عيسى عيسى البادي (MV-2026-0010)<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-A8_commander_L8_bari</span> سالم سلطان عبدالله العامري: يحمل «CHAIN_APPROVER» بعد الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;APPROVED&quot;,
+  &quot;text&quot;: &quot;تم اعتماد الصلاحيات وتفعيلها&quot;
+ },
+ &quot;held&quot;: [
+  &quot;CHAIN_APPROVER&quot;
+ ],
+ &quot;perms&quot;: [
+  &quot;VIEW&quot;,
+  &quot;REVIEW&quot;,
+  &quot;APPROVE_HIERARCHY&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-C8_commander_L8_bahr</span> عمر ماجد سيف العتيبي: يحمل «CHAIN_APPROVER» بعد الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;APPROVED&quot;,
+  &quot;text&quot;: &quot;تم اعتماد الصلاحيات وتفعيلها&quot;
+ },
+ &quot;held&quot;: [
+  &quot;CHAIN_APPROVER&quot;
+ ],
+ &quot;perms&quot;: [
+  &quot;VIEW&quot;,
+  &quot;REVIEW&quot;,
+  &quot;APPROVE_HIERARCHY&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-A7_commander_L7_shuba2</span> غانم إبراهيم ماجد البريكي: يحمل «CHAIN_APPROVER» بعد الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;APPROVED&quot;,
+  &quot;text&quot;: &quot;تم اعتماد الصلاحيات وتفعيلها&quot;
+ },
+ &quot;held&quot;: [
+  &quot;CHAIN_APPROVER&quot;
+ ],
+ &quot;perms&quot;: [
+  &quot;VIEW&quot;,
+  &quot;REVIEW&quot;,
+  &quot;APPROVE_HIERARCHY&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-OPS_L6_mudiriya</span> حارب مروان طارق الهاملي: يحمل «UNIT_OPERATIONS_APPROVER» بعد الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;APPROVED&quot;,
+  &quot;text&quot;: &quot;تم اعتماد الصلاحيات وتفعيلها&quot;
+ },
+ &quot;held&quot;: [
+  &quot;UNIT_OPERATIONS_APPROVER&quot;
+ ],
+ &quot;perms&quot;: [
+  &quot;VIEW&quot;,
+  &quot;REVIEW&quot;,
+  &quot;MANAGE_FACILITIES&quot;,
+  &quot;MANAGE_SITE_LINKS&quot;,
+  &quot;DECIDE_UNIT_OPERATIONS&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-N1_newcomer_L7_shuba1</span> حسن زايد فيصل الجنيبي: الطلب مرفوض والسبب ظاهر له، ولا صلاحية<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;REJECTED&quot;,
+  &quot;text&quot;: &quot;تم الرفض&quot;
+ },
+ &quot;perms&quot;: [],
+ &quot;note&quot;: [
+  &quot;الاعتماد ليس من مهام منصبك (فني)؛ اطلب «للعلم» إن احتجت الاطلاع&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-A8_commander_L8_air_ops</span> زايد سالم عبدالله العامري: يحمل «CHAIN_APPROVER» بعد الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;APPROVED&quot;,
+  &quot;text&quot;: &quot;تم اعتماد الصلاحيات وتفعيلها&quot;
+ },
+ &quot;held&quot;: [
+  &quot;CHAIN_APPROVER&quot;
+ ],
+ &quot;perms&quot;: [
+  &quot;VIEW&quot;,
+  &quot;REVIEW&quot;,
+  &quot;APPROVE_HIERARCHY&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-held-A7_commander_L7_air_wing</span> مطر عيسى عيسى البادي: يحمل «CHAIN_APPROVER» بعد الاعتماد<details><summary>التفاصيل</summary><pre>{
+ &quot;overall&quot;: {
+  &quot;code&quot;: &quot;APPROVED&quot;,
+  &quot;text&quot;: &quot;تم اعتماد الصلاحيات وتفعيلها&quot;
+ },
+ &quot;held&quot;: [
+  &quot;CHAIN_APPROVER&quot;
+ ],
+ &quot;perms&quot;: [
+  &quot;VIEW&quot;,
+  &quot;REVIEW&quot;,
+  &quot;APPROVE_HIERARCHY&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-ask-N1-fyi</span> حسن زايد فيصل الجنيبي يطلب «للعلم»<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;768e37db-d6b6-49a7-b6d5-f23684303c41&quot;,
+ &quot;number&quot;: &quot;MV-2026-0011&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-uam-sees</span> مسؤول صلاحيات المديرية يرى طلب حسن زايد فيصل الجنيبي للمراجعة (ليس نهائياً)<details><summary>التفاصيل</summary><pre>{
+ &quot;inbox&quot;: [
+  {
+   &quot;n&quot;: &quot;MV-2026-0011&quot;,
+   &quot;final&quot;: false,
+   &quot;person&quot;: &quot;حسن زايد فيصل الجنيبي&quot;
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-uam-advises</span> مسؤول الصلاحيات يوصي بالموافقة ويُحال الطلب إلى الاعتماد النهائي<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: &quot;SUBMITTED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-hq-final-fyi</span> الطلب يصل إلى معتمد طلبات الصلاحية بعد التوصية<details><summary>التفاصيل</summary><pre>{
+ &quot;taskId&quot;: &quot;230bf93c-6f04-4c31-b8f6-3c2c9f01ce7a&quot;,
+ &quot;requestId&quot;: &quot;768e37db-d6b6-49a7-b6d5-f23684303c41&quot;,
+ &quot;number&quot;: &quot;MV-2026-0011&quot;,
+ &quot;stage&quot;: &quot;اعتماد طلبات الصلاحية&quot;,
+ &quot;final&quot;: true,
+ &quot;person&quot;: &quot;حسن زايد فيصل الجنيبي&quot;,
+ &quot;employeeNo&quot;: &quot;4750167&quot;,
+ &quot;unit&quot;: &quot;شعبة واحد&quot;,
+ &quot;unitId&quot;: &quot;c6097809-0bf6-42cd-93d2-2271db0ff4d8&quot;,
+ &quot;movedTo&quot;: null,
+ &quot;reason&quot;: &quot;الاطلاع على قرارات التمركز في الشعبة&quot;,
+ &quot;submittedAt&quot;: &quot;2026-11-28T11:22:26.914887Z&quot;,
+ &quot;requested&quot;: [
+  {
+   &quot;name&quot;: &quot;للعلم&quot;,
+   &quot;code&quot;: &quot;FYI_RECEIVER&quot;
+  }
+ ],
+ &quot;recommended&quot;: [
+  {
+   &quot;name&quot;: &quot;للعلم&quot;,
+   &quot;code&quot;: &quot;FYI_RECEIVER&quot;
+  }
+ ],
+ &quot;reviewedBy&quot;: &quot;عبدالله منصور طارق الشامسي&quot;,
+ &quot;offered&quot;: [
+  {
+   &quot;name&quot;: &quot;معتمد السلسلة الهرمية&quot;,
+   &quot;code&quot;: &quot;CHAIN_APPROVER&quot;
+  },
+  {
+   &quot;name&quot;: &quot;معتمد عمليات الوحدة&quot;,
+   &quot;code&quot;: &quot;UNIT_OPERATIONS_APPROVER&quot;
+  },
+  {
+   &quot;name&quot;: &quot;للعلم&quot;,
+   &quot;code&quot;: &quot;FYI_RECEIVER&quot;
+  }
+ ],
+ &quot;recommendReject&quot;: false,
+ &quot;reviewNote&quot;: &quot;أوصي بالموافقة&quot;,
+ &quot;personActive&quot;: true,
+ &quot;scope&quot;: {
+  &quot;ids&quot;: [],
+  &quot;mode&quot;: &quot;UNIT&quot;
+ },
+ &quot;proposedScope&quot;: {
+  &quot;ids&quot;: [],
+  &quot;mode&quot;: &quot;UNIT&quot;
+ },
+ &quot;reviewSkipped&quot;: null,
+ &quot;scopeUnits&quot;: [
+  {
+   &quot;id&quot;: &quot;c6097809-0bf6-42cd-93d2-2271db0ff4d8&quot;,
+   &quot;name&quot;: &quot;شعبة واحد&quot;,
+   &quot;depth&quot;: 0
+  }
+ ],
+ &quot;scopeSites&quot;: [],
+ &quot;scopeNames&quot;: [],
+ &quot;extras&quot;: [],
+ &quot;seats&quot;: [
+  &quot;CHAIN_APPROVER&quot;,
+  &quot;UNIT_OPERATIONS_APPROVER&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-hq-approves-fyi</span> اعتماد «للعلم» لـحسن زايد فيصل الجنيبي<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: &quot;APPROVED&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P3-N1-holds-fyi</span> حسن زايد فيصل الجنيبي يحمل «للعلم» الآن<details><summary>التفاصيل</summary><pre>{
+ &quot;perms&quot;: [
+  &quot;VIEW_SUMMARY&quot;
+ ]
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>4 ما يراه كل شخص — قبل الطلبات</b> <span class="badge good">14/14</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-R1_requester_L8_bari-hub</span> شما عمر هزاع المحيربي (مقدم الطلب، المستوى 8) يرى وحدته «بري» فقط ويستطيع طلب مناطق انتشار وإعادة تمركز لها<details><summary>التفاصيل</summary><pre>[
+ {
+  &quot;name&quot;: &quot;بري&quot;,
+  &quot;can&quot;: [
+   &quot;DEPLOYMENT_AREAS&quot;,
+   &quot;RESTATIONING&quot;,
+   &quot;SITE_REGISTRATION&quot;
+  ],
+  &quot;why&quot;: []
+ }
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-R1_requester_L8_bari-sites</span> شما عمر هزاع المحيربي يرى موقع وحدته<details><summary>التفاصيل</summary><pre>{
+ &quot;sites&quot;: [
+  &quot;معسكر بري التجريبي&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-FYI_L8_bahr-hub</span> مطر بدر جمعة المحيربي (مقدم الطلب، المستوى 8) يرى وحدته «بحر» فقط ويستطيع طلب مناطق انتشار وإعادة تمركز لها<details><summary>التفاصيل</summary><pre>[
+ {
+  &quot;name&quot;: &quot;بحر&quot;,
+  &quot;can&quot;: [
+   &quot;DEPLOYMENT_AREAS&quot;,
+   &quot;RESTATIONING&quot;,
+   &quot;SITE_REGISTRATION&quot;
+  ],
+  &quot;why&quot;: []
+ }
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-FYI_L8_bahr-sites</span> مطر بدر جمعة المحيربي يرى موقع وحدته<details><summary>التفاصيل</summary><pre>{
+ &quot;sites&quot;: [
+  &quot;معسكر بحر التجريبي&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-R2_requester_L8_air_ops-hub</span> مروان يوسف ماجد الخييلي (مقدم الطلب، المستوى 8) يرى وحدته «العمليات» فقط ويستطيع طلب مناطق انتشار وإعادة تمركز لها<details><summary>التفاصيل</summary><pre>[
+ {
+  &quot;name&quot;: &quot;العمليات&quot;,
+  &quot;can&quot;: [
+   &quot;DEPLOYMENT_AREAS&quot;,
+   &quot;RESTATIONING&quot;,
+   &quot;SITE_REGISTRATION&quot;
+  ],
+  &quot;why&quot;: []
+ }
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-R2_requester_L8_air_ops-sites</span> مروان يوسف ماجد الخييلي يرى موقع وحدته<details><summary>التفاصيل</summary><pre>{
+ &quot;sites&quot;: [
+  &quot;قاعدة العمليات الجوية التجريبية&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-A8_commander_L8_bari-nocreate</span> سالم سلطان عبدالله العامري (معتمد) لا يستطيع بدء طلب تمركز<details><summary>التفاصيل</summary><pre>{
+ &quot;hub&quot;: []
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-A7_commander_L7_shuba2-nocreate</span> غانم إبراهيم ماجد البريكي (معتمد) لا يستطيع بدء طلب تمركز<details><summary>التفاصيل</summary><pre>{
+ &quot;hub&quot;: []
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-OPS_L6_mudiriya-nocreate</span> حارب مروان طارق الهاملي (معتمد) لا يستطيع بدء طلب تمركز<details><summary>التفاصيل</summary><pre>{
+ &quot;hub&quot;: []
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-C8_commander_L8_bahr-nocreate</span> عمر ماجد سيف العتيبي (معتمد) لا يستطيع بدء طلب تمركز<details><summary>التفاصيل</summary><pre>{
+ &quot;hub&quot;: []
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-V5-branch</span> هزاع يوسف إبراهيم المحيربي (المستوى 5، متابعة الموقف على وحدته وما تحتها) يرى وحدات فرعه كلها<details><summary>التفاصيل</summary><pre>{
+ &quot;posture&quot;: [
+  &quot;Level 5-7-1-1-1&quot;,
+  &quot;مديرية&quot;,
+  &quot;رئاسة&quot;,
+  &quot;شعبة اثنين&quot;,
+  &quot;بحر&quot;,
+  &quot;بري&quot;,
+  &quot;شعبة واحد&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-V5-not-air</span> هزاع يوسف إبراهيم المحيربي لا يرى وحدات فرع آخر (الجوية)<details><summary>التفاصيل</summary><pre>{
+ &quot;posture&quot;: [
+  &quot;Level 5-7-1-1-1&quot;,
+  &quot;مديرية&quot;,
+  &quot;رئاسة&quot;,
+  &quot;شعبة اثنين&quot;,
+  &quot;بحر&quot;,
+  &quot;بري&quot;,
+  &quot;شعبة واحد&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-N1_newcomer_L7_shuba1-nothing</span> حسن زايد فيصل الجنيبي لا يرى طلبات تمركز ولا مواقع ولا يستطيع الطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;name&quot;: &quot;حسن زايد فيصل الجنيبي&quot;,
+ &quot;permissions&quot;: [
+  &quot;VIEW_SUMMARY&quot;
+ ],
+ &quot;hubUnits&quot;: [],
+ &quot;sites&quot;: [],
+ &quot;requests&quot;: [
+  &quot;MV-2026-0011 شعبة واحد معتمد ومفعّل&quot;,
+  &quot;MV-2026-0008 شعبة واحد مرفوض&quot;
+ ],
+ &quot;myTurn&quot;: [],
+ &quot;posture&quot;: 403
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P4-HQ_access_final-nothing</span> زايد إبراهيم ذياب السويدي لا يرى طلبات تمركز ولا مواقع ولا يستطيع الطلب<details><summary>التفاصيل</summary><pre>{
+ &quot;name&quot;: &quot;زايد إبراهيم ذياب السويدي&quot;,
+ &quot;permissions&quot;: [
+  &quot;REVIEW&quot;,
+  &quot;APPROVE&quot;
+ ],
+ &quot;hubUnits&quot;: [],
+ &quot;sites&quot;: 403,
+ &quot;requests&quot;: [],
+ &quot;myTurn&quot;: [],
+ &quot;posture&quot;: 403
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>5 طلب مناطق انتشار — بحر</b> <span class="badge good">14/14</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-create</span> مطر بدر جمعة المحيربي ينشئ طلب مناطق انتشار لوحدته بحر<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;number&quot;: &quot;RS-2026-0005&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-checks</span> فحص الخادم قبل الإرسال: بلا مشكلات، المسافات ضمن السياسة (الرئيسية 5993 م، الفرعية 4002 م)<details><summary>التفاصيل</summary><pre>{
+ &quot;problems&quot;: [],
+ &quot;legs&quot;: [
+  [
+   &quot;primary&quot;,
+   &quot;OK&quot;,
+   5993
+  ],
+  [
+   &quot;alternative&quot;,
+   &quot;OK&quot;,
+   4002
+  ]
+ ],
+ &quot;route&quot;: [
+  &quot;اعتماد المركز&quot;,
+  &quot;اعتماد الإدارة&quot;,
+  &quot;اعتماد عمليات الوحدة&quot;,
+  &quot;الاعتماد النهائي&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-submit</span> إرسال RS-2026-0005 للاعتماد — مسار الاعتماد من الوحدة الطالبة<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;state&quot;: &quot;UNDER_REVIEW&quot;,
+ &quot;route&quot;: [
+  &quot;اعتماد المركز — [object Object]&quot;,
+  &quot;اعتماد الإدارة — [object Object]&quot;,
+  &quot;اعتماد عمليات الوحدة&quot;,
+  &quot;الاعتماد النهائي&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-hidden-R2_requester_L8_air_ops</span> مروان يوسف ماجد الخييلي (خارج السلسلة) لا يستطيع فتح RS-2026-0005<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-hidden-A8_commander_L8_air_ops</span> زايد سالم عبدالله العامري (خارج السلسلة) لا يستطيع فتح RS-2026-0005<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-hidden-R1_requester_L8_bari</span> شما عمر هزاع المحيربي (خارج السلسلة) لا يستطيع فتح RS-2026-0005<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-approve-step1</span> RS-2026-0005: عمر ماجد سيف العتيبي يعتمد مرحلة «اعتماد المركز»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-approve-step2</span> RS-2026-0005: غانم إبراهيم ماجد البريكي يعتمد مرحلة «اعتماد الإدارة»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-approve-step3</span> RS-2026-0005: حارب مروان طارق الهاملي يعتمد مرحلة «اعتماد عمليات الوحدة»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-grant-F6_final_mudiriya</span> المدير يعيّن فيصل غانم عادل الريسي (قائد مديرية، المستوى 6) «المعتمد النهائي» على مديرية وما تحتها<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;b25bcbc3-5e7c-4695-9773-eb265439f254&quot;,
+ &quot;scopeText&quot;: &quot;الجهة «مديرية» وفروعها&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-grant-F6_final_air</span> المدير يعيّن درويش مطر ذياب الكعبي (قائد الجوية، المستوى 6) «المعتمد النهائي» على الجوية وما تحتها<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;09f47f60-1f7e-43d6-afb3-6ee2ee0e0d3e&quot;,
+ &quot;scopeText&quot;: &quot;الجهة «الجوية» وفروعها&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-final-approve-step1</span> RS-2026-0005: فيصل غانم عادل الريسي يعتمد مرحلة «الاعتماد النهائي»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;ACTIVATED_PERMANENT&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-final</span> RS-2026-0005 بعد الاعتماد النهائي: ACTIVATED_PERMANENT<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+ &quot;trail&quot;: [
+  {
+   &quot;who&quot;: &quot;فيصل غانم عادل الريسي&quot;,
+   &quot;key&quot;: &quot;F6_final_mudiriya&quot;,
+   &quot;stage&quot;: &quot;الاعتماد النهائي&quot;,
+   &quot;stageKind&quot;: &quot;FINAL&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;state&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+   &quot;stage&quot;: null,
+   &quot;holders&quot;: []
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P5-areas-active</span> منطقتا انتشار بحر نافذتان الآن — يراهما متابع الموقف (المستوى 5) على الخريطة<details><summary>التفاصيل</summary><pre>{
+ &quot;keys&quot;: [
+  &quot;id&quot;,
+  &quot;code&quot;,
+  &quot;name&quot;,
+  &quot;state&quot;,
+  &quot;kind&quot;,
+  &quot;plannedEnd&quot;,
+  &quot;site&quot;,
+  &quot;primary&quot;,
+  &quot;alternative&quot;,
+  &quot;request&quot;
+ ],
+ &quot;unitKeys&quot;: [
+  &quot;id&quot;,
+  &quot;code&quot;,
+  &quot;name&quot;,
+  &quot;state&quot;,
+  &quot;kind&quot;,
+  &quot;plannedEnd&quot;,
+  &quot;site&quot;,
+  &quot;primary&quot;,
+  &quot;alternative&quot;,
+  &quot;request&quot;
+ ],
+ &quot;state&quot;: &quot;DEPLOYMENT_COMPLETE&quot;,
+ &quot;site&quot;: &quot;معسكر بحر التجريبي&quot;
+}</pre></details></td></tr></table></details><details class="phase" open><summary><b>6 الأرض المشغولة — فحص الخادم</b> <span class="badge good">5/5</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6-server-site-blocks</span> الخادم يمنع منطقة انتشار فوق موقع وحدة أخرى متمركزة (معسكر بحر): «تتداخل مع أرض مشغولة — يجب نقلها إلى أرض خالية»<details><summary>التفاصيل</summary><pre>{
+ &quot;problems&quot;: [
+  &quot;منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية.&quot;
+ ],
+ &quot;primary&quot;: {
+  &quot;status&quot;: &quot;NEEDS_EXCEPTION&quot;,
+  &quot;d&quot;: 9013,
+  &quot;conflicts&quot;: [
+   &quot;معسكر بحر التجريبي&quot;
+  ]
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6-server-area-not-occupied</span> منطقة انتشار وحدة أخرى (فرعية بحر) ليست «أرضاً مشغولة» في قاعدة الخادم الحالية (O-08 = المواقع المشغولة) — ملاحظة للمالك<details><summary>التفاصيل</summary><pre>{
+ &quot;problems&quot;: [],
+ &quot;primary&quot;: {
+  &quot;status&quot;: &quot;OK&quot;,
+  &quot;d&quot;: 7814,
+  &quot;conflicts&quot;: []
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6-server-free-ok</span> الأرض الخالية على 6 كم من معسكر بري مقبولة بلا مشكلات<details><summary>التفاصيل</summary><pre>{
+ &quot;problems&quot;: [],
+ &quot;primary&quot;: {
+  &quot;status&quot;: &quot;OK&quot;,
+  &quot;d&quot;: 5993,
+  &quot;conflicts&quot;: []
+ }
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6-grant-RB</span> المدير يمنح سلطان خالد فهد الدهماني (شعبة اثنين، المستوى 7) «مقدم الطلب» على الشعبة وما تحتها (بري وبحر)<details><summary>التفاصيل</summary><pre>{
+ &quot;id&quot;: &quot;7c1a823e-2a73-4901-9c5b-a3058bfc96c2&quot;,
+ &quot;scopeText&quot;: &quot;الجهة «شعبة اثنين» وفروعها&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6-RB-hub</span> سلطان خالد فهد الدهماني يرى بري وبحر في مركز الطلبات (يطلب لأي منهما)<details><summary>التفاصيل</summary><pre>[
+ &quot;شعبة اثنين:NO_STATIONING&quot;,
+ &quot;بحر:DEPLOYMENT_COMPLETE&quot;,
+ &quot;بري:DEPLOYMENT_REQUEST_PENDING&quot;
+]</pre></details></td></tr></table></details><details class="phase" open><summary><b>6 الأرض المشغولة — على الخريطة</b> <span class="badge mixed">12/15</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-one-open</span> طلب جديد لوحدة لها طلب مناطق انتشار جارٍ يُمنع، والسبب ظاهر («بري لها طلب مناطق انتشار جارٍ») <a href="shots/6b-01-open-request-blocks-new.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;text&quot;: &quot;→ رجوع طلب مناطق انتشار 1 الموقع 2 الرئيسية 3 الفرعية 4 مراجعة وإرسال اختر الموقع من القائمة أو من الخريطة، ثم الوحدة المتمركزة فيه: يبدأ الطلب من هذا الموقع. ◂ معسكر بحر التجريبي S-0002 وحدة واحدة ▾ معسكر بري التجريبي S-0001 وحدة واحدة المختار لا وحدة لك تُطلب لها مناطق انتشار في هذا الموقع. بري له&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-camps</span> مقدم الطلب على مستوى الشعبة يرى معسكري بري وبحر في الخطوة 1</td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-edit-unit-draft</span> مقدم طلب آخر للوحدة يفتح مسودتها بـ«تعديل الطلب» (الطلب للوحدة لا لمنشئه)</td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-red</span> معسكر بحر (وحدة أخرى متمركزة) يظهر أحمر «أرض مشغولة» على خريطة طلب بري <a href="shots/6b-02-occupied-red.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;occFeatures&quot;: 1,
+ &quot;rendered&quot;: [
+  &quot;occ-line:أرض مشغولة: معسكر بحر التجريبي&quot;,
+  &quot;occ-fill:أرض مشغولة: معسكر بحر التجريبي&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="warn">↻</span></td><td><span class="id">P6b-refused</span> سحب الرئيسية فوق معسكر بحر: «» و«التالي» لا يتقدم <a href="shots/6b-03-dragged-onto-occupied.png" target="_blank">صورة</a><div class="note">محاولة السحب الأولى في سكربت الاختبار ضغطت على مقبض الشكل بدل جسمه فلم يتحرك؛ أُعيد الاختبار بأداة «تحريك» في P6c-drag ونجح.</div><details><summary>التفاصيل</summary><pre>{
+ &quot;chip&quot;: &quot;&quot;,
+ &quot;nextDisabled&quot;: false,
+ &quot;why&quot;: &quot;&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="warn">↻</span></td><td><span class="id">P6b-beyond-warning</span> وعلى بُعد 9 كم (أبعد من 8 كم) تظهر الرئيسية بتنبيه «أبعد من الحد الأقصى» ولا تُمنع للمسافة (ADR-111)<div class="note">محاولة السحب الأولى في سكربت الاختبار ضغطت على مقبض الشكل بدل جسمه فلم يتحرك؛ أُعيد الاختبار بأداة «تحريك» في P6c-drop ونجح.</div><details><summary>التفاصيل</summary><pre>{
+ &quot;chips&quot;: &quot;6 كم\n89,945 م²\n300 م × 299 م\n✓ ضمن المسموح\nⓘ&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-free</span> بعد سحبها إلى أرض خالية: تختفي «أرض مشغولة» ويتقدم «التالي» <a href="shots/6b-04-dragged-to-free.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;chips&quot;: &quot;6 كم\n89,945 م²\n300 م × 299 م\n✓ ضمن المسموح\nⓘ&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="warn">↻</span></td><td><span class="id">P6b-drag-refused</span> سحبها مرة أخرى فوق معسكر بحر: تعود عبارة المنع ولا يتقدم «التالي» <a href="shots/6b-05-dragged-back-onto-occupied.png" target="_blank">صورة</a><div class="note">محاولة السحب الأولى في سكربت الاختبار ضغطت على مقبض الشكل بدل جسمه فلم يتحرك؛ أُعيد الاختبار بأداة «تحريك» في P6c-drag ونجح.</div><details><summary>التفاصيل</summary><pre>{
+ &quot;chip&quot;: &quot;&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-sub</span> الفرعية على 4 كم من الرئيسية ضمن 3–5 كم <a href="shots/6b-06-sub-area.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;chips&quot;: &quot;4 كم\n89,945 م²\n300 م × 299 م\n✓ ضمن المسموح\nⓘ&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6b-sent</span> أُرسل الطلب RS-2026-0006 للاعتماد من الواجهة <a href="shots/6b-08-sent.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;text&quot;: &quot;→ رجوع\nطلب مناطق انتشار RS-2026-0006\nمعسكر بري التجريبي\nبري — يبدأ الطلب من هذا الموقع، ولا يتغير.\n✓\nالموقع\n✓\nالرئيسية\n✓\nالفرعية\n4\nمراجعة وإرسال\nالوحدة\nبري\nالموقع الحالي\nمعسكر بري التجريبي — لا يتغير\nمنطقة الانتشار الرئيسية\n6 كم من مركز الموقع الحالي · 89,945 م² · ✓ ضمن المسموح\nمنطقة الانتشار الفرعية\n4 كم من مركز منطقة الانتشار الرئيسية · 89,945 م² · ✓ ضمن المسموح\nعند التفعيل\nيثبت منطقتي الانتشار &quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6c-drop</span> شكل جاهز يُوضع مباشرة فوق معسكر بحر: «✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية» و«التالي» لا يتقدم <a href="shots/6c-01-site-dropped-on-occupied.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;occ&quot;: &quot;✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية&quot;,
+ &quot;next&quot;: true,
+ &quot;why&quot;: &quot;موقع التمركز الجديد تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6c-free</span> سحب الموقع الجديد إلى أرض خالية: تختفي «أرض مشغولة» ويتقدم «التالي» <a href="shots/6c-02-site-dragged-to-free.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;occ&quot;: &quot;&quot;,
+ &quot;next&quot;: false,
+ &quot;why&quot;: &quot;&quot;,
+ &quot;chips&quot;: &quot;5.4 كم من الموقع الحالي\n160,322 م²\n400 م × 400 م\n✓ ضمن الحد الأقصى&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6c-drag</span> سحب الموقع الجديد فوق معسكر بحر: «✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية» و«التالي» لا يتقدم <a href="shots/6c-03-site-dragged-onto-occupied.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;occ&quot;: &quot;✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية&quot;,
+ &quot;next&quot;: true,
+ &quot;why&quot;: &quot;موقع التمركز الجديد تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6c-back</span> وإعادته إلى الأرض الخالية تعيد السماح بالتقدم<details><summary>التفاصيل</summary><pre>{
+ &quot;occ&quot;: &quot;&quot;,
+ &quot;next&quot;: false,
+ &quot;why&quot;: &quot;&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6c-main-drop</span> منطقة الانتشار الرئيسية فوق معسكر بحر: «✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية» و«التالي» لا يتقدم <a href="shots/6c-04-main-area-on-occupied.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;occ&quot;: &quot;✗ تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية&quot;,
+ &quot;next&quot;: true,
+ &quot;why&quot;: &quot;منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية&quot;
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>6 طلب مناطق انتشار — بري (من الواجهة)</b> <span class="badge good">11/11</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-sees-R1_requester_L8_bari</span> شما عمر هزاع المحيربي يرى RS-2026-0006<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-sees-RB_branch_requester_L7</span> سلطان خالد فهد الدهماني يرى RS-2026-0006<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-sees-R2_requester_L8_air_ops</span> مروان يوسف ماجد الخييلي لا يرى RS-2026-0006<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-sees-C8_commander_L8_bahr</span> عمر ماجد سيف العتيبي لا يرى RS-2026-0006<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-approve-step1</span> RS-2026-0006: سالم سلطان عبدالله العامري يعتمد مرحلة «اعتماد المركز»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-approve-step2</span> RS-2026-0006: غانم إبراهيم ماجد البريكي يعتمد مرحلة «اعتماد الإدارة»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-approve-step3</span> RS-2026-0006: حارب مروان طارق الهاملي يعتمد مرحلة «اعتماد عمليات الوحدة»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-approve-step4</span> RS-2026-0006: فيصل غانم عادل الريسي يعتمد مرحلة «الاعتماد النهائي»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;ACTIVATED_PERMANENT&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-final</span> RS-2026-0006 بعد آخر اعتماد: ACTIVATED_PERMANENT<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+ &quot;trail&quot;: [
+  {
+   &quot;who&quot;: &quot;سالم سلطان عبدالله العامري&quot;,
+   &quot;key&quot;: &quot;A8_commander_L8_bari&quot;,
+   &quot;stage&quot;: &quot;اعتماد المركز&quot;,
+   &quot;stageKind&quot;: &quot;HIERARCHY&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;UNDER_REVIEW&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;who&quot;: &quot;غانم إبراهيم ماجد البريكي&quot;,
+   &quot;key&quot;: &quot;A7_commander_L7_shuba2&quot;,
+   &quot;stage&quot;: &quot;اعتماد الإدارة&quot;,
+   &quot;stageKind&quot;: &quot;HIERARCHY&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;UNDER_REVIEW&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;who&quot;: &quot;حارب مروان طارق الهاملي&quot;,
+   &quot;key&quot;: &quot;OPS_L6_mudiriya&quot;,
+   &quot;stage&quot;: &quot;اعتماد عمليات الوحدة&quot;,
+   &quot;stageKind&quot;: &quot;UNIT_OPERATIONS&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;UNDER_REVIEW&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;who&quot;: &quot;فيصل غانم عادل الريسي&quot;,
+   &quot;key&quot;: &quot;F6_final_mudiriya&quot;,
+   &quot;stage&quot;: &quot;الاعتماد النهائي&quot;,
+   &quot;stageKind&quot;: &quot;FINAL&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;state&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+   &quot;stage&quot;: null,
+   &quot;holders&quot;: []
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6d-areas</span> منطقتا انتشار بري نافذتان ويراهما متابع الموقف (المستوى 5)<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;DEPLOYMENT_COMPLETE&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P6-ui-route</span> صفحة الطلب تعرض مسار الاعتماد: المركز، الإدارة، عمليات الوحدة، الاعتماد النهائي — مُعتمدة كلها <a href="shots/11-bari-request-route.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;text&quot;: &quot;مساحة التمركز الطلب الوحدات التابعة المواقع المرتبطة مناطق انتشار بري — طلب مقدم الطلب على مستوى الشعبة الوحدات بري الموقع الحالي معسكر بري التجريبي ما يتغير منطقتا الانتشار فقط النفاذ فور الاعتماد النهائي نسخة السياسة 1 مقدم الطلب شما عمر هزاع المحيربي النفاذ 28 نوفمبر 2026 · معسكر بري التجريبي الأختام طباعة سجل الاعتماد Level 2-7 مديرية اعتماد عمليات الوحدة حارب مروان طارق الهاملي عضو RS-2026-0006 ٢٨‏/١١‏/٢٠٢٦ ١٥:٤٤ ختم عمليات الوحدة مديرية Level 2-7 معتمد نهائياً فيصل غانم عادل الريسي قائد الوحدة RS-2026-0006 ٢٨‏/١١‏/٢٠٢٦ — ١٥:٤٤ ختم الاعتماد النهائي الختم إثبات مرئي للاعتماد المسجل في سجل &quot;
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>8 الفرع الجوي — طلب مناطق انتشار</b> <span class="badge good">14/14</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-server-blocks-unseen</span> مروان يوسف ماجد الخييلي لا يرى معسكر بري، والخادم يمنع منطقته فوقه رغم ذلك<details><summary>التفاصيل</summary><pre>{
+ &quot;problems&quot;: [
+  &quot;منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة: معسكر بري التجريبي — يجب نقلها إلى أرض خالية.&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-not-visible</span> مروان يوسف ماجد الخييلي لا يرى مواقع فرع آخر<details><summary>التفاصيل</summary><pre>{
+ &quot;sites&quot;: [
+  &quot;قاعدة العمليات الجوية التجريبية&quot;
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-free-ok</span> على أرض خالية: لا مشكلات<details><summary>التفاصيل</summary><pre>{
+ &quot;problems&quot;: [],
+ &quot;legs&quot;: [
+  [
+   &quot;primary&quot;,
+   &quot;OK&quot;,
+   6003
+  ],
+  [
+   &quot;alternative&quot;,
+   &quot;OK&quot;,
+   3995
+  ]
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-submit</span> إرسال RS-2026-0007<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-hidden-A7_commander_L7_shuba2</span> غانم إبراهيم ماجد البريكي (فرع المديرية) لا يرى طلب الفرع الجوي<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-hidden-OPS_L6_mudiriya</span> حارب مروان طارق الهاملي (فرع المديرية) لا يرى طلب الفرع الجوي<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-hidden-F6_final_mudiriya</span> فيصل غانم عادل الريسي (فرع المديرية) لا يرى طلب الفرع الجوي<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 404
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-approve-step1</span> RS-2026-0007: زايد سالم عبدالله العامري يعتمد مرحلة «اعتماد المركز»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-approve-step2</span> RS-2026-0007: مطر عيسى عيسى البادي يعتمد مرحلة «اعتماد الإدارة»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-health-no-holder</span> صحة الطلبات تكشف أن «اعتماد عمليات الوحدة» لا يحمله أحد يغطي العمليات الجوية (STUCK / NO_HOLDER) — بعد الإصلاح<details><summary>التفاصيل</summary><pre>{
+ &quot;health&quot;: &quot;STUCK&quot;,
+ &quot;reason&quot;: {
+  &quot;code&quot;: &quot;NO_HOLDER&quot;,
+  &quot;message&quot;: &quot;لا يوجد حامل صالح للمقعد «DECIDE_UNIT_OPERATIONS» في الوحدة المعنية.&quot;
+ },
+ &quot;repairs&quot;: [
+  {
+   &quot;code&quot;: &quot;ASSIGN_HOLDER&quot;,
+   &quot;label&quot;: &quot;فتح «مركز الصلاحيات» لإسناد المقعد&quot;,
+   &quot;endpoint&quot;: &quot;/#permissions&quot;,
+   &quot;why&quot;: &quot;يحتاج صلاحية MANAGE_ACCESS. النظام لا يصلح هذا تلقائياً.&quot;
+  }
+ ]
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-grant-ops-air</span> المدير يعيّن غانم عبدالله ماجد المرزوقي «معتمد عمليات الوحدة» على الجوية وما تحتها<details><summary>التفاصيل</summary><pre>{
+ &quot;scopeText&quot;: &quot;الجهة «الجوية» وفروعها&quot;,
+ &quot;id&quot;: &quot;4b044085-3f2b-45f6-9af1-9b874655577e&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-approve-b-step1</span> RS-2026-0007: غانم عبدالله ماجد المرزوقي يعتمد مرحلة «اعتماد عمليات الوحدة»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;UNDER_REVIEW&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-approve-b-step2</span> RS-2026-0007: درويش مطر ذياب الكعبي يعتمد مرحلة «الاعتماد النهائي»<details><summary>التفاصيل</summary><pre>{
+ &quot;status&quot;: 200,
+ &quot;body&quot;: &quot;ACTIVATED_PERMANENT&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P7-final</span> RS-2026-0007 بعد آخر اعتماد: ACTIVATED_PERMANENT<details><summary>التفاصيل</summary><pre>{
+ &quot;state&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+ &quot;trail&quot;: [
+  {
+   &quot;who&quot;: &quot;غانم عبدالله ماجد المرزوقي&quot;,
+   &quot;key&quot;: &quot;OPS_air&quot;,
+   &quot;stage&quot;: &quot;اعتماد عمليات الوحدة&quot;,
+   &quot;stageKind&quot;: &quot;UNIT_OPERATIONS&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;UNDER_REVIEW&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;who&quot;: &quot;درويش مطر ذياب الكعبي&quot;,
+   &quot;key&quot;: &quot;F6_final_air&quot;,
+   &quot;stage&quot;: &quot;الاعتماد النهائي&quot;,
+   &quot;stageKind&quot;: &quot;FINAL&quot;,
+   &quot;status&quot;: 200,
+   &quot;after&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+   &quot;others&quot;: []
+  },
+  {
+   &quot;state&quot;: &quot;ACTIVATED_PERMANENT&quot;,
+   &quot;stage&quot;: null,
+   &quot;holders&quot;: []
+  }
+ ],
+ &quot;health&quot;: &quot;HEALTHY&quot;
+}</pre></details></td></tr></table></details><details class="phase"><summary><b>7 ما يراه كل شخص — بعد الطلبات</b> <span class="badge good">9/9</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-R1</span> شما عمر هزاع المحيربي (بري) يرى طلب بري فقط من طلبات التمركز<details><summary>التفاصيل</summary><pre>[
+ &quot;RS-2026-0006 بري ACTIVATED_PERMANENT&quot;
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-RB</span> سلطان خالد فهد الدهماني (الشعبة) يرى طلبي بري وبحر ولا يرى الجوي<details><summary>التفاصيل</summary><pre>[
+ &quot;RS-2026-0006 بري ACTIVATED_PERMANENT&quot;,
+ &quot;RS-2026-0005 بحر ACTIVATED_PERMANENT&quot;
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-OPS</span> حارب مروان طارق الهاملي (المديرية) يرى طلبي فرعه ولا يرى الجوي<details><summary>التفاصيل</summary><pre>[
+ &quot;RS-2026-0006 بري ACTIVATED_PERMANENT&quot;,
+ &quot;RS-2026-0005 بحر ACTIVATED_PERMANENT&quot;,
+ &quot;MV-2026-0007 مديرية معتمد ومفعّل&quot;
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-AIR</span> زايد سالم عبدالله العامري (العمليات الجوية) يرى طلب الجوي ولا يرى طلبات المديرية<details><summary>التفاصيل</summary><pre>[
+ &quot;RS-2026-0007 العمليات ACTIVATED_PERMANENT&quot;,
+ &quot;MV-2026-0009 العمليات معتمد ومفعّل&quot;
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-turn-empty</span> لا أحد لديه شيء «بانتظار اعتمادي» بعد اكتمال الطلبات<details><summary>التفاصيل</summary><pre>{
+ &quot;R1_requester_L8_bari&quot;: [],
+ &quot;A8_commander_L8_bari&quot;: [],
+ &quot;A7_commander_L7_shuba2&quot;: [],
+ &quot;OPS_L6_mudiriya&quot;: [],
+ &quot;UAM_L6_mudiriya&quot;: [],
+ &quot;V5_viewer_L5&quot;: [],
+ &quot;FYI_L8_bahr&quot;: [],
+ &quot;C8_commander_L8_bahr&quot;: [],
+ &quot;R2_requester_L8_air_ops&quot;: [],
+ &quot;A8_commander_L8_air_ops&quot;: [],
+ &quot;A7_commander_L7_air_wing&quot;: [],
+ &quot;N1_newcomer_L7_shuba1&quot;: [],
+ &quot;HQ_access_final&quot;: [],
+ &quot;F6_final_mudiriya&quot;: [],
+ &quot;F6_final_air&quot;: [],
+ &quot;RB_branch_requester_L7&quot;: [],
+ &quot;OPS_air&quot;: []
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-R1-hub</span> بعد التفعيل: بري لا تستطيع طلب مناطق انتشار جديدة (لها منطقتان نافذتان) وتستطيع إعادة التمركز<details><summary>التفاصيل</summary><pre>[
+ {
+  &quot;name&quot;: &quot;بري&quot;,
+  &quot;can&quot;: [
+   &quot;RESTATIONING&quot;,
+   &quot;SITE_REGISTRATION&quot;
+  ],
+  &quot;why&quot;: [
+   &quot;للوحدة منطقتا انتشار نافذتان.&quot;
+  ]
+ }
+]</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-ui-posture</span> متابع الموقف (المستوى 5) يرى معسكري بري وبحر ومناطقهما على خريطة الموقف <a href="shots/12-posture-level5.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;text&quot;: &quot;الموقف العملياتي مواقع الوحدات وتمركزها ومناطق الانتشار الخريطة كاملة © OpenStreetMap contributors (ODbL) · Protomaps — أسماء الطرق من OpenStreetMap وليست أسماء رسمية | produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS &quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-ui-admin-home</span> الصفحة الرئيسية للمدير: 75 وحدة و3 مواقع و3 وحدات متمركزة <a href="shots/13-admin-home.png" target="_blank">صورة</a><details><summary>التفاصيل</summary><pre>{
+ &quot;text&quot;: &quot;منصة إدارة التمركز والمواقع والاعتمادات مدير النظام · مدير النظام · المؤسسة (تهيئة أولى) 0 طلبات قيد الاعتماد 0 طلبات معادة للتعديل 0 التمركز المؤقت النشط 3 الوحدات المتمركزة حالياً 3 المواقع 75 الوحدات ما يحتاج انتباهك الآن لا يوجد ما يحتاج انتباهك. صحة النظام فتح ← 1 أشخاص بلا وحدة محلية آخر طلبات&quot;
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P9-posture-counts</span> صفحة الموقف لمتابع المستوى 5 تعرض إجمالي وحداته (7) وحالاتها من الخادم فور فتحها — بعد الإصلاح (كانت 0) <a href="shots/12b-posture-level5-later.png" target="_blank">صورة</a></td></tr></table></details><details class="phase"><summary><b>9 التنظيف</b> <span class="badge good">2/2</span></summary><table class="checks"><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P10-units</span> بقيت الوحدات الـ75 فقط: لا مواقع ولا تمركز<details><summary>التفاصيل</summary><pre>{
+ &quot;units&quot;: 75,
+ &quot;sites&quot;: 0
+}</pre></details></td></tr><tr><td class="m"><span class="ok">✓</span></td><td><span class="id">P10-people</span> أشخاص السيناريو أُزيلوا: من يدخل منهم يبدأ من الصفر (بلا صلاحيات ولا طلبات)<details><summary>التفاصيل</summary><pre>{
+ &quot;perms&quot;: [],
+ &quot;requests&quot;: 0
+}</pre></details></td></tr></table></details>
+
+<h2>طريقة الاختبار</h2>
+<div class="card"><ul>
+<li>كل شخص دخل فعلاً بحسابه في الدليل (نفس مسار «إدخال رقم الـــــ U وكلمة المرور يدويا»)، وكل قرار اتخذه صاحبه وحده؛ تحقق السكربت قبل كل مرحلة أن الطلب في «بانتظار اعتمادي» لصاحبها فقط.</li>
+<li>الخريطة اختُبرت في Microsoft Edge على الصفحة الحقيقية: الإسقاط على الإحداثيات من خريطة الصفحة نفسها، والسحب بأداة «تحريك».</li>
+<li>أخطاء في سكربت الاختبار نفسه (لا في التطبيق) صُححت أثناء العمل: صيغة وقت المنح، قراءة المستوى من المصدر الصحيح، قراءة قائمة المرشحين، وضغطة السحب الأولى.</li>
+<li>بعد التشغيل: حُذفت كل بيانات السيناريو (المواقع، التمركز، المناطق، الطلبات، الأشخاص والصلاحيات) وبقيت الوحدات الـ75 والإعدادات وسجل التدقيق والمدير. بيانات Oracle والدليل بقيت كما هي للاختبار القادم.</li>
+</ul></div>
+</main></body></html>

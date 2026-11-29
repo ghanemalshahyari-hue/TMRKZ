@@ -1,0 +1,22 @@
+import { signIn, check, state, saveState, orgOf } from './lib.mjs';
+import { driveApprovals } from './flow.mjs';
+const PH = '8 الفرع الجوي — طلب مناطق انتشار';
+const st = state();
+const ppl = st.people;
+const admin = await signIn('admin');
+const air = await orgOf(admin, '100038');
+const s = await signIn('ghanem.marzouqi214');
+ppl.OPS_air = { personId: s.me.id, uid: 'ghanem.marzouqi214', name: s.me.displayName, unitId: air.id, unit: '100038' };
+await s.signOut();
+const g = await admin.post('/memberships', { personId: s.me.id, organizationId: air.id, roleCode: 'UNIT_OPERATIONS_APPROVER', validFrom: new Date(Date.now() - 60_000).toISOString(),
+  scope: { mode: 'CUSTOM', all: false, combine: 'OR', targets: [{ kind: 'ORGANIZATION', id: air.id, includeDescendants: true }] } });
+check(PH, 'P7-grant-ops-air', `المدير يعيّن ${s.me.displayName} «معتمد عمليات الوحدة» على الجوية وما تحتها`, g.status < 300, g.body);
+await admin.signOut();
+saveState({ people: ppl });
+const trail = await driveApprovals(PH, 'P7-approve-b', st.air.number, st.air.id, ['OPS_air', 'F6_final_air', 'A8_commander_L8_air_ops', 'A7_commander_L7_air_wing']);
+const a2 = await signIn('admin');
+const fin = (await a2.get('/restationing-requests/' + st.air.id)).body;
+const h = (await a2.get('/system/request-health/' + st.air.id)).body;
+await a2.signOut();
+check(PH, 'P7-final', `${st.air.number} بعد آخر اعتماد: ${fin?.state}`, /ACTIVATED/.test(fin?.state ?? ''), { state: fin?.state, trail, health: h?.health });
+saveState({ air: { ...st.air, trail: [...st.air.trail, ...trail] } });

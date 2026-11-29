@@ -1,0 +1,142 @@
+{
+ "R1_requester_L8_bari": {
+  "uid": "shamma.muhairbi146591",
+  "empno": "4854129",
+  "full": "شما عمر هزاع المحيربي",
+  "unit": "100058",
+  "unit_name": "بري",
+  "rank": "عقيد",
+  "pos": "مشرف",
+  "status_desc": "في الخدمة"
+ },
+ "A8_commander_L8_bari": {
+  "uid": "salem.ameri52",
+  "empno": "4411788",
+  "full": "سالم سلطان عبدالله العامري",
+  "unit": "100058",
+  "unit_name": "بري",
+  "rank": "رائد",
+  "pos": "قائد الوحدة",
+  "status_desc": "في الخدمة"
+ },
+ "A7_commander_L7_shuba2": {
+  "uid": "ghanem.breiki51",
+  "empno": "4403869",
+  "full": "غانم إبراهيم ماجد البريكي",
+  "unit": "100057",
+  "unit_name": "شعبة اثنين",
+  "rank": "مقدم ركن",
+  "pos": "قائد الوحدة",
+  "status_desc": "في الخدمة"
+ },
+ "OPS_L6_mudiriya": {
+  "uid": "hareb.hameli58545",
+  "empno": "4617855",
+  "full": "حارب مروان طارق الهاملي",
+  "unit": "100054",
+  "unit_name": "مديرية",
+  "rank": "نقيب",
+  "pos": "عضو",
+  "status_desc": "في الخدمة"
+ },
+ "UAM_L6_mudiriya": {
+  "uid": "abdulla.shamsi162846",
+  "empno": "4577474",
+  "full": "عبدالله منصور طارق الشامسي",
+  "unit": "100054",
+  "unit_name": "مديرية",
+  "rank": "مقدم ركن",
+  "pos": "قائد لواء",
+  "status_desc": "في الخدمة"
+ },
+ "V5_viewer_L5": {
+  "uid": "hazza.muhairbi243936",
+  "empno": "4729184",
+  "full": "هزاع يوسف إبراهيم المحيربي",
+  "unit": "100053",
+  "unit_name": "Level 5-7-1-1-1",
+  "rank": "رائد",
+  "pos": "مسؤول إداري",
+  "status_desc": "في الخدمة"
+ },
+ "FYI_L8_bahr": {
+  "uid": "matar.muhairbi21782",
+  "empno": "4491658",
+  "full": "مطر بدر جمعة المحيربي",
+  "unit": "100059",
+  "unit_name": "بحر",
+  "rank": "جندي أول",
+  "pos": "قائد فصيلة",
+  "status_desc": "في الخدمة"
+ },
+ "C8_commander_L8_bahr": {
+  "uid": "omar.otaibi53",
+  "empno": "N20000053",
+  "full": "عمر ماجد سيف العتيبي",
+  "unit": "100059",
+  "unit_name": "بحر",
+  "rank": "رائد",
+  "pos": "قائد الوحدة",
+  "status_desc": "في الخدمة"
+ },
+ "R2_requester_L8_air_ops": {
+  "uid": "marwan.khyeli29885",
+  "empno": "N20029885",
+  "full": "مروان يوسف ماجد الخييلي",
+  "unit": "100042",
+  "unit_name": "العمليات",
+  "rank": "ملازم",
+  "pos": "قائد حضيرة",
+  "status_desc": "في الخدمة"
+ },
+ "A8_commander_L8_air_ops": {
+  "uid": "zayed.ameri37",
+  "empno": "N20000037",
+  "full": "زايد سالم عبدالله العامري",
+  "unit": "100042",
+  "unit_name": "العمليات",
+  "rank": "رائد",
+  "pos": "قائد الوحدة",
+  "status_desc": "في الخدمة"
+ },
+ "A7_commander_L7_air_wing": {
+  "uid": "matar.badi36",
+  "empno": "4285084",
+  "full": "مطر عيسى عيسى البادي",
+  "unit": "100041",
+  "unit_name": "جناح إطفاء",
+  "rank": "مقدم ركن",
+  "pos": "قائد الوحدة",
+  "status_desc": "في الخدمة"
+ },
+ "N1_newcomer_L7_shuba1": {
+  "uid": "hassan.junaibi202393",
+  "empno": "4750167",
+  "full": "حسن زايد فيصل الجنيبي",
+  "unit": "100056",
+  "unit_name": "شعبة واحد",
+  "rank": "رقيب أول",
+  "pos": "فني",
+  "status_desc": "في الخدمة"
+ },
+ "X1_retired_with_account_bari": {
+  "uid": "majid.ghafli1319",
+  "empno": "4445161",
+  "full": "ماجد مبارك هزاع الغفلي",
+  "unit": "100058",
+  "unit_name": "بري",
+  "rank": "وكيل أول",
+  "pos": "مساعد",
+  "status_desc": "متقاعد"
+ },
+ "X2_oracle_only_bari": {
+  "uid": "",
+  "empno": "N20000301",
+  "full": "غانم بدر منصور الأحبابي",
+  "unit": "100058",
+  "unit_name": "بري",
+  "rank": "جندي أول",
+  "pos": "عضو",
+  "status_desc": "في الخدمة"
+ }
+}
