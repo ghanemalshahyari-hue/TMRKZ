@@ -38,8 +38,8 @@ const tinySquare = (lat: number, lng: number) => {
 };
 const isShape = (g: unknown): g is SiteGeometry => !!g && ['Polygon', 'MultiPolygon'].includes((g as { type?: string }).type ?? '');
 /** A returned request's tabs (owner, 29 Nov 2026): to change in red, changed in green (ready to send), approved in green. */
-const MARK_CLASS = { CHANGE: 'needs', EDITED: 'edited', APPROVED: 'approved' } as const;
-const MARK_TEXT = { CHANGE: 'تعديل مطلوب', EDITED: 'عُدّل — جاهز للإرسال', APPROVED: 'معتمد' } as const;
+const MARK_CLASS = { CHANGE: 'needs', EDITED: 'edited', APPROVED: 'approved', IN_FORCE: 'approved' } as const;
+const MARK_TEXT = { CHANGE: 'تعديل مطلوب', EDITED: 'عُدّل — جاهز للإرسال', APPROVED: 'معتمد', IN_FORCE: 'نافذة' } as const;
 /** A saved request's shapes: its current site, the new site and the two areas. */
 const savedShapes = (r: RestationingRequest): SiteGeometry[] =>
   [...r.currentSites.map((c) => c.geometry), r.content.site?.geometry, r.content.primary, r.content.alternative].filter(isShape);
@@ -225,7 +225,6 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   // green once he has changed it AND moved on with «التالي» (owner, 29 Nov 2026: «after he go next, not before»)
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
   const confirmed = useMemo(() => changedStages.filter((st) => passed.has(st)), [changedStages, passed]);
-  const marks = useMemo(() => stageMarks(loaded ?? null, confirmed), [loaded, confirmed]);
 
   const siteRefs = useMemo(() => registered.sites.filter((x) => x.view !== 'CONTEXT').map((x) => ({ siteId: x.siteId, name: x.name, code: x.code, parentId: x.parentId ?? null })), [registered.sites]);
   const tree = useMemo(() => campTree(choices, siteRefs), [choices, siteRefs]);
@@ -259,6 +258,19 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const scopeNames = scopeIds.map((id) => byId(id)?.name ?? savedName(id));
   // «the current site shows by itself» (brief §5): the first unit's site is where distances start; every one is drawn
   const unit = scopeUnits[0] ?? null;
+  // the unit's areas in force (owner, 29 Nov 2026): after a final approval refused one, the other is asked for alone — the one
+  // in force is shown fixed, measured from, and never sent again
+  const inForce = useMemo(() => {
+    const out: Partial<Record<AreaRole, GeoPolygon>> = {};
+    if (isRS) return out;
+    for (const a of unit?.areas ?? []) out[a.role === 'PRIMARY' ? 'primary' : 'alternative'] = a.geometry as unknown as GeoPolygon;
+    return out;
+  }, [unit, isRS]);
+  const marks = useMemo(() => {
+    const m: Partial<Record<string, 'CHANGE' | 'EDITED' | 'APPROVED' | 'IN_FORCE'>> = { ...stageMarks(loaded ?? null, confirmed) };
+    for (const r of ['primary', 'alternative'] as const) if (inForce[r]) m[r] = 'IN_FORCE';
+    return m;
+  }, [loaded, confirmed, inForce]);
   const siteGeom = geometryOf(unit);
   const currentArea = siteGeom && isShape(unit?.site?.geometry) ? areaOf(siteGeom) : null;
   const stage = stages[step - 1];
@@ -271,7 +283,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const originOf = (t: Target): LatLng | null =>
     t === 'site' || (t === 'primary' && !isRS) ? (siteGeom ? centreOf(siteGeom) : null)
       : t === 'primary' ? (newSite ? centreOf(newSite) : null)
-        : areas.primary ? centreOf(areas.primary as unknown as SiteGeometry) : null;
+        : (areas.primary ?? inForce.primary) ? centreOf((areas.primary ?? inForce.primary) as unknown as SiteGeometry) : null;
   const areaDefault: AreaDefault | null = resolveAreaDefault(policy?.values.deploymentAreaDefault ?? null).value;
   const measure = (r: AreaRole) => {
     const g = areas[r];
@@ -569,12 +581,15 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     content: {
       kind, scope: [],
       site: isRS ? (newSite && target !== 'site' ? { geometry: newSite, copiedFrom: null, shape: 'DRAWN' } : null) : siteGeom ? { geometry: siteGeom, copiedFrom: null, shape: 'DRAWN' } : null,
-      primary: role === 'primary' ? null : areas.primary, alternative: role === 'alternative' ? null : areas.alternative, reason: '', exceptions: {}, occupants: {},
+      primary: role === 'primary' ? null : areas.primary ?? inForce.primary ?? null, alternative: role === 'alternative' ? null : areas.alternative ?? inForce.alternative ?? null, reason: '', exceptions: {}, occupants: {},
     },
     targetSite: null,
     returned: loaded?.returned ?? null,
     // a part changed since it was returned reads «عُدّل» on the map, in green
-    parts: loaded?.parts?.map((p) => (confirmed.includes(PART_STAGE[p.part] as never) ? { ...p, current: 'EDITED' } : p)),
+    parts: [
+      ...(loaded?.parts?.map((p) => (confirmed.includes(PART_STAGE[p.part] as never) ? { ...p, current: 'EDITED' } : p)) ?? []),
+      ...(['primary', 'alternative'] as const).filter((r) => inForce[r]).map((r) => ({ part: r === 'primary' ? 'PRIMARY' : 'ALTERNATIVE', label: '', current: 'IN_FORCE' })),
+    ],
   }) as unknown as RestationingRequest, [scopeIds.join(','), requester?.id, siteGeom, newSite, areas, target, policy?.version, kind, loaded?.id, currentSiteDraws.length, confirmed.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
@@ -684,8 +699,11 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     return '';
   };
   const problemFor = (to: number) =>
-    flowStepProblem(purpose, { units: scopeIds.length, requester: !!requester, site: newSite, primary: areas.primary, alternative: areas.alternative, kind, start, end }, to) || occupiedProblem(to);
-  const goStep = (to: number) => {
+    flowStepProblem(purpose, { units: scopeIds.length, requester: !!requester, site: newSite, primary: areas.primary ?? inForce.primary ?? null, alternative: areas.alternative ?? inForce.alternative ?? null, kind, start, end }, to) || occupiedProblem(to);
+  const goStep = (asked: number) => {
+    // a step whose area is already in force is passed over, forward and back
+    let to = asked;
+    while (to > 1 && to < last && inForce[stages[to - 1] as AreaRole]) to += asked >= step ? 1 : -1;
     const p = problemFor(to);
     if (p && to > step) return setErr(p);
     setErr('');
@@ -908,6 +926,14 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
 
   const areaStep = (r: AreaRole) => {
     const leg = legOf(r);
+    if (inForce[r]) {
+      return (
+        <div className="sw-body" data-testid={`areas-step-${r === 'primary' ? 2 : 3}`}>
+          <p className={'da-look da-look-' + r}><span aria-hidden="true" /> {AREA_NAME[r]}</p>
+          <p className="sw-hint" data-testid={`in-force-${r}`}>✓ {AREA_NAME[r]} نافذة للوحدة منذ اعتمادها — لا تُطلب من جديد، ويُقاس منها ما تطلبه الآن.</p>
+        </div>
+      );
+    }
     return (
       <div className="sw-body" data-testid={`areas-step-${r === 'primary' ? 2 : 3}`}>
         <p className={'da-look da-look-' + r}><span aria-hidden="true" /> {AREA_NAME[r]} — {measuredFrom(purpose, r)}{leg ? ` · ${rangeText(leg)}` : ''}</p>

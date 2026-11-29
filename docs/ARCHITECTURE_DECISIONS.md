@@ -3541,7 +3541,7 @@ brings it straight back). Otherwise the refused areas leave the request's conten
 the approved area is put in force. Every part refused refuses the request. A unit holding one area may then ask for the other
 alone: the pair rule counts the area in force, the missing area is measured from it, an area of a kind already in force is refused,
 and activation refuses only an area of a kind already in force (`RestationingChecks.activeAreaShapes`, `applyApprovedDecision`); the
-request hub sends each unit's areas in force (`areas`). The area editor for that one-area request is the next step (open).
+request hub sends each unit's areas in force (`areas`), and «طلب مناطق انتشار» shows the area in force fixed («✓ نافذة»), passes over its step, measures the missing area from it and sends only the missing one.
 
 **Evidence.** `StationingNextIT.finalRefusesOneArea` (an earlier stage may not refuse an area; the main activated alone; the notice;
 asking for the main again refused; the sub alone approved and activated beside it).

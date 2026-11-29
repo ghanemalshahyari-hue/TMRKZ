@@ -88,8 +88,10 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
   }
   // a returned request: which area is approved and which is to change, on the map too (owner, 29 Nov 2026)
   const partMark = (part: 'PRIMARY' | 'ALTERNATIVE') => {
-    if (r.state !== 'RETURNED_FOR_CHANGES') return '';
     const p = r.parts?.find((x) => x.part === part);
+    // an area already in force, beside the one asked for alone (owner, 29 Nov 2026)
+    if ((p?.current as string) === 'IN_FORCE') return ' · ✓ نافذة';
+    if (r.state !== 'RETURNED_FOR_CHANGES') return '';
     if (p?.current === 'EDITED' || p?.last?.state === 'EDITED') return ' · ✓ عُدّل — جاهز للإرسال';
     return p?.last?.state === 'CHANGES_REQUESTED' ? ' · ✗ تعديل مطلوب' : p?.last?.state === 'APPROVED' ? ' · ✓ معتمد' : '';
   };

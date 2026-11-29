@@ -350,7 +350,9 @@ export type AccessInboxItem = {
 /** Where a permission reaches; the whole system is never asked for (ADR-045). */
 export type AccessScope = { mode: 'UNIT' | 'UNIT_TREE' | 'UNITS' | 'SITES' | 'ALL'; ids: string[] };
 export type HubAction = { action: string; allowed: boolean; reason: string | null; openRequest: string | null };
-export type HubUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site: { id: string; name: string; lat: number | null; lng: number | null; geometry: { type: string; coordinates: unknown } | null } | null; actions: HubAction[] };
+export type HubUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site: { id: string; name: string; lat: number | null; lng: number | null; geometry: { type: string; coordinates: unknown } | null } | null; actions: HubAction[];
+  /** The unit's deployment areas in force (owner, 29 Nov 2026): a unit holding one asks for the other alone. */
+  areas?: { role: 'PRIMARY' | 'ALTERNATIVE'; geometry: { type: string; coordinates: unknown } }[] };
 export type RequestHub = { actions: HubAction[]; units: HubUnit[]; unitsTotal: number };
 /** «موقع جديد» of the setup administrator (ADR-067): the site, its initial stationing and each unit's two areas, in one save. */
 /** «صلاحيات تهيئة المواقع» (ADR-089): who may set up sites besides the system administrator. */

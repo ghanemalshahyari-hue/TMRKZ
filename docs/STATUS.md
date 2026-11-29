@@ -1752,8 +1752,8 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   `StationingNextIT.deploymentAndPosture`) that pass when their classes run alone (59/59 with the changed classes) — shared-database
   order effects, not reproduced in isolation; frontend 445/445 and the build.
 - Later the same day (ADR-123, ADR-124): the final approver may approve one area and refuse the other (the refused one leaves the
-  request and is asked for alone; the server accepts a one-area request beside an area in force — its area editor is still to
-  do); information copies sent after the fact and worded; a decided request shows the checks it was sent with; «تحديد مواقع
+  request and is asked for alone; a one-area request beside an area in force — the area in force
+  shown fixed and passed over in «طلب مناطق انتشار»); information copies sent after the fact and worded; a decided request shows the checks it was sent with; «تحديد مواقع
   التمركز المبدئية» failed on every camp under the default policy (ADR-115 names no deployment requirement) — fixed.
 - Scenario data built for the owner (`docs/evidence/scenario-home-20261129/`): eight camps S-0003…S-0010 for units at levels 5–12
   under different main units, four with their areas; eight requests RS-2026-0046…0053 (four re-stationings with main and sub
