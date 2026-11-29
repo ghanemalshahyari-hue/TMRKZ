@@ -338,6 +338,11 @@ class StationingNextIT extends RestationingTestBase {
             assertThat(((Number) m.get("revision")).intValue()).isEqualTo(1);
         });
         assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :id and action = 'HIERARCHY_LEVEL_SKIPPED'").param("id", id).query(Long.class).single()).isEqualTo(1);
+        // «سجل الإجراءات» (owner, 29 Nov 2026): creating and sending are one row, and the passed levels come after the sending
+        List<String> log = new java.util.ArrayList<>();
+        login("rq").get("/restationing-requests/" + id).body().path("actionLog").forEach(x -> log.add(x.path("action").asText()));
+        assertThat(log).as("one row for creating and sending, then the passed levels").startsWith("RESTATIONING_SUBMITTED", "HIERARCHY_LEVEL_SKIPPED")
+                .doesNotContain("RESTATIONING_CREATED", "RESTATIONING_EDITED");
 
         assertThat(decide("ops", id, "APPROVE").status()).as("unit operations waits for the hierarchy").isEqualTo(403);
         assertThat(decide("apSec", id, "APPROVE").status()).isEqualTo(200);

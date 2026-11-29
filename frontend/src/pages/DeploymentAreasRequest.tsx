@@ -20,7 +20,7 @@ import {
   AREA_NAME, FLOW_STAGES, FLOW_STEPS, areaChip, areaVerdict, campTree, flowStepProblem, kmChip, measuredFrom, overReason, rangeText, requestingUnitOf,
   restationingChoices, siteShapeKind, startStep, unitChoices, unitForest, verdictOf,
   type AreaRole, type CampNode, type FlowPurpose, type UnitNode,
-  requestIntoFlow, type FlowKind, reachFor, reachText, BEYOND_MAX, STOPS_AT_REACH, occupiedText,
+  requestIntoFlow, type FlowKind, reachFor, reachText, BEYOND_MAX, STOPS_AT_REACH, occupiedText, PART_STAGE, stageMarks,
 } from '../lib/deploymentAreasFlow';
 import { distanceM, withinM, type LatLng } from '../lib/geo';
 import { PURPOSE_WRITES } from '../lib/requestPurpose';
@@ -37,6 +37,12 @@ const tinySquare = (lat: number, lng: number) => {
   return { type: 'Polygon', coordinates: [[[lng - d, lat - d], [lng + d, lat - d], [lng + d, lat + d], [lng - d, lat + d], [lng - d, lat - d]]] } as unknown as SiteGeometry;
 };
 const isShape = (g: unknown): g is SiteGeometry => !!g && ['Polygon', 'MultiPolygon'].includes((g as { type?: string }).type ?? '');
+/** A returned request's tabs (owner, 29 Nov 2026): to change in red, changed in green (ready to send), approved in green. */
+const MARK_CLASS = { CHANGE: 'needs', EDITED: 'edited', APPROVED: 'approved' } as const;
+const MARK_TEXT = { CHANGE: 'تعديل مطلوب', EDITED: 'عُدّل — جاهز للإرسال', APPROVED: 'معتمد' } as const;
+/** A saved request's shapes: its current site, the new site and the two areas. */
+const savedShapes = (r: RestationingRequest): SiteGeometry[] =>
+  [...r.currentSites.map((c) => c.geometry), r.content.site?.geometry, r.content.primary, r.content.alternative].filter(isShape);
 const centreOf = (g: SiteGeometry) => anchorOf(partsOf(g));
 const areaOf = (g: unknown) => siteArea(partsOf(g as SiteGeometry));
 const geometryOf = (u: HubUnit | null | undefined): SiteGeometry | null =>
@@ -67,8 +73,10 @@ const dayStart = (d: string) => (d ? new Date(d + 'T00:00:00+04:00').toISOString
  * (`requestId`: loaded as saved, nothing changed by opening it; content this screen has no control for is carried back
  * unchanged and named). A temporary move keeps the same lifecycle: its dates are asked here when the kind is TEMPORARY.
  */
-export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', preselectUnit = null, preselectSite = null, requestId = null }: {
+export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', preselectUnit = null, preselectSite = null, requestId = null, openPart = null }: {
   onClose: () => void; purpose?: FlowPurpose; preselectUnit?: string | null; preselectSite?: string | null; requestId?: string | null;
+  /** The part to open on (SITE, PRIMARY, ALTERNATIVE): «✎ عدّل …» on a returned request (owner, 29 Nov 2026). */
+  openPart?: string | null;
 }) {
   const isRS = purpose === 'RESTATIONING';
   const stages = FLOW_STAGES[purpose];
@@ -95,6 +103,8 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const [tool, setTool] = useState<Tool>('select');
   const [info, setInfo] = useState<AreaRole | null>(null);
   const [reason, setReason] = useState('');
+  // what the requester changed, sent with a returned request (owner, 29 Nov 2026: the server asks for it on every resending)
+  const [changeNote, setChangeNote] = useState('');
   // permanent, or temporary with its start and planned end (the lifecycle of ADR-034 is the server's, unchanged)
   const [kind, setKind] = useState<FlowKind>('PERMANENT');
   const [start, setStart] = useState<string | null>(null);
@@ -163,15 +173,19 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     if (started.current || units === null || loaded === undefined) return;
     started.current = true;
     if (loaded) {
-      // a saved request: its units as saved, opened at its first open step, the map on its current site
+      // a saved request: its units as saved, opened at its first open step — a returned one at the part to change, or the part
+      // asked for (owner, 29 Nov 2026) — with the site and every area in view (framed below), not zoomed into the site
       const f = requestIntoFlow(loaded);
       if (isRS) setPicked(f.picked);
       else setUnitId(f.picked[0] ?? null);
-      setStep(f.step);
+      const asked = openPart ? stages.indexOf(PART_STAGE[openPart] ?? 'review') + 1 : 0;
+      setStep(asked > 0 ? asked : f.step);
       const site = loaded.currentSites[0]?.site.id ?? choices.find((c) => c.unit.id === f.picked[0])?.unit.site?.id ?? null;
       setCampId(site);
-      if (site) setFocusReq({ siteId: site, key: 1 });
-      else setFitAll(true);
+      if (!savedShapes(loaded).length) {
+        if (site) setFocusReq({ siteId: site, key: 1 });
+        else setFitAll(true);
+      }
       return;
     }
     // opened from a site (the Sites page): that site is the choice; its one eligible unit is chosen with it, nothing saved
@@ -188,6 +202,30 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     if (site) setFocusReq({ siteId: site, key: 1 });
     else setFitAll(true);
   }, [units, choices, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a saved request opens with its current site and every area in view (owner, 29 Nov 2026: «show all the areas»)
+  const framedSaved = useRef(false);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !mapReady || !loaded || framedSaved.current) return;
+    const pts = savedShapes(loaded).flatMap((g) => partsOf(g).flatMap((part) => part[0]));
+    if (!pts.length) return;
+    framedSaved.current = true;
+    const lngs = pts.map((q) => q.lng);
+    const lats = pts.map((q) => q.lat);
+    m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 90, right: 90, bottom: 140, left: 90 }, maxZoom: 13, duration: 0 });
+  }, [mapReady, loaded]);
+  // a part to change turns green once it is changed (owner, 29 Nov 2026: «turn it to green so he can send it»)
+  const changedStages = useMemo(() => {
+    if (!loaded) return [] as ('site' | 'primary' | 'alternative')[];
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    return ([['site', newSite, loaded.content.site?.geometry], ['primary', areas.primary, loaded.content.primary], ['alternative', areas.alternative, loaded.content.alternative]] as const)
+      .filter(([, now, was]) => !same(now, was)).map(([st]) => st);
+  }, [loaded, newSite, areas]);
+  // green once he has changed it AND moved on with «التالي» (owner, 29 Nov 2026: «after he go next, not before»)
+  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
+  const confirmed = useMemo(() => changedStages.filter((st) => passed.has(st)), [changedStages, passed]);
+  const marks = useMemo(() => stageMarks(loaded ?? null, confirmed), [loaded, confirmed]);
 
   const siteRefs = useMemo(() => registered.sites.filter((x) => x.view !== 'CONTEXT').map((x) => ({ siteId: x.siteId, name: x.name, code: x.code, parentId: x.parentId ?? null })), [registered.sites]);
   const tree = useMemo(() => campTree(choices, siteRefs), [choices, siteRefs]);
@@ -525,7 +563,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const preview = useMemo<RestationingRequest>(() => ({
     id: loaded?.id ?? 'new', number: loaded?.number ?? 'جديد', state: loaded?.state ?? 'DRAFT', purpose, requestingUnit: requester ? { id: requester.id, name: requester.name } : { id: '', name: '' }, requester: { id: '', name: '' }, units: [],
     currentSites: currentSiteDraws,
-    policyVersion: policy?.version ?? null, routeNo: 0, route: [], previousRoutes: [], revisions: [], returned: null, paused: null, finalApprover: null,
+    policyVersion: policy?.version ?? null, routeNo: 0, route: [], previousRoutes: [], revisions: [], paused: null, finalApprover: null,
     can: { edit: true, submit: true, decide: false, activate: false },
     // the shape being edited is drawn by the editor; the others by the request map (the main area's leg starts at content.site)
     content: {
@@ -534,7 +572,10 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
       primary: role === 'primary' ? null : areas.primary, alternative: role === 'alternative' ? null : areas.alternative, reason: '', exceptions: {}, occupants: {},
     },
     targetSite: null,
-  }) as unknown as RestationingRequest, [scopeIds.join(','), requester?.id, siteGeom, newSite, areas, target, policy?.version, kind, loaded?.id, currentSiteDraws.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    returned: loaded?.returned ?? null,
+    // a part changed since it was returned reads «عُدّل» on the map, in green
+    parts: loaded?.parts?.map((p) => (confirmed.includes(PART_STAGE[p.part] as never) ? { ...p, current: 'EDITED' } : p)),
+  }) as unknown as RestationingRequest, [scopeIds.join(','), requester?.id, siteGeom, newSite, areas, target, policy?.version, kind, loaded?.id, currentSiteDraws.length, confirmed.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * A unit chosen. «طلب مناطق انتشار»: it and its camp are the choice (its areas start again when the unit changes).
@@ -614,16 +655,19 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     exceptions: loaded?.content.exceptions ?? {}, occupants: loaded?.content.occupants ?? {},
   });
   /** «حفظ كمسودة» and «إرسال للاعتماد»: the draft is made once and its content kept current; sending submits it (the server checks again). */
+  // a request returned for changes (or paused) is sent again with what was changed; a new one or a draft is sent the first time
+  const resending = !!loaded && (loaded.state === 'RETURNED_FOR_CHANGES' || loaded.state === 'PAUSED_HIERARCHY_CHANGED');
   const save = async (send: boolean) => {
     if (!requester) return;
     if (send && reason.trim().length < 5) return setSendErr('اكتب سبب الطلب (5 أحرف على الأقل).');
+    if (send && resending && changeNote.trim().length < 5) return setSendErr('اكتب ما الذي عدّلته (5 أحرف على الأقل).');
     if (draft && draft.requester !== requester.id) return setSendErr('تغيّرت الوحدة الطالبة بعد حفظ المسودة: افتح المسودة من «الطلبات» أو ابدأ طلباً جديداً.');
     setSendErr('');
     setBusy(true);
     try {
       const content = contentOf() as unknown as Parameters<typeof api.createRestationing>[1];
       const r = draft ? await api.editRestationing(draft.id, content) : await api.createRestationing(requester.id, content, purpose);
-      const sent = send ? await api.submitRestationing(r.id) : r;
+      const sent = send ? await api.submitRestationing(r.id, resending ? changeNote.trim() : undefined) : r;
       setDraft({ id: r.id, number: sent.number ?? r.number, sent: send, requester: requester.id });
       setSavedHere(true);
     } catch (e) {
@@ -646,6 +690,8 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     if (p && to > step) return setErr(p);
     setErr('');
     editor.current?.cancelDrawing();
+    // leaving a step forward confirms what was changed there
+    if (to > step) setPassed((x) => new Set(x).add(stages[step - 1]));
     setStep(to);
   };
 
@@ -924,6 +970,12 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
       <label className="sw-f"><span className="sw-l">سبب الطلب</span>
         <textarea className="sw-input" rows={2} aria-label="سبب الطلب" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
+      {resending && (
+        <label className="sw-f"><span className="sw-l">ما الذي عدّلته؟ (يراه المعتمدون)</span>
+          <textarea className="sw-input" rows={2} aria-label="ما الذي عدّلته" data-testid="change-note" value={changeNote} onChange={(e) => setChangeNote(e.target.value)}
+            placeholder="مثال: قرّبت المنطقة الفرعية إلى 4 كم من الرئيسية كما طُلب" />
+        </label>
+      )}
       {draft?.sent ? (
         <div className="sw-done" role="status" data-testid="areas-sent">
           ✓ أُرسل الطلب <bdi>{draft.number}</bdi> للاعتماد. {isRS ? 'يمر بمسار الاعتماد المعتاد، وتنتقل الوحدات عند التفعيل.' : 'يمر بمسار الاعتماد المعتاد، ولا يتغير موقع الوحدة.'}
@@ -955,8 +1007,10 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
       {/* five steps in a narrow column: the numbers, and the current step's name in full (each name in its title) */}
       <ol className={'sw-steps' + (last > 4 ? ' many' : '')} aria-label={`الخطوة ${step} من ${last}`}>
         {steps.map((t, i) => (
-          <li key={t} className={'sw-step' + (i + 1 === step ? ' on' : i + 1 < step ? ' done' : '')} aria-current={i + 1 === step ? 'step' : undefined} title={t}>
-            <button type="button" onClick={() => goStep(i + 1)}><b>{i + 1 < step ? '✓' : i + 1}</b><span>{t}</span></button>
+          // a returned request: the part to change is marked, a part already approved says so (owner, 29 Nov 2026)
+          <li key={t} className={'sw-step' + (i + 1 === step ? ' on' : i + 1 < step ? ' done' : '') + (marks[stages[i]] ? ' ' + MARK_CLASS[marks[stages[i]]!] : '')}
+            aria-current={i + 1 === step ? 'step' : undefined} data-mark={marks[stages[i]]} title={t + (marks[stages[i]] ? ' — ' + MARK_TEXT[marks[stages[i]]!] : '')}>
+            <button type="button" onClick={() => goStep(i + 1)}><b>{marks[stages[i]] === 'CHANGE' ? '!' : i + 1 < step || marks[stages[i]] ? '✓' : i + 1}</b><span>{t}{marks[stages[i]] ? ' · ' + MARK_TEXT[marks[stages[i]]!] : ''}</span></button>
           </li>
         ))}
       </ol>

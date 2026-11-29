@@ -3,7 +3,7 @@ import type { RestationingChecks, RestationingRequest, SiteGeometry } from '../a
 import { pointInRing } from './footprint';
 import { distanceM } from './geo';
 import { LABELS, SITE_ROLES, centre, legText, requestFeatures } from './requestMap';
-import { labelPoint, partArea, partsOf } from './siteGeometry';
+import { anchorOf, labelPoint, partArea, partsOf } from './siteGeometry';
 
 const square = (lng: number, lat: number, d = 0.002): number[][] => [[lng, lat], [lng + d, lat], [lng + d, lat + d], [lng, lat + d], [lng, lat]];
 /** Two parts 30 m apart (site 05's layout) and a four-part site whose third part is the largest. */
@@ -110,5 +110,19 @@ describe('re-stationing has no distance rule; deployment legs are connectors, ne
     expect(requestFeatures(request(two, far), checks).features.some((f) => f.properties.role === 'LEG')).toBe(false);
     const primaryOnly = requestFeatures(request(two, far, { primary }), checks);
     expect(primaryOnly.features.filter((f) => f.properties.role === 'LEG').map((f) => f.properties.leg)).toEqual(['primary']);
+  });
+});
+
+describe('the arrows meet the middle of each shape, where its name and pin stand (owner, 29 Nov 2026)', () => {
+  it('a shape whose centre lies inside it: name, pin and arrow end on the same centre', () => {
+    const pentagon = { type: 'Polygon', coordinates: [[[55, 25], [55.1, 25.02], [55.12, 25.1], [55.03, 25.13], [54.98, 25.07], [55, 25]]] } as SiteGeometry;
+    expect(labelPoint(pentagon)).toEqual(anchorOf(partsOf(pentagon)));
+  });
+  it('an L whose centre falls outside it keeps a point inside', () => {
+    const l = { type: 'Polygon', coordinates: [[[55, 25], [55.1, 25], [55.1, 25.01], [55.01, 25.01], [55.01, 25.1], [55, 25.1], [55, 25]]] } as SiteGeometry;
+    const c = anchorOf(partsOf(l));
+    const p = labelPoint(l);
+    expect(p).not.toEqual(c);
+    expect(p.lng < 55.01 || p.lat < 25.01).toBe(true);
   });
 });

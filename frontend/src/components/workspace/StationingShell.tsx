@@ -19,8 +19,8 @@ const SHELL_LABEL: Record<Exclude<ShellMode, null>, string> = {
 export function StationingShell({ mode, onExit, exitLabel, children }: { mode: ShellMode; onExit: (() => void) | null; exitLabel?: string; children: ReactNode }) {
   return (
     <div className="tz-stationing-shell" data-mode={mode ?? 'idle'}>
-      <header className="tz-stationing-shell-head" aria-label="مساحة التمركز">
-        <div className="tz-ssh-title"><Icon name="map" /><b>مساحة التمركز</b></div>
+      <header className="tz-stationing-shell-head" aria-label="متابعة الطلبات">
+        <div className="tz-ssh-title"><Icon name="file" /><b>متابعة الطلبات</b></div>
         {mode && (
           <span className="tz-ssh-mode" data-testid="stationing-mode">
             <span className="tz-ssh-sep">←</span>

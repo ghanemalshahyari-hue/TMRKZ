@@ -148,6 +148,14 @@ public class RestationingService {
         }
     }
 
+    /** The stages inside the requesting unit, whose approver may correct an area himself (ADR-117; owner, 29 Nov 2026). */
+    static final Set<String> EDITS_IN_UNIT = Set.of("HIERARCHY", "UNIT_OPERATIONS");
+
+    /** A stage inside the unit that is not the final approval, whatever its kind. */
+    static boolean editsInUnit(StageRow stage) {
+        return EDITS_IN_UNIT.contains(stage.kind()) && !stage.finalStage();
+    }
+
     /** A hierarchy stage whose level has no approver, own or inherited (ADR-058), is passed and recorded (owner, 16 Nov 2026, ADR-062). */
     static final String SKIPPED = "SKIPPED";
     static final String NO_HIERARCHY_APPROVER = "NO_HIERARCHY_APPROVER";
@@ -286,6 +294,13 @@ public class RestationingService {
                 editExtension(ctx, r, c, now);
                 return;
             }
+            // a save that changes nothing (the editor saves before every sending) is not an edit (owner, 29 Nov 2026: one
+            // correction showed as fifteen «تعديل الطلب» rows)
+            boolean same = Boolean.TRUE.equals(jdbc.sql("select content = cast(:c as jsonb) from restationing_request where id = :id")
+                    .param("c", json.write(c.stored())).param("id", id).query(Boolean.class).single());
+            if (same) {
+                return;
+            }
             jdbc.sql("""
                     update restationing_request set content = cast(:c as jsonb), kind = :kind, start_at = :start, end_at = :end,
                            reason = :reason, updated_at = :now, version = version + 1 where id = :id""")
@@ -325,9 +340,19 @@ public class RestationingService {
             List<StageRow> route = stages(id, r.routeNo());
             StageRow stage = route.stream().filter(x -> !x.marked()).findFirst().orElseThrow();
             Grant g = requireDecider(ctx, r, stage, route);
+            if (!editsInUnit(stage)) {
+                // the final approval and a branch outside the unit return the request; they do not draw on it (owner, 29 Nov 2026)
+                throw ApiException.validation("التعديل بنفسك لمعتمدي الوحدة فقط. أعد الطلب إلى مقدمه ليعدّله.");
+            }
             RestationingContent c = r.content();
             if (("primary".equals(in.part()) ? c.primary() : c.alternative()) == null) {
                 throw ApiException.validation("لا توجد هذه المنطقة في الطلب لتعديلها.");
+            }
+            // occupied ground is a hard block here as on every sending (O-08; owner, 29 Nov 2026): the request's own units are free
+            List<String> taken = checks.occupiedIntersecting(geo, c.scope(), now);
+            if (!taken.isEmpty()) {
+                throw ApiException.validation(("primary".equals(in.part()) ? "منطقة الانتشار الرئيسية" : "منطقة الانتشار الفرعية")
+                        + " تتداخل مع أرض مشغولة: " + String.join("، ", taken) + " — انقلها إلى أرض خالية.");
             }
             double before = geoArea(json.write("primary".equals(in.part()) ? c.primary() : c.alternative()));
             RestationingContent next = new RestationingContent(c.kind(), c.start(), c.end(), c.scope(), c.occupants(), c.site(),
@@ -417,18 +442,28 @@ public class RestationingService {
                 }
             } else {
                 routeNo = r.routeNo();
-                reconcile(old, fresh, changed, routeNo, next, invalidated, carried);
+                // owner, 29 Nov 2026 (ADR-118): corrected after a return, the request goes straight back to the stage that
+                // returned it; the stages decided before it stay decided and their deciders are told what changed
+                String backTo = r.returned() == null ? null : (String) r.returned().get("stage");
+                if (backTo != null && fresh.stream().anyMatch(st -> st.key().equals(backTo))) {
+                    straightBack(old, fresh, backTo, routeNo, next, carried);
+                } else {
+                    reconcile(old, fresh, changed, routeNo, next, invalidated, carried);
+                }
                 jdbc.sql("delete from restationing_stage where request_id = :id and route_no = :r").param("id", id).param("r", routeNo).update();
             }
             // ADR-062: every hierarchy stage is looked at again for this submission; nobody there, own or inherited → skipped
             List<StageRow> resolved = new ArrayList<>();
             List<StageRow> skippedNow = new ArrayList<>();
+            // a level already passed on this route is not recorded again when the request is sent back to it (owner, 29 Nov 2026)
+            Set<String> passedBefore = first || wasPaused ? Set.of()
+                    : old.stream().filter(o -> SKIPPED.equals(o.mark())).map(StageRow::key).collect(java.util.stream.Collectors.toSet());
             for (StageRow st : next) {
                 StageRow x = st;
                 if ("HIERARCHY".equals(st.kind()) && (st.mark() == null || SKIPPED.equals(st.mark()))) {
                     boolean nobody = stations.byPermission(Permission.parse(st.permission()).orElse(Permission.APPROVE_HIERARCHY), st.unit()).empty();
                     x = st.withMark(nobody ? SKIPPED : null);
-                    if (nobody) {
+                    if (nobody && !passedBefore.contains(st.key())) {
                         skippedNow.add(x);
                     }
                 }
@@ -457,7 +492,6 @@ public class RestationingService {
                     .param("c", json.write(r.content().stored())).param("changed", String.join(",", RestationingContent.names(changed)))
                     .param("reason", first ? null : reason).param("inv", json.write(invalidated)).param("carried", String.join(",", carried))
                     .param("route", routeNo).param("pv", pv.version()).param("checks", json.write(view)).update();
-            recordSkipped(id, r.number(), n, routeNo, pv.version(), r.unit(), skippedNow, now);
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("policyVersion", pv.version());
             detail.put("purpose", r.purpose());
@@ -481,6 +515,14 @@ public class RestationingService {
             }
             audit.recordAs(ctx.actor(), first ? "RESTATIONING_SUBMITTED" : wasPaused ? "RESTATIONING_RECONFIRMED" : "RESTATIONING_RESUBMITTED",
                     "RESTATIONING_REQUEST", id.toString(), r.number(), detail, first ? null : reason);
+            if (!first && !wasPaused && r.returned() != null) {
+                String backLabel = String.valueOf(r.returned().getOrDefault("stageLabel", ""));
+                String what = changesText(prev == null ? null : RestationingContent.fromStored(json.map(prev.get("content").toString())), r.content());
+                tellDeciders(id, old, r.returned().get("stage"), "RESTATIONING_CORRECTED", "عُدّل الطلب " + r.number() + " وأُعيد إلى «" + backLabel + "»",
+                        what + (reason.isBlank() ? "" : " — ملاحظة مقدم الطلب: " + reason), now);
+            }
+            // the levels passed for want of an approver follow the sending that built the route (owner, 29 Nov 2026)
+            recordSkipped(id, r.number(), n, routeNo, pv.version(), r.unit(), skippedNow, now);
             settle(ctx, id, r.number(), routeNo, now);
         });
     }
@@ -512,6 +554,85 @@ public class RestationingService {
             } else {
                 next.add(row(s, routeNo, i, p.mark(), p.decidedBy(), p.viaDelegation(), p.decidedAt()));
             }
+        }
+    }
+
+    /**
+     * A request corrected after a return goes straight back to the stage that returned it (owner, 29 Nov 2026; ADR-118): every
+     * stage decided before it stays decided — carried, whatever changed — a passed level stays passed, and that stage and the
+     * ones after it decide. Replaces the carry-over by facts (ADR-046) for a resending after a return.
+     */
+    private static void straightBack(List<StageRow> old, List<RouteStage> fresh, String backTo, int routeNo, List<StageRow> next,
+                                     List<String> carried) {
+        Map<String, StageRow> prev = new LinkedHashMap<>();
+        old.forEach(o -> prev.put(o.key(), o));
+        boolean before = true;
+        for (int i = 0; i < fresh.size(); i++) {
+            RouteStage s = fresh.get(i);
+            if (s.key().equals(backTo)) {
+                before = false;
+            }
+            StageRow p = prev.get(s.key());
+            if (before && p != null && p.decided()) {
+                carried.add(s.key());
+                next.add(row(s, routeNo, i, "CARRIED", p.decidedBy(), p.viaDelegation(), p.decidedAt()));
+            } else {
+                next.add(row(s, routeNo, i, null, null, null, null));
+            }
+        }
+    }
+
+    /** What the requester changed, numbered, in words: the parts of the request whose content differs from the last sending. */
+    private String changesText(RestationingContent was, RestationingContent now) {
+        List<String> parts = new ArrayList<>();
+        if (was == null) {
+            return "";
+        }
+        if (!json.write(was.site() == null ? Map.of() : was.site()).equals(json.write(now.site() == null ? Map.of() : now.site()))) {
+            parts.add("الموقع المقترح");
+        }
+        if (!json.write(was.primary() == null ? Map.of() : was.primary()).equals(json.write(now.primary() == null ? Map.of() : now.primary()))) {
+            parts.add("منطقة الانتشار الرئيسية");
+        }
+        if (!json.write(was.alternative() == null ? Map.of() : was.alternative()).equals(json.write(now.alternative() == null ? Map.of() : now.alternative()))) {
+            parts.add("منطقة الانتشار الفرعية");
+        }
+        if (!java.util.Objects.equals(was.start(), now.start()) || !java.util.Objects.equals(was.end(), now.end()) || !java.util.Objects.equals(was.kind(), now.kind())) {
+            parts.add("المدة");
+        }
+        if (!java.util.Objects.equals(was.scope(), now.scope())) {
+            parts.add("الوحدات");
+        }
+        if (parts.isEmpty()) {
+            return "لم تتغير الأشكال";
+        }
+        StringBuilder out = new StringBuilder("ما عُدّل: ");
+        for (int i = 0; i < parts.size(); i++) {
+            out.append(i == 0 ? "" : "، ").append(i + 1).append(") ").append(parts.get(i));
+        }
+        return out.toString();
+    }
+
+    /**
+     * The people who decided the stages before {@code stageKey} are told (owner, 29 Nov 2026): when the request is returned for
+     * changes from a later stage, and what changed when it comes back — it is not theirs to decide again (ADR-118).
+     */
+    private void tellDeciders(UUID requestId, List<StageRow> route, Object stageKey, String kind, String title, String body, Instant now) {
+        Set<UUID> people = new java.util.LinkedHashSet<>();
+        for (StageRow st : route) {
+            if (st.key().equals(stageKey)) {
+                break;
+            }
+            if (st.decided() && st.decidedBy() != null) {
+                people.add(st.decidedBy());
+            }
+        }
+        for (UUID person : people) {
+            jdbc.sql("""
+                    insert into notification(id, person_id, kind, title, body, created_at, link)
+                    values (:id, :p, :k, :t, :b, :now, :l)""")
+                    .param("id", UUID.randomUUID()).param("p", person).param("k", kind).param("t", title).param("b", body)
+                    .param("now", Db.ts(now)).param("l", "#restationing/" + requestId).update();
         }
     }
 
@@ -600,12 +721,17 @@ public class RestationingService {
                             .param("ret", json.write(ret)).param("now", Db.ts(now)).param("id", id).update();
                     audit.record(ctx.actor(), new AuditService.Capacity(g.roleName(), g.orgName(), g.delegationId()),
                             "RESTATIONING_RETURNED", "RESTATIONING_REQUEST", id.toString(), r.number(), detail, reason, null);
+                    tellRequester(id, "RESTATIONING_RETURNED", "أُعيد طلبك " + r.number() + " للتعديل",
+                            stage.label() + ": " + reason, now);
+                    tellDeciders(id, route, stage.key(), "RESTATIONING_RETURNED_INFO", "أُعيد الطلب " + r.number() + " للتعديل من «" + stage.label() + "»",
+                            reason + " — يعود بعد تعديله إلى «" + stage.label() + "» مباشرة، ولا يُطلب منك قرار جديد.", now);
                 }
                 default -> {
                     jdbc.sql("update restationing_request set state = 'REJECTED', updated_at = :now, version = version + 1 where id = :id")
                             .param("now", Db.ts(now)).param("id", id).update();
                     audit.record(ctx.actor(), new AuditService.Capacity(g.roleName(), g.orgName(), g.delegationId()),
                             "RESTATIONING_REJECTED", "RESTATIONING_REQUEST", id.toString(), r.number(), detail, reason, null);
+                    tellRequester(id, "RESTATIONING_REJECTED", "رُفض طلبك " + r.number(), stage.label() + ": " + reason, now);
                 }
             }
         });
@@ -690,6 +816,7 @@ public class RestationingService {
                 update restationing_request set state = 'APPROVED_NOT_ACTIVATED', final_approver_id = :fa, updated_at = :now,
                        version = version + 1 where id = :id""")
                 .param("fa", last).param("now", Db.ts(now)).param("id", id).update();
+        tellRequester(id, "RESTATIONING_APPROVED", "اعتُمد طلبك " + number, "اكتملت اعتمادات الطلب وفُعّل.", now);
         audit.recordAs(ctx.actor(), "RESTATIONING_FINAL_APPROVAL", "RESTATIONING_REQUEST", id.toString(), number,
                 Map.of("finalApprover", last == null ? "" : last.toString(), "nextStep", "تفعيل مباشر ضمن الاعتماد (ADR-095)"), null);
         // Owner, 21 Nov 2026 (ADR-095): activation is part of final approval — no separate human «مفعل التمركز». Inside this
@@ -1381,6 +1508,16 @@ public class RestationingService {
         return checks.occupiedGround(own, now);
     }
 
+    /**
+     * The occupied ground around a request this person may read, its own units' camps free (owner, 29 Nov 2026): what the
+     * approver correcting an area himself sees in red (ADR-117) — the same units the server's check leaves free.
+     */
+    public List<RestationingChecks.OccupiedGround> occupiedGroundFor(AccessContext ctx, UUID requestId, Instant now) {
+        Req r = load(requestId).orElseThrow(ApiException::notFound);
+        requireVisible(ctx, r);
+        return checks.occupiedGround(r.content().scope(), now);
+    }
+
     /** ADR-103: only ACTIVE units are offered for a new request (a retired unit was listed before). */
     public Set<UUID> active(Set<UUID> ids) {
         if (ids.isEmpty()) {
@@ -1458,12 +1595,21 @@ public class RestationingService {
             m.put("units", r.content().scope().size());
             m.put("updatedAt", r.updatedAt().toString());
             List<StageRow> route = stages(id, r.routeNo());
-            route.stream().filter(x -> !x.marked()).findFirst().ifPresent(x -> {
-                m.put("currentStage", x.label());
-                m.put("currentStageKind", x.kind());
-                m.put("currentStageUnit", x.unit() == null ? null : ref(x.unit()).get("name"));
-                m.put("myTurn", "UNDER_REVIEW".equals(r.state()) && mayDecide(ctx, r, x, route));
-            });
+            if ("RETURNED_FOR_CHANGES".equals(r.state())) {
+                // returned for changes: the requester's turn, not the stage that returned it (owner, 29 Nov 2026) — his home
+                // counts it among «طلبات معادة إليك» and «ما يحتاج انتباهك»
+                m.put("currentStage", "مقدم الطلب — بانتظار التعديل وإعادة الإرسال");
+                m.put("currentStageKind", "REQUESTER");
+                m.put("currentStageUnit", ref(r.unit()).get("name"));
+                m.put("myTurn", r.requester().equals(ctx.personId()));
+            } else {
+                route.stream().filter(x -> !x.marked()).findFirst().ifPresent(x -> {
+                    m.put("currentStage", x.label());
+                    m.put("currentStageKind", x.kind());
+                    m.put("currentStageUnit", x.unit() == null ? null : ref(x.unit()).get("name"));
+                    m.put("myTurn", "UNDER_REVIEW".equals(r.state()) && mayDecide(ctx, r, x, route));
+                });
+            }
             m.put("mine", r.requester().equals(ctx.personId()));
             m.put("fyi", fyiReader(ctx, r.id()));
             m.put("fyiPending", false);   // ADR-095: FYI is auto-distributed from the requesting unit's configuration
@@ -1547,31 +1693,44 @@ public class RestationingService {
         m.put("routeNo", r.routeNo());
         List<StageRow> route = stages(id, r.routeNo());
         StageRow current = "UNDER_REVIEW".equals(r.state()) ? route.stream().filter(x -> !x.marked()).findFirst().orElse(null) : null;
-        m.put("route", route.stream().map(x -> stageView(x, current)).toList());
+        // where each stage without a unit of its own was decided (the decider's capacity), for the route's places
+        Map<String, String> decidedAtUnit = new LinkedHashMap<>();
+        jdbc.sql("""
+                select detail->>'stage' as stage, actor_org from audit_event where entity_id = :id and actor_org is not null
+                   and action in ('RESTATIONING_STAGE_APPROVED', 'RESTATIONING_RETURNED', 'RESTATIONING_REJECTED') order by occurred_at, id""")
+                .param("id", id.toString()).query((rs, n) -> rs.getString("stage") == null ? null
+                        : decidedAtUnit.put(rs.getString("stage"), rs.getString("actor_org"))).list();
+        m.put("route", route.stream().map(x -> stageView(x, current, r.unit(), decidedAtUnit)).toList());
         // «الاعتماد الجزئي» (ADR-090): each part, what the current stage decided on it, and the latest decision of any stage
         m.put("parts", partReviews.view(r.id(), r.purpose(), r.content(), current == null ? null : current.key()));
         List<Map<String, Object>> previous = new ArrayList<>();
         for (int n = 1; n < r.routeNo(); n++) {
             Map<String, Object> pr = new LinkedHashMap<>();
             pr.put("routeNo", n);
-            pr.put("stages", stages(id, n).stream().map(x -> stageView(x, null)).toList());
+            pr.put("stages", stages(id, n).stream().map(x -> stageView(x, null, r.unit(), Map.of())).toList());
             previous.add(pr);
         }
         m.put("previousRoutes", previous);
-        // «سجل الإجراءات» (owner, 29 Nov 2026): every action on the request in order — created, sent, each approval, a level
-        // passed, a return for changes, a rejection, a cancellation, activation — from the audit log the request already writes
-        // «سجل الإجراءات» (owner, 29 Nov 2026): every action on the request in order — created, sent, each approval, a level
+        // «سجل الإجراءات» (owner, 29 Nov 2026): every action on the request in order — created and sent, each approval, a level
         // passed, a return for changes, a rejection, a cancellation, activation — from the audit log the request already writes.
+        // A level passed at the moment of a sending comes after it (it is a consequence of it).
         // Where the audit names no capacity: the requester's actions are «مقدم الطلب» of the requesting unit, a passed level names
         // its unit and level, and a decision names the stage it was taken on.
         String requestingName = (String) ref(r.unit()).get("name");
         Integer requestingLevel = unitLevel(r.unit());
         Map<String, String> stageLabels = new LinkedHashMap<>();
-        jdbc.sql("select stage_key, label from restationing_stage where request_id = :id").param("id", id)
-                .query((rs, n) -> stageLabels.putIfAbsent(rs.getString("stage_key"), rs.getString("label"))).list();
-        m.put("actionLog", jdbc.sql("""
+        // the stage names as the route shows them: the default policy's generic label as the unit's level (stageView)
+        jdbc.sql("select stage_key, label, unit_id from restationing_stage where request_id = :id order by route_no desc, position")
+                .param("id", id).query((rs, n) -> {
+                    UUID unitId = Db.uuid(rs, "unit_id");
+                    Integer level = unitId == null ? null : unitLevel(unitId);
+                    String label = rs.getString("label");
+                    return stageLabels.putIfAbsent(rs.getString("stage_key"),
+                            level != null && StationingPolicyDefault.GENERIC_LABEL.equals(label) ? "اعتماد المستوى " + level : label);
+                }).list();
+        List<Map<String, Object>> actionLog = new ArrayList<>(jdbc.sql("""
                 select occurred_at, actor_person_id, actor_name, actor_role, actor_org, action, reason, detail::text as detail from audit_event
-                 where entity_id = :id order by occurred_at, id""").param("id", id.toString()).query((rs, n) -> {
+                 where entity_id = :id order by occurred_at, action = 'HIERARCHY_LEVEL_SKIPPED', id""").param("id", id.toString()).query((rs, n) -> {
             Map<String, Object> a = new LinkedHashMap<>();
             Map<String, Object> d = rs.getString("detail") == null ? Map.of() : json.map(rs.getString("detail"));
             String action = rs.getString("action");
@@ -1585,17 +1744,30 @@ public class RestationingService {
             if ("HIERARCHY_LEVEL_SKIPPED".equals(action) && d.get("units") instanceof List<?> us) {
                 unit = String.join("، ", us.stream().map(u -> u instanceof Map<?, ?> mu
                         ? mu.get("organizationName") + (mu.get("level") == null ? "" : " (المستوى " + mu.get("level") + ")") : "").toList());
+                // each passed level is a step of the route: a row of its own under its stage (owner, 29 Nov 2026)
+                List<Map<String, Object>> levels = new ArrayList<>();
+                for (Object u : us) {
+                    if (u instanceof Map<?, ?> mu) {
+                        Map<String, Object> l = new LinkedHashMap<>();
+                        l.put("stage", stageLabels.get("H:" + mu.get("organizationId")));
+                        l.put("unit", mu.get("organizationName") + (mu.get("level") == null ? "" : " (المستوى " + mu.get("level") + ")"));
+                        levels.add(l);
+                    }
+                }
+                a.put("levels", levels);
             }
             Object stage = d.get("stage") != null ? d.get("stage") : d.get("stageKey");
             a.put("at", Db.instant(rs, "occurred_at").toString());
             a.put("actor", actor == null ? "النظام" : rs.getString("actor_name"));
             a.put("role", role);
             a.put("unit", unit);
-            a.put("stage", d.get("stageLabel") != null ? d.get("stageLabel") : stage == null ? null : stageLabels.getOrDefault(stage.toString(), null));
+            a.put("stage", stage != null && stageLabels.containsKey(stage.toString()) ? stageLabels.get(stage.toString())
+                    : d.get("stageLabel"));
             a.put("action", action);
             a.put("reason", rs.getString("reason"));
             return a;
         }).list());
+        m.put("actionLog", passedOnce(oneRowPerLevel(oneEditRow(foldDraft(actionLog)))));
         // the parts an approver changed himself (ADR-117): shown on the part to the requester and to every later stage
         m.put("approverEdits", jdbc.sql("""
                 select occurred_at, actor_name, actor_role, actor_org, reason, detail::text as detail from audit_event
@@ -1650,6 +1822,8 @@ public class RestationingService {
         can.put("submit", owner && askable && EDITABLE.contains(r.state()));
         can.put("decide", current != null && mayDecide(ctx, r, current, route));
         can.put("decideAs", current == null ? null : decisionLabel(current));
+        // «تعديل بنفسي» inside the unit only (owner, 29 Nov 2026): its levels and unit operations, never the final approval
+        can.put("editAreas", current != null && editsInUnit(current) && mayDecide(ctx, r, current, route));
         can.put("activate", false); // ADR-095: activation is part of final approval, never a separate action
         can.put("fyi", false);      // ADR-095: FYI is auto-distributed from the requesting unit's configuration
         m.put("can", can);
@@ -1696,7 +1870,7 @@ public class RestationingService {
         }
     }
 
-    private Map<String, Object> stageView(StageRow x, StageRow current) {
+    private Map<String, Object> stageView(StageRow x, StageRow current, UUID requestingUnit, Map<String, String> decidedAtUnit) {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("key", x.key());
         s.put("kind", x.kind());
@@ -1705,6 +1879,17 @@ public class RestationingService {
         s.put("label", level != null && StationingPolicyDefault.GENERIC_LABEL.equals(x.label()) ? "اعتماد المستوى " + level : x.label());
         s.put("unit", x.unit() == null ? null : ref(x.unit()));
         s.put("unitLevel", level);
+        // the place that decides it (owner, 29 Nov 2026: the route names the place, not the stage): its own unit; for unit
+        // operations and the final approval, where it was decided, or else the units whose holders decide it now
+        List<Map<String, Object>> places = new ArrayList<>();
+        if (x.unit() != null) {
+            places.add(place(x.unit(), (String) ref(x.unit()).get("name")));
+        } else if (decidedAtUnit.containsKey(x.key())) {
+            places.add(place(null, decidedAtUnit.get(x.key())));
+        } else if (!x.marked()) {
+            Permission.parse(x.permission()).ifPresent(p -> stations.nearestPlaces(p, requestingUnit).forEach((u, n) -> places.add(place(u, n))));
+        }
+        s.put("places", places);
         s.put("permission", x.permission());
         s.put("satisfies", x.satisfies().stream().map(m -> m.get("label")).toList());
         s.put("final", x.finalStage());
@@ -1717,6 +1902,26 @@ public class RestationingService {
         s.put("decidedBy", x.decidedBy() == null ? null : person(x.decidedBy()));
         s.put("decidedAt", x.decidedAt() == null ? null : x.decidedAt().toString());
         return s;
+    }
+
+    /**
+     * The requester is told when his request is returned for changes, rejected or approved (owner, 29 Nov 2026: «where can he
+     * know that something is waiting for his response?»): a notification on his bell, opening the request.
+     */
+    private void tellRequester(UUID requestId, String kind, String title, String body, Instant now) {
+        jdbc.sql("""
+                insert into notification(id, person_id, kind, title, body, created_at, link)
+                select :id, requester_id, :k, :t, :b, :now, :l from restationing_request where id = :r""")
+                .param("id", UUID.randomUUID()).param("k", kind).param("t", title).param("b", body).param("now", Db.ts(now))
+                .param("l", "#restationing/" + requestId).param("r", requestId).update();
+    }
+
+    private Map<String, Object> place(UUID unit, String name) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("id", unit == null ? null : unit.toString());
+        p.put("name", name);
+        p.put("level", unit == null ? null : unitLevel(unit));
+        return p;
     }
 
     /** Visible to the requester, to viewers of the requesting unit or a moving unit, and to the people who act on it. */
@@ -1889,6 +2094,76 @@ public class RestationingService {
                 number, detail, NO_HIERARCHY_APPROVER_TEXT, revision);
     }
 
+    /**
+     * Creating and sending are one action (owner, 29 Nov 2026): the draft's rows before the first sending (created, draft edits)
+     * fold into it, shown as «إنشاء الطلب وإرساله». After a return for changes, the requester's changes and the resending keep
+     * rows of their own. A draft not yet sent keeps its rows.
+     */
+    static List<Map<String, Object>> foldDraft(List<Map<String, Object>> log) {
+        int sent = -1;
+        for (int i = 0; i < log.size() && sent < 0; i++) {
+            if ("RESTATIONING_SUBMITTED".equals(log.get(i).get("action"))) sent = i;
+        }
+        if (sent < 0) return log;
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < log.size(); i++) {
+            Object a = log.get(i).get("action");
+            if (i < sent && ("RESTATIONING_CREATED".equals(a) || "RESTATIONING_EDITED".equals(a))) continue;
+            out.add(log.get(i));
+        }
+        return out;
+    }
+
+    /**
+     * One correction is one row (owner, 29 Nov 2026): consecutive saves by the same person, with nothing else between them,
+     * are shown as their last save.
+     */
+    static List<Map<String, Object>> oneEditRow(List<Map<String, Object>> log) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> a : log) {
+            Map<String, Object> prev = out.isEmpty() ? null : out.get(out.size() - 1);
+            if (prev != null && "RESTATIONING_EDITED".equals(a.get("action")) && "RESTATIONING_EDITED".equals(prev.get("action"))
+                    && java.util.Objects.equals(prev.get("actor"), a.get("actor"))) {
+                out.set(out.size() - 1, a);
+            } else {
+                out.add(a);
+            }
+        }
+        return out;
+    }
+
+    /** A level passed is shown once, however many sendings passed it again (owner, 29 Nov 2026). */
+    static List<Map<String, Object>> passedOnce(List<Map<String, Object>> log) {
+        Set<String> seen = new HashSet<>();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> a : log) {
+            if ("HIERARCHY_LEVEL_SKIPPED".equals(a.get("action")) && !seen.add(a.get("stage") + "|" + a.get("unit"))) {
+                continue;
+            }
+            out.add(a);
+        }
+        return out;
+    }
+
+    /** A passing of several levels at once is one row per level, each under its own stage. */
+    @SuppressWarnings("unchecked")
+    static List<Map<String, Object>> oneRowPerLevel(List<Map<String, Object>> log) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> a : log) {
+            Object levels = a.remove("levels");
+            if (levels instanceof List<?> ls && !ls.isEmpty()) {
+                for (Object l : ls) {
+                    Map<String, Object> row = new LinkedHashMap<>(a);
+                    row.putAll((Map<String, Object>) l);
+                    out.add(row);
+                }
+            } else {
+                out.add(a);
+            }
+        }
+        return out;
+    }
+
     private static Map<String, Object> decisionOf(StageRow o) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("stage", o.key());
@@ -1929,9 +2204,23 @@ public class RestationingService {
      * within the range. Shown on every stage; the final approver decides it with the request (owner, 17 Nov 2026; ADR-078).
      */
     List<Map<String, Object>> exceeds(Req r) {
-        String checksText = jdbc.sql("select checks::text from restationing_revision where request_id = :id order by n desc limit 1")
-                .param("id", r.id()).query(String.class).optional().orElse(null);
-        return checksText == null ? List.of() : exceeds(json.map(checksText), r.content());
+        Map<String, Object> last = jdbc.sql("""
+                select checks::text as checks, content = cast(:c as jsonb) as same from restationing_revision
+                 where request_id = :id order by n desc limit 1""")
+                .param("id", r.id()).param("c", json.write(r.content().stored())).query().listOfRows().stream().findFirst().orElse(null);
+        if (last == null || last.get("checks") == null) {
+            return List.of();
+        }
+        // the areas changed since the last sending — an approver corrected one himself (ADR-117), or the requester is
+        // correcting a returned request: the flag follows the areas as they are now, not the distance sent (owner, 29 Nov 2026)
+        if (!Boolean.TRUE.equals(last.get("same")) && r.policyVersion() != null && !r.extension()) {
+            Optional<PolicyVersion> pv = policies.byVersion(r.policyVersion());
+            if (pv.isPresent()) {
+                Result res = checks.evaluate(r.purpose(), r.unit(), r.content(), pv.get().values(), pv.get().version(), Instant.now(), pathOf(r));
+                return exceeds(checkView(res, pv.get().version()), r.content());
+            }
+        }
+        return exceeds(json.map((String) last.get("checks")), r.content());
     }
 
     private static List<Map<String, Object>> exceeds(Map<String, Object> checks, RestationingContent c) {

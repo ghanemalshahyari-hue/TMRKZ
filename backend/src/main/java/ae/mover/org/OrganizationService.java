@@ -101,6 +101,14 @@ public class OrganizationService {
             ctx.require(Permission.AUDIT);
         }
         Set<UUID> visible = visibleOrgs(ctx);
+        // the tree starts at the units the person holds, not at the units above them that were shown only as a path (owner,
+        // 29 Nov 2026: a unit-level requester saw nine units from the top of the hierarchy down to his own, none of them his)
+        if (visible != null) {
+            Set<UUID> held = heldOrgs(ctx);
+            if (!held.isEmpty()) {
+                visible = held;
+            }
+        }
         Map<UUID, Integer> siteCounts = new HashMap<>();
         jdbc.sql("select organization_id, count(*) as n from site_responsibility where valid_to is null group by organization_id")
                 .query((rs, n) -> siteCounts.put(Db.uuid(rs, "organization_id"), rs.getInt("n"))).list();

@@ -119,6 +119,9 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
   }, [links.length, more.length]);
   const overflowLinks = links.slice(overflowStart);
   const allMore = [...overflowLinks, ...more];
+  // the page open now when it lives in «المزيد»: its name stands on the button, so the bar always says where one is (owner,
+  // 29 Nov 2026: «if I click on the more, I don't know which page I opened»)
+  const openInMore = overflowLinks.find((ol) => active === (ol.id ?? ol.view)) ?? (active === 'more' ? more.find((l) => l.view === view) : undefined);
 
   return (
     <header className="tz-top" role="banner">
@@ -144,9 +147,10 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
           </a>
         ))}
         <div className="tz-more" ref={moreRef} style={allMore.length === 0 ? { display: 'none' } : undefined}>
-          <button ref={moreBtn} className={'nav-item tz-nav-item' + (active === 'more' || overflowLinks.some(ol => active === (ol.id ?? ol.view)) ? ' active' : '')} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
-            <Icon name="grid" />
-            <span>المزيد</span>
+          <button ref={moreBtn} className={'nav-item tz-nav-item' + (active === 'more' || overflowLinks.some(ol => active === (ol.id ?? ol.view)) ? ' active' : '')} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}
+            data-testid="more-button" title={openInMore ? 'المزيد — الصفحة المفتوحة: ' + openInMore.label : 'المزيد'}>
+            <Icon name={openInMore ? openInMore.icon : 'grid'} />
+            <span>{openInMore ? openInMore.label : 'المزيد'}</span>
             <Icon name="chevron" />
           </button>
           {(moreOpen || navOpen) && (
@@ -286,7 +290,18 @@ function Notifications() {
   }, []);
   // a tab in the background asks nothing; it refreshes once when it comes back to the front
   useEffect(() => startVisibilityPoll({ load, intervalMs: POLL_MS }), [load]);
+  // a page opened by any way — the bell, the home page, a list — reads the notifications that point to it (owner, 29 Nov 2026)
+  useEffect(() => {
+    const onHash = () => {
+      const h = location.hash.split('?')[0];
+      if (/^#[A-Za-z]{1,40}\/[0-9a-f-]{36}$/.test(h)) api.markLinkRead(h).then(load, () => undefined);
+    };
+    onHash();
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [load]);
   const unread = items.filter((n) => !n.readAt).length;
+  const act = (what: () => Promise<void>) => what().then(load, () => undefined);
   const read = async (n: Notification) => {
     if (!n.readAt) {
       try {
@@ -321,13 +336,22 @@ function Notifications() {
             <h3>الإشعارات</h3>
             <span className="tz-chip">{items.length}</span>
           </div>
+          {items.length > 0 && (
+            <div className="notif-actions">
+              <button type="button" className="button compact" disabled={unread === 0} data-testid="notif-read-all" onClick={() => act(api.markAllRead)}>تعليم الكل كمقروء</button>
+              <button type="button" className="button compact" data-testid="notif-clear" onClick={() => act(api.clearNotifications)}>مسح الكل</button>
+            </div>
+          )}
           {items.length ? (
             items.slice(0, 20).map((n) => (
-              <button key={n.id} className={'notif-item ' + (n.readAt ? '' : 'unread')} onClick={() => read(n)}>
-                <b>{n.title}</b>
-                {n.body.startsWith('#restationing/') ? <small><a href={n.body.split(' ')[0]}>فتح الطلب</a>{n.body.includes(' — ') ? ' — ' + n.body.split(' — ').slice(1).join(' — ') : ''}</small> : <small>{n.body}</small>}
-                <small className="tz-muted">{fullTime(n.createdAt)}</small>
-              </button>
+              <div key={n.id} className="notif-row">
+                <button className={'notif-item ' + (n.readAt ? '' : 'unread')} onClick={() => read(n)}>
+                  <b>{n.title}</b>
+                  {n.body.startsWith('#restationing/') ? <small><a href={n.body.split(' ')[0]}>فتح الطلب</a>{n.body.includes(' — ') ? ' — ' + n.body.split(' — ').slice(1).join(' — ') : ''}</small> : <small>{n.body}</small>}
+                  <small className="tz-muted">{fullTime(n.createdAt)}</small>
+                </button>
+                <button type="button" className="notif-remove" aria-label={'إزالة: ' + n.title} title="إزالة" onClick={() => act(() => api.removeNotification(n.id))}>✕</button>
+              </div>
             ))
           ) : (
             <p className="tz-muted">لا توجد إشعارات.</p>

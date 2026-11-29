@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AREA_NAME, RESTATION_STEPS, areaStepProblem, areaVerdict, campTree, flowStepProblem, isFlowPurpose, measuredFrom, overReason, requestIntoFlow, requestingUnitOf, restationingChoices, siteShapeKind, startStep, unitChoices, unitForest, verdictOf,
-  largestTerrainAddM, reachOf, reachText, reachFor, STOPS_AT_REACH, BEYOND_MAX, occupiedText,
+  largestTerrainAddM, reachOf, reachText, reachFor, STOPS_AT_REACH, BEYOND_MAX, occupiedText, stageMarks,
 } from './deploymentAreasFlow';
 import { destination, distanceM, withinM } from './geo';
 
@@ -244,5 +244,30 @@ describe('occupied ground on the request map (stationing model §11, O-08; 28 No
   it("says what the server says, with every occupied site's name", () => {
     expect(occupiedText(['معسكر بحر التجريبي'])).toBe('تتداخل مع أرض مشغولة: معسكر بحر التجريبي — يجب نقلها إلى أرض خالية');
     expect(occupiedText(['أ', 'ب'])).toContain('أ، ب');
+  });
+});
+
+describe('a returned request opens on the part to change (owner, 29 Nov 2026)', () => {
+  const sq = (x: number) => ({ type: 'Polygon', coordinates: [[[x, 25], [x + 0.01, 25], [x + 0.01, 25.01], [x, 25.01], [x, 25]]] });
+  const areas = { purpose: 'DEPLOYMENT_AREAS', content: { kind: 'PERMANENT' as const, scope: ['u'], primary: sq(55), alternative: sq(55.05), reason: 'r' } };
+  const parts = [{ part: 'PRIMARY', current: 'APPROVED', last: { state: 'APPROVED' } }, { part: 'ALTERNATIVE', current: 'CHANGES_REQUESTED', last: { state: 'CHANGES_REQUESTED' } }];
+  it('goes to the sub area, not the review, and marks the tabs', () => {
+    expect(requestIntoFlow(areas).step).toBe(4);
+    const back = { ...areas, state: 'RETURNED_FOR_CHANGES', returned: { parts: ['ALTERNATIVE'] }, parts };
+    expect(requestIntoFlow(back).step).toBe(3);
+    expect(stageMarks(back)).toEqual({ primary: 'APPROVED', alternative: 'CHANGE' });
+    expect(requestIntoFlow({ ...back, returned: { parts: ['PRIMARY', 'ALTERNATIVE'] } }).step).toBe(2);
+    expect(stageMarks({ ...back, state: 'UNDER_REVIEW' })).toEqual({});
+  });
+});
+
+describe('a part changed after it was returned turns green, ready to send (owner, 29 Nov 2026)', () => {
+  const r = { state: 'RETURNED_FOR_CHANGES', returned: { parts: ['ALTERNATIVE'] } };
+  it('from the editor before saving, or from the server after saving', () => {
+    const parts = [{ part: 'PRIMARY', current: 'APPROVED', last: { state: 'APPROVED' } }, { part: 'ALTERNATIVE', current: 'CHANGES_REQUESTED', last: { state: 'CHANGES_REQUESTED' } }];
+    expect(stageMarks({ ...r, parts }).alternative).toBe('CHANGE');
+    expect(stageMarks({ ...r, parts }, ['alternative']).alternative).toBe('EDITED');
+    const saved = [parts[0], { part: 'ALTERNATIVE', current: 'PENDING', last: { state: 'EDITED' } }];
+    expect(stageMarks({ ...r, parts: saved })).toEqual({ primary: 'APPROVED', alternative: 'EDITED' });
   });
 });

@@ -49,7 +49,7 @@ const POLL_MS = 30_000;
  * unknown one open «المواقع» (#stationing), and the address shows the real route.
  */
 function viewFromHash(): View {
-  const next = location.hash.replace('#', '').split('/')[0];
+  const next = location.hash.replace('#', '').split(/[/?]/)[0];
   if (next === 'home' || !next) return 'home';
   if (NAV.some(([id]) => id === next)) return next as View;
   history.replaceState(null, '', '#stationing');
@@ -238,7 +238,9 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       </Suspense>
     ),
     newRequest: () => <NewRequestPage />,
-    allRequests: () => <AllRequestsPage />,
+    // «الطلبات» is merged into «متابعة الطلبات» (owner, 29 Nov 2026): its address opens it; only someone without the stationing
+    // workspace (permission requests alone) keeps the list page
+    allRequests: () => (restriction('restationing', can, me.summaryOnly) ? <AllRequestsPage /> : <MovedTo hash="#restationing?filter=mine" />),
     posture: () => (
       <Suspense fallback={<div className="tz-suspense-pane" aria-busy="true" />}>
         <PosturePage />
@@ -316,4 +318,12 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       </div>
     </AppContext.Provider>
   );
+}
+
+/** An address that moved: replaced at once by its new one, so «رجوع» does not come back to it. */
+function MovedTo({ hash }: { hash: string }) {
+  useEffect(() => {
+    location.replace(hash);
+  }, [hash]);
+  return null;
 }

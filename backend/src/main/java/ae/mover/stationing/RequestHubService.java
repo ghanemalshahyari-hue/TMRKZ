@@ -389,9 +389,15 @@ public class RequestHubService {
             card(out, "ACCESS_REVIEW", "بانتظار توصية صلاحية", items.stream().filter(i -> "ACCESS".equals(i.get("type")) && Boolean.TRUE.equals(i.get("myTurn")) && !Boolean.TRUE.equals(i.get("accessFinal"))).count(), "#accessInbox");
             card(out, "ACCESS_FINAL", "بانتظار اعتمادي للصلاحيات", items.stream().filter(i -> Boolean.TRUE.equals(i.get("accessFinal"))).count(), "#accessInbox");
         }
-        long turn = items.stream().filter(i -> !"ACCESS".equals(i.get("type")) && Boolean.TRUE.equals(i.get("myTurn"))).count();
+        // a request returned to its requester is his to correct, not to approve (owner, 29 Nov 2026): a card of its own
+        long turn = items.stream().filter(i -> !"ACCESS".equals(i.get("type")) && !"REQUESTER".equals(i.get("currentStageKind"))
+                && Boolean.TRUE.equals(i.get("myTurn"))).count();
         if (turn > 0 || ctx.has(Permission.APPROVE) || ctx.has(Permission.APPROVE_HIERARCHY)) {
             card(out, "MY_TURN", "بانتظار اعتمادي", turn, "#allRequests");
+        }
+        long returned = items.stream().filter(i -> "REQUESTER".equals(i.get("currentStageKind")) && Boolean.TRUE.equals(i.get("myTurn"))).count();
+        if (returned > 0) {
+            card(out, "RETURNED_TO_ME", "أُعيدت إليّ للتعديل", returned, "#allRequests");
         }
         if (ctx.has(Permission.DECIDE_UNIT_OPERATIONS)) {
             card(out, "UNIT_OPERATIONS", "بانتظار اعتماد عمليات الوحدة", items.stream().filter(i -> "UNIT_OPERATIONS".equals(i.get("currentStageKind")) && Boolean.TRUE.equals(i.get("myTurn"))).count(), "#allRequests");

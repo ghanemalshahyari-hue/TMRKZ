@@ -1206,6 +1206,11 @@ export const api = {
   /** Desktop notifications (ADR-050): unread items after the cursor, with lock-screen-safe text; no cursor = the current number. */
   desktopFeed: (since?: number) => get<DesktopFeed>('/notifications/desktop-feed' + query({ since })),
   markRead: (id: string) => post<void>(`/notifications/${id}/read`),
+  /** Owner, 29 Nov 2026: all read at once, read once their page is opened, cleared, or one removed. */
+  markAllRead: () => post<void>('/notifications/read-all'),
+  markLinkRead: (link: string) => post<void>('/notifications/read-link', { link }),
+  clearNotifications: () => del<void>('/notifications'),
+  removeNotification: (id: string) => del<void>(`/notifications/${id}`),
 
   // Stationing V3 re-stationing requests (ADR-033)
   restationingRequests: (state?: string) => get<RestationingListItem[]>('/restationing-requests' + query({ state })),
@@ -1214,6 +1219,9 @@ export const api = {
   /** Occupied ground for the red layer: site number and shape only, no unit (ADR-113). */
   occupiedGround: (moving: string[]) =>
     get<{ siteId: string; number: string; geometry: GeoJsonGeometry | null }[]>('/restationing-requests/occupied-ground' + query({ moving: moving.join(',') })),
+  /** The occupied ground around a request, its own units' camps free: the approver correcting an area himself (ADR-117). */
+  occupiedGroundFor: (request: string) =>
+    get<{ siteId: string; number: string; geometry: GeoJsonGeometry | null }[]>('/restationing-requests/occupied-ground' + query({ request })),
   askRestationingCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/cancellation`, { reason }),
   askStartCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/start-cancellation`, { reason }),
   askEarlyReturn: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/early-return`, { reason }),

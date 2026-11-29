@@ -61,9 +61,16 @@ public class RestationingController {
         return service.requestableUnits(access.context(actor));
     }
 
-    /** Occupied ground in red while placing a site or an area: number and shape only, no unit (ADR-113). */
+    /**
+     * Occupied ground in red while placing a site or an area: number and shape only, no unit (ADR-113). With {@code request}:
+     * around that request, its own units' camps free — for the approver correcting an area himself (ADR-117).
+     */
     @GetMapping("/occupied-ground")
-    public List<RestationingChecks.OccupiedGround> occupiedGround(Actor actor, @RequestParam(required = false) List<UUID> moving) {
+    public List<RestationingChecks.OccupiedGround> occupiedGround(Actor actor, @RequestParam(required = false) List<UUID> moving,
+                                                                  @RequestParam(required = false) UUID request) {
+        if (request != null) {
+            return service.occupiedGroundFor(access.context(actor), request, clock.instant());
+        }
         return service.occupiedGround(access.context(actor), moving, clock.instant());
     }
 

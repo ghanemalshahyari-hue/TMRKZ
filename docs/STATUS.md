@@ -1726,3 +1726,28 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   (area, allowed range, oversize warning); the map key folded until opened and remembered; the decision button reads
   «اعتماد الطلب» at every stage, the stage named above it.
 - ADR-117: «تعديل بنفسي» — the current stage's approver corrects a deployment area during review; shown to the requester.
+
+## The Mac scenario continued on the home PC (29 Nov 2026; owner; ADR-118…122)
+- The Mac's state restored on the home PC :8088 from `docs/evidence/scenario-mac-20261129/` (database, the large Oracle sandbox
+  `tmrkz-hr-demo-oracle` with the same 300,000 fictional people, the local directory with the same 273,151 accounts, the 11 people
+  re-linked, OpenFGA rebuilt in a new store). Three faults of the kit fixed or worked around: `ops/backup.sh` archived the read-only
+  `backups` mount inside the files volume (now left out); the dump keeps `hr_mapping_version` but not its `hr_source` row (restored
+  in sections with a switched-off placeholder under the same id); `ldapadd` of 273k accounts on the Windows bind mount takes hours
+  (`slapadd` offline). `continue.sh` itself is not changed yet.
+- RS-2026-0045 run on: ahmed corrected the main area (ADR-117) and returned the sub area; ali corrected it and resent; ahmed approved;
+  final approvers appointed by user ID — `badr.habsi112` (محطة المساحة, level 9) and `eisa.shamsi40024` (فصيل المالية ١, level 10),
+  «المعتمد النهائي» over everything; at the final stage on 29 Nov.
+- ADR-118: corrected after a return, straight back to the stage that returned it; earlier deciders notified. ADR-119: the route
+  table and strip by place, one row per step, coloured outcome marks. ADR-120: a returned request is the requester's turn (home,
+  notice, direct edit button, the editor opens on the part, «ما الذي عدّلته؟» sent with the resending); notifications read on
+  opening, read all, clear. ADR-121: the approver's own correction — green area, shape kept, arrows, occupied ground refused by the
+  server too, slope — inside the unit only. ADR-122: «متابعة الطلبات» (workspace + requests page merged); unit trees start at what a
+  person holds; the stamps card last; the open page named on «المزيد».
+- Also corrected: the «يتجاوز المسموح» flag followed the distance sent, not the areas after an approver's correction.
+- Open for the owner: the final approver approving one area and refusing the other (the refused area asked again on its own) —
+  agreed in principle on 29 Nov 2026, being built (the pair rule and activation beside an active area change); `admin` and
+  `developer` appear among the final approval's places («المؤسسة (تهيئة أولى)») — whether platform accounts should decide stationing;
+  waiting tasks are still not released when a holder is appointed later; the units dialog search stops at 30 matches.
+- Tests: the full backend suite gave 471 with 3 failures (`MatrixColumnsIT`, `OperationalPostureScaleIT`,
+  `StationingNextIT.deploymentAndPosture`) that pass when their classes run alone (59/59 with the changed classes) — shared-database
+  order effects, not reproduced in isolation; frontend 445/445 and the build.

@@ -85,7 +85,8 @@ const PRIMARY: { label: string; icon: string; views: View[]; wayKey?: 'SITE_SETU
   { label: 'تحديد مواقع التمركز المبدئية', icon: 'tent', views: ['siteSetup'], wayKey: 'SITE_SETUP' },
   { label: 'طلب مناطق انتشار', icon: 'layers', views: ['restationing'], wayKey: 'DEPLOYMENT_AREAS' },
   { label: 'طلب إعادة تمركز', icon: 'swap', views: ['restationing'], wayKey: 'RESTATIONING' },
-  { label: 'الطلبات', icon: 'file', views: ['allRequests', 'requests'] },
+  // «متابعة الطلبات» (owner, 29 Nov 2026): the stationing workspace and the former «الطلبات» page are one page
+  { label: 'متابعة الطلبات', icon: 'file', views: ['restationing', 'allRequests', 'requests'] },
   // Owner, 20 Nov 2026: «المواقع» is merged into «الموقف العملياتي» — the posture map already shows every site this person
   // may see. The SitesPage view stays reachable from «المزيد» for people who want the list view.
   { label: 'الوحدات', icon: 'tree', views: ['org'] },
@@ -120,7 +121,7 @@ export function primaryNav(can: (p: Permission) => boolean, summaryOnly: boolean
   // reviewer reached it only through a request in «الاعتمادات» (owner, 29 Nov 2026)
   if (known('restationing') && !restriction('restationing', can, summaryOnly) && !out.some((l) => l.view === 'restationing')) {
     const at = out.findIndex((l) => l.view === 'posture');
-    out.splice(at >= 0 ? at + 1 : Math.min(1, out.length), 0, { view: 'restationing', label: 'مساحة التمركز', icon: 'map', href: '#restationing' });
+    out.splice(at >= 0 ? at + 1 : Math.min(1, out.length), 0, { view: 'restationing', label: 'متابعة الطلبات', icon: 'file', href: '#restationing' });
   }
   return out;
 }
@@ -149,13 +150,15 @@ export function createActions(can: (p: Permission) => boolean, summaryOnly: bool
 }
 
 /** Names that would repeat a top-bar entry's name for another page. */
-const MORE_LABEL: Partial<Record<View, string>> = { requests: 'طلبات المرافق والحجوزات', restationing: 'إعادة التمركز', allRequests: 'الطلبات' };
+const MORE_LABEL: Partial<Record<View, string>> = { requests: 'طلبات المرافق والحجوزات', restationing: 'متابعة الطلبات', allRequests: 'متابعة الطلبات' };
 
 /** Every other view the person may open, in NAV order, for the «المزيد» menu. */
 export function moreNav(can: (p: Permission) => boolean, summaryOnly: boolean): NavLink[] {
   // every view already reachable from the top bar — way tabs included — stays out of «المزيد» (owner, 20 Nov 2026): no
   // duplicate entries, and «تهيئة المواقع والتمركز» in particular is not shown twice (its primary entry on top is enough).
   const primary = new Set<View>(primaryNav(can, summaryOnly).map((l) => l.view));
+  // «متابعة الطلبات» on the bar is the former «الطلبات» page too (owner, 29 Nov 2026): not listed again here
+  if (primary.has('restationing')) primary.add('allRequests');
   return NAV.filter(([id]) => !primary.has(id) && !restriction(id, can, summaryOnly)).map(([view, icon, label]) => ({ view, icon, label: MORE_LABEL[view] ?? label }));
 }
 

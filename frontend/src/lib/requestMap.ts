@@ -45,7 +45,8 @@ export function legText(d: number, l: RestationingLeg | undefined): { text: stri
   return { text: `${kmText(d)} · ${range} · ${tone === 'ok' ? 'ضمن النطاق' : tone === 'warn' ? 'يتجاوز المسموح' : 'خارج النطاق'}`, tone };
 }
 
-export function requestFeatures(r: RestationingRequest, checks: RestationingChecks | null, hideSite = false): GeoJSON.FeatureCollection<GeoJSON.Geometry, RequestMapProps> {
+/** {@code editing}: the area an editor draws itself (owner, 29 Nov 2026) — not drawn here, but its distance lines are. */
+export function requestFeatures(r: RestationingRequest, checks: RestationingChecks | null, hideSite = false, editing: 'primary' | 'alternative' | null = null): GeoJSON.FeatureCollection<GeoJSON.Geometry, RequestMapProps> {
   const out: RequestMapFeature[] = [];
   const point = (lng: number, lat: number, props: RequestMapProps) => out.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: props });
   // every drawn area carries its size on its label (owner, 29 Nov 2026: the size is what matters)
@@ -85,8 +86,15 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
     const [lng, lat] = (c.site.geometry as unknown as { coordinates: [number, number] }).coordinates;
     point(lng, lat, { role: 'SITE', label: siteLabel });
   }
-  if (c.primary) named(c.primary as GeoPolygon, 'PRIMARY', LABELS.PRIMARY);
-  if (c.alternative) named(c.alternative as GeoPolygon, 'ALTERNATIVE', LABELS.ALTERNATIVE);
+  // a returned request: which area is approved and which is to change, on the map too (owner, 29 Nov 2026)
+  const partMark = (part: 'PRIMARY' | 'ALTERNATIVE') => {
+    if (r.state !== 'RETURNED_FOR_CHANGES') return '';
+    const p = r.parts?.find((x) => x.part === part);
+    if (p?.current === 'EDITED' || p?.last?.state === 'EDITED') return ' · ✓ عُدّل — جاهز للإرسال';
+    return p?.last?.state === 'CHANGES_REQUESTED' ? ' · ✗ تعديل مطلوب' : p?.last?.state === 'APPROVED' ? ' · ✓ معتمد' : '';
+  };
+  if (c.primary && editing !== 'primary') named(c.primary as GeoPolygon, 'PRIMARY', LABELS.PRIMARY + partMark('PRIMARY'));
+  if (c.alternative && editing !== 'alternative') named(c.alternative as GeoPolygon, 'ALTERNATIVE', LABELS.ALTERNATIVE + partMark('ALTERNATIVE'));
   // the re-stationing move, for information: current site → proposed site, its distance, an arrowhead; no rule
   if (siteShape && (r.purpose ?? 'RESTATIONING') === 'RESTATIONING') {
     const to = centre(siteShape);

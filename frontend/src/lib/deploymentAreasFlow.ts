@@ -193,6 +193,10 @@ export function flowStepProblem(purpose: FlowPurpose, s: FlowState, to: number):
 /** The part of a saved request the map-first editor reads; the rest of its content is carried unchanged. */
 export type SavedRequestLike = {
   purpose?: string | null;
+  /** A request returned for changes opens on the part to change (owner, 29 Nov 2026). */
+  state?: string | null;
+  returned?: { parts?: string[] } | null;
+  parts?: readonly { part: string; current: string; last?: { state: string } | null }[];
   content: {
     kind: FlowKind;
     start?: string | null;
@@ -257,7 +261,36 @@ export function requestIntoFlow(r: SavedRequestLike): LoadedFlow {
       break;
     }
   }
+  // returned for changes: straight to the first part to change, not to the review (owner, 29 Nov 2026)
+  const toChange = partsToChange(r);
+  if (toChange.length) step = Math.min(...toChange.map((st) => FLOW_STAGES[purpose].indexOf(st) + 1).filter((n) => n > 0), step);
   return { purpose, picked, kind, start: c.start ?? null, end: c.end ?? null, site: c.site?.geometry ?? null, copiedFrom: c.site?.copiedFrom ?? null, primary: c.primary, alternative: c.alternative, reason: c.reason ?? '', legacy, step };
+}
+
+/** The flow stage of each part of a request. */
+export const PART_STAGE: Record<string, FlowStage> = { SITE: 'site', PRIMARY: 'primary', ALTERNATIVE: 'alternative' };
+
+/** The stages a returned request asks its requester to change (owner, 29 Nov 2026: he is taken straight to them). */
+export function partsToChange(r: Pick<SavedRequestLike, 'state' | 'returned' | 'parts'>): FlowStage[] {
+  if (r.state !== 'RETURNED_FOR_CHANGES') return [];
+  const named = r.returned?.parts?.length ? r.returned.parts : (r.parts ?? []).filter((p) => p.last?.state === 'CHANGES_REQUESTED').map((p) => p.part);
+  return named.map((p) => PART_STAGE[p]).filter((x): x is FlowStage => !!x);
+}
+
+export type StageMark = 'CHANGE' | 'EDITED' | 'APPROVED';
+/**
+ * How each stage's tab reads on a returned request: the part to change (red), the same part once changed (green: ready to
+ * send — owner, 29 Nov 2026), or a part already approved (kept unless changed). {@code changed}: the stages whose shape now
+ * differs from what was returned (the editor knows it before saving; the server says EDITED after).
+ */
+export function stageMarks(r: Pick<SavedRequestLike, 'state' | 'returned' | 'parts'> | null | undefined, changed: readonly FlowStage[] = []): Partial<Record<FlowStage, StageMark>> {
+  if (!r || r.state !== 'RETURNED_FOR_CHANGES') return {};
+  const out: Partial<Record<FlowStage, StageMark>> = {};
+  for (const p of r.parts ?? []) if (p.last?.state === 'APPROVED' && PART_STAGE[p.part]) out[PART_STAGE[p.part]] = 'APPROVED';
+  // the server says a returned part was changed since in either field: its state now, or its last state (saved change)
+  const edited = new Set((r.parts ?? []).filter((p) => p.current === 'EDITED' || p.last?.state === 'EDITED').map((p) => PART_STAGE[p.part]));
+  for (const st of partsToChange(r)) out[st] = edited.has(st) || changed.includes(st) ? 'EDITED' : 'CHANGE';
+  return out;
 }
 
 /** How the new site was made, as the server records it: a copy of the current site kept as is, edited, or drawn. */

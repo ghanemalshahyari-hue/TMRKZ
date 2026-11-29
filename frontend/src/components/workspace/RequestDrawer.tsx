@@ -7,18 +7,35 @@ import { EXCEEDS_CHIP } from '../../lib/workspace';
 import { Icon } from '../ui';
 import { StatePill } from './StatePill';
 
-const GROUPS: { key: string; label: string; states: RestationingState[] | null }[] = [
-  { key: 'all', label: 'الكل', states: null },
-  { key: 'review', label: 'قيد الاعتماد', states: ['UNDER_REVIEW', 'RETURNED_FOR_CHANGES', 'PAUSED_HIERARCHY_CHANGED', 'CANCELLATION_PENDING', 'START_HELD_PENDING_CANCELLATION'] },
-  { key: 'draft', label: 'مسودات', states: ['DRAFT'] },
-  { key: 'active', label: 'مفعّلة', states: ['ACTIVATED_PERMANENT', 'ACTIVE_TEMPORARY', 'TEMPORARY_SCHEDULED', 'EXTENSION_ACTIVATED', 'APPROVED_NOT_ACTIVATED'] },
+const REVIEW: RestationingState[] = ['UNDER_REVIEW', 'RETURNED_FOR_CHANGES', 'PAUSED_HIERARCHY_CHANGED', 'CANCELLATION_PENDING', 'START_HELD_PENDING_CANCELLATION'];
+const ACTIVE: RestationingState[] = ['ACTIVATED_PERMANENT', 'ACTIVE_TEMPORARY', 'TEMPORARY_SCHEDULED', 'EXTENSION_ACTIVATED', 'APPROVED_NOT_ACTIVATED'];
+/**
+ * «متابعة الطلبات» (owner, 29 Nov 2026): the filters of the former «الطلبات» page merged here — whose turn it is, where it
+ * waits, its state — and, separately, its type.
+ */
+const GROUPS: { key: string; label: string; test: (r: RestationingListItem) => boolean }[] = [
+  { key: 'all', label: 'الكل', test: () => true },
+  { key: 'mine', label: 'بانتظار قراري', test: (r) => !!r.myTurn },
+  { key: 'review', label: 'قيد الاعتماد', test: (r) => REVIEW.includes(r.state) },
+  { key: 'ops', label: 'بانتظار عمليات الوحدة', test: (r) => r.state === 'UNDER_REVIEW' && r.currentStageKind === 'UNIT_OPERATIONS' },
+  { key: 'final', label: 'بانتظار الاعتماد النهائي', test: (r) => r.state === 'UNDER_REVIEW' && r.currentStageKind === 'FINAL' },
+  { key: 'draft', label: 'مسودات', test: (r) => r.state === 'DRAFT' },
+  { key: 'active', label: 'مفعّلة', test: (r) => ACTIVE.includes(r.state) },
+  { key: 'fyi', label: 'للعلم', test: (r) => !!r.fyi },
+];
+const TYPES: { key: string; label: string; purposes: string[] | null }[] = [
+  { key: 'any', label: 'كل الأنواع', purposes: null },
+  { key: 'deployment', label: 'مناطق الانتشار', purposes: ['DEPLOYMENT_AREAS'] },
+  { key: 'restationing', label: 'إعادة التمركز', purposes: ['RESTATIONING'] },
+  { key: 'initial', label: 'التمركز المبدئي', purposes: ['INITIAL_STATIONING'] },
+  { key: 'site', label: 'اعتماد المواقع', purposes: ['SITE_REGISTRATION'] },
 ];
 
 /**
  * The request list as a collapsible drawer (§16): number, state, requesting unit, permanent/temporary and the current
  * approval stage, and «يتجاوز المسموح» on a request beyond the policy (ADR-078). Choosing a request updates the same workspace.
  */
-export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCreate, onCreate }: {
+export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCreate, onCreate, accessHref = null }: {
   items: RestationingListItem[] | null;
   selected: string | null;
   onSelect: (id: string) => void;
@@ -26,12 +43,18 @@ export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCre
   setOpen: (o: boolean) => void;
   canCreate: boolean;
   onCreate: () => void;
+  /** Where this person's permission requests are followed (they have pages of their own). */
+  accessHref?: string | null;
 }) {
-  const [group, setGroup] = useState('all');
+  // a home tile or a notice may open the page on «بانتظار قراري» (#restationing?filter=mine)
+  const [group, setGroup] = useState(() => (typeof location !== 'undefined' && /[?&]filter=mine\b/.test(location.hash) ? 'mine' : 'all'));
+  const [type, setType] = useState('any');
   const shown = useMemo(() => {
-    const g = GROUPS.find((x) => x.key === group);
-    return (items ?? []).filter((r) => !g?.states || g.states.includes(r.state));
-  }, [items, group]);
+    const g = GROUPS.find((x) => x.key === group) ?? GROUPS[0];
+    const t = TYPES.find((x) => x.key === type) ?? TYPES[0];
+    return (items ?? []).filter((r) => g.test(r) && (!t.purposes || t.purposes.includes(r.purpose ?? 'RESTATIONING')));
+  }, [items, group, type]);
+  const count = (g: (typeof GROUPS)[number]) => (items ?? []).filter(g.test).length;
   return (
     <section className={'tz-drawer' + (open ? ' open' : '')} aria-label="طلبات إعادة التمركز">
       <div className="tz-drawer-head">
@@ -45,16 +68,25 @@ export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCre
       </div>
       {open && (
         <>
-          <div className="tz-filters" role="group" aria-label="تصفية الطلبات">
-            {GROUPS.map((g) => (
-              <button key={g.key} className={'tz-filter' + (group === g.key ? ' active' : '')} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>
-                {g.label}
+          <div className="tz-filters" role="group" aria-label="تصفية الطلبات" style={{ flexWrap: 'wrap' }}>
+            {GROUPS.filter((g) => g.key === 'all' || g.key === group || count(g) > 0).map((g) => (
+              <button key={g.key} data-filter={g.key} className={'tz-filter' + (group === g.key ? ' active' : '')} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>
+                {g.label}{g.key !== 'all' && count(g) > 0 ? ' ' + count(g) : ''}
               </button>
             ))}
+          </div>
+          <div className="tz-filters" role="group" aria-label="نوع الطلب" style={{ flexWrap: 'wrap' }}>
+            {TYPES.filter((t) => !t.purposes || t.key === type || (items ?? []).some((r) => t.purposes!.includes(r.purpose ?? 'RESTATIONING'))).map((t) => (
+              <button key={t.key} data-type={t.key} className={'tz-filter' + (type === t.key ? ' active' : '')} aria-pressed={type === t.key} onClick={() => setType(t.key)}>
+                {t.label}
+              </button>
+            ))}
+            {accessHref && <a className="tz-filter" href={accessHref} data-testid="access-requests-link">طلبات الصلاحيات ←</a>}
           </div>
           <div className="rs-list">
             {items == null && <div className="tz-muted tz-pad">جارٍ التحميل…</div>}
             {items?.length === 0 && <div className="tz-muted tz-pad">لا توجد طلبات ضمن نطاقك.</div>}
+            {!!items?.length && shown.length === 0 && <div className="tz-muted tz-pad">لا توجد طلبات بهذا التصفية.</div>}
             {shown.map((r) => (
               <button key={r.id} className={'rs-item' + (r.id === selected ? ' active' : '')} aria-current={r.id === selected} onClick={() => onSelect(r.id)}>
                 <span className="rs-item-head">

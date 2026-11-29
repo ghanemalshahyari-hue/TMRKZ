@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Permission, RestationingChecks, RestationingRequest, RestationingStage } from '../api/types';
 import { moreNav, primaryNav, restriction } from './navigation';
-import { HISTORICAL_EXCEPTION_STAGE, decidesExcess, deploymentRows, excessLines, excessText, movementInfo, pathOf, routeStrip, treeRows } from './workspace';
+import { HISTORICAL_EXCEPTION_STAGE, NO_HOLDER, decidesExcess, deploymentRows, excessLines, excessText, movementInfo, pathOf, routeStrip, routeTable, treeRows } from './workspace';
 
 const stage = (key: string, label: string, unit: string, extra: Partial<RestationingStage> = {}): RestationingStage => ({
   key, kind: 'HIERARCHY', label, unit: { id: unit, name: unit }, satisfies: [], final: false, mark: null, current: false, decidedBy: null, decidedAt: null, ...extra,
@@ -171,5 +171,65 @@ describe('a request beyond the policy (ADR-078): flagged on every stage, decided
   it('a distance-exception stage of an earlier request is shown as history in the strip', () => {
     const r = req({ route: [stage('x', 'اعتماد استثناء مسافة الانتشار', 'u7', { kind: 'EXCEPTION', unit: null, mark: 'APPROVED' }), stage('f', 'الاعتماد النهائي', 'u6', { final: true, current: true })] });
     expect(routeStrip(r, null).nodes.find((n) => n.key === 'x')?.note).toBe(HISTORICAL_EXCEPTION_STAGE);
+  });
+});
+
+describe('«سجل الإجراءات»: every step stays a row, its place first, its outcome at the end (owner, 29 Nov 2026)', () => {
+  const log = (action: string, extra: Record<string, unknown> = {}) => ({ at: '2026-11-29T12:15:09Z', actor: 'علي', role: 'مقدم الطلب', unit: 'محطة المساحة (المستوى 9)', stage: null, action, reason: null, ...extra });
+  const skip = log('HIERARCHY_LEVEL_SKIPPED', { actor: 'النظام', role: null, unit: 'مجموعة التخطيط (المستوى 8)', stage: 'اعتماد المستوى 8', reason: 'لا معتمد' });
+  const route = (opsMark: RestationingStage['mark'] = null) => [
+    stage('H:g', 'اعتماد المستوى 8', 'مجموعة التخطيط', { unitLevel: 8, mark: 'SKIPPED' }),
+    { ...stage('O:operations', 'اعتماد عمليات الوحدة', 'x'), kind: 'UNIT_OPERATIONS', unit: null, mark: opsMark, current: !opsMark, places: [{ id: 'f', name: 'فصيل المياه', level: 7 }] } as RestationingStage,
+    { ...stage('F:final', 'الاعتماد النهائي', 'x'), kind: 'FINAL', unit: null, final: true, current: !!opsMark, places: [] } as RestationingStage,
+  ];
+  const approved = log('RESTATIONING_STAGE_APPROVED', { actor: 'أحمد', role: 'معتمد عمليات الوحدة', unit: 'فصيل المياه', stage: 'اعتماد عمليات الوحدة' });
+
+  it('sent once, the passed level, then every stage still to come — each by its place, with its capacity and its mark', () => {
+    const rows = routeTable(req({ route: route(), actionLog: [log('RESTATIONING_SUBMITTED'), skip] }), null);
+    expect(rows.map((r) => [r.place.join(' / '), r.role, r.outcome, r.tone])).toEqual([
+      ['محطة المساحة (المستوى 9)', 'مقدم الطلب', 'أُرسل', 'sent'],
+      ['مجموعة التخطيط (المستوى 8)', 'معتمد السلسلة الهرمية', 'تم التجاوز', 'skipped'],
+      ['فصيل المياه (المستوى 7)', 'معتمد عمليات الوحدة', '● بانتظار القرار', 'current'],
+      [NO_HOLDER, 'المعتمد النهائي', 'قادمة', 'upcoming'],
+      ['', 'التفعيل', 'قادمة', 'upcoming'],
+    ]);
+  });
+
+  it('a decided step keeps its place; only its outcome changes', () => {
+    const before = routeTable(req({ route: route(), actionLog: [log('RESTATIONING_SUBMITTED'), skip] }), null).map((r) => r.role);
+    const rows = routeTable(req({ route: route('APPROVED'), actionLog: [log('RESTATIONING_SUBMITTED'), skip, approved] }), null);
+    expect(rows.map((r) => r.role)).toEqual(before);
+    expect(rows[2]).toMatchObject({ place: ['فصيل المياه'], outcome: 'اعتُمد', tone: 'done', by: 'أحمد' });
+    expect(rows[3]).toMatchObject({ role: 'المعتمد النهائي', outcome: '● بانتظار القرار', tone: 'current' });
+  });
+
+  it('a return, the change and the resending are rows of their own; a rejection ends the steps still to come', () => {
+    const returned = { ...approved, action: 'RESTATIONING_RETURNED', reason: 'قرّب المنطقة' };
+    const back = routeTable(req({ state: 'RETURNED_FOR_CHANGES', route: route(), actionLog: [log('RESTATIONING_SUBMITTED'), skip, returned] }), null);
+    expect(back.map((r) => [r.role, r.tone])).toEqual(expect.arrayContaining([['معتمد عمليات الوحدة', 'returned'], ['مقدم الطلب', 'current']]));
+    const resent = routeTable(req({ route: route(), actionLog: [log('RESTATIONING_SUBMITTED'), skip, returned, log('RESTATIONING_EDITED'), log('RESTATIONING_RESUBMITTED')] }), null);
+    expect(resent.slice(0, 5).map((r) => r.outcome)).toEqual(['أُرسل', 'تم التجاوز', 'أُعيد للتعديل', 'تعديل الطلب', 'أُعيد الإرسال بعد التعديل']);
+    const rejected = routeTable(req({ state: 'REJECTED', route: route(), actionLog: [log('RESTATIONING_SUBMITTED'), skip, { ...approved, action: 'RESTATIONING_REJECTED' }] }), null);
+    expect(rejected[2]).toMatchObject({ outcome: 'رُفض', tone: 'rejected' });
+    expect(rejected.slice(3).map((r) => r.outcome)).toEqual(['لم تُنفذ', 'لم تُنفذ', 'لم تُنفذ']);
+  });
+
+  it('a draft is one requester row; the final approval is not repeated after the final stage', () => {
+    const draft = routeTable(req({ state: 'DRAFT', route: [], revisions: [], actionLog: [log('RESTATIONING_CREATED'), log('RESTATIONING_EDITED')] }), null);
+    expect(draft.map((r) => [r.role, r.outcome])).toEqual([['مقدم الطلب', '● مسودة — لم تُرسل بعد'], ['التفعيل', 'قادمة']]);
+    const fin = log('RESTATIONING_STAGE_APPROVED', { actor: 'م', role: 'المعتمد النهائي', unit: 'القيادة العامة', stage: 'الاعتماد النهائي' });
+    const done = routeTable(req({ state: 'ACTIVATED_PERMANENT', route: [], actionLog: [log('RESTATIONING_SUBMITTED'), fin, { ...fin, action: 'RESTATIONING_FINAL_APPROVAL' }, { ...fin, role: null, action: 'RESTATIONING_ACTIVATED' }] }), null);
+    expect(done.map((r) => [r.role, r.outcome])).toEqual([['مقدم الطلب', 'أُرسل'], ['المعتمد النهائي', 'اعتُمد'], ['التفعيل', 'فُعّل']]);
+  });
+
+  it('the strip names each step by the place that decides it, several places one by one, or says nobody holds it', () => {
+    const { nodes } = routeStrip(req({ route: [...route().slice(0, 2), { ...route()[2], places: [{ id: 'a', name: 'القيادة', level: 2 }, { id: 'b', name: 'الأركان', level: 3 }] } as RestationingStage] }), null);
+    expect(nodes.map((n) => [n.places, n.role])).toEqual([
+      [['وحدة الطلب'], 'مقدم الطلب'],
+      [['مجموعة التخطيط (المستوى 8)'], 'معتمد السلسلة الهرمية'],
+      [['فصيل المياه (المستوى 7)'], 'معتمد عمليات الوحدة'],
+      [['القيادة (المستوى 2)', 'الأركان (المستوى 3)'], 'المعتمد النهائي'],
+      [[], null],
+    ]);
   });
 });

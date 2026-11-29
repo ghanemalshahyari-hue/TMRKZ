@@ -1,5 +1,5 @@
 import { formatArea } from './footprint';
-import type { Ref, RestationingChecks, RestationingLeg, RestationingRequest, RestationingState, SiteGeometry } from '../api/types';
+import type { Ref, RestationingChecks, RestationingLeg, RestationingRequest, RestationingStage, RestationingState, SiteGeometry } from '../api/types';
 import { distanceM } from './geo';
 import { centre } from './requestMap';
 
@@ -21,7 +21,22 @@ export type StripNode = {
   status: StripStatus;
   note: string | null;
   final: boolean;
+  /** The place(s) that decide it, each with its level (owner, 29 Nov 2026): the step's title; empty — nobody holds it yet. */
+  places: string[];
+  /** In which capacity: «مقدم الطلب», «معتمد السلسلة الهرمية», «معتمد عمليات الوحدة», «المعتمد النهائي». */
+  role: string | null;
 };
+
+/** The capacity that decides a stage of each kind (owner, 29 Nov 2026). */
+export const STAGE_KIND_ROLE: Record<string, string> = {
+  HIERARCHY: 'معتمد السلسلة الهرمية', CROSS_BRANCH: 'جهة من فرع آخر', EXCEPTION: 'استثناء المسافة', UNIT_OPERATIONS: 'معتمد عمليات الوحدة', FINAL: 'المعتمد النهائي',
+};
+const placeText = (p: { name: string; level: number | null }) => p.name + (p.level != null ? ` (المستوى ${p.level})` : '');
+/** A stage's places as lines: its places from the server, or its own unit with its level. */
+export function stagePlaces(s: Pick<RestationingStage, 'unit' | 'unitLevel' | 'places'>): string[] {
+  if (s.places?.length) return s.places.map(placeText);
+  return s.unit ? [s.unit.name + (s.unitLevel != null ? ` (المستوى ${s.unitLevel})` : '')] : [];
+}
 
 const ACTIVATED: RestationingState[] = ['ACTIVATED_PERMANENT', 'TEMPORARY_SCHEDULED', 'ACTIVE_TEMPORARY', 'TEMPORARY_RETURNED', 'EXTENSION_ACTIVATED', 'START_HELD_PENDING_CANCELLATION'];
 
@@ -43,6 +58,8 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
       status: requesterActs ? 'current' : submitted ? 'done' : 'upcoming',
       note: r.state === 'RETURNED_FOR_CHANGES' ? 'أُعيد إليه للتعديل' : r.state === 'DRAFT' ? 'مسودة لم تُرسل' : null,
       final: false,
+      places: r.requestingUnit.name ? [r.requestingUnit.name] : [],
+      role: 'مقدم الطلب',
     },
   ];
   const expected = r.route.length === 0;
@@ -62,13 +79,15 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
         person: s.decidedBy?.name ?? null,
         at: s.decidedAt,
         status,
-        note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.kind === 'CROSS_BRANCH' ? 'جهة من فرع آخر' : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : null,
+        note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : null,
         final: s.final,
+        places: stagePlaces(s),
+        role: STAGE_KIND_ROLE[s.kind] ?? null,
       });
     }
   } else {
     for (const s of checks?.route ?? []) {
-      nodes.push({ key: s.key, label: s.label, unit: s.unit?.name ?? null, person: null, at: null, status: 'upcoming', note: 'متوقع عند الإرسال', final: s.final });
+      nodes.push({ key: s.key, label: s.label, unit: s.unit?.name ?? null, person: null, at: null, status: 'upcoming', note: 'متوقع عند الإرسال', final: s.final, places: s.unit ? [s.unit.name] : [], role: STAGE_KIND_ROLE[s.kind] ?? null });
     }
   }
   // a stage of this request only: FYI appears when the policy asked for it or it was done (ADR-045)
@@ -82,6 +101,8 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
       status: r.fyi.doneAt ? 'done' : 'current',
       note: r.fyi.doneAt ? (r.fyi.units.join('، ') || 'لا وحدات') : 'ليس تصويتاً',
       final: false,
+      places: [],
+      role: null,
     });
   }
   nodes.push({
@@ -91,10 +112,116 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
     person: r.activation?.by.name ?? null,
     at: r.activation?.at ?? null,
     status: ACTIVATED.includes(r.state) || r.activation ? 'done' : r.state === 'APPROVED_NOT_ACTIVATED' && !r.fyi?.required ? 'current' : 'upcoming',
-    note: 'إجراء مستقل',
+    note: null,
     final: false,
+    places: [],
+    role: null,
   });
   return { nodes, expected };
+}
+
+/** The request's audit actions in words (owner, 29 Nov 2026); an unknown action shows its code. */
+export const ROUTE_ACTION: Record<string, string> = {
+  RESTATIONING_CREATED: 'إنشاء الطلب',
+  RESTATIONING_EDITED: 'تعديل الطلب',
+  RESTATIONING_APPROVER_EDITED: 'عدّل بنفسه أثناء الاعتماد',
+  RESTATIONING_SUBMITTED: 'أُرسل',
+  RESTATIONING_RESUBMITTED: 'أُعيد الإرسال بعد التعديل',
+  HIERARCHY_LEVEL_SKIPPED: 'تم التجاوز',
+  RESTATIONING_STAGE_APPROVED: 'اعتُمد',
+  RESTATIONING_FINAL_APPROVAL: 'اكتمل الاعتماد',
+  RESTATIONING_RETURNED: 'أُعيد للتعديل',
+  RESTATIONING_REJECTED: 'رُفض',
+  RESTATIONING_PAUSED: 'أُوقف مؤقتاً (تغيّر الهيكل)',
+  RESTATIONING_RECONFIRMED: 'أُعيد التأكيد بعد تغيّر الهيكل',
+  RESTATIONING_ACTIVATED: 'فُعّل',
+  DEPLOYMENT_AREAS_ACTIVATED: 'فُعّلت مناطق الانتشار',
+  RESTATIONING_FYI_DISTRIBUTED: 'أُرسل للعلم',
+  RESTATIONING_CANCELLATION_REQUESTED: 'طلب إلغاء',
+  RESTATIONING_START_CANCELLATION_REQUESTED: 'طلب إلغاء قبل البدء',
+  RESTATIONING_EARLY_RETURN_REQUESTED: 'طلب عودة مبكرة',
+  RESTATIONING_RETURNED_EARLY: 'عودة مبكرة',
+  RESTATIONING_TEMPORARY_STARTED: 'بدأ التمركز المؤقت',
+  RESTATIONING_TEMPORARY_RETURNED: 'انتهى التمركز المؤقت',
+  RESTATIONING_EXTENSION_CREATED: 'طلب تمديد',
+  RESTATIONING_EXTENSION_ACTIVATED: 'فُعّل التمديد',
+  RESTATIONING_EXTENSION_LAPSED: 'انقضى التمديد',
+  STATIONING_START_HELD: 'عُلّق البدء',
+};
+
+export type RouteTone = 'done' | 'sent' | 'carried' | 'current' | 'upcoming' | 'skipped' | 'returned' | 'rejected' | 'edited' | 'none';
+/** One row of «سجل الإجراءات»: a step of the route, kept as a reference, with its outcome at the end of the row. */
+export type RouteRow = { key: string; place: string[]; role: string | null; by: string | null; at: string | null; note: string | null; outcome: string; tone: RouteTone; action?: string };
+
+const TONE: Record<string, RouteTone> = {
+  RESTATIONING_SUBMITTED: 'sent', RESTATIONING_RESUBMITTED: 'sent', RESTATIONING_RECONFIRMED: 'sent', RESTATIONING_STAGE_APPROVED: 'done',
+  RESTATIONING_CREATED: 'edited', RESTATIONING_EDITED: 'edited', RESTATIONING_APPROVER_EDITED: 'edited',
+  RESTATIONING_ACTIVATED: 'done', DEPLOYMENT_AREAS_ACTIVATED: 'done', RESTATIONING_FYI_DISTRIBUTED: 'done', RESTATIONING_EXTENSION_ACTIVATED: 'done',
+  HIERARCHY_LEVEL_SKIPPED: 'skipped', RESTATIONING_RETURNED: 'returned', RESTATIONING_PAUSED: 'returned', RESTATIONING_REJECTED: 'rejected',
+};
+const REQUESTER_ACTIONS = new Set(['RESTATIONING_CREATED', 'RESTATIONING_EDITED', 'RESTATIONING_SUBMITTED', 'RESTATIONING_RESUBMITTED', 'RESTATIONING_RECONFIRMED']);
+const ACTIVATION_ACTIONS = new Set(['RESTATIONING_ACTIVATED', 'DEPLOYMENT_AREAS_ACTIVATED', 'RESTATIONING_EXTENSION_ACTIVATED']);
+const ENDED: RestationingState[] = ['REJECTED', 'CANCELLED_BEFORE_ACTIVATION', 'TEMPORARY_CANCELLED_BEFORE_START', 'TEMPORARY_WINDOW_EXPIRED_WITHOUT_START', 'LAPSED_NOT_ACTIVATED'];
+/** A stage nobody holds yet (its place is still to be appointed). */
+export const NO_HOLDER = 'لا يوجد صاحب صفة بعد';
+
+/**
+ * «سجل الإجراءات» (owner, 29 Nov 2026): every step of the request stays on the table as a reference — the requester, each
+ * level (a passed one too), unit operations, the final approval, activation — named by its PLACE (the unit that decides, with
+ * its level) and the capacity it decides in, with what happened at the END of the row: sent, passed, approved, returned,
+ * rejected, activated, or still waiting, in words and as a coloured mark. A step decided keeps its row; only its outcome
+ * changes. Creating and sending are one row (the server folds them); after a return the requester's changes and the resending
+ * are rows of their own. No word is repeated within a row.
+ */
+export function routeTable(r: RestationingRequest, checks: RestationingChecks | null): RouteRow[] {
+  const log = r.actionLog ?? [];
+  const activationLabel = r.requestKind === 'EXTENSION' ? 'تفعيل التمديد' : 'التفعيل';
+  const sent = log.some((a) => a.action === 'RESTATIONING_SUBMITTED');
+  const requester = r.requestingUnit.name ? [r.requestingUnit.name] : [];
+  const rows: RouteRow[] = [];
+  const stageRow = (key: string, s: RestationingStage, outcome: string, tone: RouteTone, by: string | null = null, at: string | null = null): RouteRow => {
+    const place = stagePlaces(s);
+    return { key, place: place.length ? place : [NO_HOLDER], role: STAGE_KIND_ROLE[s.kind] ?? s.label, by, at, note: null, outcome, tone };
+  };
+  log.forEach((a, i) => {
+    // a draft not yet sent is one requester row below, never a row per save
+    if (!sent && (a.action === 'RESTATIONING_CREATED' || a.action === 'RESTATIONING_EDITED')) return;
+    // the request's completion is the final stage's approval, already on the table
+    if (a.action === 'RESTATIONING_FINAL_APPROVAL' && rows[rows.length - 1]?.action === 'RESTATIONING_STAGE_APPROVED') return;
+    const role = a.action === 'HIERARCHY_LEVEL_SKIPPED' ? STAGE_KIND_ROLE.HIERARCHY
+      : a.role ?? (REQUESTER_ACTIONS.has(a.action) ? 'مقدم الطلب' : ACTIVATION_ACTIONS.has(a.action) ? activationLabel : a.action === 'RESTATIONING_FYI_DISTRIBUTED' ? 'توزيع للعلم' : a.stage ?? null);
+    rows.push({ key: 'a' + i, place: a.unit ? [a.unit] : [], role, by: a.actor, at: a.at, note: a.reason || null, outcome: ROUTE_ACTION[a.action] ?? a.action, tone: TONE[a.action] ?? 'none', action: a.action });
+    // the stages a resending carried over from an earlier decision stay on the table after it
+    if (a.action === 'RESTATIONING_RESUBMITTED' || a.action === 'RESTATIONING_RECONFIRMED') {
+      const last = !log.slice(i + 1).some((b) => b.action === 'RESTATIONING_RESUBMITTED' || b.action === 'RESTATIONING_RECONFIRMED');
+      if (last) for (const s of r.route.filter((x) => x.mark === 'CARRIED')) rows.push(stageRow('c' + s.key, s, 'محمول من قرار سابق', 'carried', s.decidedBy?.name ?? null, s.decidedAt));
+    }
+  });
+  const ended = ENDED.includes(r.state);
+  if (r.state === 'DRAFT') {
+    const saved = log.filter((a) => a.action === 'RESTATIONING_CREATED' || a.action === 'RESTATIONING_EDITED').pop();
+    rows.push({ key: 'requester', place: requester, role: 'مقدم الطلب', by: r.requester.name || null, at: saved?.at ?? null, note: null, outcome: '● مسودة — لم تُرسل بعد', tone: 'current' });
+  }
+  if (r.state === 'RETURNED_FOR_CHANGES') {
+    rows.push({ key: 'requester-back', place: requester, role: 'مقدم الطلب', by: r.requester.name || null, at: null, note: r.returned?.reason ?? null, outcome: '● بانتظار التعديل وإعادة الإرسال', tone: 'current' });
+  }
+  for (const s of r.route.filter((x) => !x.mark)) {
+    const outcome = ended ? 'لم تُنفذ' : s.current && r.state === 'UNDER_REVIEW' ? '● بانتظار القرار' : 'قادمة';
+    rows.push(stageRow('p' + s.key, s, outcome, outcome.startsWith('●') ? 'current' : ended ? 'none' : 'upcoming'));
+  }
+  if (r.route.length === 0) {
+    for (const s of checks?.route ?? []) {
+      rows.push({ key: 'e' + s.key, place: s.unit ? [s.unit.name] : [], role: STAGE_KIND_ROLE[s.kind] ?? s.label, by: null, at: null, note: null, outcome: 'متوقع عند الإرسال', tone: 'upcoming' });
+    }
+  }
+  if (r.fyi?.required && !r.fyi.doneAt && !ended) {
+    rows.push({ key: 'fyi', place: [], role: 'توزيع للعلم', by: null, at: null, note: 'ليس تصويتاً', outcome: r.state === 'APPROVED_NOT_ACTIVATED' ? '● بانتظار التوزيع' : 'قادمة', tone: r.state === 'APPROVED_NOT_ACTIVATED' ? 'current' : 'upcoming' });
+  }
+  if (!log.some((a) => ACTIVATION_ACTIONS.has(a.action)) && !r.activation && !ACTIVATED.includes(r.state)) {
+    const now = r.state === 'APPROVED_NOT_ACTIVATED' && !(r.fyi?.required && !r.fyi.doneAt);
+    rows.push({ key: 'activation', place: [], role: activationLabel, by: null, at: null, note: null, outcome: ended ? 'لم تُنفذ' : now ? '● بانتظار التفعيل' : 'قادمة', tone: now ? 'current' : ended ? 'none' : 'upcoming' });
+  }
+  return rows;
 }
 
 const km = (m: number | null | undefined) => (m == null ? '—' : (m / 1000).toLocaleString('ar-AE', { maximumFractionDigits: 1 }));

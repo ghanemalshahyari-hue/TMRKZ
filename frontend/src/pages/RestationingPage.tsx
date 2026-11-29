@@ -85,7 +85,7 @@ export function RestationingPage() {
   const app = useApp();
   const [items, setItems] = useState<RestationingListItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(idFromHash);
-  const [editing, setEditing] = useState<{ id: string | null; unit?: string | null; site?: string | null; purpose?: Purpose | null } | null>(newFromHash);
+  const [editing, setEditing] = useState<{ id: string | null; unit?: string | null; site?: string | null; purpose?: Purpose | null; part?: string | null } | null>(newFromHash);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   // open beside the map on a desktop; on a tablet or phone it slides over the map only when asked for
@@ -170,7 +170,8 @@ export function RestationingPage() {
   ];
   const rail = (
     <ActionRail actions={actions}>
-      <RequestDrawer items={items} selected={editing ? null : selected} onSelect={select} open={drawerOpen} setOpen={setDrawerOpen} canCreate={canCreate} onCreate={() => setEditing({ id: null })} />
+      <RequestDrawer items={items} selected={editing ? null : selected} onSelect={select} open={drawerOpen} setOpen={setDrawerOpen} canCreate={canCreate} onCreate={() => setEditing({ id: null })}
+        accessHref={app.can('REVIEW') ? '#accessInbox' : '#requestAccess'} />
       {error && <div className="rs-error">{error}</div>}
     </ActionRail>
   );
@@ -211,7 +212,7 @@ export function RestationingPage() {
   if (editing && editing.id) {
     return (
       <StationingShell mode="view-or-edit" onExit={() => closeEditor()}>
-        <OpenSavedRequest key={editing.id} id={editing.id} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={closeEditor} />
+        <OpenSavedRequest key={editing.id} id={editing.id} part={editing.part ?? null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={closeEditor} />
       </StationingShell>
     );
   }
@@ -258,7 +259,7 @@ export function RestationingPage() {
         setHistoryOpen={setHistoryOpen}
         fitKey={fitKey}
         onChanged={reload}
-        onEdit={() => setEditing({ id: selected })}
+        onEdit={(part?: string) => setEditing({ id: selected, part: part ?? null })}
         onOpen={(x) => {
           select(x);
           reload();
@@ -274,7 +275,7 @@ export function RestationingPage() {
  * editor for a re-stationing or a deployment-areas request — as saved, nothing changed by opening — and the old editor only
  * for a legacy purpose (a site registration, an initial stationing made before ADR-078). Reading it writes nothing.
  */
-function OpenSavedRequest({ id, historyOpen, setHistoryOpen, onClose }: { id: string; historyOpen: boolean; setHistoryOpen: (o: boolean) => void; onClose: (id?: string | null) => void }) {
+function OpenSavedRequest({ id, part = null, historyOpen, setHistoryOpen, onClose }: { id: string; part?: string | null; historyOpen: boolean; setHistoryOpen: (o: boolean) => void; onClose: (id?: string | null) => void }) {
   const [purpose, setPurpose] = useState<string | null | undefined>(undefined);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -283,7 +284,7 @@ function OpenSavedRequest({ id, historyOpen, setHistoryOpen, onClose }: { id: st
   if (failed) return <section className="tz-mapframe tz-empty" data-testid="open-failed"><p>{failed}</p><button type="button" className="button" onClick={() => onClose()}>رجوع</button></section>;
   if (purpose === undefined) return <section className="tz-mapframe tz-empty"><p>جارٍ فتح الطلب…</p></section>;
   if (isFlowPurpose(purpose)) {
-    return <DeploymentAreasRequest purpose={purpose} requestId={id} onClose={() => onClose(id)} />;
+    return <DeploymentAreasRequest purpose={purpose} requestId={id} openPart={part} onClose={() => onClose(id)} />;
   }
   return <RestationingEditor requestId={id} purpose={isPurpose(purpose) ? purpose : null} preselectUnit={null} preselectSite={null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={(x) => onClose(x)} />;
 }
@@ -328,7 +329,7 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
   setHistoryOpen: (o: boolean) => void;
   fitKey: number;
   onChanged: () => void;
-  onEdit: () => void;
+  onEdit: (part?: string) => void;
   onOpen: (id: string) => void;
 }) {
   const app = useApp();
@@ -419,7 +420,7 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
   act: (what: () => Promise<RestationingRequest>, done: string) => void;
   reason: string;
   setReason: (s: string) => void;
-  onEdit: () => void;
+  onEdit: (part?: string) => void;
   onOpen: (id: string) => void;
   onEdited: (r: RestationingRequest) => void;
 }) {
@@ -472,7 +473,7 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
           <div className="rs-banner orange">
             <b>أعاده {r.returned.byName}</b> ({r.returned.stageLabel}): {r.returned.reason}
             {/* «الاعتماد الجزئي» (ADR-090): what is approved stays so unless it is changed; what needs changes */}
-            {!!r.parts?.some((p) => p.last) && <ReturnedParts parts={r.parts} />}
+            {!!r.parts?.some((p) => p.last) && <ReturnedParts parts={r.parts} onEdit={r.can.edit ? onEdit : undefined} />}
           </div>
         )}
         <dl className="rs-facts">
@@ -511,26 +512,12 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
         </dl>
       </section>
 
-      {/* «ختم عمليات الوحدة» and «ختم الاعتماد النهائي», as TNQL's (ADR-055) */}
-      <ApprovalStamps
-        requestId={r.id}
-        state={r.state}
-        title={isPurpose(r.purpose) ? PURPOSE_TITLE[r.purpose] : PURPOSE_TITLE.RESTATIONING}
-        facts={[
-          ['الوحدات', r.units.map((u) => u.name).join('، ') || '—'],
-          ['الموقع الحالي', r.currentSites.map((x) => x.site.name).join('، ') || '—'],
-          ['الموقع المطلوب', r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? c.siteInfo?.name ?? '—' : r.purpose === 'DEPLOYMENT_AREAS' ? 'منطقتا الانتشار فقط' : proposedSite(r)],
-          [c.kind === 'TEMPORARY' ? 'المدة' : 'النفاذ', c.kind === 'TEMPORARY' ? `${fullDate(c.start ?? '')} ← ${fullDate(c.end ?? '')}` : 'فور الاعتماد النهائي'],
-          ['مقدم الطلب', r.requester.name],
-          ['السبب', c.reason],
-        ]}
-      />
 
       {(r.can.edit || r.can.submit || r.can.decide || !hasLifecycle(r)) && (
       <section className="tz-card rs-actions" aria-label="الإجراءات">
         {r.can.edit && (
-          <button className="button" onClick={onEdit} disabled={busy}>
-            <Icon name="file" /> تعديل الطلب
+          <button className={'button' + (r.state === 'RETURNED_FOR_CHANGES' ? ' primary' : '')} onClick={() => onEdit()} disabled={busy} data-testid="edit-request">
+            <Icon name="file" /> {r.state === 'RETURNED_FOR_CHANGES' ? 'فتح الطلب للتعديل' : 'تعديل الطلب'}
           </button>
         )}
         {(r.can.submit || r.can.decide) && (
@@ -558,7 +545,8 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
             {/* the button says what it does — «اعتماد الطلب» — for every stage; the stage is named once above it (owner, 29 Nov 2026) */}
             {r.can.decideAs && <p className="micro" data-testid="decide-stage">قرارك في مرحلة «{r.can.decideAs}»</p>}
             {/* «تعديل بنفسي» (ADR-117): correct an area here instead of returning the whole request */}
-            {(c.primary || c.alternative) && (
+            {/* inside the unit only: the final approver returns the request instead (owner, 29 Nov 2026) */}
+            {r.can.editAreas && (c.primary || c.alternative) && (
               <div className="flex" style={{ gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }} data-testid="approver-edit-buttons">
                 {c.primary && <button className="button compact" disabled={busy} onClick={() => setEditPart('primary')}>✎ تعديل منطقة الانتشار الرئيسية بنفسي</button>}
                 {c.alternative && <button className="button compact" disabled={busy} onClick={() => setEditPart('alternative')}>✎ تعديل منطقة الانتشار الفرعية بنفسي</button>}
@@ -600,6 +588,20 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
       )}
       <DeploymentCheckCard request={r} checks={checks} />
       <Lifecycle r={r} busy={busy} act={act} onOpen={onOpen} />
+      {/* «ختم عمليات الوحدة» and «ختم الاعتماد النهائي», as TNQL's (ADR-055) — at the end: the decision comes first (owner, 29 Nov 2026) */}
+      <ApprovalStamps
+        requestId={r.id}
+        state={r.state}
+        title={isPurpose(r.purpose) ? PURPOSE_TITLE[r.purpose] : PURPOSE_TITLE.RESTATIONING}
+        facts={[
+          ['الوحدات', r.units.map((u) => u.name).join('، ') || '—'],
+          ['الموقع الحالي', r.currentSites.map((x) => x.site.name).join('، ') || '—'],
+          ['الموقع المطلوب', r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? c.siteInfo?.name ?? '—' : r.purpose === 'DEPLOYMENT_AREAS' ? 'منطقتا الانتشار فقط' : proposedSite(r)],
+          [c.kind === 'TEMPORARY' ? 'المدة' : 'النفاذ', c.kind === 'TEMPORARY' ? `${fullDate(c.start ?? '')} ← ${fullDate(c.end ?? '')}` : 'فور الاعتماد النهائي'],
+          ['مقدم الطلب', r.requester.name],
+          ['السبب', c.reason],
+        ]}
+      />
     </>
   );
 }

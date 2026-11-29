@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaM2 } from './footprint';
-import { frameOf, frameSize, handleAt, readyShape, resizeBy, rotateBy } from './shapeTransform';
+import { builtAs, frameOf, frameSize, handleAt, readyShape, resizeBy, rotateBy } from './shapeTransform';
 
 const C = { lat: 24.98, lng: 55.99 };
 const area = (pts: { lat: number; lng: number }[]) => areaM2(pts as never);
@@ -47,5 +47,18 @@ describe('«أدوات الرسم والتحكم (مثل Word)» (owner brief §
     const f = frameOf(rect, 0)!;
     const flat = resizeBy(rect, f, 3, handleAt(f, 7));
     expect(frameSize(frameOf(flat, 0)!).width).toBeGreaterThanOrEqual(4.9);
+  });
+});
+
+describe('an area is corrected the way it was built (owner, 29 Nov 2026)', () => {
+  it('a circle or an ellipse is round, a square or a rectangle a box, anything else free — closed or not', () => {
+    expect(builtAs(readyShape(C, 'CIRCLE', 1_000_000))).toBe('ROUND');
+    const ellipse = readyShape(C, 'ELLIPSE', 1_000_000);
+    expect(builtAs([...ellipse, ellipse[0]])).toBe('ROUND');
+    expect(builtAs(readyShape(C, 'RECTANGLE', 500_000))).toBe('BOX');
+    expect(builtAs(readyShape(C, 'SQUARE', 500_000))).toBe('BOX');
+    const kite = [{ lat: 25, lng: 55 }, { lat: 25.01, lng: 55.02 }, { lat: 25, lng: 55.03 }, { lat: 24.98, lng: 55.01 }];
+    expect(builtAs(kite)).toBe('FREE');
+    expect(builtAs(readyShape(C, 'SQUARE', 500_000).slice(0, 3))).toBe('FREE');
   });
 });

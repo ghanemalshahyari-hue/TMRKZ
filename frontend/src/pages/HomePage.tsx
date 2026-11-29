@@ -221,8 +221,8 @@ export function HomePage() {
     stats.push(<Stat key="access" testid="stat-access" icon="shield" tone={accessWaiting > 0 ? 'amber' : ''} value={ar(accessWaiting)} label="طلبات صلاحية بانتظار قرارك" href="#accessInbox" />);
     stats.push(<Stat key="returned" testid="stat-returned" icon="reset" value={ar(countOf(RETURNED))} label="طلبات معادة للتعديل" href="#restationing" />);
   } else if (role.isRequester) {
-    stats.push(<Stat key="my-turn" testid="stat-my-turn" icon="file" tone={(mine?.length ?? 0) > 0 ? 'amber' : ''} value={ar(mine?.length ?? null)} label="طلباتي بانتظار قراري" href="#allRequests" />);
-    stats.push(<Stat key="my-returned" testid="stat-my-returned" icon="reset" value={ar(myReturned)} label="طلبات معادة إليك" href="#allRequests" />);
+    stats.push(<Stat key="my-turn" testid="stat-my-turn" icon="file" tone={(mine?.length ?? 0) > 0 ? 'amber' : ''} value={ar(mine?.length ?? null)} label="طلباتي بانتظار قراري" href="#restationing?filter=mine" />);
+    stats.push(<Stat key="my-returned" testid="stat-my-returned" icon="reset" value={ar(myReturned)} label="طلبات معادة إليك" href="#restationing?filter=mine" />);
   }
   if (canMap) {
     stats.push(<Stat key="temporary" testid="stat-temporary" icon="clock" tone={temporary.length > 0 ? 'green' : ''} value={ar(temporary.length)} label="التمركز المؤقت النشط" />);
@@ -236,7 +236,7 @@ export function HomePage() {
   if ((role.isFinal || role.isOperations) && finalWaiting > 0) attention.push({ count: finalWaiting, label: 'طلبات تنتظر قرارك النهائي', href: '#review' });
   if (role.isReviewer && overdueTasks > 0) attention.push({ count: overdueTasks, label: 'مهام مراجعة فائتة الموعد', href: '#review' });
   if (role.isAccess && accessWaiting > 0) attention.push({ count: accessWaiting, label: 'طلبات صلاحية بانتظار قرارك', href: '#accessInbox' });
-  if (role.isRequester && myReturned > 0) attention.push({ count: myReturned, label: 'طلبات أُعيدت إليك للتعديل', href: '#allRequests' });
+  if (role.isRequester && myReturned > 0) attention.push({ count: myReturned, label: 'طلبات أُعيدت إليك للتعديل', href: '#restationing?filter=mine' });
   if ((role.isFinal || role.isOperations || role.isReviewer || role.isConfig) && oldReview > 0)
     attention.push({ count: oldReview, label: 'طلبات قيد الاعتماد منذ أكثر من 24 ساعة', ids: [...oldReviewSites] });
   if ((role.isOperations || role.isConfig) && nearReturnStations.length > 0)

@@ -277,6 +277,20 @@
 .tz-step.returned .tz-step-mark { border-color: var(--tz-amber); background: rgba(233, 176, 79, 0.2); color: #f3cd86; }
 .tz-app.is-console .tz-step .rs-now { color: var(--tz-teal) !important; }
 .tz-strip-history { max-height: 260px; overflow: auto; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tz-line); }
+/* «سجل الإجراءات»: the outcome of each step as a coloured mark at the end of its row (owner, 29 Nov 2026) */
+.rs-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--tz-line-2); border-radius: 50%; color: var(--tz-muted); font: 700 12px/1 Arial, sans-serif; }
+.rs-mark.done { border-color: var(--tz-green); background: rgba(76, 201, 138, 0.18); color: #4cc98a; }
+.rs-mark.sent { border-color: #3d8bfd; background: rgba(61, 139, 253, 0.18); color: #6aa6ff; }
+.rs-mark.carried { border-color: var(--tz-green); border-style: dashed; color: #4cc98a; }
+.rs-mark.skipped { border-color: #e0a63b; background: rgba(224, 166, 59, 0.16); color: #e0a63b; }
+.rs-mark.returned { border-color: #e8833a; background: rgba(232, 131, 58, 0.16); color: #e8833a; }
+.rs-mark.rejected { border-color: var(--tz-red); background: rgba(239, 125, 116, 0.2); color: var(--tz-red); }
+.rs-mark.current { border-color: #d6a548; background: #d6a548; color: #2a1d05; box-shadow: 0 0 0 4px rgba(214, 165, 72, 0.22); }
+.rs-mark.upcoming { border-style: dashed; }
+.rs-route-table td:last-child, .rs-route-table th:last-child { width: 48px; text-align: center; }
+/* the places that decide a step, one under another (owner, 29 Nov 2026) */
+.rs-places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.tz-step b.rs-noholder { color: #e0a63b; }
 .tz-app.is-console .rs-stages li { border-color: var(--tz-line); background: rgba(255, 255, 255, 0.03); color: var(--tz-text); font-size: 12px; }
 .tz-app.is-console .rs-stages li.done { border-inline-start-color: var(--tz-green); }
 .tz-app.is-console .rs-stages li.current { border-inline-start-color: var(--tz-teal); background: var(--tz-teal-soft); }
@@ -723,6 +737,11 @@ a.tz-tile:hover { border-color: rgba(43, 196, 168, 0.6); }
 .sw-step b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--tz-line); color: var(--tz-text); font-size: 11px; flex: none; }
 .sw-step.on { border-color: var(--sw-on); color: var(--tz-text); }
 .sw-step.on b, .sw-step.done b { background: var(--sw-on); color: var(--sw-on-ink); }
+/* a returned request (owner, 29 Nov 2026): the part to change in red, a part already approved in green */
+.sw-step.needs { border-color: var(--tz-red); }
+.sw-step.needs b { background: var(--tz-red); color: #fff; }
+.sw-step.needs span { color: var(--tz-red); }
+.sw-step.approved b { background: var(--tz-green); color: #04221c; }
 .sw-body { display: grid; gap: 7px; }
 .sw-q { display: grid; gap: 6px; padding: 8px 9px; border-radius: 10px; background: var(--tz-panel-2); border: 1px solid var(--tz-line); }
 .sw-qh { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 800; color: var(--tz-text); }
@@ -1006,3 +1025,9 @@ a.tz-tile:hover { background: var(--tz-raise); border-color: var(--tz-line); }
 .tz-create-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--accent, #8b5a2b); color: #fff; border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 13.5px; }
 .tz-create-btn:hover { filter: brightness(1.05); }
 .tz-create-menu { inset-inline-end: 0; margin-top: 6px; min-width: 240px; }
+/* the bell's list: read all, clear all, remove one (owner, 29 Nov 2026) */
+.tz-top .notif-actions { display: flex; gap: 6px; margin: 0 0 6px; }
+.tz-top .notif-row { position: relative; }
+.tz-top .notif-row .notif-item { width: 100%; padding-inline-end: 30px; }
+.tz-top .notif-remove { position: absolute; top: 6px; inset-inline-end: 6px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--tz-muted); cursor: pointer; font: 700 12px/1 Arial, sans-serif; }
+.tz-top .notif-remove:hover { background: var(--tz-line); color: var(--tz-text); }

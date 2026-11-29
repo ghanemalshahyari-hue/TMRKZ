@@ -10,7 +10,7 @@ export type RailAction = { key: string; label: string; hint: string; icon: strin
 export function ActionRail({ actions, children }: { actions: RailAction[]; children?: ReactNode }) {
   return (
     <div className="tz-rail">
-      <nav className="tz-actions" aria-label="إجراءات مساحة التمركز">
+      <nav className="tz-actions" aria-label="إجراءات متابعة الطلبات">
         {actions.map((a) => (
           <button key={a.key} className={'tz-action' + (a.active ? ' active' : '')} aria-pressed={a.active} onClick={a.onClick} title={a.hint}>
             <span className="tz-action-icon">

@@ -3442,3 +3442,87 @@ reaches him again in order; the reopened stages are named in the audit (`stagesR
 
 **Evidence.** `ApproverEditIT` (the decider edits; the requester and a later stage may not; a point is refused; shown to the
 requester; he then decides), `RestationingWorkflowIT` 17/17; frontend 435.
+
+## ADR-118 Corrected after a return, the request goes straight back to the stage that returned it (29 Nov 2026)
+
+**Owner (29 Nov, home PC, continuing the Mac scenario).** «إذا رجع لمقدم الطلب للتعديل بعد ما يتم تعديله يذهب مباشرة إلى معتمد
+عمليات الوحدة إذا كان معتمد عمليات الوحدة رفضه، أو إلى المعتمد النهائي إذا المعتمد النهائي رفضه … ولكن الناس اللي مسؤولين في هذه
+الأماكن يصلهم إشعار أن تم إرجاعه للتعديل، والتعديل عند 1 2 3».
+
+**Decision.** On a resending after a return (`RestationingService.submit`, `straightBack`), every stage decided before the stage
+that returned it stays decided — carried («محمول من قرار سابق»), whatever changed — and that stage and the ones after it decide.
+A level passed for want of an approver stays passed and is not recorded again. The people who decided those earlier stages are
+notified twice: when the request is returned («أُعيد الطلب … للتعديل من «…»»; no new decision is asked of them) and when it is
+resent, with what changed numbered («ما عُدّل: 1) منطقة الانتشار الفرعية …») and the requester's note. This replaces the
+carry-over by facts (ADR-046) for a resending after a return; a hierarchy change (pause) still rebuilds the route, and the
+approver's own correction (ADR-117) still reopens the stages before him. The requester is notified of a return, a rejection and
+the final approval (`tellRequester`).
+
+**Evidence.** `RestationingWorkflowIT.returnGoesStraightBack` (the earlier two stages carried, the earlier decider refused, the
+notices to the requester and both earlier deciders), `ActionLogRowsTest`.
+
+## ADR-119 «سجل الإجراءات» and the approval strip name the place, keep every step and mark its outcome (29 Nov 2026)
+
+**Owner (29 Nov).** The same name twice; «don't remove any of the steps … showing at the end sent or approved or rejected»;
+«an extra column … a tick with the colour»; «it should not show approval at level … the name of the place»; creating and sending
+are one «unless it comes back to him for modification».
+
+**Decision.** The strip titles each step with the place that decides it — its unit with its level, where an operations or final
+stage was decided, or the units whose holders decide it now (`Stations.nearestPlaces`; several listed one under another; «لا يوجد
+صاحب صفة بعد» when nobody holds it) — and the capacity under it. The table (`routeTable`) keeps one row per step as a reference:
+«الجهة», «الصفة», «بواسطة», «التاريخ», «السبب», the outcome in words and a coloured mark at the end (sent blue, approved green,
+carried, passed amber, returned orange, rejected red, waiting gold, coming grey); a decided step keeps its row. The server's log
+(`actionLog`): creating and sending are one row; consecutive edits by one person are one row, and a save that changes nothing is
+not an edit; a level passed again by a resending is shown once; several levels passed at once are a row each; a passed level
+follows the sending that passed it (written after it, and ordered after it at the same instant); the final approval's own record
+is folded into the final stage's.
+
+**Evidence.** `ActionLogRowsTest` 3/3; `StationingNextIT` (order and one row); `workspace.test.ts` (routeTable, strip places).
+
+## ADR-120 A returned request is its requester's turn; notifications are read on opening and can be cleared (29 Nov 2026)
+
+**Owner (29 Nov).** «He's not showing anything. Where can he know that something is waiting for his response?»; «the
+notification … we can clear it all or remove it, I already opened it, didn't remove».
+
+**Decision.** A request returned for changes is listed with «مقدم الطلب — بانتظار التعديل وإعادة الإرسال» as its current step
+and is the requester's turn (`list`: `currentStageKind = REQUESTER`, `myTurn`), so his home counts it («طلبات معادة إليك»,
+«ما يحتاج انتباهك») and a card «أُعيدت إليّ للتعديل» stands apart from «بانتظار اعتمادي». The request page gives each part to change
+a button straight to it («✎ عدّل …»); the editor opens on that part with the site and every area in view, marks the part to change
+red and an approved part green, turns a changed part green once the requester moves on with «التالي», and asks «ما الذي عدّلته؟»,
+sent with the resending (it was never sent before, so a returned request could not be resent from the editor). Opening a page
+reads the notifications that point to it (`POST /notifications/read-link`); the bell has «تعليم الكل كمقروء», «مسح الكل» and ✕
+per item (`/notifications/read-all`, `DELETE /notifications[/{id}]`); the audit keeps every action.
+
+**Evidence.** Chrome on :8088 (ali: home, notice, editor, resend); `deploymentAreasFlow.test.ts` (opening step, marks).
+
+## ADR-121 The approver's own correction: the green area, its shape, the arrows, occupied ground, terrain; inside the unit only (29 Nov 2026)
+
+**Owner (29 Nov).** «Only show the green one … the others you cannot control»; «if it's a circle … edit the same way it's been
+built»; «where are the arrows … within the distance or outside»; «show with the terrain … so he will not put it in a danger place»;
+occupied ground «I cannot select»; then «this one is outside the unit, so the final approval should not edit the area … only within
+the unit itself».
+
+**Decision.** In «✎ تعديل … بنفسي» only the area being corrected is green and moves; the site and the other area are drawn as
+they are. A ready circle, ellipse, square or rectangle (recognised from its outline, `builtAs`) is corrected with its frame —
+move, scale, stretch, turn — and stays that shape; only a free drawing has «الرؤوس». Both distance arrows follow it with the
+distance, the allowed range and «ضمن/خارج النطاق». Other units' camps are red around the request (`GET
+/restationing-requests/occupied-ground?request=…`, its own units free) and an area on one cannot be saved — the server refuses it
+too (`approverEdit`, as on every sending). The slope inside both areas comes from the installed elevation model. The correction is
+open to the stages inside the unit only — its levels and unit operations, never the final approval (`editsInUnit`, `can.editAreas`).
+A site's name and pin stand on the centre the arrows start from whenever it lies inside the shape (`labelPoint`).
+
+**Evidence.** `ApproverEditIT` (the final approver refused, `can.editAreas` false); `shapeTransform.test.ts`, `requestMap.test.ts`.
+
+## ADR-122 «متابعة الطلبات»: the stationing workspace and the requests page are one page; unit trees start at what a person holds (29 Nov 2026)
+
+**Owner (29 Nov).** «Change the name of this page to متابعة الطلبات … in the request page, merge it to this page»; «why does it show
+the units that are not related to him … from level 0?»; «if I click on the more, I don't know which page I opened».
+
+**Decision.** «مساحة التمركز» is «متابعة الطلبات» in the bar and on the page; the former «الطلبات» page is merged into its request
+list — «بانتظار قراري», «قيد الاعتماد», «بانتظار عمليات الوحدة», «بانتظار الاعتماد النهائي», «مسودات», «مفعّلة», «للعلم», and the type
+(«مناطق الانتشار», «إعادة التمركز», «التمركز المبدئي», «اعتماد المواقع»), with «طلبات الصلاحيات ←» to their own pages; `#allRequests`
+opens it (someone without the stationing workspace keeps the list page). The «المزيد» button carries the name of the page open in
+it. The full organisation tree (`OrganizationService.tree`) starts at the units the person holds, as the lazy tree already did; only
+a grant over everything shows the whole organisation. The decision card comes before the stamps («الأختام» at the end).
+
+**Evidence.** `OracleUnitImportIT` 17/17; `stationingHub.test.ts` (V3 bar order); Chrome on :8088 (badr: bar, filters).

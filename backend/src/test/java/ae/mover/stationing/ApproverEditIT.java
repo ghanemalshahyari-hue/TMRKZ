@@ -56,5 +56,11 @@ class ApproverEditIT extends RestationingTestBase {
                 .as("no longer his stage: it went back to the earlier one").isIn(403, 404);
         assertThat(decide("apSec", id, "APPROVE").status()).as("the earlier stage approves again").isEqualTo(200);
         assertThat(decide("apDept", id, "APPROVE").status()).as("then it reaches him again").isEqualTo(200);
+
+        // owner, 29 Nov 2026: the final approval is outside the unit — it returns the request, it does not draw on it
+        assertThat(login("apTop").get("/restationing-requests/" + id).body().path("can").path("editAreas").asBoolean()).isFalse();
+        Res byFinal = login("apTop").post("/restationing-requests/" + id + "/approver-edit", Map.of("part", "primary", "geometry", moved));
+        assertThat(byFinal.status()).as(byFinal.toString()).isEqualTo(400);
+        assertThat(byFinal.body().path("message").asText()).contains("أعد الطلب إلى مقدمه");
     }
 }

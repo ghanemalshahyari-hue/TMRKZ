@@ -113,3 +113,26 @@ export const angleFrom = (c: LatLng, p: LatLng) => {
   const q = toXY(p, c);
   return Math.atan2(q.y, q.x);
 };
+
+/**
+ * How a saved area was built, so it is corrected the same way (owner, 29 Nov 2026): a ready round shape (circle or ellipse:
+ * ROUND sides), a ready box (square or rectangle: four right angles) or a free drawing. Only a free drawing has its corners
+ * dragged one by one; a round shape or a box is moved, scaled, stretched or turned with its frame and stays what it is.
+ */
+export function builtAs(ring: LatLng[]): 'ROUND' | 'BOX' | 'FREE' {
+  const last = ring[ring.length - 1];
+  const pts = ring.length > 1 && last && ring[0].lat === last.lat && ring[0].lng === last.lng ? ring.slice(0, -1) : ring;
+  if (pts.length === ROUND) return 'ROUND';
+  if (pts.length === 4) {
+    const q = pts.map((p) => toXY(p, pts[0]));
+    const square = q.every((p, i) => {
+      const a = q[(i + 3) % 4];
+      const b = q[(i + 1) % 4];
+      const u = { x: a.x - p.x, y: a.y - p.y };
+      const v = { x: b.x - p.x, y: b.y - p.y };
+      return Math.abs((u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y))) < 0.02;
+    });
+    if (square) return 'BOX';
+  }
+  return 'FREE';
+}

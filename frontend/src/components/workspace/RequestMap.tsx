@@ -97,7 +97,7 @@ function arrow(hex: string) {
 }
 
 /** The request on the offline map: current sites, the proposed site, the deployment areas, their bands and the move. */
-export function RequestMap({ request, checks, mode, view = '2d', terrain3d = null, selected = null, onMap, fitMaxZoom = 15, hideSite = false, fit = true, fitKey = 0, referenceInteractive = true, pick = null, focus = null, fitSites = false, highlight = null, occupied = null, referenceBoundaries = 'ALL', referenceLabels = 'NORMAL', registeredCatalogue = 'load', fullView = true }: {
+export function RequestMap({ request, checks, mode, view = '2d', terrain3d = null, selected = null, onMap, fitMaxZoom = 15, hideSite = false, fit = true, fitKey = 0, referenceInteractive = true, pick = null, focus = null, fitSites = false, highlight = null, occupied = null, referenceBoundaries = 'ALL', referenceLabels = 'NORMAL', registeredCatalogue = 'load', fullView = true, editing = null }: {
   request: RestationingRequest;
   checks: RestationingChecks | null;
   mode: BasemapMode;
@@ -144,6 +144,8 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
   highlight?: string | null;
   /** Occupied ground while the new site is placed: sites of units other than the moving ones, in red. */
   occupied?: GeoJSON.FeatureCollection | null;
+  /** The area an editor draws itself: not drawn by the map, its distance lines still are (owner, 29 Nov 2026). */
+  editing?: 'primary' | 'alternative' | null;
   /**
    * How reference-site boundary polygons (`ref-fill` / `ref-line`) render (owner, 21 Nov 2026 «FIX THE REAL REMAINING
    * POLYGON LEAK»):
@@ -258,11 +260,11 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
   }, [map, fitSites, registered.loaded, refData]);
   // the editor draws the shape it is editing itself (hideSite, or the deployment area left out of the request)
   const data = useMemo(() => {
-    const fc = requestFeatures(request, checks, hideSite);
+    const fc = requestFeatures(request, checks, hideSite, editing);
     // the name of a current site the registered layer already names (a site not visible there keeps this label)
     const named = new Set(registered.all.filter((s) => s.onMap).map((s) => s.siteId));
     return { ...fc, features: fc.features.filter((f) => !(f.properties.siteId && named.has(f.properties.siteId))) };
-  }, [request, checks, hideSite, registered.all]);
+  }, [request, checks, hideSite, editing, registered.all]);
   const initial = useMemo(() => {
     const c = request.content.site?.geometry ? centre(request.content.site.geometry) : { lng: 55.3, lat: 25.2 };
     return [c.lng, c.lat] as [number, number];

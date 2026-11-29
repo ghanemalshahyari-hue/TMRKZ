@@ -72,6 +72,14 @@ export function anchorOf(parts: Part[]): LatLng {
  */
 export function labelPoint(g: SiteGeometry): LatLng {
   const parts = partsOf(g);
+  // Owner, 29 Nov 2026: the distance arrows start and end at the middle of each shape, whatever its kind; the name and pin
+  // stand on that same middle — the centre the distances are measured from (anchorOf, the server's centroid) — whenever it
+  // lies inside the shape. Only a shape whose centre falls outside it (an L, a crescent, parts apart) keeps the inside point.
+  if (parts.length === 1) {
+    const c = anchorOf(parts);
+    const [outer, ...holes] = parts[0];
+    if (outer && pointInRing(c, outer) && !holes.some((h) => pointInRing(c, h))) return c;
+  }
   let best = parts[0];
   // equal within rounding (the same shape elsewhere) keeps the earlier part
   for (const p of parts) if (partArea(p) > partArea(best) * (1 + 1e-9)) best = p;

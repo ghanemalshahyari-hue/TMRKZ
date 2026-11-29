@@ -119,8 +119,8 @@ class RestationingWorkflowIT extends RestationingTestBase {
     // ---- return for changes ---------------------------------------------------------------------------------
 
     @Test
-    @DisplayName("Return: same request; only decisions resting on a changed fact are taken again (others carried)")
-    void returnAndSelectiveReapproval() {
+    @DisplayName("Return (ADR-118): corrected, the request goes straight back to the stage that returned it; the earlier stages stay decided and are told what changed")
+    void returnGoesStraightBack() {
         Instant start = Instant.now().plus(Duration.ofDays(3));
         Map<String, Object> c = temporary(List.of(sec), start, start.plus(Duration.ofDays(20)));
         String id = create("req", c);
@@ -130,6 +130,10 @@ class RestationingWorkflowIT extends RestationingTestBase {
         Res ret = login("apTop").post("/restationing-requests/" + id + "/decision", Map.of("decision", "RETURN", "reason", "عدّل نهاية المدة"));
         assertThat(ret.body().path("state").asText()).isEqualTo("RETURNED_FOR_CHANGES");
         assertThat(ret.body().path("returned").path("reason").asText()).isEqualTo("عدّل نهاية المدة");
+        // the requester and the two earlier deciders are told it went back for changes
+        assertThat(notes("req", id)).anyMatch(t -> t.contains("أُعيد طلبك"));
+        assertThat(notes("apSec", id)).anyMatch(t -> t.contains("للتعديل"));
+        assertThat(notes("apDept", id)).anyMatch(t -> t.contains("للتعديل"));
 
         Map<String, Object> changed = new LinkedHashMap<>(c);
         changed.put("end", start.plus(Duration.ofDays(15)).toString());
@@ -137,18 +141,33 @@ class RestationingWorkflowIT extends RestationingTestBase {
         assertThat(login("req").post("/restationing-requests/" + id + "/submit", Map.of()).status()).as("resubmission needs a reason").isEqualTo(400);
         Res re = login("req").post("/restationing-requests/" + id + "/submit", Map.of("reason", "قصّرت المدة كما طُلب"));
         assertThat(re.status()).as(re.toString()).isEqualTo(200);
+        // «سجل الإجراءات» (owner, 29 Nov 2026): creating and sending are one row; after the return the change and the resending
+        // keep rows of their own
+        List<String> log = new java.util.ArrayList<>();
+        login("req").get("/restationing-requests/" + id).body().path("actionLog").forEach(x -> log.add(x.path("action").asText()));
+        assertThat(log).startsWith("RESTATIONING_SUBMITTED").doesNotContain("RESTATIONING_CREATED")
+                .containsSubsequence("RESTATIONING_RETURNED", "RESTATIONING_RESUBMITTED");
         JsonNode route = re.body().path("route");
-        // L8 rests on DURATION → taken again; L7 rests on SCOPE only → carried; the final stage was never decided
-        assertThat(marks(route)).containsExactly("null", "CARRIED", "null");
+        // the duration changed, yet both earlier stages stay decided: the request is back at the stage that returned it
+        assertThat(marks(route)).containsExactly("CARRIED", "CARRIED", "null");
         JsonNode rev = re.body().path("revisions").get(1);
         assertThat(texts(rev.path("changed"))).containsExactly("DURATION", "AVAILABILITY");
-        assertThat(rev.path("invalidated")).hasSize(1);
-        assertThat(texts(rev.path("carried"))).containsExactly("H:" + dept);
-        decide("apSec", id, "APPROVE");
+        assertThat(rev.path("invalidated")).isEmpty();
+        assertThat(texts(rev.path("carried"))).containsExactly("H:" + sec, "H:" + dept);
+        assertThat(decide("apSec", id, "APPROVE").status()).as("not theirs to decide again").isEqualTo(403);
+        assertThat(notes("apSec", id)).anyMatch(t -> t.contains("عُدّل الطلب"));
         Res done = decide("apTop", id, "APPROVE");
         // ADR-095: the final APPROVE activates; a temporary starting in three days is scheduled
-        assertThat(done.body().path("state").asText()).as("the carried stage is not decided again").isEqualTo("TEMPORARY_SCHEDULED");
-        assertThat(marks(done.body().path("route"))).as("the carried stage stays carried").containsExactly("APPROVED", "CARRIED", "APPROVED");
+        assertThat(done.body().path("state").asText()).isEqualTo("TEMPORARY_SCHEDULED");
+        assertThat(marks(done.body().path("route"))).containsExactly("CARRIED", "CARRIED", "APPROVED");
+    }
+
+    /** The titles of a person's notifications about one request. */
+    private List<String> notes(String who, String id) {
+        return jdbc.sql("""
+                select n.title from notification n join person p on p.id = n.person_id
+                 where p.username = :u and n.link = :l order by n.created_at""")
+                .param("u", who + "-" + sfx).param("l", "#restationing/" + id).query(String.class).list();
     }
 
     // ---- «الاعتماد الجزئي» (owner brief §6, phase 8; ADR-090) -------------------------------------------------

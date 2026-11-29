@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -252,6 +253,43 @@ public class SystemController {
         if (n == 0) {
             throw ApiException.notFound();
         }
+        return ResponseEntity.noContent().build();
+    }
+
+    /** «تعليم الكل كمقروء» (owner, 29 Nov 2026): every notification of this person read at once. */
+    @PostMapping("/notifications/read-all")
+    public ResponseEntity<Void> markAllRead(Actor actor) {
+        jdbc.sql("update notification set read_at = now() where person_id = :p and read_at is null").param("p", actor.personId()).update();
+        return ResponseEntity.noContent().build();
+    }
+
+    public record LinkInput(String link) {
+    }
+
+    /** The notifications that open a page are read once that page is opened, however it was reached (owner, 29 Nov 2026). */
+    @PostMapping("/notifications/read-link")
+    public ResponseEntity<Void> markLinkRead(Actor actor, @RequestBody LinkInput in) {
+        if (in != null && in.link() != null && in.link().matches("^#[A-Za-z]{1,40}(/[0-9a-f-]{36})?$")) {
+            jdbc.sql("update notification set read_at = now() where person_id = :p and link = :l and read_at is null")
+                    .param("p", actor.personId()).param("l", in.link()).update();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * «مسح الكل» (owner, 29 Nov 2026): this person's notifications removed. They are copies for the person only; every action
+     * they told of stays in the audit log.
+     */
+    @DeleteMapping("/notifications")
+    public ResponseEntity<Void> clearNotifications(Actor actor) {
+        jdbc.sql("delete from notification where person_id = :p").param("p", actor.personId()).update();
+        return ResponseEntity.noContent().build();
+    }
+
+    /** One notification removed («✕»). */
+    @DeleteMapping("/notifications/{id}")
+    public ResponseEntity<Void> removeNotification(Actor actor, @PathVariable UUID id) {
+        jdbc.sql("delete from notification where id = :id and person_id = :p").param("id", id).param("p", actor.personId()).update();
         return ResponseEntity.noContent().build();
     }
 

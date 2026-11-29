@@ -30,7 +30,9 @@ export function PartReviewPanel({ parts, busy, onDecide }: { parts: readonly Req
   return (
     <section className="tz-card pr-panel" data-testid="part-review" aria-label="الاعتماد الجزئي">
       <h4>الاعتماد الجزئي</h4>
-      <p className="micro tz-muted">اعتمد كل جزء أو أعده للتعديل. الجزء المعتمد في هذه المرحلة لا يُقرَّر مرة أخرى ما لم يُعدَّل.</p>
+      {/* owner, 29 Nov 2026: a part needing changes sends the request back and it returns to this stage; nothing reaches the
+          final approval before every part is approved here */}
+      <p className="micro tz-muted">اعتمد كل جزء أو أعده للتعديل. إن احتاج جزء تعديلاً أُعيد الطلب إلى مقدمه، ثم يعود إلى هذه المرحلة بعد التعديل — ولا ينتقل إلى الاعتماد النهائي قبل اعتماد كل أجزائه هنا. الجزء المعتمد هنا لا يُقرَّر مرة أخرى ما لم يُعدَّل.</p>
       <ul className="pr-list">
         {parts.map((p) => {
           const kept = p.current === 'APPROVED';
@@ -64,8 +66,11 @@ export function PartReviewPanel({ parts, busy, onDecide }: { parts: readonly Req
   );
 }
 
-/** For the requester of a returned request: which parts are approved and which need changes. */
-export function ReturnedParts({ parts }: { parts: readonly RequestPart[] }) {
+/**
+ * For the requester of a returned request: which parts are approved and which need changes — each part to change with a
+ * button straight to it on the map (owner, 29 Nov 2026: «direct him to the page he needs to edit»).
+ */
+export function ReturnedParts({ parts, onEdit }: { parts: readonly RequestPart[]; onEdit?: (part: string) => void }) {
   const shown = parts.filter((p) => p.last);
   if (!shown.length) return null;
   return (
@@ -74,9 +79,15 @@ export function ReturnedParts({ parts }: { parts: readonly RequestPart[] }) {
         <li key={p.part} className="pr-row">
           <div className="pr-head">
             <b>{p.label}</b>
-            <span className={'da-chip is-' + TONE[p.last!.state]}>{STATE_TEXT[p.last!.state] ?? p.last!.state}</span>
+            {/* changed since it was returned: green, ready to send (owner, 29 Nov 2026) */}
+            {p.current === 'EDITED' || p.last!.state === 'EDITED'
+              ? <span className="da-chip is-ok" data-testid={'part-edited-' + p.part}>✓ عُدّل — جاهز للإرسال</span>
+              : <span className={'da-chip is-' + TONE[p.last!.state]}>{STATE_TEXT[p.last!.state] ?? p.last!.state}</span>}
           </div>
           <small className="tz-muted">{p.last!.state === 'APPROVED' ? 'معتمد في «' + p.last!.stageLabel + '»: تعديله يعيد فتح اعتماده.' : p.last!.note ?? p.last!.stageLabel}</small>
+          {onEdit && (p.last!.state === 'CHANGES_REQUESTED' || p.last!.state === 'EDITED') && (
+            <button type="button" className="button primary compact" data-testid={'edit-part-' + p.part} onClick={() => onEdit(p.part)}>✎ عدّل {p.label}</button>
+          )}
         </li>
       ))}
     </ul>

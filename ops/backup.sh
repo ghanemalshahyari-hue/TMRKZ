@@ -38,7 +38,9 @@ echo "[backup] authorisation database → $OUT/openfga.dump"
 dc exec -T db pg_dump -U tmrkz -d openfga -Fc --no-owner > "$OUT/openfga.dump"
 
 echo "[backup] files volume → $OUT/files.tgz"
-dc exec -T backend tar czf - -C /var/lib/tmrkz . > "$OUT/files.tgz"
+# the folder installation mounts ./backups read-only at /var/lib/tmrkz/backups (docker-compose.override.yml): earlier backups
+# are not part of the files volume, and archiving them would also read the archive being written (tar «file changed»)
+dc exec -T backend tar czf - -C /var/lib/tmrkz --exclude=./backups . > "$OUT/files.tgz"
 
 echo "[backup] map packages → $OUT/map-packages.tgz"
 dc exec -T backend tar czf - -C /opt/tmrkz/map-packages . > "$OUT/map-packages.tgz"

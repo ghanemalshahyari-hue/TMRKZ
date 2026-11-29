@@ -1221,6 +1221,8 @@ export type RestationingStage = {
   current: boolean;
   decidedBy: Ref | null;
   decidedAt: string | null;
+  /** The place that decides it (owner, 29 Nov 2026): its unit, where it was decided, or the units whose holders decide it now. */
+  places?: { id: string | null; name: string; level: number | null }[];
 };
 /** A unit the actor may request a re-stationing for (`GET /restationing-requests/units`), depth-ordered. */
 export type RestationingUnit = { id: string; code: string; name: string; parentId: string | null; depth: number };
@@ -1236,6 +1238,12 @@ export type RestationingListItem = {
   updatedAt: string;
   currentStage?: string;
   currentStageUnit?: string | null;
+  /** UNIT_OPERATIONS, FINAL, HIERARCHY…, or REQUESTER when it is back with its requester for changes. */
+  currentStageKind?: string;
+  /** This person's turn: to decide it, or to correct it when it was returned to them. */
+  myTurn?: boolean;
+  /** Sent to this person «للعلم». */
+  fyi?: boolean;
   mine: boolean;
   /** A deployment area beyond the policy's range (within its exception margin): flagged on every stage, the final approver decides it (ADR-078). */
   exceedsPolicy?: boolean;
@@ -1303,6 +1311,8 @@ export type RestationingRequest = {
     submit: boolean;
     decide: boolean;
     decideAs?: string | null;
+    /** The approver may correct an area himself: stages inside the unit only (owner, 29 Nov 2026). */
+    editAreas?: boolean;
     fyi?: boolean;
     activate: boolean;
     askCancellation?: boolean;

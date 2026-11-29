@@ -2,8 +2,10 @@ package ae.mover.access;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -109,6 +111,20 @@ public class Stations {
     public Set<UUID> nearestPeople(Permission p, UUID unit) {
         Set<UUID> out = new LinkedHashSet<>();
         nearest(p, unit, Set.of()).forEach(g -> out.add(g.personId()));
+        return out;
+    }
+
+    /**
+     * The units whose holders decide such a stage for the unit, nearest first and each once (owner, 29 Nov 2026: the approval
+     * route names the place that decides, not the stage): a grant's home unit, or none for a grant over everything.
+     */
+    public Map<UUID, String> nearestPlaces(Permission p, UUID unit) {
+        Map<UUID, String> out = new LinkedHashMap<>();
+        for (RawGrant g : nearest(p, unit, Set.of())) {
+            if (g.orgId() != null) {
+                out.putIfAbsent(g.orgId(), g.orgName());
+            }
+        }
         return out;
     }
 
