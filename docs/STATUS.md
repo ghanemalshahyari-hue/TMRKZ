@@ -1794,3 +1794,21 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   Live API: other units' areas come back as occupied (4 main, 4 sub, beside 9 camps).
 - **Not run:** the full backend suite; the Edge acceptance scripts; `developer`'s header in the browser (its password is the
   owner's).
+
+## USB refreshed with commit 5acc0a1 for VM_TOOL (29 Nov 2026 evening; owner)
+- **Delivered:** `E:\TMRKZ_FINAL_20261127_2de0978\TMRKZ` (the rename to …_20261129_5acc0a1 was refused: the folder was open in
+  Windows) now holds commit 5acc0a1 exactly as git stores it — the files `make-release.sh` releases (936: app 791, config 2,
+  docs 143; LF) with `release/MANIFEST.tsv` and `RELEASE.json` (release 20261129-193204-5acc0a1-unsigned). Since the VM's last
+  release 100f51d: 84 files added, 80 changed, none removed — no migration, library, Dockerfile, Compose or start.sh change, so
+  the image parts stay valid. START_HERE, TMRKZ_COPY_TO_VM and 0_HOW_IT_WORKS say to apply it with VM_TOOL option 2.
+- **Not signed:** the release signing key is not on the home PC (the VM trusts public key sha256 450e633c…). VM_TOOL checks every
+  file against the list (936/936 on the USB) and prints no signature line; the browser «مركز التحديث» and CONNECT_VM option F
+  accept signed releases only. `2_FIRST_BROWSER_UPDATE`, `1_VM_FORCE_RELEASE` and `1_VM_BOOTSTRAP` keep the signed 100f51d
+  release as the fallback (not to be applied after this update). To sign: `sh ops/update/make-release.sh` on the PC holding
+  `ops/local/.generated/release-signing.key`, at 5acc0a1.
+- **Checks:** the package's `SHA256SUMS.txt` rewritten, 1915/1915 OK; MOVER 1455/1455, DUTY 1061/1061, VM_TOOL 4/4 OK; VM_TOOL
+  equals the MOVER repo's `tools/vm` at origin/main a59d3acf. DUTY's code equals its GitHub main f0be037 (the USB copy has LF).
+  MOVER's USB release (1bbd4ab-local) and GitHub main differ both ways: the USB carries 51 local files not in any branch
+  (`update_connector.py`, settings centre …), main carries «Support seats» a59d3acf (8 files, a new table and OpenFGA model) not on
+  the USB — left for the owner.
+- **Not run:** VM_TOOL against the real VM; the helper's own `check` on a stand-in copy (stopped twice in this session).
