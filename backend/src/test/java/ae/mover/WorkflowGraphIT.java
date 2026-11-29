@@ -793,7 +793,14 @@ class WorkflowGraphIT extends IntegrationTest {
         assertThat(text).as("the scope in words").contains("المستوى 7");
         Res preview = login("admin").get("/access/scope-preview?organizationId=" + main + "&descendants=true&levels=7");
         assertThat(preview.body().path("units").asInt()).as("what the levels cover today").isEqualTo(1);
-        assertThat(login("admin").get("/access/grant-roots").body().toString()).as("the dialog's tree starts at the main units").contains("وحدة MAINC").doesNotContain("وحدة TOPC");
+        // owner, 29 Nov 2026: a granter over everything starts at the top of the whole hierarchy, the main unit inside it
+        JsonNode roots = login("admin").get("/access/grant-roots").body();
+        assertThat(roots.toString()).as("the dialog's tree starts at the top for the system administrator").contains("وحدة TOPC").doesNotContain("وحدة MAINC");
+        for (JsonNode r : roots) {
+            if (r.path("id").asText().equals(top.toString())) {
+                assertThat(r.path("main").asBoolean()).as("the top is not a main unit, so a chain level may be chosen there").isFalse();
+            }
+        }
     }
 
     @Test

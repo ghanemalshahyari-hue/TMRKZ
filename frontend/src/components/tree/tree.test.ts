@@ -61,3 +61,16 @@ describe('a search drawn as a hierarchy (owner, 17 Nov 2026)', () => {
     expect(forest[0].item).toBeNull(); // an ancestor only
   });
 });
+
+describe('withParents with the parent the server states (owner, 29 Nov 2026)', () => {
+  it('keeps a stated parent even when the list comes level by level', async () => {
+    const { withParents: wp } = await import('./tree');
+    const rows = wp([
+      { id: 'main', depth: 0, parentId: null },
+      { id: 'a', depth: 1, parentId: 'main' },
+      { id: 'b', depth: 1, parentId: 'main' },
+      { id: 'a1', depth: 2, parentId: 'a' },
+    ]);
+    expect(rows.find((r) => r.id === 'a1')?.parentId).toBe('a');
+  });
+});

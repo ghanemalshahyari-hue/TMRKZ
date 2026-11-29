@@ -315,9 +315,11 @@ export type AccessMine = {
   identity?: AccessIdentity;
   /** one line for the whole page: NONE | PENDING | RETURNED | PARTLY_APPROVED | APPROVED | REJECTED */
   overall?: { code: string; text: string };
-  requests: { statusLabel?: string; scope?: AccessScope | null; id: string; number: string; status: string; note: string | null; submittedAt: string; reason: string; unit: string; requested: RoleName[]; granted: RoleName[]; waiting: string | null }[];
+  requests: { statusLabel?: string; scope?: AccessScope | null; id: string; number: string; status: string; note: string | null; submittedAt: string; reason: string; unit: string; requested: RoleName[]; granted: RoleName[]; waiting: string | null; route?: import('../components/access/AccessRoute').AccessRouteStep[] }[];
 };
 export type AccessInboxItem = {
+  /** «مسار الاعتماد» (owner, 29 Nov 2026) */
+  route?: import('../components/access/AccessRoute').AccessRouteStep[];
   /** recorded when the review step was passed because the unit has no access manager (owner, 16 Nov 2026) */
   reviewSkipped?: string | null;
   taskId: string;
@@ -844,7 +846,7 @@ export const api = {
     post<{ status: string }>(`/access-requests/${id}/decision`, body),
   scopePreview: (organizationId: string, descendants: boolean, levels?: number[]) =>
     get<{ units: number }>('/access/scope-preview' + query({ organizationId, descendants, levels: levels?.length ? levels.join(',') : undefined })),
-  grantRoots: () => get<OrgBranch[]>('/access/grant-roots'),
+  grantRoots: () => get<(OrgBranch & { main?: boolean })[]>('/access/grant-roots'),
   unitMatrix: (organizationId: string, q?: string, page?: number) =>
     get<{ total: number; people: { id: string; displayName: string; employeeNo: string; added?: boolean; acting?: boolean; withoutHr?: boolean; grants: GrantView[] }[] }>(
       '/access/unit-matrix' + query({ organizationId, q, page }),
@@ -1132,7 +1134,6 @@ export const api = {
   /** ADR-094: the installation's state — empty screens show nothing in the middle (no map, no zeros) */
   systemState: () => get<SystemState>('/system/state'),
   /** ADR-094: the person asks HR for their own record now */
-  myHrRefresh: () => post<{ refreshed: boolean }>('/me/hr-refresh'),
   /** ADR «صحة الطلبات» (20 Nov 2026): read-only diagnostic of open re-stationing requests for the system administrator. */
   requestHealthSummary: () => get<RequestHealthSummary>('/system/request-health/summary'),
   requestHealthSearch: (p: { q?: string; health?: string; state?: string }) => get<RequestHealthRow[]>('/system/request-health' + query(p)),
@@ -1210,6 +1211,9 @@ export const api = {
   restationingRequests: (state?: string) => get<RestationingListItem[]>('/restationing-requests' + query({ state })),
   restationingRequest: (id: string) => get<RestationingRequest>(`/restationing-requests/${id}`),
   restationingUnits: () => get<RestationingUnit[]>('/restationing-requests/units'),
+  /** Occupied ground for the red layer: site number and shape only, no unit (ADR-113). */
+  occupiedGround: (moving: string[]) =>
+    get<{ siteId: string; number: string; geometry: GeoJsonGeometry | null }[]>('/restationing-requests/occupied-ground' + query({ moving: moving.join(',') })),
   askRestationingCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/cancellation`, { reason }),
   askStartCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/start-cancellation`, { reason }),
   askEarlyReturn: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/early-return`, { reason }),
@@ -1224,6 +1228,9 @@ export const api = {
   /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» (ADR-055): drawn from the recorded approvals; visual only. */
   restationingStamps: (id: string) => get<RestationingStamps>(`/restationing-requests/${id}/stamps`),
   submitRestationing: (id: string, reason?: string) => post<RestationingRequest>(`/restationing-requests/${id}/submit`, { reason }),
+  /** «تعديل بنفسي» (ADR-117): the current stage's approver corrects a deployment area during review */
+  approverEditRestationing: (id: string, part: 'primary' | 'alternative', geometry: unknown, note: string | null) =>
+    post<RestationingRequest>(`/restationing-requests/${id}/approver-edit`, { part, geometry, note }),
   decideRestationing: (id: string, decision: 'APPROVE' | 'RETURN' | 'REJECT' | 'PARTS', reason?: string, parts?: Record<string, 'APPROVE' | 'CHANGES'>, partNotes?: Record<string, string>) =>
     post<RestationingRequest>(`/restationing-requests/${id}/decision`, { decision, reason, parts, partNotes }),
   activateRestationing: (id: string, reason?: string) => post<RestationingRequest>(`/restationing-requests/${id}/activate`, { reason }),

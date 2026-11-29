@@ -410,14 +410,15 @@ function Cards({ matrix, filtered, onView, onAccount }: { matrix: WorkspaceMatri
         const direct = held.filter(({ cell }) => cell.direct).slice(0, 3);
         const other = held.filter(({ cell }) => !cell.direct).slice(0, 2);
         const more = held.length - direct.length - other.length;
-        const ident = [p.employeeNo, p.position].filter(Boolean).join(' · ');
+        // added by user ID only: no number and no name until the first sign-in brings them (owner, 29 Nov 2026)
+        const ident = [p.withoutHr ? null : p.employeeNo, p.position].filter(Boolean).join(' · ');
         return (
           <li key={p.id} className="aw-person" data-person={p.id}>
             <span className="aw-avatar" aria-hidden="true">{initials(p.displayName)}</span>
             <div className="aw-who">
               <b>
                 <i className={'aw-dot' + (p.active && !p.accessDisabled ? ' on' : '')} title={p.active ? 'نشط' : 'غير نشط'} />
-                {p.displayName}
+                {p.withoutHr ? '' : p.displayName}
               </b>
               {ident && <small className="aw-ident">{ident}</small>}
               <small>
@@ -723,12 +724,13 @@ function Manage({
                     })}
                   />
                 </td>
-                <td className="aw-c-mil"><span className="latin">{p.employeeNo || '—'}</span></td>
+                {/* added by user ID only: number and name stay empty until the first sign-in (owner, 29 Nov 2026) */}
+                <td className="aw-c-mil"><span className="latin">{p.withoutHr ? '' : p.employeeNo || '—'}</span></td>
                 <td className="aw-c-rank" title={p.rank ? undefined : 'غير متوفر من مصدر الموارد البشرية'}>{p.rank || '—'}</td>
                 <td className="aw-user">
                   <button className="aw-name" onClick={() => onAccount(p)} title="بطاقة الحساب">
                     <i className={'aw-dot' + (p.active && !p.accessDisabled ? ' on' : '')} title={p.active ? 'نشط' : 'غير نشط'} />
-                    {p.displayName}
+                    {p.withoutHr ? '' : p.displayName}
                   </button>
                   {p.acting && <span className="um-tag">بالإنابة</span>}
                   {p.withoutHr && <span className="um-tag">بدون موارد</span>}

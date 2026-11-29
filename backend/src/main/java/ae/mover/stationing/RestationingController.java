@@ -61,6 +61,12 @@ public class RestationingController {
         return service.requestableUnits(access.context(actor));
     }
 
+    /** Occupied ground in red while placing a site or an area: number and shape only, no unit (ADR-113). */
+    @GetMapping("/occupied-ground")
+    public List<RestationingChecks.OccupiedGround> occupiedGround(Actor actor, @RequestParam(required = false) List<UUID> moving) {
+        return service.occupiedGround(access.context(actor), moving, clock.instant());
+    }
+
     @GetMapping("/{id}")
     public Map<String, Object> get(Actor actor, @PathVariable UUID id) {
         return view(access.context(actor), id);
@@ -74,6 +80,14 @@ public class RestationingController {
     }
 
     /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» of the request (ADR-055): visual stamps from the recorded approvals. */
+    /** «تعديل بنفسي»: the current stage's approver corrects a deployment area during review (ADR-117). */
+    @PostMapping("/{id}/approver-edit")
+    public Map<String, Object> approverEdit(Actor actor, @PathVariable UUID id, @RequestBody RestationingService.ApproverEditInput in) {
+        var ctx = access.context(actor);
+        service.approverEdit(ctx, id, in, clock.instant());
+        return view(ctx, id);
+    }
+
     @GetMapping("/{id}/stamps")
     public Map<String, Object> stamps(Actor actor, @PathVariable UUID id) {
         return service.stamps(access.context(actor), id);

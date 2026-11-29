@@ -255,7 +255,7 @@ const k4 = await manual('khalid.aamry22', PEOPLE_PW);
 const meK = await call(k4.cookie, 'GET', '/me');
 ok(meK.body?.hrStale === false && meK.body?.hrFetchedAt, 'J7 /me says the record is fresh and when HR last answered', meK.body?.hrFetchedAt);
 const manualRefresh = await timed('manual refresh of oneself', () => call(k4.cookie, 'POST', '/me/hr-refresh', {}));
-ok(manualRefresh.status === 200 && manualRefresh.body?.refreshed === true, 'J7 «تحديث بياناتي من الموارد البشرية» asks HR now', JSON.stringify(manualRefresh.body));
+ok(manualRefresh.status === 404 || manualRefresh.status === 405, 'J7 nobody refreshes their own record from HR (ADR-114: HR is for looking up and adding only)', manualRefresh.status);
 const offSaved = await call(admin.cookie, 'PUT', '/hr/source', { ...source, personRefreshHours: 0 });
 sql(`update person set hr_fetched_at = now() - interval '25 hours' where id = '${khalidId1}'`);
 await manual('khalid.aamry22', PEOPLE_PW);

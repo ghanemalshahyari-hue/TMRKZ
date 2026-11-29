@@ -3335,3 +3335,110 @@ release them by itself. The platform `admin` does not decide access requests (th
 **Evidence.** Scenario run: 15 directory people across levels 1–8, 3 sites, 3 deployment-area requests through 4 stages each,
 130+ checks (report `docs/evidence/scenario-run-20261128/`); `RequestHealthIT` 1/1 (new), `RestationingWorkflowIT` 17/17,
 `StationingNextIT` 14/14; frontend 431/431; Edge: occupied camp red, drop and drag onto it refused, back to free ground accepted.
+
+## ADR-113 A requester sees every other unit's approved camp in red, by number only (29 Nov 2026)
+
+**Owner (29 Nov).** When a unit asks for a re-stationing or an initial stationing, the map shows the other approved stationing
+sites in red in their real shape (a circle as a circle, and so on), and names them by the stationing area's number only, never
+by the unit. This answers the ADR-112 question «a unit-level requester does not see other units' camps»: he does, anonymously.
+
+**Decision.**
+- `GET /api/v1/restationing-requests/occupied-ground?moving=…` (`RestationingService.occupiedGround`) returns every site
+  occupied now — by stationing in force or an active reservation, the same SQL as the save and activation check
+  (`RestationingChecks.OCCUPIED_SITES`) — as `{siteId, number (site code), geometry}`: the registered boundary, or the marker when
+  the site has none. No unit, no site name. Allowed to whoever asks for or decides stationing requests
+  (CREATE_RESTATIONING, REQUEST_SITE_REGISTRATION, REVIEW, APPROVE, CORRECT_STATIONING anywhere); refused otherwise.
+- `moving` keeps the requesting units' own camp free for them, as before. Only units the actor may ask for count as moving, so
+  the list cannot be diffed to find where some other unit is.
+- The map-first request page and the re-stationing editor draw this list (`useOccupiedGround`) instead of the register the
+  person may read. Labels, the instant drop/drag warning and the server's refusal all read «منطقة التمركز رقم <code>»
+  (`occupiedLabel`, Java and TypeScript); the server refusal no longer names the site.
+- Unchanged: another unit's deployment area is still not occupied ground (O-08 counts sites); the server still decides every save.
+
+**Evidence.** `OccupiedGroundIT` (new), `SiteSetupIT` (refusal by number), `occupiedGround.test.ts` (shape kept, number-only label).
+
+## ADR-114 The access-request path is on by default; nobody refreshes their own record from HR; «بياناتي» complete (29 Nov 2026)
+
+**Owner (29 Nov, first sign-in of a level-10 person on the Mac scenario run).**
+1. «لم يُفعَّل بعد مسار طلب الصلاحيات» must not appear: the access-request path is on automatically unless the owner chooses «لا».
+2. «تحديث بياناتي من الموارد البشرية» is wrong: HR is used only to look people up and add them, not to record anything; every
+   record is kept inside TMRKZ, and nobody has a right to update data from HR.
+3. «بياناتي» showed no username and no rank; the main unit comes first, then the person's own (sub-)unit.
+
+**Decision.**
+1. `AccessPathDefault.ensure()` — at start-up (after the access policy) and on first need (`AccessRequestService.accessType()`):
+   when no request type of kind ACCESS exists at all and the roles «مدير صلاحيات الوحدة» and «معتمد طلبات الصلاحية» exist, it
+   creates «طلب صلاحيات» with the standard route (start → unit access manager BY_SCOPE → access final approver → approved), the
+   same one the acceptance setups published by hand, and publishes it. The owner's «لا» is removing that type in «استوديو
+   المسارات»: the row stays inactive and the default is never created again. An access type made by the administrator is left
+   as it is. A failure never stops start-up; it is logged and the installation stays as it was.
+2. `POST /me/hr-refresh` (ADR-094) and the button are removed; the zero-access allow-list no longer names it. Not changed here
+   (question for the owner): the automatic refresh of a stale HR record at sign-in (`personRefreshHours`) and the HR sync itself.
+3. «بياناتي» shows the username (the identity's user ID; a directory person has no local username), rank and position, and the
+   main unit before «الوحدة الفرعية»; the access-request identity card orders the units the same way.
+
+**Evidence.** `AccessPathDefaultIT` 2/2, `HrOnDemandIT` 4/4 (the refresh endpoint is gone), `WorkflowGraphIT` 40/40,
+`DirectorySignInIT` 10/10, `EnterpriseSignInIT` 9/9, `EmploymentContextIT` 1/1; frontend 434/434 (`identityCard.test.ts` order).
+On :8088 the path was published by itself at start-up.
+
+## ADR-115 A stationing policy is in force from the start; the system administrator changes it (29 Nov 2026)
+
+**Owner (29 Nov).** «لا سياسة تمركز نافذة: لا تُقاس المسافات» must not appear: the policy is published automatically unless the
+system administrator changes it.
+
+**Decision.** `StationingPolicyDefault` (at start-up and when «سياسة التمركز» is read with none in force) publishes
+`stationing-policy-default.json` as version 1 (`reference DEFAULT`, reason «سياسة افتراضية نُشرت تلقائياً عند التثبيت — يغيّرها مدير
+النظام»), recorded under the platform administrator, only when no version exists at all — once any version exists nothing is
+published again. Values: the owner's distances of 4 Nov 2026 (main 5–8 km, sub 3–5 km), terrain allowances and slope classes,
+site area up to 500,000 m², deployment areas as a 90,000 m² square, «معتمد عمليات الوحدة» and «الاعتماد النهائي» on, FYI off; the
+route: the requesting unit's direct parent approves as the final level whatever its level (the administrator names the levels).
+Terrain: the installed terrain dataset; with none installed, terrain applies to neither area until one is loaded and the
+administrator turns it on — so validation now asks for the slope dataset only when terrain is measured.
+
+**On :8088 (29 Nov).** No terrain dataset is loaded on the new database (`ops/terrain/load-slope.sh` refuses this owner-retained
+project by design, and the folder holds only the product's manifest), so the default is in force with terrain off.
+
+**Evidence.** `StationingRulesTest` (dataset only when terrain is measured), `StationingNextIT` 14/14, `RestationingWorkflowIT` 17/17,
+`SiteSetupIT` 9/9, `StationingFoundationIT` 9/9, `RequestHealthIT`, `RestationingHrSyncIT`; :8088 version 1 in force.
+
+## ADR-116 A deployment area larger than allowed: refused, allowed with a warning, or allowed up to a percentage (29 Nov 2026)
+
+**Owner (29 Nov).** In the system settings: an option to allow drawing an area larger than allowed, with a warning, waiting for
+the final approval or a return for changes; and an option that it may not be drawn larger than allowed by more than a set
+percentage.
+
+**Decision.** `StationingPolicy.areaOverMax` — `WARN` (any size above a leg's `maxAreaM2` is sent with a warning carried on the
+leg, `Leg.areaWarning`, shown to every stage; the final approver approves or returns it), `LIMIT` (the same up to `tolerancePct`
+above the maximum, refused beyond), absent (refused above the maximum, as every earlier version). The initial stationing has no
+approval route, so there it is refused above the maximum either way. «سياسة التمركز» shows the three choices and the percentage;
+the drawing chip says «! أكبر من المساحة المسموحة — يقرره المعتمد النهائي» or «✗ أكبر من المسموح حتى مع التجاوز».
+
+**Same day, the scenario on the Mac.** The roles «معتمد السلسلة الهرمية», «معتمد عمليات الوحدة» and «المعتمد النهائي» on :8088 lacked
+`APPROVE_HIERARCHY`, `DECIDE_UNIT_OPERATIONS` and `FINAL_APPROVE_STATIONING` (they were taken from the roles in the database when the
+permissions studio was first switched on, before ADR-063/078 were published there): a level was skipped for «no approver» and the
+operations approver could not decide. Access-policy version 2 publishes the six roles of `ops/policy/approval-roles.json`.
+Also: «مساحة التمركز» in the top bar for whoever may open it without a request tab; the stage of the default route reads
+«اعتماد المستوى n» with the unit's level (`unitLevel`); «سجل الإجراءات» — every audited action of a stationing request — under
+«السجل الكامل» of the approval strip (`actionLog`).
+
+**Evidence.** `StationingRulesTest`, `RestationingWorkflowIT`, `StationingNextIT`, `RequestHealthIT`, `SiteSetupIT`, `StationingFoundationIT`;
+frontend 435 + `deploymentAreasFlow.test.ts` (area modes); :8088 RS-2026-0045: the operations approver now has «اعتماد / إرجاع / رفض».
+
+## ADR-117 The approver may correct a deployment area himself during review (29 Nov 2026)
+
+**Owner (29 Nov).** The operations approver can edit during the approval, easily, and the requester sees that this item was
+changed.
+
+**Decision.** `POST /restationing-requests/{id}/approver-edit` (`RestationingService.approverEdit`): whoever may decide the current
+stage (`requireDecider`, as for the decision itself) replaces the main or the sub deployment area with one valid polygon; the
+request stays UNDER_REVIEW at his stage and is re-checked at once (checks are computed from the content). The change is audited
+as `RESTATIONING_APPROVER_EDITED` with the stage, his capacity, the area before and after and his note; the request view lists it
+as `approverEdits`, shown as «عدّلها المعتمد أثناء الاعتماد» to the requester and every later stage, and in «سجل الإجراءات». The
+screen: «✎ تعديل منطقة الانتشار … بنفسي» beside the decision opens the request's map with that area editable (move, or drag its
+corners), its size live, an optional note, «حفظ التعديل». The owner then decided (29 Nov 2026): the stages that approved before him
+approve again — their approvals are reopened (a level passed for want of an approver stays passed), the request goes back to the
+first of them, a part they approved that did not change stays approved there (part reviews keep it by its fingerprint), and it
+reaches him again in order; the reopened stages are named in the audit (`stagesReopened`) and on the notice.
+
+**Evidence.** `ApproverEditIT` (the decider edits; the requester and a later stage may not; a point is refused; shown to the
+requester; he then decides), `RestationingWorkflowIT` 17/17; frontend 435.

@@ -5,9 +5,11 @@ import { emptyRoleCodes, withoutEmptyRoles } from '../lib/rolePicker';
 import { Heading } from '../components/ui';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
+import { AccessRoute } from '../components/access/AccessRoute';
 import { ROLE_MEANING, ScopeChoice } from './AccessRequestPage';
 
-const SCOPE_WORD: Record<string, string> = { UNIT: 'وحدتي فقط', UNIT_TREE: 'وحدتي والوحدات التابعة', UNITS: 'وحدات محددة', SITES: 'مواقع محددة', ALL: 'النظام بالكامل' };
+// said of the person asking (owner, 29 Nov 2026)
+const SCOPE_WORD: Record<string, string> = { UNIT: 'وحدته فقط', UNIT_TREE: 'وحدته والوحدات التابعة لها', UNITS: 'وحدات محددة', SITES: 'مواقع محددة', ALL: 'النظام بالكامل' };
 
 function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () => void; catalogue: RoleDef[] | null }) {
   const app = useApp();
@@ -44,6 +46,7 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
       <p><b>السبب:</b> {item.reason}</p>
       <p className="micro"><b>طلب:</b> {item.requested.map((r) => r.name).join('، ')}</p>
       <p className="micro" data-testid="access-scope-asked"><b>النطاق المطلوب:</b> {item.scope ? SCOPE_WORD[item.scope.mode] : 'النطاق الافتراضي للدور'}{item.scopeNames?.length ? ' — ' + item.scopeNames.join('، ') : ''}</p>
+      <AccessRoute steps={item.route} />
       {item.final && <p className="micro" data-testid="access-person"><b>الشخص الآن:</b> {item.personActive ? 'نشط في الموارد البشرية' : 'غير نشط'} · {item.movedTo ? 'نُقل' : 'في وحدته نفسها'}</p>}
       {item.final && (
         <p className="micro" data-testid="access-advice">
@@ -77,7 +80,7 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
           ))}
         </div>
       )}
-      <ScopeChoice scope={scope} setScope={setScope} units={item.scopeUnits ?? []} sites={item.scopeSites ?? []} />
+      <ScopeChoice scope={scope} setScope={setScope} units={item.scopeUnits ?? []} sites={item.scopeSites ?? []} ofPerson />
       <label className="field">
         <span>ملاحظة (مطلوبة عند الرفض أو الإرجاع)</span>
         <textarea aria-label="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} />

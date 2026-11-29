@@ -119,6 +119,7 @@ public class IdentityService {
                     log.info("HR refresh skipped on sign-in: {}", e.getClass().getSimpleName());
                 }
             }
+            numberFromDirectory(person, id);
             employment.observe(person, id);
             return person;
         }
@@ -455,7 +456,23 @@ public class IdentityService {
         if (login.equals(p.get("display_name")) && id.displayName() != null && !id.displayName().isBlank()) {
             jdbc.sql("update person set display_name = :n where id = :p").param("n", id.displayName().trim()).param("p", person).update();
         }
+        numberFromDirectory(person, id);
         return person;
+    }
+
+    /**
+     * A user added by User ID keeps «USER-login» as his number until he signs in; then it takes the directory's employee number,
+     * so «بعد تسجيل الدخول تظهر جميع البيانات» (owner, 29 Nov 2026) — unless another person already holds that number.
+     */
+    private void numberFromDirectory(UUID person, OidcClient.Identity id) {
+        String number = id.profile().employeeNumber();
+        if (number == null || number.isBlank()) {
+            return;
+        }
+        jdbc.sql("""
+                update person set employee_no = :n where id = :p and employee_no like 'USER-%'
+                   and not exists (select 1 from person o where o.employee_no = :n and o.id <> :p)""")
+                .param("n", number.trim()).param("p", person).update();
     }
 
     /**

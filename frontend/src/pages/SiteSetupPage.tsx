@@ -6,6 +6,8 @@ import type { GeoPolygon, RestationingLeg, RestationingRequest, SiteDetail, Site
 import { PITCH_3D, SITE_LOOK, SiteEditor, addOverlayLayer, frame, installedTerrain3d, type MapView, type SiteLive } from '../components/map/maplibre';
 import type { BasemapMode, Terrain3dSource } from '../components/map/maplibre/offlineStyle';
 import { OrgTree } from '../components/map/BrowseTrees';
+import { flatSource, withParents } from '../components/tree/tree';
+import { UnitTree } from '../components/tree/UnitTree';
 import { AREA_LOOK } from '../components/stationing/AreaControls';
 import { PointsTable } from '../components/stationing/PointsTable';
 import { SiteSymbolPicker, SymbolArt } from '../components/stationing/SiteSymbolPicker';
@@ -20,7 +22,7 @@ import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
 import { useApp } from '../lib/app';
 import { formatIn, type FormatKey } from '../lib/coordFormats';
 import { initialArea, resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
-import { formatArea } from '../lib/footprint';
+import { formatArea, pointInRing } from '../lib/footprint';
 import { distanceM } from '../lib/geo';
 import { legText } from '../lib/requestMap';
 import { anchorOf, partsOf, siteArea } from '../lib/siteGeometry';
@@ -94,11 +96,60 @@ export function SiteSetupPage() {
   const [vertexMode, setVertexMode] = useState(false);
   // the «موقع جديد» wizard: three steps, or six for the setup administrator (ADR-067)
   const [step, setStep] = useState<SetupStep>(1);
+  // drawing the site shows the lie of the land: «طبيعة الأرض» on entering «تحديد الموقع والحدود» (owner, 29 Nov 2026); the
+  // person may still switch to «الشوارع»
+  useEffect(() => {
+    if (adding && step === 2) setMode('terrain');
+  }, [adding, step]);
   const [inside, setInside] = useState(false);
+  // «موقع تابع» (owner, 29 Nov 2026): under a command site in the site tree like an inside site, but at its own place outside
+  // the command site's boundary — one command site, the others linked to it. The server allows a sub-site wholly inside or
+  // wholly outside its upper site (SiteOverlapRule); only the wording and the map focus differ.
+  const [linked, setLinked] = useState(false);
   const [otherKind, setOtherKind] = useState(false);
   const [parentQ, setParentQ] = useState('');
   const [owner, setOwner] = useState<{ id: string; name: string } | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
+  // which units take this site as their initial stationing (owner, 29 Nov 2026): the unit only, the unit with every unit under
+  // it, or units ticked from its branch. The server checks each one (not stationed elsewhere, within the person's rights).
+  const [stationMode, setStationMode] = useState<'ONE' | 'TREE' | 'PICK'>('ONE');
+  const [branch, setBranch] = useState<{ id: string; name: string; depth: number }[]>([]);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setStationMode('ONE');
+    setBranch([]);
+    setPicked(new Set(owner ? [owner.id] : []));
+    if (!owner) return;
+    let live = true;
+    (async () => {
+      const out: { id: string; name: string; depth: number }[] = [];
+      const walk = async (id: string, depth: number) => {
+        if (out.length >= 500) return;
+        const kids = await api.orgChildren(id).catch(() => []);
+        for (const k of kids) {
+          if (out.length >= 500) return;
+          out.push({ id: k.id, name: k.name, depth });
+          if (k.childCount > 0) await walk(k.id, depth + 1);
+        }
+      };
+      await walk(owner.id, 1);
+      if (live) setBranch(out);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [owner?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // «وحدات محددة» as the one units tree of the application, in its hierarchy (owner, 29 Nov 2026)
+  const branchTree = useMemo(
+    () => flatSource(withParents(owner ? [{ id: owner.id, name: owner.name, depth: 0 }, ...branch] : [])),
+    [owner?.id, branch], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const stationedNames = (): string[] => {
+    const name = (id: string) => (id === owner?.id ? owner.name : branch.find((b) => b.id === id)?.name ?? id);
+    return stationedIds().map(name);
+  };
+  const stationedIds = (): string[] =>
+    !owner ? [] : stationMode === 'ONE' ? [owner.id] : stationMode === 'TREE' ? [owner.id, ...branch.map((b) => b.id)] : [...picked];
   const [wizErr, setWizErr] = useState('');
   const [made, setMade] = useState<{ id: string; name: string; code: string; units?: number; unit?: string } | null>(null);
   // «جدول الإحداثيات»: shown on «اكتب الإحداثيات»; it follows the map and the map follows it
@@ -266,7 +317,7 @@ export function SiteSetupPage() {
   const site = sites.find((s) => s.siteId === selected) ?? null;
   const orgs = useMemo(() => app.orgs.filter((o) => !q.trim() || o.name.includes(q.trim())).slice(0, 200), [app.orgs, q]);
   // «＋ إضافة موقع», or a site inside a chosen camp (owner, 16 Nov 2026): the wizard opens with «يقع داخل» that camp and the map on it
-  const startAdd = (parent?: { siteId: string; name: string }) => {
+  const startAdd = (parent?: { siteId: string; name: string }, asLinked = false) => {
     setAdding(true);
     setSelected(null);
     setForm(parent ? { ...NEW_SITE, kind: 'موقع', parentId: parent.siteId } : NEW_SITE);
@@ -276,6 +327,7 @@ export function SiteSetupPage() {
     setPlacing(false);
     setStep(1);
     setInside(!!parent);
+    setLinked(!!parent && asLinked);
     setOtherKind(false);
     setParentQ('');
     setOwner(null);
@@ -671,7 +723,9 @@ export function SiteSetupPage() {
     const reason = form.reason.trim();
     const site = { code: '', name: form.name.trim(), kind: form.kind.trim(), parentId: (inside && form.parentId) || null, responsibleOrgId: owner.id, capacity: null, location: at, notes: form.notes || null, reason, symbol };
     const boundary = shape === 'POLYGON' && geometry ? { geometry, crs: 'EPSG:4326', expectedVersion: 0, reason, method: fromCoords ? 'COORDINATES' : 'DRAWN' } : null;
-    const body: SiteSetupBody = { site, boundary, units: [{ organizationId: owner.id, primary: null, alternative: null }], reason };
+    const ids = stationedIds();
+    if (!ids.length) return setSaveError('اختر وحدة واحدة على الأقل تتمركز في هذا الموقع.');
+    const body: SiteSetupBody = { site, boundary, units: ids.map((organizationId) => ({ organizationId, primary: null, alternative: null })), reason };
     setSaveError('');
     setBusy(true);
     try {
@@ -705,6 +759,13 @@ export function SiteSetupPage() {
     }
     if (ups.length) setOpenSites((o) => (ups.every((u) => o.has(u)) ? o : new Set([...o, ...ups])));
   }, [selected, sites]);
+  /** A sub-site lies inside its upper site's boundary («داخلي») or at its own place outside it («تابع»). */
+  const relationOf = (s: (typeof sites)[number]): 'داخلي' | 'تابع' => {
+    const up = sites.find((x) => x.siteId === s.parentId);
+    const g = up?.boundary?.geojson;
+    if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon') || s.lat == null || s.lng == null) return 'داخلي';
+    return partsOf(g as SiteGeometry).some((part) => pointInRing({ lat: s.lat!, lng: s.lng! }, part[0])) ? 'داخلي' : 'تابع';
+  };
   /** One site of the list with its inside sites under its arrow, at any depth. */
   const siteRow = (s: (typeof sites)[number], depth: number): React.ReactNode => {
     const kids = byParent.get(s.siteId) ?? [];
@@ -718,11 +779,14 @@ export function SiteSetupPage() {
           ) : <span className="rs-twisty-gap" aria-hidden="true" />}
           <button className={'rs-item' + (s.siteId === selected ? ' active' : '')} data-site={s.code} onClick={() => (setAdding(false), setSelected(s.siteId))}>
             <span className="rs-item-head"><b>{s.name}</b><small className="tz-code">{s.code}</small></span>
-            <small>{depth === 0 ? 'موقع رئيسي' : 'موقع داخلي'} · {s.boundary ? 'حدود مسجلة' : 'علامة'}{kids.length > 0 && <span className="rs-kids"> · {kids.length === 1 ? 'موقع داخلي واحد' : kids.length + ' مواقع داخلية'}</span>}{delRequests.some((q) => q.siteId === s.siteId) && <span className="rs-delreq" data-testid="delete-requested"> · طلب حذف</span>}</small>
+            <small>{depth === 0 ? 'موقع رئيسي' : 'موقع ' + relationOf(s)} · {s.boundary ? 'حدود مسجلة' : 'علامة'}{kids.length > 0 && <span className="rs-kids"> · {kids.length === 1 ? 'موقع فرعي واحد' : kids.length + ' مواقع فرعية'}</span>}{delRequests.some((q) => q.siteId === s.siteId) && <span className="rs-delreq" data-testid="delete-requested"> · طلب حذف</span>}</small>
           </button>
         </div>
         {canSites && s.siteId === selected && (
-          <button className="tz-add-inside-row" data-testid="add-inside-row" onClick={() => startAdd({ siteId: s.siteId, name: s.name })}>＋ موقع داخل «{s.name}»</button>
+          <>
+            <button className="tz-add-inside-row" data-testid="add-inside-row" onClick={() => startAdd({ siteId: s.siteId, name: s.name })}>＋ موقع داخل «{s.name}»</button>
+            <button className="tz-add-inside-row" data-testid="add-linked-row" onClick={() => startAdd({ siteId: s.siteId, name: s.name }, true)}>＋ موقع تابع لـ«{s.name}»</button>
+          </>
         )}
         {open && kids.length > 0 && <div className="rs-children" data-testid={'inside-of-' + s.code}>{kids.map((k) => siteRow(k, depth + 1))}</div>}
       </div>
@@ -842,6 +906,24 @@ export function SiteSetupPage() {
           </div>
         )}
       </div>
+      {owner && !ownerOpen && (
+        <fieldset className="sw-f" data-testid="stationed-units" style={{ border: 0, padding: 0, margin: 0 }}>
+          <span className="sw-l">الوحدات المتمركزة في هذا الموقع</span>
+          {([['ONE', 'الوحدة فقط'], ['TREE', 'الوحدة ووحداتها الفرعية' + (branch.length ? ` (${branch.length + 1})` : '')], ['PICK', 'وحدات محددة']] as const).map(([m, label]) => (
+            <label key={m} className="check-label" style={{ display: 'block' }}>
+              <input type="radio" name="stationed" data-mode={m} checked={stationMode === m} disabled={m !== 'ONE' && !branch.length} onChange={() => setStationMode(m)} /> {label}
+            </label>
+          ))}
+          {!branch.length && <small className="muted">لا وحدات فرعية تحت «{owner.name}».</small>}
+          {stationMode === 'PICK' && (
+            <div className="sw-sub sw-tree" style={{ maxHeight: 260, overflow: 'auto' }} data-testid="stationed-pick">
+              <UnitTree source={branchTree} label="الوحدات المتمركزة" searchLabel="بحث في الوحدات" checked={picked}
+                onCheck={(u) => setPicked((p) => { const n = new Set(p); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })}
+                initialOpen={branch.length <= 80 ? [owner.id, ...branch.map((b) => b.id)] : [owner.id]} openSingleRoot />
+            </div>
+          )}
+        </fieldset>
+      )}
       <label className="sw-f"><span className="sw-l">اسم الموقع</span>
         <input className="sw-input" aria-label="اسم الموقع" placeholder="مثال: معسكر صحة 1أ" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
       </label>
@@ -854,13 +936,15 @@ export function SiteSetupPage() {
         </select>
         {otherKind && <input className="sw-input" aria-label="تصنيف الموقع" placeholder="اكتب النوع" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} />}
       </label>
-      <div className="sw-f"><span className="sw-l">موقع رئيسي أو داخلي</span>
+      <div className="sw-f"><span className="sw-l">موقع رئيسي أو داخلي أو تابع</span>
         <div className="sw-choices">
-          <button type="button" className={'sw-choice' + (!inside ? ' on' : '')} aria-pressed={!inside} data-testid="where-main" onClick={() => { setInside(false); setForm({ ...form, parentId: '' }); }}>موقع رئيسي</button>
-          <button type="button" className={'sw-choice' + (inside ? ' on' : '')} aria-pressed={inside} data-testid="where-inside" disabled={sites.length === 0} onClick={() => setInside(true)}>موقع داخلي</button>
+          <button type="button" className={'sw-choice' + (!inside ? ' on' : '')} aria-pressed={!inside} data-testid="where-main" onClick={() => { setInside(false); setLinked(false); setForm({ ...form, parentId: '' }); }}>موقع رئيسي</button>
+          <button type="button" className={'sw-choice' + (inside && !linked ? ' on' : '')} aria-pressed={inside && !linked} data-testid="where-inside" disabled={sites.length === 0} onClick={() => { setInside(true); setLinked(false); }}>موقع داخلي</button>
+          <button type="button" className={'sw-choice' + (inside && linked ? ' on' : '')} aria-pressed={inside && linked} data-testid="where-linked" disabled={sites.length === 0} onClick={() => { setInside(true); setLinked(true); }}>موقع تابع</button>
         </div>
+        {inside && linked && <small className="muted">يتبع موقع القيادة في شجرة المواقع، ويُرسم في مكانه خارج حدوده.</small>}
         {inside && (parentSite ? (
-          <div className="sw-picked" data-testid="parent-picked"><span className="sw-ok">✓</span><div><b>داخل «{parentSite.name}»</b><small>{parentSite.code}</small></div>
+          <div className="sw-picked" data-testid="parent-picked"><span className="sw-ok">✓</span><div><b>{linked ? 'تابع لـ' : 'داخل '}«{parentSite.name}»</b><small>{parentSite.code}</small></div>
             <button type="button" className="sw-link" onClick={() => setForm({ ...form, parentId: '' })}>تغيير</button></div>
         ) : (
           <div className="sw-sub">
@@ -879,10 +963,11 @@ export function SiteSetupPage() {
     </div>
   );
   const initialSummary: [string, string][] = [
-    ['الوحدة', owner ? `${owner.name} — التمركز المبدئي` : '—'],
+    // every unit that takes this site, not only the chosen one (owner, 29 Nov 2026)
+    ['الوحدات المتمركزة', owner ? stationedNames().join('، ') + ' — التمركز المبدئي' : '—'],
     ['اسم الموقع', form.name.trim()],
     ['نوع الموقع', form.kind.trim()],
-    ['الموقع', inside && parentSite ? `داخلي — داخل «${parentSite.name}»` : 'موقع رئيسي'],
+    ['الموقع', inside && parentSite ? (linked ? `تابع — يتبع «${parentSite.name}»` : `داخلي — داخل «${parentSite.name}»`) : 'موقع رئيسي'],
     ['الرمز', symbol ? symbolEntry(symbol)?.label ?? symbol : 'بدون رمز'],
     ['الحدود', shapeText(shape, geometry)],
     ...(poly && geometry ? [['المساحة', formatArea(siteArea(partsOf(geometry)))] as [string, string]] : []),
@@ -1088,6 +1173,7 @@ export function SiteSetupPage() {
           <div className="sc-actions" data-testid="site-actions">
             {mayManage && <button type="button" className="button primary" data-testid="edit-site" onClick={openEdit}>تعديل</button>}
             {canSites && <button type="button" className="button" data-testid="add-inside" onClick={() => startAdd({ siteId: site.siteId, name: site.name })}>＋ موقع داخل</button>}
+            {canSites && <button type="button" className="button" data-testid="add-linked" onClick={() => startAdd({ siteId: site.siteId, name: site.name }, true)}>＋ موقع تابع</button>}
             {mayManage && <button type="button" className="button sc-danger-link" data-testid={admin ? 'delete-site' : 'request-delete'} aria-pressed={delOpen} onClick={() => { setDelOpen(!delOpen); setDelErr(''); }}>{admin ? 'حذف الموقع' : 'طلب حذف'}</button>}
           </div>
         )}

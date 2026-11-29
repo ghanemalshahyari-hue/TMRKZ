@@ -54,8 +54,9 @@ describe('one label per logical site (map packaging gate, §6)', () => {
       ['CURRENT', 'Point'],
       ['SITE', 'Point'],
     ]);
-    expect(labels[0].properties.label).toBe(`${LABELS.CURRENT} · موقع تجريبي`);
-    expect(labels[1].properties.label).toBe(LABELS.SITE);
+    // the label carries the area's size (owner, 29 Nov 2026)
+    expect(labels[0].properties.label).toMatch(new RegExp(`^${LABELS.CURRENT} · موقع تجريبي · .+(م²|كم²)$`));
+    expect(labels[1].properties.label).toMatch(new RegExp(`^${LABELS.SITE} · .+(م²|كم²)$`));
     const shapes = fc.features.filter((f) => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon');
     expect(shapes.map((f) => f.geometry)).toEqual([four, two]);
     expect(shapes.every((f) => f.properties.label === undefined)).toBe(true);

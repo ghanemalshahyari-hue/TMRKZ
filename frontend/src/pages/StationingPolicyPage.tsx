@@ -221,6 +221,24 @@ export function StationingPolicyPage() {
               />
             </fieldset>
           ))}
+          {/* ADR-116 (owner, 29 Nov 2026): an area drawn larger than its leg's maximum */}
+          <fieldset className="rs-inline" data-testid="policy-area-over">
+            <legend>تجاوز أقصى مساحة لمنطقة الانتشار</legend>
+            {([
+              ['NONE', 'لا يُسمح: يُرفض ما يتجاوز أقصى مساحة'],
+              ['WARN', 'يُسمح مع تنبيه — يقرره المعتمد النهائي: اعتماد أو إرجاع للتعديل'],
+              ['LIMIT', 'يُسمح مع تنبيه حتى نسبة محددة فوق أقصى مساحة، ويُرفض ما بعدها'],
+            ] as const).map(([m, label]) => (
+              <label key={m} style={{ display: 'block' }}>
+                <input type="radio" name="area-over" data-area-over={m} checked={(values.areaOverMax?.mode ?? 'NONE') === m}
+                  onChange={() => set({ areaOverMax: m === 'NONE' ? null : { mode: m, tolerancePct: m === 'LIMIT' ? values.areaOverMax?.tolerancePct ?? 20 : null } })} /> {label}
+              </label>
+            ))}
+            {values.areaOverMax?.mode === 'LIMIT' && (
+              <label>النسبة المسموحة فوق أقصى مساحة (٪) <NumberField value={values.areaOverMax.tolerancePct ?? 0} onChange={(v) => set({ areaOverMax: { mode: 'LIMIT', tolerancePct: v ?? 0 } })} /></label>
+            )}
+            <small className="muted">يُطبَّق على طلبات مناطق الانتشار وإعادة التمركز؛ تحديد مواقع التمركز المبدئية بلا مسار اعتماد فيُرفض فيه ما يتجاوز أقصى مساحة.</small>
+          </fieldset>
           <label>
             الحد الأقصى لمساحة الموقع المقترح ({areaWord})
             <NumberField label="الحد الأقصى لمساحة الموقع المقترح" value={toArea(values.maxFootprintAreaM2)} onChange={(v) => set({ maxFootprintAreaM2: fromArea(v) })} />

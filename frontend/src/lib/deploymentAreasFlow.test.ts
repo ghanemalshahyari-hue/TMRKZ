@@ -64,6 +64,12 @@ describe('«طلب مناطق انتشار» (owner brief §4, phase 3)', () => 
     expect(areaVerdict(500, { minAreaM2: 1_000, maxAreaM2: 40_000 })?.text).toContain('أصغر');
     expect(areaVerdict(20_000, { minAreaM2: 1_000, maxAreaM2: 40_000 })?.tone).toBe('ok');
     expect(areaVerdict(20_000, { minAreaM2: null, maxAreaM2: null })).toBeNull();
+    // ADR-116: over the maximum — refused, allowed with a warning, or allowed up to a percentage
+    const leg = { minAreaM2: null, maxAreaM2: 100_000 };
+    expect(areaVerdict(150_000, leg)?.tone).toBe('bad');
+    expect(areaVerdict(500_000, leg, { mode: 'WARN' })?.tone).toBe('warn');
+    expect(areaVerdict(115_000, leg, { mode: 'LIMIT', tolerancePct: 20 })?.tone).toBe('warn');
+    expect(areaVerdict(125_000, leg, { mode: 'LIMIT', tolerancePct: 20 })?.text).toContain('حتى مع التجاوز');
   });
 
   it('judges the distance by the policy range; beyond the base maximum the terrain may still allow it', () => {

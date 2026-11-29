@@ -10,7 +10,7 @@ import { MapFrame } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
 import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
-import { occupiedFeatures, occupiedSites, overlapsOccupied } from '../lib/occupied';
+import { occupiedFeatures, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
 import { SlopeControl } from '../components/workspace/TerrainPanel';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
@@ -195,12 +195,21 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   // the units of the request: the one unit, or the units that move with the unit asking for them
   const scopeIds = isRS ? picked : unitId ? [unitId] : [];
   const scopeUnits = scopeIds.map(byId).filter((u): u is HubUnit => !!u);
-  // OCCUPIED GROUND (stationing model §11, O-08; as «طلب إعادة تمركز» drew it before the map-first flow): the sites where units
-  // other than the requesting ones are stationed now, from the register this person may read, in red on the map; a new site
+  // OCCUPIED GROUND (stationing model §11, O-08): every other unit's approved camp, from the server — also beyond the register
+  // this person may read (owner, 29 Nov 2026; ADR-113) — in red in its registered shape and named by number only; a new site
   // or an area dropped on one says so and the request does not move on. Checked on a drop, never per frame; the server's
   // occupancy check still decides on every save.
-  const occupied = useMemo(() => occupiedSites(registered.current, registered.all, scopeIds), [registered.current, registered.all, scopeIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const occupiedFc = useMemo(() => occupiedFeatures(occupied), [occupied]);
+  const occupied = useOccupiedGround(scopeIds);
+  // before a unit is chosen, the camps of the units this person may ask for are his own, not someone else's ground: only other
+  // units' camps are red then (owner, 29 Nov 2026); once units are chosen the server's «moving» decides as before
+  const ownCamps = useMemo(() => {
+    const mine = new Set(choices.map((c) => c.unit.id));
+    return new Set(registered.current.filter((r) => mine.has(r.orgId)).map((r) => r.siteId));
+  }, [choices, registered.current]);
+  const occupiedFc = useMemo(
+    () => occupiedFeatures(scopeIds.length ? occupied : occupied.filter((o) => !ownCamps.has(o.siteId))),
+    [occupied, ownCamps, scopeIds.join(',')], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const occHits = useMemo(() => {
     const on = (g: unknown) => (g ? overlapsOccupied(g as SiteGeometry, occupied).map((o) => o.name) : []);
     return { site: on(newSite), primary: on(areas.primary), alternative: on(areas.alternative) } as Record<Target, string[]>;
@@ -755,7 +764,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     const x = measure(r);
     if (!x) return null;
     const leg = legOf(r);
-    const av = areaVerdict(x.area, leg);
+    const av = areaVerdict(x.area, leg, policy?.values.areaOverMax ?? null);
     return (
       <>
         <div className="da-chips" data-testid={`chips-${r}`}>
@@ -1006,7 +1015,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
             <RequestMap view={view} terrain3d={terrain3d} request={preview} checks={legChecks} mode={mode} fitMaxZoom={12} hideSite={!isRS} fit={false} onMap={onMap}
               referenceInteractive={step === 1 || (!placing && !drawing)} fitSites={fitAll} highlight={campId}
               pick={placing || drawing || (isRS && stage !== 'pick') ? null : { selectedId: campId, onPick: (sid) => { if (sid) chooseOnMap(sid); } }}
-              focus={focusReq} occupied={step > 1 && occupied.length ? occupiedFc : null} />
+              focus={focusReq} occupied={occupied.length ? occupiedFc : null} />
           )}
           {mapReady && areasOn && <SlopeControl on={slopeOn} setOn={setSlopeOn} limits={slopeLimits} available={!!terrain3d} inside={slopeInside} />}
           {placing && (

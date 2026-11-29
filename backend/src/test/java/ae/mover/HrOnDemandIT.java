@@ -354,8 +354,7 @@ class HrOnDemandIT extends IntegrationTest {
         assertThat(state.body().path("units").asLong()).isGreaterThanOrEqualTo(1);
         assertThat(state.body().path("empty").asBoolean()).isFalse();
         Res mine = admin.post("/me/hr-refresh", Map.of());
-        assertThat(mine.status()).isEqualTo(200);
-        assertThat(mine.body().path("refreshed").asBoolean()).as("a local account has no HR record").isFalse();
+        assertThat(mine.status()).as("nobody refreshes their own record from HR (ADR-114)").isIn(404, 405);
     }
 
     @Test

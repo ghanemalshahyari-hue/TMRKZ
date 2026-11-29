@@ -298,6 +298,69 @@ public class RestationingService {
         });
     }
 
+    /** A deployment area corrected by the approver deciding the current stage (owner, 29 Nov 2026; ADR-117). */
+    public record ApproverEditInput(String part, Map<String, Object> geometry, String note) {
+    }
+
+    /**
+     * «تعديل بنفسي» (owner, 29 Nov 2026; ADR-117): the person deciding the current stage corrects the main or the sub deployment
+     * area himself instead of returning the request — one valid polygon, re-checked at once; the change is audited with the
+     * stage, his capacity and his note, and the requester and every later stage see that this area was changed by him. The
+     * the stages that approved before him are reopened and decide again; he decides when the request reaches him again.
+     */
+    public void approverEdit(AccessContext ctx, UUID id, ApproverEditInput in, Instant now) {
+        if (in == null || !("primary".equals(in.part()) || "alternative".equals(in.part())) || in.geometry() == null) {
+            throw ApiException.validation("اختر المنطقة التي تعدّلها وارسم حدودها.");
+        }
+        String geo = json.write(in.geometry());
+        String problem = checks.polygonProblem(geo);
+        if (problem != null) {
+            throw ApiException.validation("الحدود الجديدة: " + problem);
+        }
+        tx.executeWithoutResult(s -> {
+            Req r = lock(id);
+            if (!"UNDER_REVIEW".equals(r.state())) {
+                throw ApiException.validation("يُعدَّل الطلب أثناء الاعتماد فقط.");
+            }
+            List<StageRow> route = stages(id, r.routeNo());
+            StageRow stage = route.stream().filter(x -> !x.marked()).findFirst().orElseThrow();
+            Grant g = requireDecider(ctx, r, stage, route);
+            RestationingContent c = r.content();
+            if (("primary".equals(in.part()) ? c.primary() : c.alternative()) == null) {
+                throw ApiException.validation("لا توجد هذه المنطقة في الطلب لتعديلها.");
+            }
+            double before = geoArea(json.write("primary".equals(in.part()) ? c.primary() : c.alternative()));
+            RestationingContent next = new RestationingContent(c.kind(), c.start(), c.end(), c.scope(), c.occupants(), c.site(),
+                    "primary".equals(in.part()) ? in.geometry() : c.primary(), "alternative".equals(in.part()) ? in.geometry() : c.alternative(),
+                    c.exceptions(), c.reason(), c.existingSite(), c.siteInfo());
+            jdbc.sql("update restationing_request set content = cast(:c as jsonb), updated_at = :now, version = version + 1 where id = :id")
+                    .param("c", json.write(next.stored())).param("now", Db.ts(now)).param("id", id).update();
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("part", in.part());
+            detail.put("stage", stage.key());
+            detail.put("stageLabel", stage.label());
+            detail.put("areaBeforeM2", Math.round(before));
+            detail.put("areaAfterM2", Math.round(geoArea(geo)));
+            // the stages that approved before him decide again on what changed (owner, 29 Nov 2026): their approvals are
+            // reopened — a level passed for want of an approver stays passed — and the request goes back to the first of them;
+            // a part they approved and that did not change stays approved there (PartReviews keeps it by its fingerprint)
+            List<String> reopened = route.stream().filter(x -> x.position() < stage.position()
+                    && ("APPROVED".equals(x.mark()) || "CARRIED".equals(x.mark()))).map(StageRow::label).toList();
+            jdbc.sql("""
+                    update restationing_stage set mark = null, decided_by = null, via_delegation = null, decided_at = null
+                     where request_id = :id and route_no = :r and position < :p and mark in ('APPROVED', 'CARRIED')""")
+                    .param("id", id).param("r", r.routeNo()).param("p", stage.position()).update();
+            detail.put("stagesReopened", reopened);
+            audit.record(ctx.actor(), new AuditService.Capacity(g.roleName(), g.orgName(), g.delegationId()),
+                    "RESTATIONING_APPROVER_EDITED", "RESTATIONING_REQUEST", id.toString(), r.number(), detail,
+                    in.note() == null || in.note().isBlank() ? null : in.note().trim(), null);
+        });
+    }
+
+    private double geoArea(String geoJson) {
+        return jdbc.sql("select ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(:g), 4326)::geography)").param("g", geoJson).query(Double.class).single();
+    }
+
     /** The checks of the current content against the pinned policy version, or the one in force for a draft. */
     public Map<String, Object> checks(AccessContext ctx, UUID id, Instant now) {
         Req r = load(id).orElseThrow(ApiException::notFound);
@@ -1298,6 +1361,26 @@ public class RestationingService {
         return unitTree(active(reach(ctx, Permission.CREATE_RESTATIONING)));
     }
 
+    /**
+     * OCCUPIED GROUND for whoever places or decides a stationing request (owner, 29 Nov 2026; ADR-113): every site occupied
+     * now, in its real shape, named by its number only — a unit-level requester sees other units' camps in red without
+     * learning whose they are. {@code moving} keeps the requesting units' own camp free for them; only units the actor may
+     * ask for count there, so the list cannot be used to find where some other unit is.
+     */
+    public List<RestationingChecks.OccupiedGround> occupiedGround(AccessContext ctx, List<UUID> moving, Instant now) {
+        if (!(ctx.has(Permission.CREATE_RESTATIONING) || ctx.has(Permission.REQUEST_SITE_REGISTRATION) || ctx.has(Permission.REVIEW)
+                || ctx.has(Permission.APPROVE) || ctx.has(Permission.CORRECT_STATIONING))) {
+            throw ApiException.forbidden();
+        }
+        List<UUID> own = List.of();
+        if (moving != null && !moving.isEmpty()) {
+            Set<UUID> mine = reach(ctx, Permission.CREATE_RESTATIONING);
+            mine.addAll(reach(ctx, Permission.REQUEST_SITE_REGISTRATION));
+            own = moving.stream().filter(mine::contains).distinct().toList();
+        }
+        return checks.occupiedGround(own, now);
+    }
+
     /** ADR-103: only ACTIVE units are offered for a new request (a retired unit was listed before). */
     public Set<UUID> active(Set<UUID> ids) {
         if (ids.isEmpty()) {
@@ -1475,6 +1558,62 @@ public class RestationingService {
             previous.add(pr);
         }
         m.put("previousRoutes", previous);
+        // «سجل الإجراءات» (owner, 29 Nov 2026): every action on the request in order — created, sent, each approval, a level
+        // passed, a return for changes, a rejection, a cancellation, activation — from the audit log the request already writes
+        // «سجل الإجراءات» (owner, 29 Nov 2026): every action on the request in order — created, sent, each approval, a level
+        // passed, a return for changes, a rejection, a cancellation, activation — from the audit log the request already writes.
+        // Where the audit names no capacity: the requester's actions are «مقدم الطلب» of the requesting unit, a passed level names
+        // its unit and level, and a decision names the stage it was taken on.
+        String requestingName = (String) ref(r.unit()).get("name");
+        Integer requestingLevel = unitLevel(r.unit());
+        Map<String, String> stageLabels = new LinkedHashMap<>();
+        jdbc.sql("select stage_key, label from restationing_stage where request_id = :id").param("id", id)
+                .query((rs, n) -> stageLabels.putIfAbsent(rs.getString("stage_key"), rs.getString("label"))).list();
+        m.put("actionLog", jdbc.sql("""
+                select occurred_at, actor_person_id, actor_name, actor_role, actor_org, action, reason, detail::text as detail from audit_event
+                 where entity_id = :id order by occurred_at, id""").param("id", id.toString()).query((rs, n) -> {
+            Map<String, Object> a = new LinkedHashMap<>();
+            Map<String, Object> d = rs.getString("detail") == null ? Map.of() : json.map(rs.getString("detail"));
+            String action = rs.getString("action");
+            UUID actor = Db.uuid(rs, "actor_person_id");
+            String role = rs.getString("actor_role");
+            String unit = rs.getString("actor_org");
+            if (role == null && actor != null && actor.equals(r.requester())) {
+                role = "مقدم الطلب";
+                unit = requestingName + (requestingLevel == null ? "" : " (المستوى " + requestingLevel + ")");
+            }
+            if ("HIERARCHY_LEVEL_SKIPPED".equals(action) && d.get("units") instanceof List<?> us) {
+                unit = String.join("، ", us.stream().map(u -> u instanceof Map<?, ?> mu
+                        ? mu.get("organizationName") + (mu.get("level") == null ? "" : " (المستوى " + mu.get("level") + ")") : "").toList());
+            }
+            Object stage = d.get("stage") != null ? d.get("stage") : d.get("stageKey");
+            a.put("at", Db.instant(rs, "occurred_at").toString());
+            a.put("actor", actor == null ? "النظام" : rs.getString("actor_name"));
+            a.put("role", role);
+            a.put("unit", unit);
+            a.put("stage", d.get("stageLabel") != null ? d.get("stageLabel") : stage == null ? null : stageLabels.getOrDefault(stage.toString(), null));
+            a.put("action", action);
+            a.put("reason", rs.getString("reason"));
+            return a;
+        }).list());
+        // the parts an approver changed himself (ADR-117): shown on the part to the requester and to every later stage
+        m.put("approverEdits", jdbc.sql("""
+                select occurred_at, actor_name, actor_role, actor_org, reason, detail::text as detail from audit_event
+                 where entity_id = :id and action = 'RESTATIONING_APPROVER_EDITED' order by occurred_at""").param("id", id.toString()).query((rs, n) -> {
+            Map<String, Object> d = json.map(rs.getString("detail"));
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("part", d.get("part"));
+            e.put("stage", d.get("stageLabel"));
+            e.put("by", rs.getString("actor_name"));
+            e.put("role", rs.getString("actor_role"));
+            e.put("unit", rs.getString("actor_org"));
+            e.put("areaBeforeM2", d.get("areaBeforeM2"));
+            e.put("areaAfterM2", d.get("areaAfterM2"));
+            e.put("note", rs.getString("reason"));
+            e.put("stagesReopened", d.getOrDefault("stagesReopened", List.of()));
+            e.put("at", Db.instant(rs, "occurred_at").toString());
+            return e;
+        }).list());
         m.put("revisions", jdbc.sql("""
                 select n, submitted_at, p.display_name, changed, reason, invalidated::text as inv, carried, route_no, policy_version
                   from restationing_revision v join person p on p.id = v.submitted_by where request_id = :id order by n""")
@@ -1561,8 +1700,11 @@ public class RestationingService {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("key", x.key());
         s.put("kind", x.kind());
-        s.put("label", x.label());
+        // the unit's level beside its name, and the default policy's generic label as that level (owner, 29 Nov 2026)
+        Integer level = x.unit() == null ? null : unitLevel(x.unit());
+        s.put("label", level != null && StationingPolicyDefault.GENERIC_LABEL.equals(x.label()) ? "اعتماد المستوى " + level : x.label());
         s.put("unit", x.unit() == null ? null : ref(x.unit()));
+        s.put("unitLevel", level);
         s.put("permission", x.permission());
         s.put("satisfies", x.satisfies().stream().map(m -> m.get("label")).toList());
         s.put("final", x.finalStage());
@@ -1840,6 +1982,11 @@ public class RestationingService {
             v.put("exceptionMaxM", l.check().exceptionMaxM());
             v.put("method", "CENTROID_TO_CENTROID");
             v.put("conflicts", l.conflicts());
+            // the area's own size and limits, and an oversize the policy lets through (owner, 29 Nov 2026; ADR-116)
+            v.put("areaM2", l.areaM2() == null ? null : Math.round(l.areaM2()));
+            v.put("minAreaM2", l.minAreaM2());
+            v.put("maxAreaM2", l.maxAreaM2());
+            v.put("areaWarning", l.areaWarning());
             if (l.terrain() != null) {
                 Map<String, Object> t = new LinkedHashMap<>();
                 t.put("controllingClass", l.terrain().controllingClass());
@@ -1915,6 +2062,14 @@ public class RestationingService {
                     .param("ids", Db.ids(ids)).query((rs, n) -> out.put(Db.uuid(rs, "id"), Db.uuid(rs, "delegator_id"))).list();
         }
         return out;
+    }
+
+    /** A unit's level in the published HR hierarchy, or null. */
+    private Integer unitLevel(UUID org) {
+        return jdbc.sql("""
+                select h.level from organization o join hr_unit h on h.external_id = o.source_external_id
+                   and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED') where o.id = :id""")
+                .param("id", org).query(Integer.class).optional().orElse(null);
     }
 
     private Map<String, Object> ref(UUID org) {

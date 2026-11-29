@@ -27,7 +27,7 @@ import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { VERDICT, connectors, discrepancy, maxFootprintOn, previewLeg, serverLegFor, type Connector, type ConnectorKind } from '../lib/terrainAnalysis';
 import { renderSymbol } from '../lib/unitSymbols';
 import { canOpen as flowCanOpen, completed, deriveRequesting, firstOpen, unitsAtSite, type FlowInput, type FlowStep } from '../lib/newRequestFlow';
-import { occupiedFeatures, occupiedSites, overlapsOccupied } from '../lib/occupied';
+import { occupiedFeatures, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
 import type { RefSite } from '../lib/sitesLayer';
 import { readyShape, type ShapeKind } from '../lib/shapeTransform';
 import { ToolGlyph } from '../components/stationing/ToolGlyph';
@@ -591,7 +591,8 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
     content,
     targetSite: loaded?.targetSite ?? null,
   };
-  const occupied = useMemo(() => occupiedSites(registered.current, registered.all, content.scope), [registered.current, registered.all, content.scope]);
+  // every other unit's approved camp, from the server, named by number only (owner, 29 Nov 2026; ADR-113)
+  const occupied = useOccupiedGround(content.scope);
   const occupiedRef = useRef(occupied);
   occupiedRef.current = occupied;
   const occupiedFc = useMemo(() => occupiedFeatures(occupied), [occupied]);
@@ -1129,7 +1130,7 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
             pick={!plain ? null : step === 1 ? { selectedId: picked, onPick: (sid, here) => (setPicked(sid), setStack(here && here.length > 1 ? here : null)) } : step <= 3 ? { selectedId: currentSite, onPick: () => undefined } : null}
             // under the copy the current site is drawn in coral; a marker-only current site stays highlighted
             highlight={step <= 3 || markerOnly ? currentSite : null}
-            occupied={step >= 4 ? occupiedFc : null}
+            occupied={occupied.length ? occupiedFc : null}
             focus={focus}
             fitSites={!requestId && (!preselectSite || !plain) && purpose !== 'DEPLOYMENT_AREAS'}
           />}

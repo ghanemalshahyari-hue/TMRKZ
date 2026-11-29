@@ -1,3 +1,4 @@
+import { formatArea } from './footprint';
 import type { Ref, RestationingChecks, RestationingLeg, RestationingRequest, RestationingState, SiteGeometry } from '../api/types';
 import { distanceM } from './geo';
 import { centre } from './requestMap';
@@ -56,7 +57,8 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
       nodes.push({
         key: s.key,
         label: s.label,
-        unit: s.unit?.name ?? null,
+        // the unit with its level (owner, 29 Nov 2026)
+        unit: s.unit ? s.unit.name + (s.unitLevel != null ? ` (المستوى ${s.unitLevel})` : '') : null,
         person: s.decidedBy?.name ?? null,
         at: s.decidedAt,
         status,
@@ -142,6 +144,10 @@ export type DeploymentRow = {
   effectiveMax: string;
   exception: boolean;
   conflicts: string[];
+  /** ADR-116: an area above its maximum that the policy lets through, for the final approver */
+  areaWarning?: string | null;
+  /** «المساحة»: the area with its allowed range, when measured */
+  area?: string | null;
 };
 
 const VERDICT: Record<RestationingLeg['status'], [string, DeploymentRow['tone']]> = {
@@ -177,6 +183,8 @@ export function deploymentRows(checks: RestationingChecks | null): DeploymentRow
       effectiveMax: `${km(l.effectiveMaxM)} كم`,
       exception: l.status === 'NEEDS_EXCEPTION',
       conflicts: l.conflicts,
+      areaWarning: l.areaWarning ?? null,
+      area: l.areaM2 == null ? null : formatArea(l.areaM2) + (l.maxAreaM2 != null || l.minAreaM2 != null ? ` (المسموح ${l.minAreaM2 != null ? formatArea(l.minAreaM2) : '—'} – ${l.maxAreaM2 != null ? formatArea(l.maxAreaM2) : '—'})` : ''),
     };
   });
 }

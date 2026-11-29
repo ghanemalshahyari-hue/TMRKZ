@@ -36,7 +36,13 @@ public class RestationingChecks {
     private static final String GEOM = "ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)";
 
     /** One deployment leg: site → primary, primary → alternative. */
-    public record Leg(String leg, String label, LegCheck check, TerrainAssessment terrain, List<String> conflicts) {
+    /** @param areaWarning an area above its maximum that the policy lets through, for the final approver (ADR-116); else null */
+    public record Leg(String leg, String label, LegCheck check, TerrainAssessment terrain, List<String> conflicts, String areaWarning,
+                      Double areaM2, Double minAreaM2, Double maxAreaM2) {
+
+        public Leg(String leg, String label, LegCheck check, TerrainAssessment terrain, List<String> conflicts) {
+            this(leg, label, check, terrain, conflicts, null, null, null, null);
+        }
     }
 
     /** A unit of another branch stationed at an affected site, with whether the requester's branch must decide it. */
@@ -421,26 +427,48 @@ public class RestationingChecks {
         return new Result(problems, null, policy.maxFootprintAreaM2(), List.of(), List.of(), List.of(), route, false, Map.of());
     }
 
-    /** Occupied geography intersecting a geometry now (also the atomic re-check at activation). */
+    /**
+     * The sites occupied now by units other than {@code :moving} (stationing in force, or an active reservation), with their
+     * shape: one rule for the save check, the activation re-check and the requester's red layer (ADR-113).
+     */
+    private static final String OCCUPIED_SITES = """
+            with eff as (
+              select distinct on (s.organization_id) s.organization_id, s.site_id
+                from org_stationing s
+               where s.valid_from <= :now and (s.valid_to is null or s.valid_to > :now) and s.start_held_at is null
+               order by s.organization_id, case s.kind when 'TEMPORARY' then 0 else 1 end),
+            occupied as (
+              select site_id from eff where not (organization_id = any(string_to_array(:moving, ',')::uuid[]))
+              union
+              select r.site_id from reservation v join resource r on r.id = v.resource_id
+               where v.status = 'ACTIVE' and v.period_start <= :now and (v.period_end is null or v.period_end > :now))
+            select s.id, s.code, ST_AsGeoJSON(coalesce(g.geom, s.marker)) as geo from site s
+              left join site_geometry_version g on g.site_id = s.id and g.version = s.geometry_version
+             where s.status = 'ACTIVE' and s.id in (select site_id from occupied)
+               and coalesce(g.geom, s.marker) is not null
+            """;
+
+    /** How occupied ground is named to anyone placing a site or an area: its number only, never a unit (owner, 29 Nov 2026). */
+    public static String occupiedLabel(String siteCode) {
+        return "منطقة التمركز رقم " + siteCode;
+    }
+
+    /** One piece of occupied ground for the red layer: the site's number and its registered shape (or its marker), no unit. */
+    public record OccupiedGround(UUID siteId, String number, Map<String, Object> geometry) {
+    }
+
+    /** Every piece of occupied ground now, for units {@code moving} (their own camp is not occupied for them). */
+    public List<OccupiedGround> occupiedGround(List<UUID> moving, Instant now) {
+        return jdbc.sql(OCCUPIED_SITES + " order by s.code")
+                .param("now", Db.ts(now)).param("moving", Db.ids(moving))
+                .query((rs, n) -> new OccupiedGround(Db.uuid(rs, "id"), rs.getString("code"), json.map(rs.getString("geo")))).list();
+    }
+
+    /** Occupied geography intersecting a geometry now (also the atomic re-check at activation), named by number. */
     public List<String> occupiedIntersecting(String geoJson, List<UUID> moving, Instant now) {
-        return jdbc.sql("""
-                with eff as (
-                  select distinct on (s.organization_id) s.organization_id, s.site_id
-                    from org_stationing s
-                   where s.valid_from <= :now and (s.valid_to is null or s.valid_to > :now) and s.start_held_at is null
-                   order by s.organization_id, case s.kind when 'TEMPORARY' then 0 else 1 end),
-                occupied as (
-                  select site_id from eff where not (organization_id = any(string_to_array(:moving, ',')::uuid[]))
-                  union
-                  select r.site_id from reservation v join resource r on r.id = v.resource_id
-                   where v.status = 'ACTIVE' and v.period_start <= :now and (v.period_end is null or v.period_end > :now))
-                select s.name from site s
-                  left join site_geometry_version g on g.site_id = s.id and g.version = s.geometry_version
-                 where s.status = 'ACTIVE' and s.id in (select site_id from occupied)
-                   and coalesce(g.geom, s.marker) is not null
-                   and ST_Intersects(coalesce(g.geom, s.marker), """ + GEOM.formatted(":g") + """
-                ) order by s.name""")
-                .param("now", Db.ts(now)).param("moving", Db.ids(moving)).param("g", geoJson).query(String.class).list();
+        return jdbc.sql(OCCUPIED_SITES + " and ST_Intersects(coalesce(g.geom, s.marker), " + GEOM.formatted(":g") + ") order by s.code")
+                .param("now", Db.ts(now)).param("moving", Db.ids(moving)).param("g", geoJson)
+                .query((rs, n) -> occupiedLabel(rs.getString("code"))).list();
     }
 
     /** The site each unit is stationed at now (an active temporary overlays the permanent base, V2 D7). */
@@ -532,6 +560,8 @@ public class RestationingChecks {
         TerrainDecision decision = null;
         List<String> conflicts = List.of();
         Double distance = null;
+        String areaWarning = null;
+        Double areaM2 = null;
         if (toGeo != null) {
             String shape = polygonProblem(toGeo);
             if (shape != null) {
@@ -551,8 +581,20 @@ public class RestationingChecks {
             }
             // the area's own size within the policy's limits (owner brief §9; ADR-088): the shape is free inside them
             double area = geo.areaM2(toGeo);
+            areaM2 = area;
             if (cfg.maxAreaM2() != null && area > cfg.maxAreaM2()) {
-                problems.add(label + " أكبر من المساحة المسموحة (" + Math.round(area) + " م²، الحد الأقصى " + Math.round(cfg.maxAreaM2()) + " م²).");
+                // ADR-116: the policy may let a larger area through with a warning, decided by the final approver — always, or
+                // up to a set percentage; never in the initial stationing, which has no approval route (exceptionReason null)
+                StationingPolicy.AreaOverMax over = policy.areaOverMax();
+                Double ceiling = over == null ? cfg.maxAreaM2() : over.ceilingM2(cfg.maxAreaM2());
+                if (over != null && exceptionReason != null && (ceiling == null || area <= ceiling)) {
+                    areaWarning = label + " أكبر من المساحة المسموحة (" + Math.round(area) + " م²، الحد الأقصى " + Math.round(cfg.maxAreaM2())
+                            + " م²) — يقرره المعتمد النهائي: اعتماد أو إرجاع للتعديل.";
+                } else {
+                    problems.add(label + " أكبر من المساحة المسموحة (" + Math.round(area) + " م²، الحد الأقصى " + Math.round(cfg.maxAreaM2()) + " م²"
+                            + (over != null && ceiling != null && ceiling > cfg.maxAreaM2() + 0.5 ? "، ومع التجاوز المسموح حتى " + Math.round(ceiling) + " م²" : "")
+                            + ").");
+                }
             }
             if (cfg.minAreaM2() != null && area < cfg.minAreaM2()) {
                 problems.add(label + " أصغر من المساحة المسموحة (" + Math.round(area) + " م²، الحد الأدنى " + Math.round(cfg.minAreaM2()) + " م²).");
@@ -577,7 +619,7 @@ public class RestationingChecks {
         if (mainBeyond) {
             check = new LegCheck(check.baseMinM(), check.baseMaxM(), check.effectiveMinM(), check.effectiveMaxM(), check.exceptionMaxM(),
                     check.distanceM(), check.terrain(), LegStatus.NEEDS_EXCEPTION);
-            return new Leg(key, label, check, t, conflicts);
+            return new Leg(key, label, check, t, conflicts, areaWarning, areaM2, cfg.minAreaM2(), cfg.maxAreaM2());
         }
         switch (check.status()) {
             case OUT_OF_RANGE -> problems.add(label + " خارج النطاق المسموح (" + Math.round(check.distanceM()) + " م، المسموح "
@@ -597,7 +639,7 @@ public class RestationingChecks {
             default -> {
             }
         }
-        return new Leg(key, label, check, t, conflicts);
+        return new Leg(key, label, check, t, conflicts, areaWarning, areaM2, cfg.minAreaM2(), cfg.maxAreaM2());
     }
 
     private List<Occupant> otherBranch(UUID requestingUnit, RestationingContent c, Map<UUID, UUID> current, Instant now) {

@@ -1,0 +1,65 @@
+package ae.mover.stationing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+/**
+ * Occupied ground for a unit-level requester (owner, 29 Nov 2026; ADR-113): while placing a site or a deployment area, every
+ * other unit's approved camp is drawn in red in its registered shape and named by its number only — also camps outside what
+ * the requester may read. The requesting units' own camp is free for them; a unit the requester may not ask for does not
+ * count as moving, so the list cannot be used to locate another unit.
+ */
+class OccupiedGroundIT extends RestationingTestBase {
+
+    private JsonNode ground(String who, List<UUID> moving) {
+        Res r = login(who).get("/restationing-requests/occupied-ground?moving=" + ids(moving));
+        assertThat(r.status()).as(r.toString()).isEqualTo(200);
+        return r.body();
+    }
+
+    private static JsonNode find(JsonNode list, UUID site) {
+        for (JsonNode n : list) {
+            if (n.path("siteId").asText().equals(site.toString())) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("Occupied ground: other units' camps in their shape, by number only; the requesting units' camp is free for them")
+    void requesterSeesOtherCampsByNumber() {
+        // the requester reads only his own branch, yet sees the other branch's camp as occupied ground
+        assertThat(login("req").get("/stationing/current?siteId=" + sOther).body()).as("the register stays scoped").isEmpty();
+        JsonNode moving = ground("req", List.of(sec, team));
+        JsonNode otherCamp = find(moving, sOther);
+        assertThat(otherCamp).as(moving.toString()).isNotNull();
+        assertThat(otherCamp.path("number").asText()).startsWith("SOTH-");
+        assertThat(otherCamp.path("geometry").path("type").asText()).as("the registered boundary, not a point").isEqualTo("Polygon");
+        List<String> fields = new ArrayList<>();
+        otherCamp.fieldNames().forEachRemaining(fields::add);
+        assertThat(fields).as("no unit and no site name").containsExactlyInAnyOrder("siteId", "number", "geometry");
+        assertThat(moving.toString()).doesNotContain("موقع SOTH");
+        assertThat(find(moving, sSec)).as("every unit stationed there moves: not occupied for this request").isNull();
+
+        // a unit staying behind keeps its camp occupied
+        assertThat(find(ground("req", List.of(sec)), sSec)).as("team stays at SSEC").isNotNull();
+        // a unit the requester may not ask for is not counted as moving
+        assertThat(find(ground("req", List.of(otherSec)), sOther)).as("otherSec is outside the requester's reach").isNotNull();
+    }
+
+    @Test
+    @DisplayName("Occupied ground: refused to a person who neither asks for nor decides stationing requests")
+    void viewerIsRefused() {
+        Res r = login("stranger").get("/restationing-requests/occupied-ground");
+        assertThat(r.status()).as(r.toString()).isEqualTo(403);
+    }
+}

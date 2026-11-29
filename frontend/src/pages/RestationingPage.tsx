@@ -15,6 +15,7 @@ import { Icon } from '../components/ui';
 import type { BasemapMode } from '../components/map/maplibre/offlineStyle';
 import { ActionRail, type RailAction } from '../components/workspace/ActionRail';
 import { ApprovalRouteStrip } from '../components/workspace/ApprovalRouteStrip';
+import { ApproverEditDialog } from '../components/workspace/ApproverEditDialog';
 import { DeploymentCheckCard } from '../components/workspace/DeploymentCheckCard';
 import { MapFrame, MapLegend } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
@@ -384,7 +385,8 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
           setTab={setTab}
           unitId={unitId}
           setUnitId={setUnitId}
-          requestContent={<RequestPanel r={r} checks={checks} busy={busy} act={act} reason={reason} setReason={setReason} onEdit={onEdit} onOpen={onOpen} />}
+          requestContent={<RequestPanel r={r} checks={checks} busy={busy} act={act} reason={reason} setReason={setReason} onEdit={onEdit} onOpen={onOpen}
+            onEdited={(x) => { setR(x); api.restationingChecks(id).then(setChecks).catch(() => undefined); onChanged(); }} />}
         />
       }
       centre={
@@ -410,7 +412,7 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
 }
 
 /** The request's details in the context panel: summary and facts, the server's actions, the checks and the lifecycle. */
-function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen }: {
+function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen, onEdited }: {
   r: RestationingRequest;
   checks: RestationingChecks | null;
   busy: boolean;
@@ -419,8 +421,10 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen 
   setReason: (s: string) => void;
   onEdit: () => void;
   onOpen: (id: string) => void;
+  onEdited: (r: RestationingRequest) => void;
 }) {
   const c = r.content;
+  const [editPart, setEditPart] = useState<'primary' | 'alternative' | null>(null);
   const resubmit = r.state === 'RETURNED_FOR_CHANGES' || r.state === 'PAUSED_HIERARCHY_CHANGED';
   const excess = excessLines(r);
   return (
@@ -431,6 +435,24 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen 
         {r.state === 'PAUSED_HIERARCHY_CHANGED' && (
           <div className="rs-banner red">
             <b>موقوف — تغيّر الهيكل:</b> {HIERARCHY_CHANGED}. المسار السابق محفوظ بقراراته، وبعد التأكيد يُعاد بناء المسار من الوحدة نفسها وتُعاد كل المراحل.
+          </div>
+        )}
+        {/* ADR-117: what an approver corrected himself — seen by the requester and every later stage */}
+        {(r.approverEdits?.length ?? 0) > 0 && (
+          <div className="rs-banner orange" data-testid="approver-edits">
+            <b>عدّلها المعتمد أثناء الاعتماد</b>
+            <ul>
+              {r.approverEdits!.map((e, i) => (
+                <li key={i}>
+                  {e.part === 'primary' ? 'منطقة الانتشار الرئيسية' : 'منطقة الانتشار الفرعية'} — {e.by}
+                  {(e.role || e.unit) && ` (${[e.role, e.unit].filter(Boolean).join(' · ')})`}
+                  {e.stage && ` في مرحلة «${e.stage}»`}
+                  {e.areaBeforeM2 != null && e.areaAfterM2 != null && ` — المساحة من ${formatArea(e.areaBeforeM2)} إلى ${formatArea(e.areaAfterM2)}`}
+                  {e.note && <div className="micro">ملاحظته: {e.note}</div>}
+                  {(e.stagesReopened?.length ?? 0) > 0 && <div className="micro">أُعيد للاعتماد من جديد في: {e.stagesReopened!.join('، ')}</div>}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {excess.length > 0 && (
@@ -533,8 +555,18 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen 
         )}
         {r.can.decide && (
           <>
-            <button className="button primary" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'APPROVE', reason), 'اعتُمدت المرحلة')}>
-              {r.can.decideAs ?? 'اعتماد'}
+            {/* the button says what it does — «اعتماد الطلب» — for every stage; the stage is named once above it (owner, 29 Nov 2026) */}
+            {r.can.decideAs && <p className="micro" data-testid="decide-stage">قرارك في مرحلة «{r.can.decideAs}»</p>}
+            {/* «تعديل بنفسي» (ADR-117): correct an area here instead of returning the whole request */}
+            {(c.primary || c.alternative) && (
+              <div className="flex" style={{ gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }} data-testid="approver-edit-buttons">
+                {c.primary && <button className="button compact" disabled={busy} onClick={() => setEditPart('primary')}>✎ تعديل منطقة الانتشار الرئيسية بنفسي</button>}
+                {c.alternative && <button className="button compact" disabled={busy} onClick={() => setEditPart('alternative')}>✎ تعديل منطقة الانتشار الفرعية بنفسي</button>}
+              </div>
+            )}
+            {editPart && <ApproverEditDialog request={r} part={editPart} onClose={() => setEditPart(null)} onDone={(x) => { setEditPart(null); onEdited(x); }} />}
+            <button className="button primary" data-testid="approve-request" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'APPROVE', reason), 'اعتُمد الطلب في مرحلتك')}>
+              اعتماد الطلب
             </button>
             <button className="button" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'RETURN', reason), 'أُعيد الطلب للتعديل')}>
               إرجاع للتعديل

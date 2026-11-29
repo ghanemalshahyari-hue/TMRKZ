@@ -1,0 +1,57 @@
+[
+ {
+  "personId": "0a520e7f-2951-4193-ab9a-0e1f5073641c",
+  "uid": "zayed.suwaidi1",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "0d98b993-3d62-4968-901f-e9e9a7742f69",
+  "uid": "eisa.breiki2",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "2dbe393d-6ead-4d9d-b31f-895cba797389",
+  "uid": "jasem.khyeli3",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "568ad517-65bb-4200-9182-5beab8036adb",
+  "uid": "yousef.habsi270551",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "24b95584-639d-4837-bc04-90176ce10e7a",
+  "uid": "sara.ghafli193912",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "c13a265b-339c-42cb-a045-1c7a51ecc6a4",
+  "uid": "saud.kindi212211",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "a5f4d973-bafd-42ed-b5ae-020a4bbd106d",
+  "uid": "hareb.balooshi225906",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "8b6a2970-67e6-4b43-86fe-64b1db4a0336",
+  "uid": "eisa.shamsi40024",
+  "method": "ENTERPRISE_KEY"
+ },
+ {
+  "personId": "0eda4bde-1598-412f-878f-cfbc293afc2c",
+  "uid": "hamdan.ghafli58710",
+  "method": "LOCAL_USER"
+ },
+ {
+  "personId": "7c58a728-a8c3-41a3-aafa-8a29c19a3fb9",
+  "uid": "ali.shehhi68310",
+  "method": "DIRECTORY"
+ },
+ {
+  "personId": "066a60b0-ba9d-4a5b-9590-925504a3cded",
+  "uid": "ahmed.shamsi81362",
+  "method": "LOCAL_USER"
+ }
+]

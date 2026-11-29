@@ -41,7 +41,37 @@ public record StationingPolicy(
         DeploymentAreaDefault deploymentAreaDefault,
         SlopeDisplay slopeDisplay,
         TerrainExtra footprintTerrainExtra,
-        ApprovalStages approvalStages) {
+        ApprovalStages approvalStages,
+        AreaOverMax areaOverMax) {
+
+    /**
+     * A deployment area drawn larger than its leg's {@code maxAreaM2} (owner, 29 Nov 2026; ADR-116): {@code WARN} lets it be sent
+     * with a warning on every stage, decided by the final approver (approve, or return for changes); {@code LIMIT} does the same
+     * up to {@code tolerancePct} above the maximum and refuses beyond it. Null (every earlier version): refused above the
+     * maximum, as before. The initial stationing has no approval route, so there it is refused above the maximum either way.
+     */
+    public record AreaOverMax(Mode mode, Double tolerancePct) {
+        public enum Mode { WARN, LIMIT }
+
+        /** The largest area that may still be sent (with the warning); null = no ceiling. */
+        public Double ceilingM2(double maxAreaM2) {
+            if (mode == Mode.WARN) {
+                return null;
+            }
+            return maxAreaM2 * (1 + (tolerancePct == null ? 0 : tolerancePct) / 100.0);
+        }
+    }
+
+    /** The policy as published before ADR-116: no area over its maximum. */
+    public StationingPolicy(double maxFootprintAreaM2, DeploymentRequirement deploymentRequirement, Leg primary, Leg alternative,
+            SlopeClassification terrainSlopeClassification, Map<String, Double> terrainAllowancesM, List<String> terrainClassPriority,
+            TerrainAppliesTo terrainAppliesTo, DistanceException exception, CrossBranch crossBranch, Routing routing,
+            DeploymentAreaDefault deploymentAreaDefault, SlopeDisplay slopeDisplay, TerrainExtra footprintTerrainExtra,
+            ApprovalStages approvalStages) {
+        this(maxFootprintAreaM2, deploymentRequirement, primary, alternative, terrainSlopeClassification, terrainAllowancesM,
+                terrainClassPriority, terrainAppliesTo, exception, crossBranch, routing, deploymentAreaDefault, slopeDisplay,
+                footprintTerrainExtra, approvalStages, null);
+    }
 
     /**
      * The stages after the hierarchy (ADR-045), an administrator's choice and never a person or level in code. Null (every
@@ -288,6 +318,14 @@ public record StationingPolicy(
         if (routing.levels().stream().noneMatch(RoutingLevel::finalStage)) {
             out.add("لا مستوى نهائي في إعداد المسار");
         }
+        if (areaOverMax != null) {
+            if (areaOverMax.mode() == null) {
+                out.add("اختر كيف يُعامل تجاوز مساحة منطقة الانتشار: تنبيه أو نسبة محددة");
+            } else if (areaOverMax.mode() == AreaOverMax.Mode.LIMIT
+                    && (areaOverMax.tolerancePct() == null || areaOverMax.tolerancePct() < 0 || areaOverMax.tolerancePct() > 1000)) {
+                out.add("نسبة تجاوز مساحة منطقة الانتشار بين 0 و1000٪");
+            }
+        }
         slopeDisplayProblems(out);
         if (deploymentAreaDefault != null) { // absent is valid: not configured
             if (deploymentAreaDefault.shape() == null) {
@@ -329,7 +367,10 @@ public record StationingPolicy(
             out.add("تصنيف الميل بلا فئات");
             return codes;
         }
-        if (blank(sc.datasetCode()) || blank(sc.datasetVersion())) {
+        // the dataset is named whenever terrain is measured; a policy that applies terrain to neither area needs none (owner,
+        // 29 Nov 2026: the default policy of an installation with no terrain loaded yet)
+        boolean terrainUsed = (primary != null && primary.terrainApplies()) || (alternative != null && alternative.terrainApplies());
+        if (terrainUsed && (blank(sc.datasetCode()) || blank(sc.datasetVersion()))) {
             out.add("تصنيف الميل يجب أن يذكر مجموعة بيانات الأرض المعتمدة وإصدارها");
         }
         List<SlopeClass> cs = sc.classes();

@@ -144,6 +144,33 @@ public class StationingPolicyStore {
         return saved;
     }
 
+    /**
+     * The default policy of an installation that has none yet (owner, 29 Nov 2026; ADR-115): published by the system as version 1,
+     * in force at once, so distances, areas and terrain are measured from the first request; the system administrator changes it
+     * in «سياسة التمركز» like any version. Does nothing once any version exists. Returns the version, or null when not published.
+     */
+    @Transactional
+    public PolicyVersion publishDefault(StationingPolicy values, String reason, Instant now, UUID by) {
+        jdbc.sql("lock table stationing_policy_version in share row exclusive mode").update();
+        if (jdbc.sql("select count(*) from stationing_policy_version").query(Long.class).single() > 0) {
+            return null;
+        }
+        List<String> problems = validate(values);
+        if (!problems.isEmpty()) {
+            throw ApiException.validation("قيم السياسة الافتراضية غير صالحة.", Map.of("problems", problems));
+        }
+        UUID id = UUID.randomUUID();
+        jdbc.sql("""
+                insert into stationing_policy_version(id, version, previous_id, policy_values, effective_from, reason, reference,
+                                                      created_by, created_at)
+                values (:id, 1, null, cast(:vals as jsonb), :eff, :reason, 'DEFAULT', :by, :now)""")
+                .param("by", by).param("id", id).param("vals", json.write(values)).param("eff", Db.ts(now)).param("reason", reason)
+                .param("now", Db.ts(now)).update();
+        audit.system("STATIONING_POLICY_PUBLISHED", "STATIONING_POLICY", id.toString(), "النسخة 1 (افتراضية)",
+                Map.of("version", 1, "default", true));
+        return byVersion(1).orElseThrow();
+    }
+
     /** Every problem that would refuse publishing these values (the dry run of the policy studio); empty when valid. */
     public List<String> validate(StationingPolicy values) {
         List<String> problems = new ArrayList<>(values.problems());

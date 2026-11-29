@@ -99,7 +99,8 @@ public class AccessRequestService {
     public AccessRequestService(JdbcClient jdbc, Json json, Clock clock, FormService forms, WorkflowService workflows, PolicyService policies,
                                 RuntimeService runtime, TaskSync taskSync, AuditService audit, OutboxService outbox, DecisionService decisions,
                                 org.springframework.transaction.PlatformTransactionManager transactions, EmploymentContextResolver employment,
-                                GrantAdminService grants) {
+                                GrantAdminService grants, AccessPathDefault accessPath) {
+        this.accessPath = accessPath;
         this.employment = employment;
         this.grants = grants;
         this.jdbc = jdbc;
@@ -118,8 +119,16 @@ public class AccessRequestService {
         this.apart.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    private final AccessPathDefault accessPath;
+
+    /** The active access request type; created with its standard route on first need unless the owner said «لا» (ADR-114). */
     private String accessType() {
-        return jdbc.sql("select code from request_type where active and kind = 'ACCESS' order by sort_order limit 1").query(String.class).optional().orElse(null);
+        String sql = "select code from request_type where active and kind = 'ACCESS' order by sort_order limit 1";
+        String code = jdbc.sql(sql).query(String.class).optional().orElse(null);
+        if (code == null && accessPath.ensure()) {
+            code = jdbc.sql(sql).query(String.class).optional().orElse(null);
+        }
+        return code;
     }
 
     /**
@@ -309,6 +318,7 @@ public class AccessRequestService {
             m.put("grantedScope", r.get("granted_scope") == null ? null : json.map(r.get("granted_scope").toString()));
             m.put("statusLabel", statusLabel(r, ctx.personId()));
             m.put("atFinal", Boolean.TRUE.equals(r.get("at_final")));
+            m.put("route", route((UUID) r.get("id")));
             requests.add(m);
         }
         out.put("requests", requests);
@@ -401,15 +411,117 @@ public class AccessRequestService {
         return main != null ? main : unit;
     }
 
+    /**
+     * «مسار الاعتماد» of one access request (owner, 29 Nov 2026), so the person and everyone responsible can follow it: every
+     * approval step of the route it was sent on, in order — its unit, its state (DONE, CURRENT, UPCOMING, SKIPPED, REJECTED,
+     * RETURNED), who may decide it now (open step), and who decided, what, the note and when. Read only; names are what the
+     * route and the decisions already record.
+     */
+    List<Map<String, Object>> route(UUID requestId) {
+        Map<String, Object> req = jdbc.sql("select workflow_version_id, current_revision, status from request where id = :r")
+                .param("r", requestId).query().singleRow();
+        List<Map<String, Object>> steps = new ArrayList<>();
+        String defText = req.get("workflow_version_id") == null ? null : jdbc.sql("select definition::text from workflow_version where id = :v")
+                .param("v", req.get("workflow_version_id")).query(String.class).optional().orElse(null);
+        // the approval nodes in route order: from the start along the edges
+        List<String[]> nodes = new ArrayList<>();
+        if (defText != null) {
+            Map<String, Object> def = json.map(defText);
+            @SuppressWarnings("unchecked") Map<String, Object> graph = (Map<String, Object>) def.getOrDefault("graph", Map.of());
+            @SuppressWarnings("unchecked") List<Map<String, Object>> ns = (List<Map<String, Object>>) graph.getOrDefault("nodes", List.of());
+            @SuppressWarnings("unchecked") List<Map<String, Object>> es = (List<Map<String, Object>>) graph.getOrDefault("edges", List.of());
+            Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
+            ns.forEach(n -> byId.put(String.valueOf(n.get("id")), n));
+            String at = ns.stream().filter(n -> "start".equals(n.get("type"))).map(n -> String.valueOf(n.get("id"))).findFirst().orElse(null);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            while (at != null && seen.add(at)) {
+                Map<String, Object> n = byId.get(at);
+                if (n != null && "approval".equals(n.get("type"))) {
+                    @SuppressWarnings("unchecked") List<Map<String, Object>> as = (List<Map<String, Object>>) n.getOrDefault("assignees", List.of());
+                    nodes.add(new String[]{at, String.valueOf(n.get("name")), as.isEmpty() ? null : String.valueOf(as.get(0).get("role"))});
+                }
+                String from = at;
+                at = es.stream().filter(e -> from.equals(String.valueOf(e.get("from")))
+                                && (e.get("when") == null || "approved".equals(e.get("when"))))
+                        .map(e -> String.valueOf(e.get("to"))).findFirst().orElse(null);
+            }
+        }
+        Object rev = req.get("current_revision");
+        for (String[] n : nodes) {
+            Map<String, Object> st = new LinkedHashMap<>();
+            st.put("key", n[0]);
+            st.put("name", n[1]);
+            st.put("role", n[2] == null ? null : jdbc.sql("select name from role_def where code = :c").param("c", n[2]).query(String.class).optional().orElse(n[2]));
+            Map<String, Object> task = jdbc.sql("""
+                    select t.status, t.target_org_id, t.role_code, o.name as unit, t.created_at from task_assignment t left join organization o on o.id = t.target_org_id
+                     where t.request_id = :r and t.stage_key = :k order by t.created_at desc limit 1""")
+                    .param("r", requestId).param("k", n[0]).query().listOfRows().stream().findFirst().orElse(null);
+            Map<String, Object> dec = jdbc.sql("""
+                    select decision, actor_name, actor_role_name, actor_org_name, note, decided_at from decision
+                     where request_id = :r and stage_key = :k order by decided_at desc limit 1""")
+                    .param("r", requestId).param("k", n[0]).query().listOfRows().stream().findFirst().orElse(null);
+            String skip = jdbc.sql("select reason_text from request_route_skip where request_id = :r and stage_key = :k limit 1")
+                    .param("r", requestId).param("k", n[0]).query(String.class).optional().orElse(null);
+            String state;
+            if (dec != null) {
+                String d = String.valueOf(dec.get("decision"));
+                state = d.startsWith("REJECT") ? "REJECTED" : d.startsWith("RETURN") ? "RETURNED" : "DONE";
+            } else if (task != null && "OPEN".equals(task.get("status"))) {
+                state = "CURRENT";
+            } else if (skip != null) {
+                state = "SKIPPED";
+            } else {
+                state = "UPCOMING";
+            }
+            st.put("state", state);
+            st.put("unit", task == null ? null : task.get("unit"));
+            st.put("skipReason", skip);
+            if (dec != null) {
+                st.put("decision", dec.get("decision"));
+                st.put("by", dec.get("actor_name"));
+                st.put("byRole", dec.get("actor_role_name"));
+                st.put("byUnit", dec.get("actor_org_name"));
+                st.put("note", dec.get("note"));
+                st.put("at", Db.toInstant(dec.get("decided_at")).toString());
+            }
+            if ("CURRENT".equals(state)) {
+                st.put("since", Db.toInstant(task.get("created_at")).toString());
+                st.put("holders", holders((String) task.get("role_code"), (UUID) task.get("target_org_id")));
+            }
+            steps.add(st);
+        }
+        return steps;
+    }
+
+    /** Who may decide an open step now: the holders of its role whose scope covers its unit (a user added by ID shows that ID). */
+    private List<String> holders(String role, UUID org) {
+        if (role == null) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                with recursive up(id) as (select cast(:o as uuid) union all select o.parent_id from organization o join up on o.id = up.id where o.parent_id is not null)
+                select distinct case when p.employee_no like 'USER-%' then p.username else p.display_name end as name
+                  from membership m join person p on p.id = m.person_id and p.status = 'ACTIVE'
+                  left join membership_scope_target t on t.membership_id = m.id
+                 where m.role_code = :role and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())
+                   and (m.scope_all or cast(:o as uuid) is null
+                        or (t.kind = 'ORGANIZATION' and (t.target_id = cast(:o as uuid) or (t.include_descendants and t.target_id in (select id from up)))))
+                 order by 1 limit 6""").param("role", role).param("o", org).query(String.class).list();
+    }
+
     private List<Map<String, Object>> orgTree(UUID unit) {
         return jdbc.sql("""
-                with recursive t(id, name, depth) as (
-                  select id, name, 0 from organization where id = :u
-                  union all select o.id, o.name, t.depth + 1 from organization o join t on o.parent_id = t.id where o.status = 'ACTIVE')
-                select id, name, depth from t order by depth, name limit 200""").param("u", unit).query().listOfRows().stream().map(r -> {
+                with recursive t(id, name, parent_id, depth, path) as (
+                  select id, name, null::uuid, 0, array[name || id::text] from organization where id = :u
+                  union all select o.id, o.name, o.parent_id, t.depth + 1, t.path || (o.name || o.id::text)
+                    from organization o join t on o.parent_id = t.id where o.status = 'ACTIVE' and t.depth < 40)
+                select id, name, parent_id, depth from t order by path limit 5000""").param("u", unit).query().listOfRows().stream().map(r -> {
+            // every unit under the main unit, branch by branch, each with its own parent (owner, 29 Nov 2026): ordered by level
+            // and name before, a unit was hung under the last unit of the level above, and a branch looked empty
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", r.get("id").toString());
             m.put("name", r.get("name"));
+            m.put("parentId", r.get("parent_id") == null ? null : r.get("parent_id").toString());
             m.put("depth", r.get("depth"));
             return m;
         }).toList();
@@ -680,7 +792,10 @@ public class AccessRequestService {
             // the review step passed because the unit has no access manager, as recorded when the request reached it
             m.put("reviewSkipped", jdbc.sql("select reason_text from request_route_skip where request_id = :r and reason_code = 'NO_ACCESS_MANAGER' limit 1")
                     .param("r", requestId).query(String.class).optional().orElse(null));
-            m.put("scopeUnits", orgTree((UUID) r.get("unit_org_id")));
+            // the reviewer may give any unit of the person's MAIN unit tree, as the person may ask and the server checks
+            // (owner, 29 Nov 2026: the access manager saw only the person's own unit)
+            m.put("scopeUnits", orgTree(mainUnitOf((UUID) r.get("unit_org_id"))));
+            m.put("route", route(requestId));
             m.put("scopeSites", linkedSites((UUID) r.get("unit_org_id")));
             m.put("scopeNames", scopeNames(r.get("requested_scope")));
             List<String> extras = new ArrayList<>(offered(MANAGER));

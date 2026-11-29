@@ -49,7 +49,24 @@ export function MapModeSwitcher({ mode, setMode }: { mode: BasemapMode; setMode:
  */
 export function MapLegend({ bands = true, move = true, stage = 'full', fold = false }: { bands?: boolean; move?: boolean; stage?: 'sites' | 'site' | 'full'; fold?: boolean }) {
   // folded on a tablet or phone, where it would cover the map
-  const [open, setOpen] = useState(() => window.innerWidth > 1180);
+  // folded until the person opens it, and kept as they left it (owner, 29 Nov 2026: hide the key whenever wanted)
+  const [open, setOpenState] = useState(() => {
+    try {
+      return localStorage.getItem('tmrkz-legend-open') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) =>
+    setOpenState((o) => {
+      const next = typeof v === 'function' ? v(o) : v;
+      try {
+        localStorage.setItem('tmrkz-legend-open', next ? '1' : '0');
+      } catch {
+        /* private mode: not remembered */
+      }
+      return next;
+    });
   // folded when the 3D view opens: the cards on the ground name every geometry and must stay clear (one click opens it)
   useEffect(() => {
     if (fold) setOpen(false);

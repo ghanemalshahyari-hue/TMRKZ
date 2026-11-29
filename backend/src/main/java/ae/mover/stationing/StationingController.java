@@ -43,9 +43,12 @@ public class StationingController {
     private final JdbcClient jdbc;
     private final Json json;
     private final Clock clock;
+    private final StationingPolicyDefault policyDefault;
 
     public StationingController(AccessService access, StationingPolicyStore policies, StationingRegister register,
-                                StationingOutbox outbox, TerrainClassifier terrain, JdbcClient jdbc, Json json, Clock clock) {
+                                StationingOutbox outbox, TerrainClassifier terrain, JdbcClient jdbc, Json json, Clock clock,
+                                StationingPolicyDefault policyDefault) {
+        this.policyDefault = policyDefault;
         this.access = access;
         this.policies = policies;
         this.register = register;
@@ -67,6 +70,9 @@ public class StationingController {
     public PolicyOverview policy(Actor actor) {
         access.context(actor).requireAny(POLICY_READERS);
         Instant now = clock.instant();
+        if (policies.inForce(now).isEmpty()) {
+            policyDefault.ensure(); // a new installation: the default policy once the platform administrator exists (ADR-115)
+        }
         return new PolicyOverview(policies.inForce(now).orElse(null),
                 policies.scheduled(now),
                 StationingPolicyDefaults.FAO_SLOPE_CLASSES);

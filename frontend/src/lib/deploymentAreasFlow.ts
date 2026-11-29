@@ -284,9 +284,18 @@ export function verdictOf(distanceM: number, leg: { minM: number; maxM: number; 
 }
 
 /** The area against the policy's limits of this leg (ADR-088); null when it has none. The server refuses outside them. */
-export function areaVerdict(areaM2: number, leg: { minAreaM2?: number | null; maxAreaM2?: number | null } | null): Verdict | null {
+export function areaVerdict(
+  areaM2: number,
+  leg: { minAreaM2?: number | null; maxAreaM2?: number | null } | null,
+  over?: { mode: 'WARN' | 'LIMIT'; tolerancePct?: number | null } | null,
+): Verdict | null {
   if (!leg || (leg.minAreaM2 == null && leg.maxAreaM2 == null)) return null;
-  if (leg.maxAreaM2 != null && areaM2 > leg.maxAreaM2) return { text: '✗ أكبر من المساحة المسموحة', tone: 'bad' };
+  if (leg.maxAreaM2 != null && areaM2 > leg.maxAreaM2) {
+    // ADR-116: the policy may let a larger area through to the final approver — always, or up to a percentage above
+    const ceiling = !over ? leg.maxAreaM2 : over.mode === 'WARN' ? Infinity : leg.maxAreaM2 * (1 + (over.tolerancePct ?? 0) / 100);
+    if (over && areaM2 <= ceiling) return { text: '! أكبر من المساحة المسموحة — يقرره المعتمد النهائي', tone: 'warn' };
+    return { text: over ? '✗ أكبر من المسموح حتى مع التجاوز' : '✗ أكبر من المساحة المسموحة', tone: 'bad' };
+  }
   if (leg.minAreaM2 != null && areaM2 < leg.minAreaM2) return { text: '✗ أصغر من المساحة المسموحة', tone: 'bad' };
   return { text: '✓ المساحة ضمن المسموح', tone: 'ok' };
 }

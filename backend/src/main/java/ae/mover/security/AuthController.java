@@ -286,12 +286,8 @@ public class AuthController {
 
     // ---- current person -------------------------------------------------------------------------------------------
 
-    /** ADR-094: the person asks HR for their own record now (zero access may: it is how they get matched). */
-    @PostMapping("/me/hr-refresh")
-    public Map<String, Object> refreshMyHr(Actor actor) {
-        boolean refreshed = hrPeople.refreshNow(actor.personId());
-        return Map.of("refreshed", refreshed);
-    }
+    // «تحديث بياناتي من الموارد البشرية» (POST /me/hr-refresh, ADR-094) was removed (owner, 29 Nov 2026; ADR-114): HR is used
+    // only to look people up and add them; nobody updates their own record from it — every record is kept in TMRKZ.
 
     @GetMapping("/me")
     public Map<String, Object> me(Actor actor) {

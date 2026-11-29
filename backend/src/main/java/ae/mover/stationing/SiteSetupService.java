@@ -504,6 +504,11 @@ public class SiteSetupService {
         v.put("exceptionMaxM", l.check().exceptionMaxM());
         v.put("method", "CENTROID_TO_CENTROID");
         v.put("conflicts", l.conflicts());
+        // the area's own size and limits, and an oversize the policy lets through (owner, 29 Nov 2026; ADR-116)
+        v.put("areaM2", l.areaM2() == null ? null : Math.round(l.areaM2()));
+        v.put("minAreaM2", l.minAreaM2());
+        v.put("maxAreaM2", l.maxAreaM2());
+        v.put("areaWarning", l.areaWarning());
         if (l.terrain() != null) {
             Map<String, Object> t = new LinkedHashMap<>();
             t.put("controllingClass", l.terrain().controllingClass());

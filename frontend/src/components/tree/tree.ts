@@ -100,7 +100,9 @@ export function withParents<T extends { depth?: number }>(items: T[]): (T & { pa
   return items.map((it) => {
     const depth = it.depth ?? 0;
     while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
-    const parentId = stack.length ? stack[stack.length - 1].id : null;
+    // a parent the server states wins over one inferred from the order (owner, 29 Nov 2026)
+    const stated = (it as { parentId?: string | null }).parentId;
+    const parentId = stated !== undefined ? stated : stack.length ? stack[stack.length - 1].id : null;
     stack.push({ id: (it as unknown as { id: string }).id, depth });
     return { ...it, parentId };
   });

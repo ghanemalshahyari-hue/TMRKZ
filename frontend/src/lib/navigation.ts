@@ -116,6 +116,12 @@ export function primaryNav(can: (p: Permission) => boolean, summaryOnly: boolean
     const view = p.views.find((v) => known(v) && !restriction(v, can, summaryOnly));
     if (view) out.push({ view, label: p.label, icon: p.icon });
   }
+  // «مساحة التمركز» for whoever may open the stationing workspace but has no request tab to reach it by — an approver or a
+  // reviewer reached it only through a request in «الاعتمادات» (owner, 29 Nov 2026)
+  if (known('restationing') && !restriction('restationing', can, summaryOnly) && !out.some((l) => l.view === 'restationing')) {
+    const at = out.findIndex((l) => l.view === 'posture');
+    out.splice(at >= 0 ? at + 1 : Math.min(1, out.length), 0, { view: 'restationing', label: 'مساحة التمركز', icon: 'map', href: '#restationing' });
+  }
   return out;
 }
 

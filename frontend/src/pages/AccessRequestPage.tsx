@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type AccessMine, type AccessScope, type OverviewItem, type ScopeMode } from '../api/client';
-import { SCOPE_MODES, scopesFor } from '../lib/accessScopes';
+import { SCOPE_MODES, SCOPE_MODES_OF_PERSON, scopesFor } from '../lib/accessScopes';
 import { identityCard, UNIT_NOT_CONFIGURED } from '../lib/identityCard';
-import { hrState, unitTrail } from '../lib/hrState';
+import { AccessRoute } from '../components/access/AccessRoute';
+import { unitTrail } from '../lib/hrState';
 import { flatSource, withParents } from '../components/tree/tree';
 import { UnitTree } from '../components/tree/UnitTree';
 import { MyPermits } from '../components/access/AccessAdmin';
@@ -26,7 +27,7 @@ export const ROLE_MEANING: Record<string, string> = {
 const STATUS: Record<string, string> = { SUBMITTED: 'قيد المراجعة', APPROVED: 'فُعّلت', REJECTED: 'رُفض', RETURNED: 'أُعيد' };
 
 /** The scope choices (ADR-045). The whole system is never offered here: it is not a default, and it cannot be asked for. */
-export function ScopeChoice({ scope, setScope, units, sites, allowed, current }: { scope: AccessScope; setScope: (s: AccessScope) => void; units: { id: string; name: string; depth?: number }[]; sites: { id: string; name: string }[]; allowed?: ScopeMode[]; current?: string | null }) {
+export function ScopeChoice({ scope, setScope, units, sites, allowed, current, ofPerson = false }: { scope: AccessScope; setScope: (s: AccessScope) => void; units: { id: string; name: string; depth?: number }[]; sites: { id: string; name: string }[]; allowed?: ScopeMode[]; current?: string | null; ofPerson?: boolean }) {
   const toggle = (id: string) => setScope({ ...scope, ids: scope.ids.includes(id) ? scope.ids.filter((x) => x !== id) : [...scope.ids, id] });
   // the one units tree of the application (owner, 16 Nov 2026)
   const tree = useMemo(() => flatSource(withParents(units)), [units]);
@@ -36,7 +37,7 @@ export function ScopeChoice({ scope, setScope, units, sites, allowed, current }:
   return (
     <fieldset className="access-scope" data-testid="access-scope">
       <legend>النطاق</legend>
-      {SCOPE_MODES.filter(([m]) => !allowed || allowed.includes(m)).map(([m, label]) => (
+      {(ofPerson ? SCOPE_MODES_OF_PERSON : SCOPE_MODES).filter(([m]) => !allowed || allowed.includes(m)).map(([m, label]) => (
         <label key={m} className="check-label" style={{ marginInlineEnd: 12 }}>
           <input type="radio" name="scope" data-scope={m} checked={scope.mode === m} disabled={m === 'SITES' && !sites.length} onChange={() => setScope({ mode: m, ids: [] })} /> {label}
         </label>
@@ -84,19 +85,6 @@ export function AccessRequestPage() {
   const [scope, setScope] = useState<AccessScope>({ mode: 'UNIT', ids: [] });
   const [busy, setBusy] = useState(false);
   const none = app.me.permissions.length === 0;
-  // ADR-094: the person asks HR for their own record now; HR not answering changes nothing
-  const refreshHr = async () => {
-    setBusy(true);
-    try {
-      const r = await api.myHrRefresh();
-      app.toast(r.refreshed ? 'حُدّثت بياناتك من الموارد البشرية' : 'لم تُجب الموارد البشرية الآن؛ تبقى بياناتك كما هي');
-      await app.refreshMe();
-    } catch (e) {
-      app.toast((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
   const [fyi, setFyi] = useState<OverviewItem[]>([]);
   const load = () => {
     // a person with no permission sees no request «للعلم» (owner, 16 Nov 2026); the server refuses it too
@@ -143,16 +131,16 @@ export function AccessRequestPage() {
       {none && (
         <section className="card padding" data-testid="my-details" style={{ marginBottom: 12 }}>
           <h2>بياناتي</h2>
-          <KeyValue k="الاسم" v={app.me.displayName} />
-          <KeyValue k="اسم المستخدم" v={app.me.username} />
+          {/* the owner's order (29 Nov 2026): number, rank, name, position; main unit, sub-unit; username. No HR record row:
+              HR is for looking up and adding people only (ADR-114). A directory person's login lives on the identity. */}
           <KeyValue k="الرقم" v={app.me.employeeNo ?? '—'} />
-          <KeyValue k="الوحدة" v={mine?.unit ?? '—'} />
-          <KeyValue k="سجل الموارد البشرية" v={hrState(app.me)} />
-          {app.me.hrMatch === 'MATCHED' && (
-            <div className="flex" style={{ gap: 10, marginTop: 8 }}>
-              <button className="button" data-testid="hr-refresh-me" disabled={busy} onClick={refreshHr}>تحديث بياناتي من الموارد البشرية</button>
-            </div>
-          )}
+          <KeyValue k="الرتبة" v={mine?.identity?.rank ?? '—'} />
+          <KeyValue k="الاسم" v={app.me.displayName} />
+          <KeyValue k="المنصب" v={mine?.identity?.position ?? '—'} />
+          {mine?.identity?.mainUnit && <KeyValue k="الوحدة الرئيسية" v={mine.identity.mainUnit} />}
+          <KeyValue k={mine?.identity?.mainUnit ? 'الوحدة الفرعية' : 'الوحدة'} v={mine?.unit ?? '—'} />
+          <KeyValue k="اسم المستخدم" v={mine?.identity?.userId ?? app.me.username ?? '—'} />
+          {/* no «تحديث بياناتي من الموارد البشرية»: HR is for looking up and adding people only (owner, 29 Nov 2026; ADR-114) */}
         </section>
       )}
       {pendingHr && (
@@ -186,7 +174,22 @@ export function AccessRequestPage() {
                 <textarea aria-label="سبب الطلب" value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <ScopeChoice scope={scope} setScope={setScope} units={mine.scopeUnits ?? []} sites={mine.scopeSites ?? []} allowed={allowedScopes.modes} current={mine.identity?.unitId ?? null} />
-              <button className="button primary" disabled={busy || !roles.length || reason.trim().length < 5 || !mine.unit || (['UNITS', 'SITES'].includes(scope.mode) && !scope.ids.length)} onClick={send}>{returned ? 'إعادة إرسال الطلب' : 'إرسال طلب الصلاحية'}</button>
+              {/* say what still holds the button (owner, 29 Nov 2026: a disabled button with no reason looked broken) */}
+              {(() => {
+                const missing = [
+                  !roles.length && 'اختر صلاحية واحدة على الأقل',
+                  reason.trim().length < 5 && 'اكتب لماذا تحتاجها (5 أحرف على الأقل)',
+                  !mine.unit && 'لا توجد لك وحدة بعد',
+                  scope.mode === 'UNITS' && !scope.ids.length && 'اختر وحدة واحدة على الأقل من الشجرة',
+                  scope.mode === 'SITES' && !scope.ids.length && 'اختر موقعاً واحداً على الأقل',
+                ].filter(Boolean) as string[];
+                return (
+                  <>
+                    {missing.length > 0 && <p className="muted" data-testid="access-missing" style={{ margin: '0 0 8px' }}>قبل الإرسال: {missing.join('، ')}.</p>}
+                    <button className="button primary" disabled={busy || missing.length > 0} onClick={send}>{returned ? 'إعادة إرسال الطلب' : 'إرسال طلب الصلاحية'}</button>
+                  </>
+                );
+              })()}
             </>
           )}
         </div>
@@ -205,11 +208,12 @@ export function AccessRequestPage() {
           <h3>طلباتي</h3>
           <ul className="test-list" data-testid="access-mine">
             {mine.requests.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} style={{ flexWrap: 'wrap' }}>
                 <b data-testid="access-status">{r.statusLabel ?? STATUS[r.status] ?? r.status}</b> · {fullDate(r.submittedAt)} · {r.requested.map((x) => x.name).join('، ')}
                 {r.waiting && <div className="micro muted">عند: {r.waiting}</div>}
                 {r.status === 'APPROVED' && <div className="micro">فُعّل: {r.granted.map((x) => x.name).join('، ') || 'لا شيء جديد'}</div>}
                 {r.status === 'REJECTED' && r.note && <div className="micro">السبب: {r.note}</div>}
+                <AccessRoute steps={r.route} />
               </li>
             ))}
           </ul>

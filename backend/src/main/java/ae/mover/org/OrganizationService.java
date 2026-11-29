@@ -216,7 +216,33 @@ public class OrganizationService {
                 roots.add(id);
             }
         }
+        // the tree starts at the top of what the person holds, not at the units above it that are visible only as a path
+        // (owner, 29 Nov 2026: a level-7 operations approver opened the tree at the general command, six levels above his unit)
+        if (visible != null) {
+            Set<UUID> held = heldOrgs(ctx);
+            if (!held.isEmpty()) {
+                List<UUID> top = jdbc.sql("""
+                        select o.id from organization o left join organization p on p.id = o.parent_id
+                         where o.status = 'ACTIVE' and o.id = any(string_to_array(:ids, ',')::uuid[])
+                           and (o.parent_id is null or p.status is distinct from 'ACTIVE' or not (o.parent_id = any(string_to_array(:ids, ',')::uuid[])))
+                         order by o.code""").param("ids", Db.ids(held)).query(UUID.class).list();
+                if (!top.isEmpty()) {
+                    return branches(top, visible, false);
+                }
+            }
+        }
         return branches(roots, visible, false);
+    }
+
+    /** The units the person's structure-reading grants cover (their subtrees), without the ancestors shown as a path. */
+    private Set<UUID> heldOrgs(AccessContext ctx) {
+        Set<UUID> out = new java.util.HashSet<>();
+        for (Grant g : ctx.grants()) {
+            if (orgReader(g) && g.orgId() != null) {
+                out.addAll(g.orgSubtree().isEmpty() ? Set.of(g.orgId()) : g.orgSubtree());
+            }
+        }
+        return out;
     }
 
     /** Children of one visible organisation (lazy), with child and site counts. */

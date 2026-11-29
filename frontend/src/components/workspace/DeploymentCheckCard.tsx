@@ -63,6 +63,8 @@ export function DeploymentCheckCard({ request, checks, compact = false }: { requ
           </dl>
           {r.exception && <p className="tz-leg-note warn" data-testid="leg-exceeds">تتجاوز المسموح: يقررها المعتمد النهائي مع الطلب (اعتماد أو إرجاع أو رفض).</p>}
           {r.conflicts.length > 0 && <p className="tz-leg-note bad">أرض مشغولة: {r.conflicts.join('، ')}</p>}
+          {r.area && <p className="tz-leg-note" data-testid="area-size">المساحة: {r.area}</p>}
+          {r.areaWarning && <p className="tz-leg-note warn" data-testid="area-warning">{r.areaWarning}</p>}
         </div>
       ))}
       {moves.map((m) => (

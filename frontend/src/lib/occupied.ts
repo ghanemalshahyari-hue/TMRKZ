@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
 import type { GeoJsonGeometry, SiteGeometry, StationingRecord } from '../api/types';
 import { pointInRing, ringsIntersect, type Ring } from './footprint';
 import { partsOf } from './siteGeometry';
@@ -33,6 +35,46 @@ export function occupiedSites(current: StationingRecord[], sites: RefSite[], mov
   return out;
 }
 
+/** How occupied ground is named on the map and in the warnings: its number only, never a unit (owner, 29 Nov 2026). */
+export const occupiedLabel = (number: string) => 'منطقة التمركز رقم ' + number;
+
+/**
+ * OCCUPIED GROUND FROM THE SERVER (owner, 29 Nov 2026; ADR-113): every unit's approved camp, also those outside what this
+ * person may read — a unit-level requester sees them in red in their registered shape (a circle stays a circle), named by
+ * number only. {@code moving} are the requesting units (their own camp is free for them). Empty while {@code enabled} is false.
+ */
+export function useOccupiedGround(moving: string[], enabled = true): OccupiedSite[] {
+  const [list, setList] = useState<OccupiedSite[]>([]);
+  const key = [...moving].sort().join(',');
+  useEffect(() => {
+    if (!enabled) {
+      setList([]);
+      return;
+    }
+    let live = true;
+    api
+      .occupiedGround(key ? key.split(',') : [])
+      .then((rows) => live && setList(rows.map(fromServer)))
+      .catch(() => live && setList([]));
+    return () => {
+      live = false;
+    };
+  }, [key, enabled]);
+  return list;
+}
+
+export function fromServer(r: { siteId: string; number: string; geometry: GeoJsonGeometry | null }): OccupiedSite {
+  const pt = r.geometry?.type === 'Point' ? (r.geometry.coordinates as number[]) : null;
+  return {
+    siteId: r.siteId,
+    name: occupiedLabel(r.number),
+    units: [],
+    geometry: r.geometry && r.geometry.type !== 'Point' ? r.geometry : null,
+    lat: pt ? pt[1] : null,
+    lng: pt ? pt[0] : null,
+  };
+}
+
 const rings = (g: GeoJsonGeometry | SiteGeometry): Ring[] =>
   g.type === 'Polygon' || g.type === 'MultiPolygon' ? partsOf(g as SiteGeometry).map((p) => p[0]) : [];
 
@@ -47,15 +89,15 @@ export function overlapsOccupied(proposed: SiteGeometry | null, occupied: Occupi
   );
 }
 
-/** The occupied sites as map features: a boundary (red hatch and outline) or a red marker, each with its name. */
+/** The occupied sites as map features: a boundary (red hatch and outline) or a red marker, each with its label. */
 export function occupiedFeatures(occupied: OccupiedSite[]): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: occupied.flatMap((o): GeoJSON.Feature[] =>
       o.geometry
-        ? [{ type: 'Feature', geometry: o.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role: 'OCC_SITE', name: 'أرض مشغولة: ' + o.name } }]
+        ? [{ type: 'Feature', geometry: o.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role: 'OCC_SITE', name: o.name } }]
         : o.lat != null && o.lng != null
-          ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { role: 'OCC_MARKER', name: 'أرض مشغولة: ' + o.name } }]
+          ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [o.lng, o.lat] }, properties: { role: 'OCC_MARKER', name: o.name } }]
           : [],
     ),
   };

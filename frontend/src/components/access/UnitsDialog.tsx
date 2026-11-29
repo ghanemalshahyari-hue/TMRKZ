@@ -47,7 +47,11 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
   onSave: (units: UnitChoice[], everything: boolean) => void;
   onClose: () => void;
 }) {
-  const [rows, setRows] = useState<UnitChoice[]>(value);
+  // nothing granted yet: start from the unit being worked on, as «مدير صلاحيات الوحدة» does — the unit and every unit under it
+  // (a chain approver: this level only, ADR-061); the granter removes or changes it (owner, 29 Nov 2026)
+  const [rows, setRows] = useState<UnitChoice[]>(
+    value.length || everything ? value : [{ id: home.id, name: home.name, mode: chain ? 'ONE' : 'BRANCH', levels: [] }],
+  );
   const [all, setAll] = useState(everything);
   const [mainIds, setMainIds] = useState<Set<string>>(new Set());
   const [levels, setLevels] = useState<HierarchyLevel[]>([]);
@@ -65,8 +69,10 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
     () => ({
       roots: async () => {
         const mains = await api.grantRoots();
+        // the roots bound the search; only those that are main units are refused as a chain level (a granter over everything
+        // starts at the top of the hierarchy, which is not a main unit — owner, 29 Nov 2026)
         mainRef.current = new Set(mains.map((m) => m.id));
-        setMainIds(mainRef.current);
+        setMainIds(new Set(mains.filter((m) => m.main !== false).map((m) => m.id)));
         return mains.length ? mains : api.orgRoots(); // a hierarchy with no main units starts at its top
       },
       children: (id) => api.orgChildren(id),

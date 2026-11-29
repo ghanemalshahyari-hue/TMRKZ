@@ -48,6 +48,7 @@ class StationingRulesTest {
 
     final FixtureHierarchy h = new FixtureHierarchy(StationingFixtures.ORACLE_TEST_EXTRACT);
     final StationingPolicy policy = StationingFixtures.policy();
+
     static final Instant T0 = Instant.parse("2026-11-03T06:00:00Z");
 
     @Nested
@@ -514,6 +515,22 @@ class StationingRulesTest {
     @Nested
     @DisplayName("policy validation")
     class PolicyValidation {
+        @org.junit.jupiter.api.Test
+        @org.junit.jupiter.api.DisplayName("ADR-115: a policy that measures terrain names its dataset; one that measures none needs no dataset")
+        void datasetOnlyWhenTerrainIsMeasured() {
+            java.util.function.BiFunction<Boolean, Boolean, StationingPolicy> p = (on, named) -> new StationingPolicy(policy.maxFootprintAreaM2(),
+                    policy.deploymentRequirement(),
+                    new StationingPolicy.Leg(policy.primary().minM(), policy.primary().maxM(), on, policy.primary().terrainExtra(), policy.primary().minAreaM2(), policy.primary().maxAreaM2()),
+                    new StationingPolicy.Leg(policy.alternative().minM(), policy.alternative().maxM(), on, policy.alternative().terrainExtra(), policy.alternative().minAreaM2(), policy.alternative().maxAreaM2()),
+                    new StationingPolicy.SlopeClassification(named ? "copernicus-glo30" : null, named ? "2026.11" : null, policy.terrainSlopeClassification().classes()),
+                    policy.terrainAllowancesM(), policy.terrainClassPriority(), policy.terrainAppliesTo(), policy.exception(), policy.crossBranch(),
+                    policy.routing(), policy.deploymentAreaDefault(), policy.slopeDisplay());
+            String rule = "تصنيف الميل يجب أن يذكر مجموعة بيانات الأرض المعتمدة وإصدارها";
+            org.assertj.core.api.Assertions.assertThat(p.apply(true, false).problems()).contains(rule);
+            org.assertj.core.api.Assertions.assertThat(p.apply(false, false).problems()).doesNotContain(rule);
+            org.assertj.core.api.Assertions.assertThat(p.apply(true, true).problems()).doesNotContain(rule);
+        }
+
 
         @Test
         void theDemonstrationPolicyIsValid() {

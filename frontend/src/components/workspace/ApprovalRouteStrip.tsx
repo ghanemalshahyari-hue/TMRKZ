@@ -1,7 +1,44 @@
-import type { RestationingChecks, RestationingRequest, RestationingStage } from '../../api/types';
+import type { RestationingChecks, RestationingRequest } from '../../api/types';
 import { fullDate } from '../../lib/dates';
 import { routeStrip, type StripStatus } from '../../lib/workspace';
 import { Icon } from '../ui';
+
+/** The request's audit actions in words (owner, 29 Nov 2026); an unknown action shows its code. */
+const ACTION: Record<string, string> = {
+  RESTATIONING_CREATED: 'إنشاء الطلب',
+  RESTATIONING_EDITED: 'تعديل المسودة',
+  RESTATIONING_APPROVER_EDITED: 'تعديل من المعتمد أثناء الاعتماد',
+  RESTATIONING_SUBMITTED: 'إرسال الطلب',
+  RESTATIONING_RESUBMITTED: 'إعادة الإرسال بعد التعديل',
+  HIERARCHY_LEVEL_SKIPPED: 'تجاوز مستوى (لا معتمد للسلسلة الهرمية)',
+  RESTATIONING_STAGE_APPROVED: 'اعتماد مرحلة',
+  RESTATIONING_FINAL_APPROVAL: 'الاعتماد النهائي',
+  RESTATIONING_RETURNED: 'إرجاع للتعديل',
+  RESTATIONING_REJECTED: 'رفض',
+  RESTATIONING_PAUSED: 'إيقاف مؤقت (تغيّر الهيكل)',
+  RESTATIONING_RECONFIRMED: 'إعادة تأكيد بعد تغيّر الهيكل',
+  RESTATIONING_ACTIVATED: 'تفعيل التمركز',
+  DEPLOYMENT_AREAS_ACTIVATED: 'تفعيل مناطق الانتشار',
+  RESTATIONING_FYI_DISTRIBUTED: 'إرسال للعلم',
+  RESTATIONING_CANCELLATION_REQUESTED: 'طلب إلغاء',
+  RESTATIONING_START_CANCELLATION_REQUESTED: 'طلب إلغاء قبل البدء',
+  RESTATIONING_EARLY_RETURN_REQUESTED: 'طلب عودة مبكرة',
+  RESTATIONING_RETURNED_EARLY: 'عودة مبكرة',
+  RESTATIONING_TEMPORARY_STARTED: 'بدء التمركز المؤقت',
+  RESTATIONING_TEMPORARY_RETURNED: 'انتهاء التمركز المؤقت',
+  RESTATIONING_EXTENSION_CREATED: 'طلب تمديد',
+  RESTATIONING_EXTENSION_ACTIVATED: 'تفعيل التمديد',
+  RESTATIONING_EXTENSION_LAPSED: 'انقضاء التمديد',
+  STATIONING_START_HELD: 'تعليق البدء',
+};
+
+/** Who decides a stage still to come: its unit with its level, or the permission that decides it. */
+function stageWho(s: { kind: string; unit: { name: string } | null; unitLevel?: number | null }): string {
+  if (s.unit) return 'الجهة: ' + s.unit.name + (s.unitLevel != null ? ` (المستوى ${s.unitLevel})` : '');
+  if (s.kind === 'UNIT_OPERATIONS') return 'صاحب «اعتماد عمليات الوحدة»';
+  if (s.kind === 'FINAL') return 'صاحب «الاعتماد النهائي»';
+  return '—';
+}
 
 const MARK: Record<StripStatus, [string, string]> = {
   done: ['✓', 'مكتملة'],
@@ -13,16 +50,6 @@ const MARK: Record<StripStatus, [string, string]> = {
   returned: ['↩', 'أعادت الطلب للتعديل'],
 };
 
-/**
- * The unit of a stage, shown apart from its fixed label (owner, 4 Nov 2026). A distance-exception stage exists only on requests
- * sent before ADR-078: the final approver decides an excess now, with the request.
- */
-function StageUnit({ unit, kind }: { unit: { name: string } | null; kind: string }) {
-  if (unit) return <small className="rs-stage-unit">الجهة: {unit.name}</small>;
-  if (kind === 'UNIT_OPERATIONS') return <small className="rs-stage-unit">يقررها صاحب «اعتماد عمليات الوحدة»</small>;
-  if (kind === 'FINAL') return <small className="rs-stage-unit">يقررها صاحب «الاعتماد النهائي»</small>;
-  return kind === 'EXCEPTION' ? <small className="rs-stage-unit">مرحلة سابقة؛ يقرر المعتمد النهائي التجاوز الآن</small> : null;
-}
 
 /**
  * The approval strip along the bottom of the map (§15): the request's ACTUAL route, stage by stage — fixed label, unit,
@@ -32,6 +59,13 @@ function StageUnit({ unit, kind }: { unit: { name: string } | null; kind: string
 export function ApprovalRouteStrip({ request, checks, open, setOpen }: { request: RestationingRequest; checks: RestationingChecks | null; open: boolean; setOpen: (o: boolean) => void }) {
   const { nodes, expected } = routeStrip(request, checks);
   const r = request;
+  // the stages not decided yet: the request's own route, or the route expected when a draft is sent
+  const pending: { key: string; label: string; kind: string; unit: { name: string } | null; unitLevel?: number | null; current: boolean }[] =
+    r.route.length > 0
+      ? r.route.filter((s) => !s.mark).map((s) => ({ key: s.key, label: s.label, kind: s.kind, unit: s.unit, unitLevel: s.unitLevel, current: s.current }))
+      : expected && checks?.route
+        ? checks.route.map((s) => ({ key: s.key, label: s.label, kind: s.kind, unit: s.unit, current: false }))
+        : [];
   return (
     <div className={'tz-strip rs-route' + (open ? ' open' : '')}>
       <div className="tz-strip-head">
@@ -56,71 +90,47 @@ export function ApprovalRouteStrip({ request, checks, open, setOpen }: { request
         ))}
       </ol>
       <div className="tz-strip-history" hidden={!open}>
-        {r.route.length > 0 && (
-          <ol className="rs-stages">
-            {r.route.map((s) => (
-              <StageItem key={s.key} s={s} />
+        {/* «سجل الإجراءات» (owner, 29 Nov 2026): one table — every action in order (approvals, a passed level, returns,
+            rejections, cancellations, activation), then the stages still to come; the stage cards that followed it are folded in */}
+        <table className="data-table" data-testid="route-actions">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الإجراء</th>
+              <th>المرحلة</th>
+              <th>بواسطة</th>
+              <th>الصفة / الجهة</th>
+              <th>التاريخ</th>
+              <th>السبب / الملاحظة</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(r.actionLog ?? []).map((a, i) => (
+              <tr key={'a' + i} data-action={a.action}>
+                <td className="latin">{i + 1}</td>
+                <td>{ACTION[a.action] ?? a.action}</td>
+                <td>{a.stage ?? '—'}</td>
+                <td>{a.actor ?? '—'}</td>
+                <td>{[a.role, a.unit].filter(Boolean).join(' · ') || '—'}</td>
+                <td>{fullDate(a.at)}</td>
+                <td>{a.reason || '—'}</td>
+              </tr>
             ))}
-          </ol>
-        )}
-        {expected && checks?.route && (
-          <ol className="rs-stages">
-            {checks.route.map((s) => (
-              <li key={s.key}>
-                <b>{s.label}</b>
-                <StageUnit unit={s.unit} kind={s.kind} />
-                <small>يستوفي: {s.satisfies.join('، ')}</small>
-              </li>
+            {pending.map((s, i) => (
+              <tr key={'p' + s.key} data-pending={s.current ? 'current' : 'upcoming'} className={s.current ? 'is-current' : 'tz-muted'}>
+                <td className="latin">{(r.actionLog?.length ?? 0) + i + 1}</td>
+                <td>{s.current ? '● بانتظار القرار' : expected ? 'متوقع عند الإرسال' : 'قادمة'}</td>
+                <td>{s.label}</td>
+                <td>—</td>
+                <td>{stageWho(s)}</td>
+                <td>—</td>
+                <td>—</td>
+              </tr>
             ))}
-          </ol>
-        )}
-        {r.previousRoutes.length > 0 && (
-          <details>
-            <summary>المسارات السابقة المحفوظة ({r.previousRoutes.length})</summary>
-            {r.previousRoutes.map((p) => (
-              <ol key={p.routeNo} className="rs-stages old">
-                {p.stages.map((s) => (
-                  <li key={s.key} className={s.mark ? 'done' : ''}>
-                    <b>{s.label}</b>
-                    <StageUnit unit={s.unit} kind={s.kind} />
-                    {s.mark && <small>اعتمدها {s.decidedBy?.name}</small>}
-                  </li>
-                ))}
-              </ol>
-            ))}
-          </details>
-        )}
-        {r.revisions.length > 0 && (
-          <details>
-            <summary>الإرسالات ({r.revisions.length})</summary>
-            <ul className="rs-revisions">
-              {r.revisions.map((v) => (
-                <li key={v.n}>
-                  #{v.n} · {v.submittedBy} · {fullDate(v.submittedAt)} · تغيّر: {v.changed.join('، ') || '—'} · أُعيد: {v.invalidated.length} · حُمل: {v.carried.length}
-                  {v.reason && <div className="tz-muted">{v.reason}</div>}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 }
 
-function StageItem({ s }: { s: RestationingStage }) {
-  return (
-    <li className={s.mark === 'SKIPPED' ? 'skipped' : s.mark ? 'done' : s.current ? 'current' : ''} data-mark={s.mark ?? undefined}>
-      <b>{s.label}</b>
-      <StageUnit unit={s.unit} kind={s.kind} />
-      <small>يستوفي: {s.satisfies.join('، ')}</small>
-      {s.mark === 'SKIPPED' && <small className="rs-skipped">تم التجاوز — {s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية'}</small>}
-      {s.mark && s.mark !== 'SKIPPED' && (
-        <small>
-          {s.mark === 'CARRIED' ? 'محمول من قرار سابق' : 'اعتمدها'} {s.decidedBy?.name} · {fullDate(s.decidedAt ?? '')}
-        </small>
-      )}
-      {s.current && <small className="rs-now">المرحلة الحالية</small>}
-    </li>
-  );
-}

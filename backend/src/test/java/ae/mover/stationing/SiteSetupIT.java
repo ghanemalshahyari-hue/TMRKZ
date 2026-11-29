@@ -240,7 +240,8 @@ class SiteSetupIT extends RestationingTestBase {
         occupied.put("alternative", square(lat0, lng0, 0.002));
         Res o = login("setup").post("/site-setup", body("D", List.of(occupied)));
         assertThat(o.status()).as(o.toString()).isEqualTo(400);
-        assertThat(String.join(" ", problems(o))).contains("تتداخل مع أرض مشغولة").contains("موقع SSEC");
+        assertThat(String.join(" ", problems(o))).contains("تتداخل مع أرض مشغولة").contains("منطقة التمركز رقم SSEC-")
+                .as("occupied ground is named by its number, never by a unit or site name (ADR-113)").doesNotContain("موقع SSEC");
         assertThat(sitesNamed("D")).isZero();
         assertThat(stationings(fresh)).isZero();
         assertThat(areas(fresh)).isZero();

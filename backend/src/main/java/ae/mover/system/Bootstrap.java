@@ -19,6 +19,8 @@ import ae.mover.common.Json;
 import ae.mover.facilities.MapPackageService;
 import ae.mover.forms.FormService;
 import ae.mover.policy.PolicyService;
+import ae.mover.requests.AccessPathDefault;
+import ae.mover.stationing.StationingPolicyDefault;
 import ae.mover.workflow.WorkflowService;
 
 /**
@@ -42,11 +44,15 @@ public class Bootstrap implements ApplicationRunner {
     private final MapPackageService maps;
     private final AccessPolicyService accessPolicies;
     private final boolean legacyFacilityRoles;
+    private final AccessPathDefault accessPath;
+    private final StationingPolicyDefault policyDefault;
 
     public Bootstrap(JdbcClient jdbc, Json json, TransactionTemplate tx, PolicyService policies,
                      FormService forms, WorkflowService workflows, MapPackageService maps, AccessPolicyService accessPolicies,
-                     @Value("${tmrkz.access.legacy-facility-roles:false}") boolean legacyFacilityRoles) {
+                     AccessPathDefault accessPath, StationingPolicyDefault policyDefault, @Value("${tmrkz.access.legacy-facility-roles:false}") boolean legacyFacilityRoles) {
         this.legacyFacilityRoles = legacyFacilityRoles;
+        this.accessPath = accessPath;
+        this.policyDefault = policyDefault;
         this.jdbc = jdbc;
         this.json = json;
         this.tx = tx;
@@ -71,6 +77,10 @@ public class Bootstrap implements ApplicationRunner {
             seedRequestTypes();
         });
         accessPolicies.ensureInitialVersion();
+        // «مسار طلب الصلاحيات» on by default unless the owner said «لا» (ADR-114)
+        accessPath.ensure();
+        // «سياسة التمركز» in force from the start unless the system administrator publishes his own (ADR-115)
+        policyDefault.ensure();
         maps.installBuiltin();
     }
 

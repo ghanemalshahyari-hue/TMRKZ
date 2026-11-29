@@ -13,16 +13,17 @@ export function identityCard(who: AccessIdentity): { rows: [string, string][]; n
   const stated = notConfigured ? [who.statedUnitName, who.statedUnitId ? `رقم الوحدة ${who.statedUnitId}` : null].filter(Boolean).join(' — ') : '';
   const unit = who.unit ?? (notConfigured && stated ? `${stated} (غير مهيأة في النظام)` : null);
   const rows: [string, string | null][] = [
-    ['الاسم', who.name],
+    // the owner's order (29 Nov 2026): number, rank, name, position; main unit, then the person's own unit; username
     ['الرقم', who.employeeNo],
     ['الرتبة', who.rank],
+    ['الاسم', who.name],
     ['المنصب', who.position],
-    ['الوحدة', unit],
     ['الوحدة الرئيسية', who.mainUnit],
+    [who.mainUnit ? 'الوحدة الفرعية' : 'الوحدة', unit],
     ['رقم المستخدم', who.userId],
     ['مصدر البيانات', who.source],
   ];
-  if (notConfigured && who.unit && stated) rows.splice(5, 0, ['الوحدة في الدليل', `${stated} (غير مهيأة في النظام)`]);
+  if (notConfigured && who.unit && stated) rows.splice(6, 0, ['الوحدة في الدليل', `${stated} (غير مهيأة في النظام)`]);
   const notice = notConfigured && !who.unit ? `${UNIT_NOT_CONFIGURED}. يُقدَّم طلب الصلاحية بعد أن يهيئها مسؤول الصلاحيات.` : null;
   return { rows: rows.filter((r): r is [string, string] => !!r[1]), notice };
 }

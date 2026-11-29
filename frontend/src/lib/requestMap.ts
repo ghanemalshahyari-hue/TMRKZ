@@ -1,6 +1,7 @@
 import type { GeoPolygon, RestationingChecks, RestationingLeg, RestationingRequest, SiteGeometry } from '../api/types';
 import { bearing, destination, distanceM } from './geo';
-import { anchorOf, labelPoint, partsOf } from './siteGeometry';
+import { anchorOf, labelPoint, partsOf, siteArea } from './siteGeometry';
+import { formatArea } from './footprint';
 
 /**
  * What the request map draws (`RequestMap`): the current sites, the proposed re-stationing site, the deployment areas
@@ -47,10 +48,12 @@ export function legText(d: number, l: RestationingLeg | undefined): { text: stri
 export function requestFeatures(r: RestationingRequest, checks: RestationingChecks | null, hideSite = false): GeoJSON.FeatureCollection<GeoJSON.Geometry, RequestMapProps> {
   const out: RequestMapFeature[] = [];
   const point = (lng: number, lat: number, props: RequestMapProps) => out.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: props });
+  // every drawn area carries its size on its label (owner, 29 Nov 2026: the size is what matters)
   const named = (g: SiteGeometry, role: string, label: string, siteId?: string) => {
     out.push({ type: 'Feature', geometry: g as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role } });
     const p = labelPoint(g);
-    point(p.lng, p.lat, { role, label, ...(siteId ? { siteId } : {}) });
+    const size = siteArea(partsOf(g));
+    point(p.lng, p.lat, { role, label: size > 0 ? `${label} · ${formatArea(size)}` : label, ...(siteId ? { siteId } : {}) });
   };
   const current: SiteGeometry[] = [];
   for (const s of r.currentSites) {
@@ -113,7 +116,8 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
     const head = destination(a, bearing(a, b), d * 0.9);
     point(head.lng, head.lat, { role: 'LEG_HEAD', leg, rotate: bearing(a, b) });
   };
-  legLine(siteShape ?? (isShape(target?.geometry) ? (target!.geometry as unknown as SiteGeometry) : null), c.primary as SiteGeometry | null, 'primary');
+  // from the new site, the requested site, or — a deployment-area request, which moves nothing — the current site (owner, 29 Nov 2026)
+  legLine(siteShape ?? (isShape(target?.geometry) ? (target!.geometry as unknown as SiteGeometry) : null) ?? current[0] ?? null, c.primary as SiteGeometry | null, 'primary');
   legLine(c.primary as SiteGeometry | null, c.alternative as SiteGeometry | null, 'alternative');
   return { type: 'FeatureCollection', features: out };
 }

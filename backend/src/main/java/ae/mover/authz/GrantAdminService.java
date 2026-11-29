@@ -619,15 +619,23 @@ public class GrantAdminService {
         return out;
     }
 
-    /** Where the units dialog's tree starts, as in the movement programme: the main units the granter may reach. */
+    /**
+     * Where the units dialog's tree starts, as in the movement programme: the main units the granter may reach. A granter over
+     * everything (system administrator, developer) starts at the top of the whole hierarchy instead, so any level — up to the
+     * whole organisation — can be chosen in its place in the tree (owner, 29 Nov 2026). {@code main} says which roots are main units.
+     */
     public List<Map<String, Object>> grantRoots(AccessContext ctx) {
         ctx.require(Permission.MANAGE_ACCESS);
-        return jdbc.sql("""
-                select o.id, o.code, o.name, o.parent_id, (select count(*) from organization c where c.parent_id = o.id and c.status = 'ACTIVE') as children
-                from organization o join hr_unit h on h.external_id = o.source_external_id and h.is_main
-                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
-                where o.status = 'ACTIVE' order by o.name""").query().listOfRows().stream()
-                .filter(r -> ctx.canFor(Permission.MANAGE_ACCESS, (UUID) r.get("id")))
+        boolean everywhere = ctx.canEverywhere(Permission.MANAGE_ACCESS);
+        String isMain = """
+                exists (select 1 from hr_unit h where h.external_id = o.source_external_id and h.is_main
+                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED'))""";
+        String sql = "select o.id, o.code, o.name, o.parent_id, (select count(*) from organization c where c.parent_id = o.id and c.status = 'ACTIVE') as children, "
+                + isMain + " as main from organization o where o.status = 'ACTIVE' and "
+                + (everywhere ? "(o.parent_id is null or not exists (select 1 from organization p where p.id = o.parent_id and p.status = 'ACTIVE'))" : isMain)
+                + " order by o.name";
+        return jdbc.sql(sql).query().listOfRows().stream()
+                .filter(r -> everywhere || ctx.canFor(Permission.MANAGE_ACCESS, (UUID) r.get("id")))
                 .map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", r.get("id").toString());
@@ -636,6 +644,7 @@ public class GrantAdminService {
                     m.put("parentId", r.get("parent_id") == null ? null : r.get("parent_id").toString());
                     m.put("childCount", ((Number) r.get("children")).intValue());
                     m.put("siteCount", 0);
+                    m.put("main", Boolean.TRUE.equals(r.get("main")));
                     return m;
                 }).toList();
     }

@@ -1211,6 +1211,8 @@ export type RestationingStage = {
   kind: 'HIERARCHY' | 'CROSS_BRANCH' | 'EXCEPTION' | 'UNIT_OPERATIONS' | 'FINAL';
   label: string;
   unit: Ref | null;
+  /** The unit's level in the HR hierarchy (owner, 29 Nov 2026). */
+  unitLevel?: number | null;
   satisfies: string[];
   final: boolean;
   /** SKIPPED: a hierarchy level with no approver, own or inherited, passed and recorded (ADR-062) — never an approval. */
@@ -1280,6 +1282,10 @@ export type RestationingRequest = {
   routeNo: number;
   route: RestationingStage[];
   previousRoutes: { routeNo: number; stages: RestationingStage[] }[];
+  /** ADR-117: the deployment areas an approver corrected himself during review. */
+  approverEdits?: { part: 'primary' | 'alternative'; stage: string | null; by: string; role: string | null; unit: string | null; areaBeforeM2: number | null; areaAfterM2: number | null; note: string | null; stagesReopened?: string[]; at: string }[];
+  /** «سجل الإجراءات»: every action on the request in order, from the audit log (owner, 29 Nov 2026). */
+  actionLog?: { at: string; actor: string | null; role: string | null; unit: string | null; stage?: string | null; action: string; reason: string | null }[];
   revisions: RestationingRevision[];
   returned: { byName: string; stageLabel: string; reason: string; at: string; parts?: string[] } | null;
   /** «الاعتماد الجزئي» (ADR-090): each part, what the current stage decided on it, and the latest decision of any stage. */
@@ -1309,6 +1315,12 @@ export type RestationingRequest = {
 export type RestationingLeg = {
   leg: 'primary' | 'alternative';
   label: string;
+  /** ADR-116: an area above its maximum that the policy lets through, for the final approver; else null */
+  areaWarning?: string | null;
+  /** the area's own size and its policy limits (owner, 29 Nov 2026) */
+  areaM2?: number | null;
+  minAreaM2?: number | null;
+  maxAreaM2?: number | null;
   status: 'NOT_PLACED' | 'OK' | 'NEEDS_EXCEPTION' | 'OUT_OF_RANGE' | 'TERRAIN_TIE_UNRESOLVED';
   distanceM: number | null;
   baseMinM: number;
@@ -1427,6 +1439,8 @@ export type StationingPolicyValues = {
   slopeDisplay?: { greenBelowPct: number; redFromPct: number } | null;
   /** The stages after the hierarchy (ADR-045): who holds them is a grant, never a value here. Null or absent: none. */
   approvalStages?: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean } | null;
+  /** ADR-116: a deployment area larger than its maximum — WARN (sent with a warning, the final approver decides), LIMIT (the same up to tolerancePct above, refused beyond); null: refused above the maximum. */
+  areaOverMax?: { mode: 'WARN' | 'LIMIT'; tolerancePct?: number | null } | null;
 };
 export type StationingPolicyVersion = {
   id: string;

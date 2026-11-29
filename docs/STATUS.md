@@ -1676,5 +1676,53 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   `docs/evidence/scenario-run-20261128/report.html`.
 - **Corrected (ADR-112):** occupied ground on the map-first request page; «صحة الطلبات» for unit operations / final; the posture
   totals.
-- **Open for the owner:** another unit's deployment area is not occupied ground; a unit-level requester does not see other units'
-  camps; drafts cannot be withdrawn; waiting tasks are not released when a holder is appointed later.
+- **Open for the owner:** another unit's deployment area is not occupied ground; drafts cannot be withdrawn; waiting tasks are not released when a holder is appointed later.
+
+## Other units' camps for every requester, by number only (29 Nov 2026; owner; ADR-113)
+- A requester of a re-stationing or an initial stationing sees every other unit's approved camp in red in its registered shape,
+  named «منطقة التمركز رقم …» only (no unit, no site name), also beyond what he may read; the server refusal says the same.
+  New endpoint `GET /restationing-requests/occupied-ground`. Not yet checked in a browser on this Mac (next scenario run).
+
+## Access path on by default; no self-refresh from HR; «بياناتي» complete (29 Nov 2026; owner; ADR-114)
+- «طلب صلاحيات» with the standard route is created and published by itself unless the owner removed it («لا»).
+- «تحديث بياناتي من الموارد البشرية» and `POST /me/hr-refresh` removed: HR is for looking up and adding people only.
+- «بياناتي»: username, rank, position; main unit before «الوحدة الفرعية». Open: whether the sign-in refresh of a stale HR record
+  and the HR sync should also stop recording into TMRKZ.
+- Mac scenario environment (29 Nov): Oracle HR_AI regenerated with 300,000 fictional people, the local directory reloaded with
+  273,151 matching accounts, units synced (30,000); the HR source is switched off for the directory-only run.
+- Same day, scenario fixes on the access screens (owner): «بياناتي» in the owner's order (number, rank, name, position; main
+  unit, sub-unit; username) without the HR record row; all six requestable roles offered on :8088; the access-request unit tree
+  sends each unit's parent in branch order (a branch looked empty when the list came level by level); a user added by user ID
+  only shows no number and no name until the first sign-in; the «تعيين» units dialog starts from the unit being worked on.
+  Open: the units dialog's search stops at 30 matches and leaves out units in chains with no main unit (Oracle names none for
+  many demo chains); the developer's header shows «مدقق السجلات»; the sign-in session ended once after a backend rebuild.
+- «مسار الاعتماد» on every access request (owner, 29 Nov 2026): in «طلباتي» and in the reviewer's «طلبات الصلاحية», each step of
+  the route in order with its unit, state, who may decide the open step, and who decided, what, when and the note
+  (`AccessRequestService.route`, `AccessRoute.tsx`). The send button says what is still missing. A user added by user ID takes
+  the directory's number at sign-in (it kept «USER-…» before, so he stayed blank in the matrix). The units dialog of a granter over
+  everything starts at the top of the hierarchy (`grant-roots`). All 2,008 main units on :8088 hold an access manager and a unit
+  operations approver over their whole tree (scenario data, by user ID).
+- Unit trees (initial stationing picker, map browse) start at the top of the units a person holds, not at the general command
+  above them (`OrganizationService.roots`, owner 29 Nov 2026); the ancestors stay visible as the path in search results.
+  `OracleUnitImportIT` 17/17; :8088 ahmed.shamsi81362 → «فصيل المياه».
+- «تحديد مواقع التمركز المبدئية»: «الوحدات المتمركزة في هذا الموقع» — the unit only, the unit with its sub-units, or units ticked
+  from its branch (owner, 29 Nov 2026; `SiteSetupPage.tsx`); the server's site setup already takes several units and checks each.
+  Not yet saved end to end on :8088.
+- Initial stationing: the map switches to «طبيعة الأرض» on «تحديد الموقع والحدود», and «مراجعة وحفظ» lists every stationed unit
+  (owner, 29 Nov 2026).
+- «موقع تابع» beside «موقع داخلي» (owner, 29 Nov 2026): a sub-site linked to a command site in the site tree but drawn at its own
+  place outside the command site's boundary (the server already allows a sub-site wholly inside or wholly outside its upper site);
+  «＋ موقع تابع» on the site card and the list row; the list says «موقع داخلي» or «موقع تابع» from where the site lies.
+- Occupied ground (ADR-113) is drawn from the first step of «طلب مناطق انتشار» / «طلب إعادة تمركز» (it appeared only from the
+  area steps); before a unit is chosen, the camps of the units the person may ask for are not red (owner, 29 Nov 2026).
+- ADR-115: a default stationing policy is published automatically (version 1, «يغيّرها مدير النظام»); on :8088 it is in force with
+  terrain off because no terrain dataset is loaded on the new database.
+- ADR-116: deployment-area size over the maximum — refused / warn / up to a percentage, in «سياسة التمركز»; on :8088 the approval
+  roles were republished with their stationing decision rights (access policy v2); «مساحة التمركز» tab for approvers; route stages
+  show the level; «سجل الإجراءات» table on stationing requests.
+- Approval route on a stationing request (owner, 29 Nov 2026): one table — every audited action with the stage, the actor, his
+  role and unit with its level, the date and the reason, then the stages still to come — replacing the stage cards; the line
+  from the current site to the main area on a deployment-area request; each area's size on its map label and in the checks card
+  (area, allowed range, oversize warning); the map key folded until opened and remembered; the decision button reads
+  «اعتماد الطلب» at every stage, the stage named above it.
+- ADR-117: «تعديل بنفسي» — the current stage's approver corrects a deployment area during review; shown to the requester.
