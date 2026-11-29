@@ -31,10 +31,13 @@ public class PartReviews {
     public static final List<String> ORDER = List.of("SITE", "PRIMARY", "ALTERNATIVE");
     static final Map<String, String> LABEL = Map.of("SITE", "موقع التمركز الجديد", "PRIMARY", "منطقة الانتشار الرئيسية",
             "ALTERNATIVE", "منطقة الانتشار الفرعية");
-    static final Set<String> CHOICES = Set.of("APPROVE", "CHANGES");
+    static final Set<String> CHOICES = Set.of("APPROVE", "CHANGES", "REJECT");
 
-    /** The effective decision of a stage and the parts it returned. */
-    public record Outcome(String decision, List<String> changes, Map<String, String> parts) {
+    /**
+     * The effective decision of a stage, the parts it returned and the parts it refused. A part is refused at the final approval
+     * only (owner, 29 Nov 2026): the request goes on with the other parts, and the refused one may be asked for on its own.
+     */
+    public record Outcome(String decision, List<String> changes, Map<String, String> parts, List<String> rejected) {
     }
 
     private final JdbcClient jdbc;
@@ -108,6 +111,16 @@ public class PartReviews {
      */
     public Outcome apply(UUID id, String purpose, RestationingContent c, String stageKey, String stageLabel, Map<String, String> given,
                          Map<String, String> notes, UUID by, String byName, Instant now) {
+        return apply(id, purpose, c, stageKey, stageLabel, false, given, notes, by, byName, now);
+    }
+
+    /**
+     * {@code finalStage}: the final approval may also refuse a deployment area (owner, 29 Nov 2026): approve one area and refuse
+     * the other — the approved one is approved and activated, the refused one leaves the request and may be asked for alone; any
+     * part needing changes still returns the request; every part refused refuses it.
+     */
+    public Outcome apply(UUID id, String purpose, RestationingContent c, String stageKey, String stageLabel, boolean finalStage,
+                         Map<String, String> given, Map<String, String> notes, UUID by, String byName, Instant now) {
         List<String> parts = partsOf(purpose, c);
         if (parts.isEmpty()) {
             throw ApiException.validation("لا أجزاء في هذا الطلب تُعتمد منفصلة؛ قرر الطلب كاملاً.");
@@ -119,11 +132,16 @@ public class PartReviews {
             if (!CHOICES.contains(e.getValue())) {
                 throw ApiException.validation("قرار الجزء اعتماد أو تعديل مطلوب.");
             }
+            if ("REJECT".equals(e.getValue()) && (!finalStage || "SITE".equals(e.getKey()))) {
+                throw ApiException.validation(finalStage ? "الموقع لا يُرفض وحده؛ ارفض الطلب كاملاً."
+                        : "رفض منطقة وحدها للمعتمد النهائي فقط؛ اطلب تعديلها أو ارفض الطلب.");
+            }
         }
         Map<String, Map<String, Map<String, Object>>> all = stored(id);
         Map<String, Map<String, Object>> stage = new LinkedHashMap<>(all.getOrDefault(stageKey, Map.of()));
         Map<String, String> effective = new LinkedHashMap<>();
         List<String> changes = new ArrayList<>();
+        List<String> rejected = new ArrayList<>();
         for (String p : parts) {
             String fp = fingerprint(c, p);
             Map<String, Object> prev = stage.get(p);
@@ -140,7 +158,7 @@ public class PartReviews {
             }
             effective.put(p, g);
             Map<String, Object> rec = new LinkedHashMap<>();
-            rec.put("state", "APPROVE".equals(g) ? "APPROVED" : "CHANGES_REQUESTED");
+            rec.put("state", "APPROVE".equals(g) ? "APPROVED" : "REJECT".equals(g) ? "REJECTED" : "CHANGES_REQUESTED");
             rec.put("hash", fp);
             rec.put("by", by.toString());
             rec.put("byName", byName);
@@ -152,10 +170,14 @@ public class PartReviews {
             if ("CHANGES".equals(g)) {
                 changes.add(p);
             }
+            if ("REJECT".equals(g)) {
+                rejected.add(p);
+            }
         }
         all.put(stageKey, stage);
         jdbc.sql("update restationing_request set part_reviews = cast(:j as jsonb) where id = :id").param("j", json.write(all)).param("id", id).update();
-        return new Outcome(changes.isEmpty() ? "APPROVE" : "RETURN", changes, effective);
+        String decision = !changes.isEmpty() ? "RETURN" : rejected.size() == effective.size() ? "REJECT" : "APPROVE";
+        return new Outcome(decision, changes, effective, rejected);
     }
 
     /** The reason a part-by-part return carries when the reviewer wrote none of their own: the parts and their notes. */
@@ -216,6 +238,9 @@ public class PartReviews {
             return "PENDING";
         }
         boolean same = fp.equals(rec.get("hash"));
+        if ("REJECTED".equals(rec.get("state"))) {
+            return "REJECTED";
+        }
         if ("APPROVED".equals(rec.get("state"))) {
             return same ? "APPROVED" : "REOPENED";
         }

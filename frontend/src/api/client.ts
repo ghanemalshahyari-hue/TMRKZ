@@ -1239,7 +1239,7 @@ export const api = {
   /** «تعديل بنفسي» (ADR-117): the current stage's approver corrects a deployment area during review */
   approverEditRestationing: (id: string, part: 'primary' | 'alternative', geometry: unknown, note: string | null) =>
     post<RestationingRequest>(`/restationing-requests/${id}/approver-edit`, { part, geometry, note }),
-  decideRestationing: (id: string, decision: 'APPROVE' | 'RETURN' | 'REJECT' | 'PARTS', reason?: string, parts?: Record<string, 'APPROVE' | 'CHANGES'>, partNotes?: Record<string, string>) =>
+  decideRestationing: (id: string, decision: 'APPROVE' | 'RETURN' | 'REJECT' | 'PARTS', reason?: string, parts?: Record<string, 'APPROVE' | 'CHANGES' | 'REJECT'>, partNotes?: Record<string, string>) =>
     post<RestationingRequest>(`/restationing-requests/${id}/decision`, { decision, reason, parts, partNotes }),
   activateRestationing: (id: string, reason?: string) => post<RestationingRequest>(`/restationing-requests/${id}/activate`, { reason }),
 

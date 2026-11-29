@@ -343,7 +343,9 @@ public class SiteSetupService {
             m.put("ok", problems.isEmpty());
             m.put("problems", new ArrayList<>(new LinkedHashSet<>(problems)));
             m.put("policyVersion", e.policy() == null ? null : e.policy().version());
-            m.put("deploymentRequirement", e.policy() == null ? null : e.policy().values().deploymentRequirement().name());
+            // the default policy (ADR-115) names no requirement: no pair rule then, and no failure (owner's scenario, 29 Nov 2026)
+            m.put("deploymentRequirement", e.policy() == null || e.policy().values().deploymentRequirement() == null ? null
+                    : e.policy().values().deploymentRequirement().name());
             m.put("units", e.units().stream().map(u -> {
                 Map<String, Object> v = new LinkedHashMap<>();
                 v.put("organizationId", u.organizationId().toString());

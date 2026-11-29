@@ -3526,3 +3526,38 @@ it. The full organisation tree (`OrganizationService.tree`) starts at the units 
 a grant over everything shows the whole organisation. The decision card comes before the stamps («الأختام» at the end).
 
 **Evidence.** `OracleUnitImportIT` 17/17; `stationingHub.test.ts` (V3 bar order); Chrome on :8088 (badr: bar, filters).
+
+## ADR-123 The final approval approves one area and refuses the other; the refused area is asked for alone (29 Nov 2026)
+
+**Owner (29 Nov).** «On the final approval he can accept one area … the other area, they either can send a new request for that
+area only, or they can edit it … he can accept one area and refuse the other area … if the sub area is refused, the person can ask
+a new request for that». Before it, at any stage but the final: a part needing changes returns the request, it comes back to that
+stage, and nothing reaches the final approval before every part is approved there (ADR-090, unchanged; the panel now says so).
+
+**Decision.** At the final stage only, «الاعتماد الجزئي» offers «رفض» per area besides «اعتماد» and «تعديل مطلوب»
+(`PartReviews.apply(finalStage)`; the site is never refused alone). A part needing changes still returns the request (ADR-118
+brings it straight back). Otherwise the refused areas leave the request's content (`dropParts`), the requester is told («رُفضت
+منطقة الانتشار الفرعية في طلبك … يمكنك طلبها وحدها بطلب جديد»), and the request is approved with what remains and activated — only
+the approved area is put in force. Every part refused refuses the request. A unit holding one area may then ask for the other
+alone: the pair rule counts the area in force, the missing area is measured from it, an area of a kind already in force is refused,
+and activation refuses only an area of a kind already in force (`RestationingChecks.activeAreaShapes`, `applyApprovedDecision`); the
+request hub sends each unit's areas in force (`areas`). The area editor for that one-area request is the next step (open).
+
+**Evidence.** `StationingNextIT.finalRefusesOneArea` (an earlier stage may not refuse an area; the main activated alone; the notice;
+asking for the main again refused; the sub alone approved and activated beside it).
+
+## ADR-124 Information copies: sent after the fact, saying what they are about; a decided request shows the checks it was sent with (29 Nov 2026)
+
+**Owner (29 Nov).** «We didn't choose units, so let's choose any of them and send this … check do they get the notification, and
+do they get what they need to know, and what they can see»; and, on an activated request, «why is it showing this error, but the
+request is done?».
+
+**Decision.** A request finally approved while «الجهات الرئيسية للعلم» named no unit is sent «للعلم» once units are named — by the
+access manager over everything, once, recorded as the distribution at final approval (`POST /restationing-requests/{id}/fyi-again`,
+`fyiAgain`). The copy says what it is about («طلب مناطق انتشار لـ «…» اعتُمد نهائياً وفُعّل — للاطلاع فقط، لا يُطلب منك قرار») and
+opens the request by its link, so opening it marks it read. A request past its review (approved, activated, closed) shows the
+checks it was sent with, not a check of its own result against the register (it said «للوحدة منطقتا انتشار نافذتان بالفعل» about
+its own areas). A request opened by its address belongs to «متابعة الطلبات» in the bar and the tab title.
+
+**Evidence.** `StationingNextIT.fyiReadsOneRequestOnly` (the copy's words and link); Chrome on :8088 (eisa.tunaiji43346: the
+notice, the request read-only, no action).

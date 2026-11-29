@@ -148,6 +148,9 @@ public class RestationingService {
         }
     }
 
+    /** The states in which a request's checks are computed now; past them, the checks it was sent with are shown. */
+    static final Set<String> CHECKED_LIVE = Set.of("DRAFT", "UNDER_REVIEW", "RETURNED_FOR_CHANGES", "PAUSED_HIERARCHY_CHANGED");
+
     /** The stages inside the requesting unit, whose approver may correct an area himself (ADR-117; owner, 29 Nov 2026). */
     static final Set<String> EDITS_IN_UNIT = Set.of("HIERARCHY", "UNIT_OPERATIONS");
 
@@ -390,6 +393,15 @@ public class RestationingService {
     public Map<String, Object> checks(AccessContext ctx, UUID id, Instant now) {
         Req r = load(id).orElseThrow(ApiException::notFound);
         requireVisible(ctx, r);
+        // past its review the request is history: its checks are those it was sent with, not a check of its own result against
+        // the register (owner, 29 Nov 2026: an activated request said «للوحدة منطقتا انتشار نافذتان بالفعل» about its own areas)
+        if (!CHECKED_LIVE.contains(r.state())) {
+            String sent = jdbc.sql("select checks::text from restationing_revision where request_id = :id order by n desc limit 1")
+                    .param("id", id).query(String.class).optional().orElse(null);
+            if (sent != null) {
+                return json.map(sent);
+            }
+        }
         Optional<PolicyVersion> pv = r.policyVersion() == null ? policies.inForce(now) : policies.byVersion(r.policyVersion());
         if (pv.isEmpty()) {
             Map<String, Object> none = new LinkedHashMap<>();
@@ -582,6 +594,15 @@ public class RestationingService {
         }
     }
 
+    /** The refused areas leave the request's content; what the final approval approves is what remains (owner, 29 Nov 2026). */
+    private void dropParts(UUID id, RestationingContent c, List<String> refused, Instant now) {
+        RestationingContent next = new RestationingContent(c.kind(), c.start(), c.end(), c.scope(), c.occupants(), c.site(),
+                refused.contains("PRIMARY") ? null : c.primary(), refused.contains("ALTERNATIVE") ? null : c.alternative(),
+                c.exceptions(), c.reason(), c.existingSite(), c.siteInfo());
+        jdbc.sql("update restationing_request set content = cast(:c as jsonb), updated_at = :now, version = version + 1 where id = :id")
+                .param("c", json.write(next.stored())).param("now", Db.ts(now)).param("id", id).update();
+    }
+
     /** What the requester changed, numbered, in words: the parts of the request whose content differs from the last sending. */
     private String changesText(RestationingContent was, RestationingContent now) {
         List<String> parts = new ArrayList<>();
@@ -682,13 +703,27 @@ public class RestationingService {
             String reason = given;
             List<String> returnedParts = List.of();
             if (byParts) {
-                PartReviews.Outcome o = partReviews.apply(id, r.purpose(), r.content(), stage.key(), stage.label(), in.parts(), in.partNotes(),
-                        ctx.personId(), ctx.actor().displayName(), now);
+                PartReviews.Outcome o = partReviews.apply(id, r.purpose(), r.content(), stage.key(), stage.label(), stage.finalStage(),
+                        in.parts(), in.partNotes(), ctx.personId(), ctx.actor().displayName(), now);
                 decision = o.decision();
                 returnedParts = o.changes();
                 detail.put("parts", o.parts());
                 if ("RETURN".equals(decision) && reason.length() < 5) {
                     reason = PartReviews.reasonOf(o.changes(), in.partNotes());
+                }
+                if ("REJECT".equals(decision) && reason.length() < 5) {
+                    reason = "رُفضت كل أجزاء الطلب في «" + stage.label() + "»";
+                }
+                // the final approval refused an area (owner, 29 Nov 2026): it leaves the request, which goes on with the rest;
+                // the requester may ask for it alone
+                if (!o.rejected().isEmpty() && !"REJECT".equals(decision)) {
+                    dropParts(id, r.content(), o.rejected(), now);
+                    detail.put("partsRefused", o.rejected());
+                    String names = String.join("، ", o.rejected().stream().map(PartReviews.LABEL::get).toList());
+                    String why = in.partNotes() == null ? null : o.rejected().stream().map(p -> in.partNotes().get(p))
+                            .filter(n -> n != null && !n.isBlank()).findFirst().orElse(null);
+                    tellRequester(id, "RESTATIONING_PART_REFUSED", "رُفضت " + names + " في طلبك " + r.number(),
+                            stage.label() + (why == null ? "" : ": " + why.trim()) + " — يمكنك طلبها وحدها بطلب جديد.", now);
                 }
             }
             switch (decision) {
@@ -1066,8 +1101,11 @@ public class RestationingService {
                 if (record == null) {
                     throw ApiException.validation("لم يعد للوحدة تمركز حالي؛ لا يُفعّل الطلب.");
                 }
-                if (checks.activeAreas(unit, now) > 0) {
-                    throw ApiException.validation("صارت للوحدة مناطق انتشار نافذة منذ الاعتماد؛ لا يُفعّل الطلب.");
+                // a unit may hold one area and ask for the other alone (owner, 29 Nov 2026): refused only when an area this
+                // request brings is already in force
+                java.util.Set<String> active = checks.activeAreaRoles(unit, now);
+                if ((c.primary() != null && active.contains("PRIMARY")) || (c.alternative() != null && active.contains("ALTERNATIVE"))) {
+                    throw ApiException.validation("صارت للوحدة منطقة انتشار نافذة من النوع نفسه منذ الاعتماد؛ لا يُفعّل الطلب.");
                 }
                 insertAreas(r, unit, record, site, now);
                 detail.put("unit", unit.toString());
@@ -1106,6 +1144,44 @@ public class RestationingService {
      * {@link #applyApprovedDecision} and {@link #applyApprovedExtensionDecision} call this inside the same transaction
      * as the activation, so the recipients are written atomically with the stationing.
      */
+    /**
+     * A request approved while «الجهات الرئيسية للعلم» named no unit is sent «للعلم» once units are named (owner, 29 Nov 2026):
+     * by the access manager over everything, once, recorded as the distribution at final approval is.
+     */
+    public void fyiAgain(AccessContext ctx, UUID id, Instant now) {
+        if (!ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
+            throw ApiException.forbidden("يرسل الطلب للعلم مسؤول الصلاحيات العام فقط.");
+        }
+        tx.executeWithoutResult(s -> {
+            Req r = lock(id);
+            if (!APPROVED_STATES.contains(r.state())) {
+                throw ApiException.validation("يُرسل الطلب للعلم بعد اعتماده النهائي فقط.");
+            }
+            long sent = jdbc.sql("select count(*) from restationing_fyi where request_id = :id").param("id", id).query(Long.class).single();
+            if (sent > 0) {
+                throw ApiException.validation("وُزّع هذا الطلب للعلم من قبل.");
+            }
+            if (FyiMainCommands.effectiveUnits(jdbc).isEmpty()) {
+                throw ApiException.validation("حدد «الجهات الرئيسية للعلم» أولاً.");
+            }
+            autoFyi(ctx, r, now);
+        });
+    }
+
+    /** An information copy in words: which request, for which unit, that it was finally approved, and that it asks nothing. */
+    private String fyiText(Req r) {
+        String kind = switch (r.purpose() == null ? RestationingChecks.RESTATIONING : r.purpose()) {
+            case RestationingChecks.DEPLOYMENT_AREAS -> "طلب مناطق انتشار";
+            case RestationingChecks.INITIAL_STATIONING -> "طلب تمركز مبدئي";
+            case RestationingChecks.SITE_REGISTRATION -> "طلب اعتماد موقع";
+            default -> "طلب إعادة تمركز";
+        };
+        return kind + " لـ «" + ref(r.unit()).get("name") + "» اعتُمد نهائياً وفُعّل — للاطلاع فقط، لا يُطلب منك قرار.";
+    }
+
+    static final Set<String> APPROVED_STATES = Set.of("APPROVED_NOT_ACTIVATED", "ACTIVATED_PERMANENT", "TEMPORARY_SCHEDULED",
+            "ACTIVE_TEMPORARY", "TEMPORARY_RETURNED", "EXTENSION_ACTIVATED", "START_HELD_PENDING_CANCELLATION");
+
     void autoFyi(AccessContext ctx, Req r, Instant now) {
         List<UUID> units = FyiMainCommands.effectiveUnits(jdbc);
         if (units.isEmpty()) {
@@ -1130,12 +1206,14 @@ public class RestationingService {
                   union select person_id, organization_id from unit_member where ended_at is null) a
                  where a.organization_id = any(string_to_array(:u, ',')::uuid[])""")
                 .param("u", Db.ids(units)).query(UUID.class).list();
+        // what they need to know, in words, and the request one click away (owner, 29 Nov 2026)
+        String what = fyiText(r);
         for (UUID person : recipients) {
             jdbc.sql("""
-                    insert into notification(id, person_id, kind, title, body, created_at)
-                    values (:id, :p, 'INFO_COPY', :t, :b, :now)""")
+                    insert into notification(id, person_id, kind, title, body, created_at, link)
+                    values (:id, :p, 'INFO_COPY', :t, :b, :now, :l)""")
                     .param("id", UUID.randomUUID()).param("p", person).param("t", "للعلم: الطلب " + r.number())
-                    .param("b", "#restationing/" + r.id()).param("now", Db.ts(now)).update();
+                    .param("b", what).param("now", Db.ts(now)).param("l", "#restationing/" + r.id()).update();
         }
         jdbc.sql("""
                 update restationing_request set fyi_done_at = :now, fyi_done_by = :by, fyi_note = :note,

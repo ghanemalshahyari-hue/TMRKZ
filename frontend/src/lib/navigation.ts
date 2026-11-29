@@ -169,6 +169,7 @@ export function moreNav(can: (p: Permission) => boolean, summaryOnly: boolean): 
 export function activeEntry(view: View, links: NavLink[], hash = ''): string {
   const byAddress = links.find((l) => l.href && hash.startsWith(l.href));
   if (byAddress) return byAddress.id ?? byAddress.view;
-  const plain = links.find((l) => !l.href && l.view === view);
+  // a request opened by its address (one sent «للعلم») belongs to «متابعة الطلبات», whichever of its two views the bar holds
+  const plain = links.find((l) => !l.href && (l.view === view || (view === 'restationing' && l.view === 'allRequests')));
   return plain ? plain.id ?? plain.view : 'more';
 }

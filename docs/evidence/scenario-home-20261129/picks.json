@@ -1,0 +1,130 @@
+[
+ {
+  "level": 5,
+  "unitId": "ee87508a-1178-4655-b441-b5780a337e7c",
+  "unit": "محطة الدعم",
+  "ext": "1016864",
+  "main": "مجموعة المشاريع",
+  "mainId": "87271ec9-64d7-4c97-afa9-b23b670545e6",
+  "ops": "humaid.breiki57850",
+  "uam": "yousef.ahbabi16848",
+  "requester": {
+   "uid": "jasem.shamsi16865",
+   "name": "جاسم هزاع مبارك الشامسي",
+   "rank": "عميد ركن",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 6,
+  "unitId": "e7f1f617-54aa-4b41-95bb-86de9b9f06d5",
+  "unit": "إدارة العمليات",
+  "ext": "1013279",
+  "main": "شعبة الأرشيف ٧",
+  "mainId": "16a96737-ebb0-4608-8c05-564365e48185",
+  "ops": "hamdan.ghafli50664",
+  "uam": "mansoor.dhahmani13097",
+  "requester": {
+   "uid": "eisa.ahbabi13280",
+   "name": "عيسى درويش يوسف الأحبابي",
+   "rank": "عقيد ركن",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 7,
+  "unitId": "eeb51c70-99a1-4502-bbcf-99620a4e29a1",
+  "unit": "قسم المختبرات",
+  "ext": "1010784",
+  "main": "ورشة الإسكان",
+  "mainId": "0724bca9-9ea4-4c54-a2d3-6a6da4d16ba2",
+  "ops": "badr.ahbabi78170",
+  "uam": "fahad.shamsi10558",
+  "requester": {
+   "uid": "ahmed.junaibi10785",
+   "name": "أحمد أحمد سالم الجنيبي",
+   "rank": "مقدم ركن",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 8,
+  "unitId": "37f5d955-9add-4596-b47d-7d8314f690f4",
+  "unit": "جناح التفتيش",
+  "ext": "1009514",
+  "main": "مديرية الهندسة ٢",
+  "mainId": "c91a44ea-5390-4067-bb4c-21f5752b8a09",
+  "ops": "jasem.zaabi53356",
+  "uam": "mubarak.hameli8996",
+  "requester": {
+   "uid": "saif.alali9515",
+   "name": "سيف سيف سيف العلي",
+   "rank": "رائد",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 9,
+  "unitId": "73c5a676-e204-4403-a8f4-92d866207b63",
+  "unit": "وحدة التدريب",
+  "ext": "1007925",
+  "main": "مكتب الذخيرة",
+  "mainId": "5c2cdf3c-69c6-47ac-b711-424adade6952",
+  "ops": "abdulla.khyeli201371",
+  "uam": "thiab.yammahi7829",
+  "requester": {
+   "uid": "rashed.alali7926",
+   "name": "راشد حمدان بدر العلي",
+   "rank": "رائد",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 10,
+  "unitId": "29f73159-ec73-4330-a5fe-c11b28828a0e",
+  "unit": "مجموعة الإنقاذ ٧",
+  "ext": "1008005",
+  "main": "ورشة الأرصاد",
+  "mainId": "0de1ba08-c527-4127-9881-dce685b5a5a9",
+  "ops": "ali.hosani89637",
+  "uam": "ghanem.nuaimi7861",
+  "requester": {
+   "uid": "ahmed.zaabi8006",
+   "name": "أحمد هزاع زايد الزعابي",
+   "rank": "رائد",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 11,
+  "unitId": "91361d9d-95fb-4066-98bd-b8ad231b3d93",
+  "unit": "فصيل المالية",
+  "ext": "1010321",
+  "main": "فرع الطاقة",
+  "mainId": "fd52b2a4-2e2c-4840-8f8e-f794cd4deb1d",
+  "ops": "maryam.ameri80926",
+  "uam": "mohammed.kindi9011",
+  "requester": {
+   "uid": "humaid.mansouri10322",
+   "name": "حميد سالم عيسى المنصوري",
+   "rank": "رائد",
+   "position": "قائد الوحدة"
+  }
+ },
+ {
+  "level": 12,
+  "unitId": "ceabea75-aa2e-4f77-b63d-76661d1fa571",
+  "unit": "جناح الشؤون الإدارية",
+  "ext": "1002913",
+  "main": "مركز الأمن",
+  "mainId": "2c7cc8f9-71f0-48b7-b145-2fb9f8404788",
+  "ops": "majid.marzouqi105021",
+  "uam": "ibrahim.shamsi1840",
+  "requester": {
+   "uid": "tariq.kaabi2914",
+   "name": "طارق عبدالله سلطان الكعبي",
+   "rank": "رائد",
+   "position": "قائد الوحدة"
+  }
+ }
+]

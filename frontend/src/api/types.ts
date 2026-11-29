@@ -1261,7 +1261,7 @@ export type RestationingRevision = {
   routeNo: number;
   policyVersion: number;
 };
-export type PartState = 'APPROVED' | 'REOPENED' | 'CHANGES_REQUESTED' | 'EDITED' | 'PENDING';
+export type PartState = 'APPROVED' | 'REOPENED' | 'CHANGES_REQUESTED' | 'EDITED' | 'PENDING' | 'REJECTED';
 export type RequestPart = {
   part: 'SITE' | 'PRIMARY' | 'ALTERNATIVE';
   label: string;

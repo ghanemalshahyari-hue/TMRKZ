@@ -156,6 +156,8 @@ public class RequestHubService {
         Map<UUID, OperationalPostureReadModel.UnitOpenRequest> openDeploy =
                 posture.openRequestByUnit(unitIds, OperationalPostureReadModel.HUB_OPEN_STATES,
                         List.of(RestationingChecks.DEPLOYMENT_AREAS));
+        // the areas in force of each unit: a unit holding one area asks for the other alone (owner, 29 Nov 2026)
+        Map<UUID, List<Map<String, Object>>> areasInForce = checks.activeAreasOf(unitIds);
         List<Map<String, Object>> units = new ArrayList<>(capped.size());
         for (Map<String, Object> u : capped) {
             UUID id = UUID.fromString(u.get("id").toString());
@@ -167,6 +169,7 @@ public class RequestHubService {
             OperationalPostureReadModel.SiteRef site = row == null || row.siteId() == null ? null : sites.get(row.siteId());
             m.put("site", site == null ? null : site.asMap());
             m.put("actions", unitActions(ctx, id, stateLabel, open == null ? null : open.number()));
+            m.put("areas", areasInForce.getOrDefault(id, List.of()));
             units.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<>();

@@ -1,0 +1,343 @@
+{
+ "units": [
+  {
+   "level": 5,
+   "unitId": "ee87508a-1178-4655-b441-b5780a337e7c",
+   "unit": "محطة الدعم",
+   "ext": "1016864",
+   "main": "مجموعة المشاريع",
+   "mainId": "87271ec9-64d7-4c97-afa9-b23b670545e6",
+   "ops": "humaid.breiki57850",
+   "uam": "yousef.ahbabi16848",
+   "requester": {
+    "uid": "jasem.shamsi16865",
+    "name": "جاسم هزاع مبارك الشامسي",
+    "rank": "عميد ركن",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 24.45,
+    "lng": 55.2
+   },
+   "withAreas": true,
+   "requesterId": "2367d76a-716c-4de0-a1f1-a6e99b1b2829",
+   "site": {
+    "id": "d565dba8-5b31-4a9d-aa24-ef41511afb05",
+    "code": "S-0003",
+    "name": "معسكر محطة الدعم"
+   }
+  },
+  {
+   "level": 6,
+   "unitId": "e7f1f617-54aa-4b41-95bb-86de9b9f06d5",
+   "unit": "إدارة العمليات",
+   "ext": "1013279",
+   "main": "شعبة الأرشيف ٧",
+   "mainId": "16a96737-ebb0-4608-8c05-564365e48185",
+   "ops": "hamdan.ghafli50664",
+   "uam": "mansoor.dhahmani13097",
+   "requester": {
+    "uid": "eisa.ahbabi13280",
+    "name": "عيسى درويش يوسف الأحبابي",
+    "rank": "عقيد ركن",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 24.05,
+    "lng": 55.45
+   },
+   "withAreas": false,
+   "requesterId": "45a3493e-ce46-414b-b05d-2a58ed48c9da",
+   "site": {
+    "id": "ee3d4467-3e50-4e46-9850-e4926173a5a3",
+    "code": "S-0004",
+    "name": "معسكر إدارة العمليات"
+   }
+  },
+  {
+   "level": 7,
+   "unitId": "eeb51c70-99a1-4502-bbcf-99620a4e29a1",
+   "unit": "قسم المختبرات",
+   "ext": "1010784",
+   "main": "ورشة الإسكان",
+   "mainId": "0724bca9-9ea4-4c54-a2d3-6a6da4d16ba2",
+   "ops": "badr.ahbabi78170",
+   "uam": "fahad.shamsi10558",
+   "requester": {
+    "uid": "ahmed.junaibi10785",
+    "name": "أحمد أحمد سالم الجنيبي",
+    "rank": "مقدم ركن",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 23.85,
+    "lng": 54.85
+   },
+   "withAreas": true,
+   "requesterId": "8c0e63cb-6997-4dd9-b279-6e3f7394623a",
+   "site": {
+    "id": "3f6a3b13-6713-46f2-afdb-238ce6c8967a",
+    "code": "S-0005",
+    "name": "معسكر قسم المختبرات"
+   }
+  },
+  {
+   "level": 8,
+   "unitId": "37f5d955-9add-4596-b47d-7d8314f690f4",
+   "unit": "جناح التفتيش",
+   "ext": "1009514",
+   "main": "مديرية الهندسة ٢",
+   "mainId": "c91a44ea-5390-4067-bb4c-21f5752b8a09",
+   "ops": "jasem.zaabi53356",
+   "uam": "mubarak.hameli8996",
+   "requester": {
+    "uid": "saif.alali9515",
+    "name": "سيف سيف سيف العلي",
+    "rank": "رائد",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 24.25,
+    "lng": 54.75
+   },
+   "withAreas": false,
+   "requesterId": "9753d753-eb86-4ebc-b9c6-e7a320eb037f",
+   "site": {
+    "id": "4560bb8d-a56a-406e-aab5-4d4dc4f0fc83",
+    "code": "S-0006",
+    "name": "معسكر جناح التفتيش"
+   }
+  },
+  {
+   "level": 9,
+   "unitId": "73c5a676-e204-4403-a8f4-92d866207b63",
+   "unit": "وحدة التدريب",
+   "ext": "1007925",
+   "main": "مكتب الذخيرة",
+   "mainId": "5c2cdf3c-69c6-47ac-b711-424adade6952",
+   "ops": "abdulla.khyeli201371",
+   "uam": "thiab.yammahi7829",
+   "requester": {
+    "uid": "rashed.alali7926",
+    "name": "راشد حمدان بدر العلي",
+    "rank": "رائد",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 23.6,
+    "lng": 54.25
+   },
+   "withAreas": true,
+   "requesterId": "c79fe7d7-cc46-4774-86e4-74c9bc7e1b3a",
+   "site": {
+    "id": "8ac59ab8-beac-4a32-8a6a-45e9db04fda7",
+    "code": "S-0007",
+    "name": "معسكر وحدة التدريب"
+   }
+  },
+  {
+   "level": 10,
+   "unitId": "29f73159-ec73-4330-a5fe-c11b28828a0e",
+   "unit": "مجموعة الإنقاذ ٧",
+   "ext": "1008005",
+   "main": "ورشة الأرصاد",
+   "mainId": "0de1ba08-c527-4127-9881-dce685b5a5a9",
+   "ops": "ali.hosani89637",
+   "uam": "ghanem.nuaimi7861",
+   "requester": {
+    "uid": "ahmed.zaabi8006",
+    "name": "أحمد هزاع زايد الزعابي",
+    "rank": "رائد",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 24.62,
+    "lng": 55.05
+   },
+   "withAreas": false,
+   "requesterId": "cac50c1f-6449-452d-a417-492e11610eab",
+   "site": {
+    "id": "dbf0edcb-8eeb-4a4f-a377-119be0622039",
+    "code": "S-0008",
+    "name": "معسكر مجموعة الإنقاذ ٧"
+   }
+  },
+  {
+   "level": 11,
+   "unitId": "91361d9d-95fb-4066-98bd-b8ad231b3d93",
+   "unit": "فصيل المالية",
+   "ext": "1010321",
+   "main": "فرع الطاقة",
+   "mainId": "fd52b2a4-2e2c-4840-8f8e-f794cd4deb1d",
+   "ops": "maryam.ameri80926",
+   "uam": "mohammed.kindi9011",
+   "requester": {
+    "uid": "humaid.mansouri10322",
+    "name": "حميد سالم عيسى المنصوري",
+    "rank": "رائد",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 23.3,
+    "lng": 53.95
+   },
+   "withAreas": true,
+   "requesterId": "a88cc807-4ff5-4d55-9b71-9873fa741aba",
+   "site": {
+    "id": "c4b2cc83-4fe2-4f4c-b50d-6026dcb2933a",
+    "code": "S-0009",
+    "name": "معسكر فصيل المالية"
+   }
+  },
+  {
+   "level": 12,
+   "unitId": "ceabea75-aa2e-4f77-b63d-76661d1fa571",
+   "unit": "جناح الشؤون الإدارية",
+   "ext": "1002913",
+   "main": "مركز الأمن",
+   "mainId": "2c7cc8f9-71f0-48b7-b145-2fb9f8404788",
+   "ops": "majid.marzouqi105021",
+   "uam": "ibrahim.shamsi1840",
+   "requester": {
+    "uid": "tariq.kaabi2914",
+    "name": "طارق عبدالله سلطان الكعبي",
+    "rank": "رائد",
+    "position": "قائد الوحدة"
+   },
+   "centre": {
+    "lat": 24.72,
+    "lng": 55.32
+   },
+   "withAreas": false,
+   "requesterId": "5f7133cd-7d42-4bcb-8ceb-389f344d0dfb",
+   "site": {
+    "id": "33653ea1-311a-4c92-85c5-59c43a852084",
+    "code": "S-0010",
+    "name": "معسكر جناح الشؤون الإدارية"
+   }
+  }
+ ],
+ "requests": [
+  {
+   "level": 5,
+   "unit": "محطة الدعم",
+   "requester": "jasem.shamsi16865",
+   "purpose": "RESTATIONING",
+   "id": "8d012ffa-f207-4418-a3d6-0a4946079c04",
+   "number": "RS-2026-0046",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — مجموعة المشاريع",
+   "legs": [
+    "primary 6213 م OK",
+    "alternative 4202 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 6,
+   "unit": "إدارة العمليات",
+   "requester": "eisa.ahbabi13280",
+   "purpose": "DEPLOYMENT_AREAS",
+   "id": "f29ccd9e-199a-4956-a801-ec37cabe9c6d",
+   "number": "RS-2026-0047",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — شعبة الأرشيف ٧",
+   "legs": [
+    "primary 6803 م OK",
+    "alternative 3607 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 7,
+   "unit": "قسم المختبرات",
+   "requester": "ahmed.junaibi10785",
+   "purpose": "RESTATIONING",
+   "id": "f67a7b88-33fa-434a-a151-a4c7ff0bc72a",
+   "number": "RS-2026-0048",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — ورشة الإسكان",
+   "legs": [
+    "primary 6213 م OK",
+    "alternative 4202 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 8,
+   "unit": "جناح التفتيش",
+   "requester": "saif.alali9515",
+   "purpose": "DEPLOYMENT_AREAS",
+   "id": "739ac977-48fc-4a59-9822-e887ebbed9fc",
+   "number": "RS-2026-0049",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — مديرية الهندسة ٢",
+   "legs": [
+    "primary 6803 م OK",
+    "alternative 3607 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 9,
+   "unit": "وحدة التدريب",
+   "requester": "rashed.alali7926",
+   "purpose": "RESTATIONING",
+   "id": "99a3cc31-c58e-488e-b557-779c72d3e334",
+   "number": "RS-2026-0050",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — مكتب الذخيرة",
+   "legs": [
+    "primary 6213 م OK",
+    "alternative 4202 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 10,
+   "unit": "مجموعة الإنقاذ ٧",
+   "requester": "ahmed.zaabi8006",
+   "purpose": "DEPLOYMENT_AREAS",
+   "id": "08d5c575-04b7-4c42-ac98-18fc24360894",
+   "number": "RS-2026-0051",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — ورشة الأرصاد",
+   "legs": [
+    "primary 6803 م OK",
+    "alternative 3607 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 11,
+   "unit": "فصيل المالية",
+   "requester": "humaid.mansouri10322",
+   "purpose": "RESTATIONING",
+   "id": "3e37f1ac-7473-4414-9020-8da7b3a7aa98",
+   "number": "RS-2026-0052",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — فرع الطاقة",
+   "legs": [
+    "primary 6212 م OK",
+    "alternative 4202 م OK"
+   ],
+   "problems": []
+  },
+  {
+   "level": 12,
+   "unit": "جناح الشؤون الإدارية",
+   "requester": "tariq.kaabi2914",
+   "purpose": "DEPLOYMENT_AREAS",
+   "id": "9cc8ade8-8190-4c91-93a0-52d0c6ca1f86",
+   "number": "RS-2026-0053",
+   "state": "UNDER_REVIEW",
+   "stage": "اعتماد عمليات الوحدة — مركز الأمن",
+   "legs": [
+    "primary 6803 م OK",
+    "alternative 3607 م OK"
+   ],
+   "problems": []
+  }
+ ],
+ "problems": []
+}

@@ -194,6 +194,7 @@ public class RestationingChecks {
         }
         Map<UUID, UUID> current = currentSites(c.scope(), now);
         String siteGeo = null;
+        Map<String, String> active = Map.of();
         if (!c.scope().isEmpty()) {
             UUID unit = c.scope().get(0);
             UUID at = current.get(unit);
@@ -201,18 +202,32 @@ public class RestationingChecks {
                 problems.add("لا تمركز حالي للوحدة؛ يُسجَّل تمركزها الأولي من «تهيئة المواقع».");
             } else {
                 siteGeo = siteGeoJson(at);
-                if (activeAreas(unit, now) >= 2) {
+                active = activeAreaShapes(unit, now);
+                if (active.size() >= 2) {
                     problems.add("للوحدة منطقتا انتشار نافذتان بالفعل.");
                 }
             }
         }
-        if (c.primary() == null || c.alternative() == null) {
+        // a unit holding one area asks for the other alone — an area refused at the final approval (owner, 29 Nov 2026); an area
+        // of a kind already in force is not asked for again
+        if (c.primary() != null && active.containsKey("PRIMARY")) {
+            problems.add("للوحدة منطقة انتشار رئيسية نافذة؛ اطلب الفرعية وحدها.");
+        }
+        if (c.alternative() != null && active.containsKey("ALTERNATIVE")) {
+            problems.add("للوحدة منطقة انتشار فرعية نافذة؛ اطلب الرئيسية وحدها.");
+        }
+        if (c.primary() == null && c.alternative() == null) {
             problems.add("منطقتا الانتشار الرئيسية والفرعية مطلوبتان في هذا الطلب.");
+        } else if ((c.primary() == null && !active.containsKey("PRIMARY")) || (c.alternative() == null && !active.containsKey("ALTERNATIVE"))) {
+            problems.add(active.isEmpty() ? "منطقتا الانتشار الرئيسية والفرعية مطلوبتان في هذا الطلب."
+                    : "أكمل المنطقة الناقصة: " + (c.primary() == null ? "منطقة الانتشار الرئيسية" : "منطقة الانتشار الفرعية") + ".");
         }
         List<Leg> legs = new ArrayList<>();
-        String primaryGeo = c.primary() == null ? null : json.write(c.primary());
+        // the area in force stands in for the one not asked for: the sub area is measured from the main area in force, and so on
+        String primaryGeo = c.primary() != null ? json.write(c.primary()) : active.get("PRIMARY");
+        String alternativeGeo = c.alternative() != null ? json.write(c.alternative()) : active.get("ALTERNATIVE");
         legs.add(leg("primary", "منطقة الانتشار الرئيسية", policy.primary(), siteGeo, primaryGeo, c, policy, policyVersion, now, problems));
-        legs.add(leg("alternative", "منطقة الانتشار الفرعية", policy.alternative(), primaryGeo, c.alternative() == null ? null : json.write(c.alternative()), c, policy, policyVersion, now, problems));
+        legs.add(leg("alternative", "منطقة الانتشار الفرعية", policy.alternative(), primaryGeo, alternativeGeo, c, policy, policyVersion, now, problems));
         boolean exception = legs.stream().anyMatch(l -> l.check().status() == LegStatus.NEEDS_EXCEPTION);
         List<RouteStage> route = routeOf(path, policy, rule);
         routeAndReason(route, c, problems);
@@ -284,6 +299,40 @@ public class RestationingChecks {
                 select id from org_stationing where organization_id = :u and valid_from <= :now and (valid_to is null or valid_to > :now)
                    and start_held_at is null order by case kind when 'TEMPORARY' then 0 else 1 end limit 1""")
                 .param("u", unit).param("now", Db.ts(now)).query(UUID.class).optional().orElse(null);
+    }
+
+    /** The deployment areas in force where a unit is stationed now, by role (PRIMARY, ALTERNATIVE), as GeoJSON. */
+    public Map<String, String> activeAreaShapes(UUID unit, Instant now) {
+        UUID st = effectiveStationing(unit, now);
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        if (st != null) {
+            jdbc.sql("select role, ST_AsGeoJSON(geom) as g from deployment_area where stationing_id = :s and state = 'ACTIVE' order by role desc")
+                    .param("s", st).query((rs, n) -> out.put(rs.getString("role"), rs.getString("g"))).list();
+        }
+        return out;
+    }
+
+    /** The deployment areas in force of several units at once, by unit: role and GeoJSON (the request hub's list). */
+    public Map<UUID, List<Map<String, Object>>> activeAreasOf(java.util.Collection<UUID> units) {
+        Map<UUID, List<Map<String, Object>>> out = new java.util.HashMap<>();
+        if (units.isEmpty()) {
+            return out;
+        }
+        jdbc.sql("""
+                select organization_id, role, ST_AsGeoJSON(geom) as g from deployment_area
+                 where state = 'ACTIVE' and organization_id = any(string_to_array(:ids, ',')::uuid[]) order by role desc""")
+                .param("ids", Db.ids(units)).query((rs, n) -> {
+                    Map<String, Object> a = new java.util.LinkedHashMap<>();
+                    a.put("role", rs.getString("role"));
+                    a.put("geometry", json.map(rs.getString("g")));
+                    return out.computeIfAbsent(Db.uuid(rs, "organization_id"), k -> new ArrayList<>()).add(a);
+                }).list();
+        return out;
+    }
+
+    /** The roles of the deployment areas in force where a unit is stationed now. */
+    public java.util.Set<String> activeAreaRoles(UUID unit, Instant now) {
+        return activeAreaShapes(unit, now).keySet();
     }
 
     /** How many deployment areas are in force for where a unit is stationed now. */

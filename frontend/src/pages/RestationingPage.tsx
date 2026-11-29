@@ -538,7 +538,12 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
         )}
         {r.can.decide && !!r.parts?.length && (
           <PartReviewPanel key={r.id + ':' + r.routeNo + ':' + r.route.findIndex((x) => x.current)} parts={r.parts} busy={busy}
-            onDecide={(parts, notes) => act(() => api.decideRestationing(r.id, 'PARTS', reason, parts, notes), Object.values(parts).includes('CHANGES') ? 'أُعيد الطلب لتعديل الأجزاء المطلوبة' : 'اعتُمدت الأجزاء')} />
+            finalStage={!!r.route.find((x) => x.current)?.final}
+            onDecide={(parts, notes) => act(() => api.decideRestationing(r.id, 'PARTS', reason, parts, notes),
+              Object.values(parts).includes('CHANGES') ? 'أُعيد الطلب لتعديل الأجزاء المطلوبة'
+                : Object.values(parts).every((x) => x === 'REJECT') ? 'رُفض الطلب'
+                : Object.values(parts).includes('REJECT') ? 'اعتُمد المعتمد وفُعِّل، ورُفض الباقي — يطلبه مقدم الطلب وحده'
+                : 'اعتُمدت الأجزاء')} />
         )}
         {r.can.decide && (
           <>

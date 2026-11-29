@@ -312,6 +312,49 @@ class StationingNextIT extends RestationingTestBase {
     }
 
     @Test
+    @DisplayName("Owner, 29 Nov 2026: the final approval approves the main area and refuses the sub area — the main is activated alone and the sub is asked for on its own; an earlier stage may not refuse an area")
+    void finalRefusesOneArea() {
+        stationed(fresh, shared);
+        String id = request("DEPLOYMENT_AREAS", deployment(fresh, 0), sec);
+        assertThat(login("rq").post("/restationing-requests/" + id + "/submit", Map.of()).status()).isEqualTo(200);
+        Map<String, Object> split = Map.of("decision", "PARTS", "parts", Map.of("PRIMARY", "APPROVE", "ALTERNATIVE", "REJECT"),
+                "partNotes", Map.of("ALTERNATIVE", "أرض غير مناسبة"));
+        assertThat(login("apSec").post("/restationing-requests/" + id + "/decision", split).status()).as("only the final approval refuses an area").isEqualTo(400);
+        for (String who : List.of("apSec", "apDept", "apTop", "ops")) {
+            assertThat(decide(who, id, "APPROVE").status()).as(who).isEqualTo(200);
+        }
+        Res fin = login("fin").post("/restationing-requests/" + id + "/decision", split);
+        assertThat(fin.status()).as(fin.toString()).isEqualTo(200);
+        assertThat(fin.body().path("state").asText()).isEqualTo("ACTIVATED_PERMANENT");
+        assertThat(fin.body().path("content").path("alternative").isNull() || fin.body().path("content").path("alternative").isMissingNode()).isTrue();
+        assertThat(activeRoles(fresh)).containsExactly("PRIMARY");
+        assertThat(jdbc.sql("""
+                select count(*) from notification n join person p on p.id = n.person_id
+                 where p.username = :u and n.kind = 'RESTATIONING_PART_REFUSED'""").param("u", "rq-" + sfx).query(Long.class).single()).isEqualTo(1);
+
+        // the main area is in force: asking for it again is refused; the sub area alone goes through and is activated beside it
+        Map<String, Object> both = deployment(fresh, 0);
+        String twice = request("DEPLOYMENT_AREAS", both, sec);
+        Res refused = login("rq").post("/restationing-requests/" + twice + "/submit", Map.of());
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.body().path("message").asText()).contains("اطلب الفرعية وحدها");
+        Map<String, Object> subOnly = new LinkedHashMap<>(both);
+        subOnly.remove("primary");
+        assertThat(login("rq").put("/restationing-requests/" + twice + "/content", subOnly).status()).isEqualTo(200);
+        Res sent = login("rq").post("/restationing-requests/" + twice + "/submit", Map.of());
+        assertThat(sent.status()).as(sent.toString()).isEqualTo(200);
+        for (String who : List.of("apSec", "apDept", "apTop", "ops", "fin")) {
+            assertThat(decide(who, twice, "APPROVE").status()).as(who).isEqualTo(200);
+        }
+        assertThat(activeRoles(fresh)).containsExactlyInAnyOrder("PRIMARY", "ALTERNATIVE");
+    }
+
+    private List<String> activeRoles(UUID unit) {
+        return jdbc.sql("select role from deployment_area where organization_id = :o and state = 'ACTIVE' order by role desc")
+                .param("o", unit).query(String.class).list();
+    }
+
+    @Test
     @DisplayName("ADR-062 in the stationing engine: levels with no approver, own or inherited, are skipped and recorded; the request goes on to unit operations, then final; never approved by nobody")
     void hierarchyLevelsWithNobodyAreSkipped() {
         // the department and the top have no approver now, neither of their own nor from above
@@ -610,7 +653,9 @@ class StationingNextIT extends RestationingTestBase {
         assertThat(opened.body().path("readOnlyFyi").asBoolean()).isTrue();
         assertThat(readerApi.get("/restationing-requests/" + unrelated).status()).isEqualTo(404);
         assertThat(readerApi.get("/restationing-requests").body()).as("its list holds this one").hasSize(1);
-        assertThat(jdbc.sql("select count(*) from notification where person_id = :p and title like 'للعلم:%' and body like :b").param("p", reader).param("b", "#restationing/" + id + "%").query(Long.class).single()).isEqualTo(1);
+        // the notice says what it is about and opens the request (owner, 29 Nov 2026)
+        assertThat(jdbc.sql("select count(*) from notification where person_id = :p and title like 'للعلم:%' and link = :l and body like '%للاطلاع فقط%'")
+                .param("p", reader).param("l", "#restationing/" + id).query(Long.class).single()).isEqualTo(1);
 
         // 3. no action is offered
         JsonNode can = opened.body().path("can");

@@ -88,6 +88,14 @@ public class RestationingController {
 
     /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» of the request (ADR-055): visual stamps from the recorded approvals. */
     /** «تعديل بنفسي»: the current stage's approver corrects a deployment area during review (ADR-117). */
+    /** Sent «للعلم» to the units named since its final approval, when none were named then (owner, 29 Nov 2026). */
+    @PostMapping("/{id}/fyi-again")
+    public Map<String, Object> fyiAgain(Actor actor, @PathVariable UUID id) {
+        var ctx = access.context(actor);
+        service.fyiAgain(ctx, id, clock.instant());
+        return view(ctx, id);
+    }
+
     @PostMapping("/{id}/approver-edit")
     public Map<String, Object> approverEdit(Actor actor, @PathVariable UUID id, @RequestBody RestationingService.ApproverEditInput in) {
         var ctx = access.context(actor);
