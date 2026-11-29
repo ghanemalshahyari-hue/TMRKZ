@@ -1759,3 +1759,9 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   under different main units, four with their areas; eight requests RS-2026-0046…0053 (four re-stationings with main and sub
   areas, four deployment-area requests) waiting at «اعتماد عمليات الوحدة»; final approvers `badr.habsi112` and
   `eisa.shamsi40024`; «محطة التقنية ٩» named for information copies.
+- Shapes stop at other units' camps while drawn, moved, turned or resized (owner, 29 Nov 2026; `SiteEditor.setBlocked`; the request
+  editor and the approver's correction; the server still refuses as before); a unit with both areas in force is not offered
+  «طلب مناطق انتشار» (the server and the hub already refused it). On :8088: the terrain dataset loaded from the home backup
+  (Copernicus GLO-30, 6,300 slope tiles) while the policy in force keeps «طبيعة الأرض» off until republished; the symbol standard
+  APP6-D approved, 8 land-unit symbols in the catalog and assigned to the scenario units, the camp mark on S-0003…S-0010
+  (`docs/evidence/scenario-home-20261129/scripts/symbols.mjs`).

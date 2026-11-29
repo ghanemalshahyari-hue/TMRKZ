@@ -15,8 +15,8 @@ describe('«طلب مناطق انتشار» (owner brief §4, phase 3)', () => 
 
   it('offers only stationed units with no area request pending, saying why the others are not', () => {
     const c = unitChoices([unit('a', 'DEPLOYMENT_MISSING'), unit('b', 'DEPLOYMENT_COMPLETE'), unit('c', 'DEPLOYMENT_REQUEST_PENDING'), unit('d', 'NO_STATIONING', false)]);
-    expect(c.map((x) => x.eligible)).toEqual([true, true, false, false]);
-    expect(c[1].note).toContain('يعدّلهما');
+    expect(c.map((x) => x.eligible)).toEqual([true, false, false, false]);
+    expect(c[1].note).toContain('طلب إعادة تمركز');
     expect(c[3].note).toContain('تحديد مواقع التمركز المبدئية');
   });
 

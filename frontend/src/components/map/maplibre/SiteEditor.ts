@@ -293,8 +293,41 @@ export class SiteEditor {
     return this.reach ? withinM(this.reach.at, p, this.reach.maxM) : p;
   }
 
-  /** An edit is kept when it leaves the centre within the reach, or no farther than it already is. */
+  // other units' occupied ground (owner, 29 Nov 2026: «should not even allow me to draw on the top of the other»)
+  private blocked: ((g: SiteGeometry) => boolean) | null = null;
+  private onRefused: (() => void) | null = null;
+
+  /**
+   * Occupied ground: a change that would put the shape on it is not made — a move, a frame or corner drag stops at the last
+   * free place, a corner is not drawn on it, a placement onto it is refused. A shape already on it (a saved draft) may be
+   * moved, so it can be taken off. Null: nothing occupied.
+   */
+  setBlocked(test: ((g: SiteGeometry) => boolean) | null, onRefused?: () => void) {
+    this.blocked = test;
+    this.onRefused = onRefused ?? null;
+  }
+
+  /** Whether {@code next} would enter occupied ground the shape is not already on. */
+  enters(next: Part[]): boolean {
+    if (!this.blocked || !next.length) return false;
+    if (!this.blocked(toGeometry(this.type, next))) return false;
+    if (this.parts.length && this.blocked(toGeometry(this.type, this.parts))) return false;
+    this.onRefused?.();
+    return true;
+  }
+
+  /** A drawn corner on occupied ground. */
+  private onOccupied(p: LatLng): boolean {
+    if (!this.blocked) return false;
+    const d = 0.00002;
+    const hit = this.blocked({ type: 'Polygon', coordinates: [[[p.lng - d, p.lat - d], [p.lng + d, p.lat - d], [p.lng + d, p.lat + d], [p.lng - d, p.lat + d], [p.lng - d, p.lat - d]]] } as unknown as SiteGeometry);
+    if (hit) this.onRefused?.();
+    return hit;
+  }
+
+  /** An edit is kept when it enters no occupied ground and leaves the centre within the reach, or no farther than it already is. */
   private keeps(next: Part[]): boolean {
+    if (this.enters(next)) return false;
     if (!this.reach || !next.length || !this.parts.length) return true;
     const d = distanceM(this.reach.at, anchorOf(next));
     return d <= this.reach.maxM || d <= distanceM(this.reach.at, anchorOf(this.parts)) + 0.01;
@@ -319,8 +352,10 @@ export class SiteEditor {
    */
   moveTo(p: LatLng) {
     if (!this.parts.length || this.drawing) return;
+    const next = rebuildGroup(groupOffsets(this.parts, anchorOf(this.parts)), this.within(p));
+    if (this.enters(next)) return;
     this.history.push(this.copy(this.parts));
-    this.parts = rebuildGroup(groupOffsets(this.parts, anchorOf(this.parts)), this.within(p));
+    this.parts = next;
     this.render(true);
   }
 
@@ -405,7 +440,7 @@ export class SiteEditor {
 
   /** The next vertex typed as coordinates (an optional, precise alternative to a map click). */
   addVertex(p: LatLng) {
-    if (!this.drawing) return;
+    if (!this.drawing || this.onOccupied(this.within(p))) return;
     this.drawing = { vertices: [...this.drawing.vertices, this.within(p)] };
     this.drawRedo = [];
     this.afterVertex();
@@ -461,6 +496,11 @@ export class SiteEditor {
     if (!this.drawing) return;
     const ring = finishDraw(this.drawing, this.maxAreaM2());
     if (!ring) return this.renderDraw();
+    // a drawing that closes over occupied ground stays open, to be corrected
+    if (this.blocked && this.blocked({ type: 'Polygon', coordinates: [[...ring, ring[0]].map((v) => [v.lng, v.lat])] } as unknown as SiteGeometry)) {
+      this.onRefused?.();
+      return this.renderDraw();
+    }
     this.endDrawing();
     this.type = 'Polygon';
     this.parts = [[ring]];
@@ -518,8 +558,10 @@ export class SiteEditor {
       const p = this.map.project([first.lng, first.lat]);
       onFirst = Math.hypot(p.x - e.point.x, p.y - e.point.y) <= 12;
     }
-    // a corner beyond the reach is placed at it, on the same bearing: the drawn shape stays within the limit
-    const r = clickVertex(this.drawing, this.within({ lat: e.lngLat.lat, lng: e.lngLat.lng }), onFirst);
+    // a corner beyond the reach is placed at it, on the same bearing: the drawn shape stays within the limit; none on occupied ground
+    const at = this.within({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    if (!onFirst && this.onOccupied(at)) return;
+    const r = clickVertex(this.drawing, at, onFirst);
     if (r.state !== this.drawing) this.drawRedo = [];
     this.drawing = r.state;
     // the shape closes on the first vertex, or by itself once the chosen number of vertices is placed
@@ -652,11 +694,13 @@ export class SiteEditor {
     if (!now || now <= areaM2) return;
     const k = Math.sqrt(areaM2 / now) * 0.999;
     const c = anchorOf(this.parts);
-    this.history.push(this.copy(this.parts));
-    this.parts = this.parts.map((part) => part.map((ring) => ring.map((v) => {
+    const next = this.parts.map((part) => part.map((ring) => ring.map((v) => {
       const q = toXY(v, c);
       return fromXY({ x: q.x * k, y: q.y * k }, c);
     })));
+    if (this.enters(next)) return;
+    this.history.push(this.copy(this.parts));
+    this.parts = next;
     this.render(true);
   }
 
@@ -790,8 +834,10 @@ export class SiteEditor {
           moved = true;
         }
         const d = distanceM(grab, p);
-        // the whole shape stops at the reach: its centre goes no farther along the drag's bearing
-        this.parts = rebuildGroup(offs, d < 0.01 ? base : this.within(destination(base, bearing(grab, p), d)));
+        // the whole shape stops at the reach: its centre goes no farther along the drag's bearing; and at occupied ground
+        const next = rebuildGroup(offs, d < 0.01 ? base : this.within(destination(base, bearing(grab, p), d)));
+        if (this.enters(next)) return;
+        this.parts = next;
         // a rigid move keeps the validity and areas; only the occupied-ground check (and the server's) can change
         this.render(false, false);
       },

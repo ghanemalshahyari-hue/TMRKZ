@@ -25,7 +25,9 @@ export function unitChoices<U extends UnitLike>(units: readonly U[]): UnitChoice
     if (!unit.site || unit.state === 'NO_STATIONING') return { unit, eligible: false, note: 'لا تمركز معتمد لها: يُسجَّل تمركزها المبدئي في «تحديد مواقع التمركز المبدئية».' };
     if (unit.state === 'DEPLOYMENT_REQUEST_PENDING') return { unit, eligible: false, note: 'لها طلب مناطق انتشار جارٍ.' };
     if (unit.state === 'NOT_AUTHORISED') return { unit, eligible: false, note: 'لا تملك تقديم طلباتها.' };
-    if (unit.state === 'DEPLOYMENT_COMPLETE') return { unit, eligible: true, note: 'لها منطقتا انتشار: يعدّلهما هذا الطلب.' };
+    // as the server and the request hub (owner's scenario, 29 Nov 2026): a unit holding both areas asks for none — it moves them
+    // with its camp by «طلب إعادة تمركز»; a unit holding one asks for the other alone (ADR-123)
+    if (unit.state === 'DEPLOYMENT_COMPLETE') return { unit, eligible: false, note: 'لها منطقتا انتشار نافذتان: لا يُطلب لها طلب مناطق انتشار — تُنقل مع موقعها بـ«طلب إعادة تمركز».' };
     return { unit, eligible: true, note: 'متمركزة بلا مناطق انتشار.' };
   });
 }

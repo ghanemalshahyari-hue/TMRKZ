@@ -106,6 +106,11 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
   useEffect(() => {
     editor.current?.setConflict(hits.length > 0);
   }, [hits.length]);
+  // other units' camps stop the area while it is moved, turned or resized (owner, 29 Nov 2026)
+  useEffect(() => {
+    editor.current?.setBlocked(occupied.length ? (g) => overlapsOccupied(g, occupied).length > 0 : null,
+      () => app.toast('أرض مشغولة لوحدة أخرى: توقفت المنطقة عند آخر موضع خالٍ.'));
+  }, [occupied, map]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the slope inside both areas, the one being corrected as it moves
   useEffect(() => {

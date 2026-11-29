@@ -37,6 +37,8 @@ const tinySquare = (lat: number, lng: number) => {
   return { type: 'Polygon', coordinates: [[[lng - d, lat - d], [lng + d, lat - d], [lng + d, lat + d], [lng - d, lat + d], [lng - d, lat - d]]] } as unknown as SiteGeometry;
 };
 const isShape = (g: unknown): g is SiteGeometry => !!g && ['Polygon', 'MultiPolygon'].includes((g as { type?: string }).type ?? '');
+/** What the person reads when a shape stops at another unit's camp (owner, 29 Nov 2026). */
+const OCCUPIED_STOP = 'أرض مشغولة لوحدة أخرى: لا يُرسم عليها ولا يُنقل إليها — توقف الشكل عند آخر موضع خالٍ.';
 /** A returned request's tabs (owner, 29 Nov 2026): to change in red, changed in green (ready to send), approved in green. */
 const MARK_CLASS = { CHANGE: 'needs', EDITED: 'edited', APPROVED: 'approved', IN_FORCE: 'approved' } as const;
 const MARK_TEXT = { CHANGE: 'تعديل مطلوب', EDITED: 'عُدّل — جاهز للإرسال', APPROVED: 'معتمد', IN_FORCE: 'نافذة' } as const;
@@ -440,9 +442,16 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     // own); a main area where it is clicked
     const o = role ? originOf(role) : null;
     const ring = readyShape(o && liveReach && stopsAtReach ? withinM(o, at, liveReach.maxM) : at, shape, sizeFor(target));
-    editor.current?.load({ type: 'Polygon', coordinates: [[...ring, ring[0]].map((q) => [q.lng, q.lat])] } as unknown as SiteGeometry, false);
+    const placed = { type: 'Polygon', coordinates: [[...ring, ring[0]].map((q) => [q.lng, q.lat])] } as unknown as SiteGeometry;
+    // never placed on another unit's camp (owner, 29 Nov 2026): the click is refused, the tool stays to click elsewhere
+    if (overlapsOccupied(placed, occupied).length) return setErr(OCCUPIED_STOP);
+    editor.current?.load(placed, false);
     setTool('select');
   };
+  // other units' camps stop the shape while it is drawn, moved, turned or resized (owner, 29 Nov 2026); the server still checks
+  useEffect(() => {
+    editor.current?.setBlocked(occupied.length ? (g) => overlapsOccupied(g, occupied).length > 0 : null, () => setErr(OCCUPIED_STOP));
+  }, [occupied, mapReady]);
   // the edited shape follows the step: its look (the new site's, the sub-area dashed), where it is measured from; the view stays
   useEffect(() => {
     const ed = editor.current;
