@@ -172,8 +172,23 @@ export function detailsText(input: { screen: string; entries: WatchEntry[]; wait
 
 // ---- the browser side ---------------------------------------------------------------------------------------------------
 
-/** True when the element shows any text on screen (stops at the first visible text; skips hidden elements). */
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The part of a box inside the window, or null when nothing of it is on screen. */
+export function visiblePart(b: Box, width: number, height: number): Box | null {
+  const v = { left: Math.max(b.left, 0), top: Math.max(b.top, 0), right: Math.min(b.right, width), bottom: Math.min(b.bottom, height) };
+  return v.right - v.left >= 1 && v.bottom - v.top >= 1 ? v : null;
+}
+
+/**
+ * True when the element shows any text on screen (stops at the first visible text; skips hidden elements). Only text inside the
+ * visible part of the element counts: a content area squeezed to nothing — a height the browser cannot compute (Edge 105 on the
+ * VM, owner 30 Nov 2026) — shows nothing, whatever text it holds.
+ */
 export function hasVisibleText(root: HTMLElement): boolean {
+  const win = root.ownerDocument.defaultView;
+  const box = visiblePart(root.getBoundingClientRect(), win?.innerWidth ?? Infinity, win?.innerHeight ?? Infinity);
+  if (!box) return false;
   const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.nodeValue || !n.nodeValue.trim()) continue;
@@ -185,7 +200,7 @@ export function hasVisibleText(root: HTMLElement): boolean {
     if (rects.length === 0) continue;
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-    if ([...rects].some((r) => r.width > 0 && r.height > 0)) return true;
+    if ([...rects].some((r) => r.width > 0 && r.height > 0 && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom)) return true;
   }
   return false;
 }

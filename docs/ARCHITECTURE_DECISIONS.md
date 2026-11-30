@@ -3730,3 +3730,35 @@ held 12 documents of 11 Nov, several of them stale.
 overview; «أحذف وحدة» finds «البدء من جديد»), `KnowledgeServiceTest` 3/3; `ops/knowledge/okf.py validate` 37 documents, 0 problems;
 `tests/acceptance/assistant-okf.mjs` with the real model on :8088: 18/18 (suggestions are guide titles; six questions answered by the
 model from tmrkz://okf documents only, none with a sentence from the code); `docs/evidence/assistant-okf-20261130/`.
+
+## ADR-131 The screens work in Edge 105; updates never touch the https certificate (30 Nov 2026)
+
+**Owner (30 Nov).** «still I get empty pages like before» on the VM — the top bar only, also after the update and Ctrl+F5.
+
+**Finding.**
+- The VM's users browse with **Edge 105** (proxy log). `shell.css` (ADR-110) gave the shell `height: calc(100vh / var(--page-zoom))`
+  then `height: calc(100dvh / var(--page-zoom))`. `dvh` exists from Chromium 108; with `var()` in the declaration an unknown unit is
+  not skipped at parse time but makes the value invalid at computed time, so the height became `auto` and `.tz-main` (flex `1 1 0`)
+  collapsed to 0 px on the full-height screens (home, requests, sites, posture, site setup) — the text was there, clipped, so the
+  empty-screen panel (ADR-127) stayed quiet. Reproduced on :8088 by forcing that height (`docs/evidence/edge105-empty-20261130/`).
+- `nginx -t` in the https proxy failed: `ops/tls/private` was empty. The certificate folder (the default `TMRKZ_TLS_DIR`) was protected
+  neither in `managed-paths.conf` nor in the worker's `PROTECTED_CORE`, so the browser update of 27 Nov listed the certificate and key as
+  deleted files and removed them (backed up under `backups/updates/…/before/ops/tls/private`); the proxy ran on the copy in memory.
+
+**Decision.**
+- The two `dvh` declarations live inside `@supports (height: 100dvh)`; a browser without `dvh` keeps the `vh` height. Any new unit or
+  feature combined with `var()` in one declaration is guarded the same way.
+- The empty-screen panel counts only text inside the visible part of the content area, so a content area squeezed to nothing opens
+  «لم تظهر هذه الشاشة» too.
+- `ops/tls/private/**` is protected in `managed-paths.conf` and in `UpdateWorker.PROTECTED_CORE`: no update writes or deletes it.
+- VM checks, read-only unless stated: `ops/vm/page-check.sh` (release, web build, page and every script file served, new or old build,
+  map), `ops/vm/proxy-check.sh` (why the proxy is unhealthy, the page through https), `ops/vm/tls-restore.sh` (restores a saved
+  certificate only when unexpired, for this name and matching its key; missing generated files only; proxy restarted only then).
+
+**On the VM (30 Nov, by the owner with these commands).** The certificate was put back — the same certificate the proxy served
+(fingerprint EB:8A:36…4F:44, CN webapps.mil.dir, to 7 Dec 2029); the proxy restarted healthy; the protection line was added to the VM's
+`managed-paths.conf`; the `shell.css` change was given as a `sed` that yields the repository's bytes.
+
+**Evidence.** Edge on :8088: forcing the Edge 105 height reproduces 2.png (content 0 px, text 830 characters, no panel); after the fix
+the normal home is unchanged (889 px) and the forced collapse opens the panel; `screenWatch.test.ts` (visible part); the worker compiled;
+the `sed` patches compared byte for byte with the repository.

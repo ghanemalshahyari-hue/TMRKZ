@@ -1873,3 +1873,15 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **USB:** `TMRKZ` (the only code folder) = signed release 20261130-051949-f7c1ffa (commit f7c1ffa, 983 files, each checked on the
   USB, signature verified with the VM's trusted key); guides name it (`docs/evidence/screen-fixes-20261130/usb-guides-update.py`);
   SHA256SUMS 1,055 files OK.
+
+## Empty pages on the VM: Edge 105; the https certificate restored and protected (30 Nov 2026; owner; ADR-131)
+- **Cause of the empty pages:** the VM's users browse with Edge 105, which has no `dvh`; combined with `var()` the shell's height became
+  `auto` and the content area under the top bar collapsed to 0 px on home, requests, sites, posture and site setup. Fixed with
+  `@supports`; the empty-screen panel now also opens for a squeezed content area. Given to the owner as a `sed` for the VM
+  (`frontend/src/styles/shell.css`, same bytes as the repository); this release carries it too.
+- **Certificate:** the 27 Nov browser update had deleted `ops/tls/private` (not protected); the proxy served from memory and would not have
+  started again. Restored on the VM (same certificate, CN webapps.mil.dir, to 2029; proxy healthy) and now protected from updates (also on
+  the VM's `managed-paths.conf`). The USB drag tool only overwrites files; it did not remove it.
+- **VM checks:** `ops/vm/page-check.sh`, `ops/vm/proxy-check.sh`, `ops/vm/tls-restore.sh`.
+- **Open:** the owner's confirmation that the pages show on the VM after the `sed` and the rebuild; a certificate issued for
+  `joc-tamarkuz.mil.dir` itself if browsers warn on the name.

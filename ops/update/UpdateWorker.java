@@ -70,7 +70,7 @@ public class UpdateWorker {
 
     /** Never written by an update whatever the installed rules say (a release cannot relax these). */
     static final List<String> PROTECTED_CORE = List.of(".env", ".env.*", "certs/**", "data/**", "backups/**", "map-data/**",
-            "map-runtime/**", "ops/local/.generated/**", ".git/**", "release/**", "tmrkz-images.tar", "tmrkz-images.tar.sha256");
+            "map-runtime/**", "ops/local/.generated/**", "ops/tls/private/**", ".git/**", "release/**", "tmrkz-images.tar", "tmrkz-images.tar.sha256");
     static final Set<String> CONFIG = Set.of("docker-compose.yml", "docker-compose.override.yml");
     static final Set<String> TRANSFERRED = Set.of("app", "config", "docs");
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_AFTER_MS, ScreenLog, WATCH_START, buildName, describeError, detailsText, expectedFailure, isWatchedUrl, nextWatchState, shortPath } from './screenWatch';
+import { EMPTY_AFTER_MS, ScreenLog, WATCH_START, buildName, describeError, detailsText, expectedFailure, isWatchedUrl, nextWatchState, shortPath, visiblePart } from './screenWatch';
 
 const run = (ticks: { content: boolean | null; screen?: string; at: number }[]) =>
   ticks.reduce((s, t) => nextWatchState(s, { content: t.content, screen: t.screen ?? '#home', now: t.at }), WATCH_START);
@@ -93,5 +93,13 @@ describe('the log', () => {
     expect(text).toContain('/api/v1/home/cards (منذ 11 ث)');
     expect(text).toContain('تسريع الرسوميات (WebGL2): غير متاح');
     expect(text).toContain('نسخة الواجهة: index-x.js');
+  });
+});
+
+describe('a content area squeezed to nothing shows nothing (Edge 105, owner 30 Nov 2026)', () => {
+  it('only the part of the box inside the window counts', () => {
+    expect(visiblePart({ left: 0, top: 52, right: 1500, bottom: 52 }, 1500, 900)).toBeNull();
+    expect(visiblePart({ left: 0, top: 950, right: 1500, bottom: 1400 }, 1500, 900)).toBeNull();
+    expect(visiblePart({ left: 0, top: 52, right: 1500, bottom: 1400 }, 1500, 900)).toEqual({ left: 0, top: 52, right: 1500, bottom: 900 });
   });
 });
