@@ -1870,3 +1870,6 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   unit's route — with «إعادة توجيه الطلب إلى «…»»; it said the request «يُرفض ليقدّم طلباً جديداً».
 - The guides «الصفحة الرئيسية» and «البت في طلبات الصلاحية» describe the new controls (OKF 37/0).
 - **Tests:** `homeMapView.test.ts` 3/3, frontend 68 files and build, `screen-fixes.mjs` 10/10 in Edge on :8088 (no data changed).
+- **USB:** `TMRKZ` (the only code folder) = signed release 20261130-051949-f7c1ffa (commit f7c1ffa, 983 files, each checked on the
+  USB, signature verified with the VM's trusted key); guides name it (`docs/evidence/screen-fixes-20261130/usb-guides-update.py`);
+  SHA256SUMS 1,055 files OK.
