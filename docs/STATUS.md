@@ -1857,3 +1857,6 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **Open, found while writing the guides:** «طلبات الصلاحية» says a person who moved units «يُرفض ليقدّم طلباً جديداً», while the server
   reroutes the same request to the new unit; the Keycloak card calls the sign-in button «الدخول بالحساب المؤسسي» while the sign-in page says
   «الدخول الآلي برقم الــــ U»; the home map's «طبقات» and «الفلاتر» buttons do nothing.
+- **USB:** `TMRKZ` (the only code folder) = signed release 20261130-050617-123c735 (commit 123c735, 981 files, each checked on the
+  USB, signature verified with the VM's trusted key); START_HERE, TMRKZ_COPY_TO_VM and 0_HOW_IT_WORKS name it
+  (`docs/evidence/assistant-okf-20261130/usb-guides-update.py`); SHA256SUMS 1,053 files OK.
