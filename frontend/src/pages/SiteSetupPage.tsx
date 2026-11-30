@@ -33,6 +33,7 @@ import { rendererStandard, symbolEntry } from '../lib/siteSymbols';
 import { renderSymbol } from '../lib/unitSymbols';
 import { INITIAL_STEPS, MAIN_KINDS, cornersOf, initialProblem, outlineOf, rowsOf, shapeText, type PointRow } from '../lib/siteWizard';
 import { previewLeg } from '../lib/terrainAnalysis';
+import { OCCUPIED_FROM_ZOOM } from '../components/workspace/siteLayers';
 
 const EMPTY_MAP = {
   id: 'setup', number: '', state: 'DRAFT', requestingUnit: { id: '', name: '' }, requester: { id: '', name: '' }, units: [], currentSites: [],
@@ -247,10 +248,10 @@ export function SiteSetupPage() {
     // occupied ground (other units' camps; their deployment areas, in their own colour, while an area is drawn): ADR-113, ADR-125
     m.addSource('setup-occ', { type: 'geojson', data: EMPTY_FC });
     const occColour = ['match', ['get', 'role'], 'OCC_AREA', MAP_COLOURS.OCCUPIED_AREA, MAP_COLOURS.OCCUPIED] as unknown as string;
-    addOverlayLayer(m, { id: 'setup-occ-fill', type: 'fill', source: 'setup-occ', paint: { 'fill-color': occColour, 'fill-opacity': 0.2 } }, 'top');
-    addOverlayLayer(m, { id: 'setup-occ-line', type: 'line', source: 'setup-occ', filter: ['!=', ['get', 'role'], 'OCC_MARKER'], paint: { 'line-color': occColour, 'line-width': 2 } }, 'top');
-    addOverlayLayer(m, { id: 'setup-occ-marker', type: 'circle', source: 'setup-occ', filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 7, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } }, 'top');
-    addOverlayLayer(m, { id: 'setup-occ-label', type: 'symbol', source: 'setup-occ', layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30 }, paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-fill', type: 'fill', source: 'setup-occ', minzoom: OCCUPIED_FROM_ZOOM, paint: { 'fill-color': occColour, 'fill-opacity': 0.2 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-line', type: 'line', source: 'setup-occ', minzoom: OCCUPIED_FROM_ZOOM, filter: ['!=', ['get', 'role'], 'OCC_MARKER'], paint: { 'line-color': occColour, 'line-width': 2 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-marker', type: 'circle', source: 'setup-occ', minzoom: OCCUPIED_FROM_ZOOM, filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 7, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } }, 'top');
+    addOverlayLayer(m, { id: 'setup-occ-label', type: 'symbol', source: 'setup-occ', minzoom: OCCUPIED_FROM_ZOOM, layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30, 'text-allow-overlap': false, 'text-padding': 4 }, paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'top');
     editor.current = new SiteEditor(m, {
       onChange: (l: SiteLive, final: boolean) => {
         listeners.current.forEach((f) => f(l));

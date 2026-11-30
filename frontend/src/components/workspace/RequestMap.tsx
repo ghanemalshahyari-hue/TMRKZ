@@ -6,7 +6,7 @@ import { LABEL_FONT, type BasemapMode, type Terrain3dSource } from '../map/mapli
 import { centre, requestFeatures } from '../../lib/requestMap';
 import { siteReferenceFeatures, sitesExtent } from '../../lib/sitesLayer';
 import { SiteInfoCard } from './SiteInfoCard';
-import { addSiteLayers, labelPillLayout, bindSiteClicks, setSiteData } from './siteLayers';
+import { addSiteLayers, labelPillLayout, bindSiteClicks, setSiteData, OCCUPIED_FROM_ZOOM } from './siteLayers';
 import { useRegisteredSites } from './useRegisteredSites';
 
 /**
@@ -324,16 +324,19 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
         m.addImage('tz-hatch-occupied-area', hatch(MAP_COLOURS.OCCUPIED_AREA).image, hatch(MAP_COLOURS.OCCUPIED_AREA).options);
         // occupied ground (other units' sites) above the registered sites, below the request's own shapes
         m.addSource('occ', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        addOverlayLayer(m, { id: 'occ-fill', type: 'fill', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'fill-pattern': 'tz-hatch-occupied' } });
-        addOverlayLayer(m, { id: 'occ-line', type: 'line', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'line-color': MAP_COLOURS.OCCUPIED, 'line-width': 2.2 } });
-        addOverlayLayer(m, { id: 'occ-area-fill', type: 'fill', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'fill-pattern': 'tz-hatch-occupied-area', 'fill-opacity': 0.8 } });
-        addOverlayLayer(m, { id: 'occ-area-line', type: 'line', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'line-color': MAP_COLOURS.OCCUPIED_AREA, 'line-width': 2, 'line-dasharray': [3, 2] } });
-        addOverlayLayer(m, { id: 'occ-marker', type: 'circle', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 8, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+        // only where the sites stand on their own (OCCUPIED_FROM_ZOOM): grouped, the camps are inside the bubbles (owner, 30 Nov 2026)
+        const occFrom = OCCUPIED_FROM_ZOOM;
+        addOverlayLayer(m, { id: 'occ-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'fill-pattern': 'tz-hatch-occupied' } });
+        addOverlayLayer(m, { id: 'occ-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'line-color': MAP_COLOURS.OCCUPIED, 'line-width': 2.2 } });
+        addOverlayLayer(m, { id: 'occ-area-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'fill-pattern': 'tz-hatch-occupied-area', 'fill-opacity': 0.8 } });
+        addOverlayLayer(m, { id: 'occ-area-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'line-color': MAP_COLOURS.OCCUPIED_AREA, 'line-width': 2, 'line-dasharray': [3, 2] } });
+        addOverlayLayer(m, { id: 'occ-marker', type: 'circle', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 8, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
         addOverlayLayer(m, {
           id: 'occ-label',
           type: 'symbol',
           source: 'occ',
-          layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11.5, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30 },
+          minzoom: occFrom,
+          layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11.5, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30, 'text-allow-overlap': false, 'text-padding': 4 },
           paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 },
         });
         m.addImage('tz-hatch-alternative', hatch(MAP_COLOURS.ALTERNATIVE).image, hatch(MAP_COLOURS.ALTERNATIVE).options);

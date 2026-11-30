@@ -18,6 +18,7 @@ import { flatSource } from '../components/tree/tree';
 import { UnitTree } from '../components/tree/UnitTree';
 import { Icon } from '../components/ui';
 import { MapModeSwitcher, ViewSwitcher } from '../components/workspace/MapFrame';
+import { clusterCountLayout } from '../components/workspace/siteLayers';
 import { EmptyCentre } from '../components/workspace/EmptyCentre';
 import { RequestMap } from '../components/workspace/RequestMap';
 import { useApp } from '../lib/app';
@@ -814,7 +815,8 @@ export function PosturePage() {
       id: 'site-cluster', type: 'circle', source: 'site-hubs',
       filter: ['has', 'point_count'],
       paint: {
-        'circle-radius': ['step', ['get', 'point_count'], 22, 5, 26, 20, 32],
+        // two lines (sites, units) need the room (owner, 30 Nov 2026: the text spilled out of the bubble)
+        'circle-radius': ['step', ['get', 'point_count'], 31, 10, 34, 100, 39],
         'circle-color': '#2b3b4e',
         'circle-opacity': 0.9,
         'circle-stroke-color': '#ffffff',
@@ -825,13 +827,12 @@ export function PosturePage() {
       id: 'site-cluster-count', type: 'symbol', source: 'site-hubs',
       filter: ['has', 'point_count'],
       layout: {
-        'text-field': ['concat', ['to-string', ['get', 'point_count']], ' مواقع\n', ['to-string', ['get', 'unitsTotal']], ' وحدة'],
+        ...clusterCountLayout(['to-string', ['get', 'point_count']], 'مواقع'),
+        'text-field': ['format', ['to-string', ['get', 'point_count']], { 'font-scale': 1.1 }, ' مواقع\n', { 'font-scale': 0.72 },
+          ['to-string', ['get', 'unitsTotal']], { 'font-scale': 0.9 }, ' وحدة', { 'font-scale': 0.72 }],
         'text-font': ['noto-sans-arabic-bold', 'noto-sans-bold'],
-        'text-size': 11.5,
-        'text-line-height': 1.1,
-        'text-allow-overlap': true,
-        'text-ignore-placement': true,
-      },
+        'text-size': 12,
+      } as never,
       paint: { 'text-color': '#ffffff' },
     }, 'top');
     // Small attention badge on the cluster — one amber ring when the cluster aggregates any pending or incomplete.

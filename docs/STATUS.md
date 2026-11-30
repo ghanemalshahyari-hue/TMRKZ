@@ -1888,3 +1888,15 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **USB:** `TMRKZ` (the only code folder) = signed release 20261130-063208-d102766 (commit d102766, 986 files, each checked on the USB,
   signature verified with the VM's trusted key); guides updated (`docs/evidence/edge105-empty-20261130/usb-guides-update.py`);
   SHA256SUMS 1,058 files OK.
+
+## Map bubbles and occupied ground on every map (30 Nov 2026; owner)
+- **Owner's picture:** «3 مواقع» spilled out of its bubble, and the occupied camps' red markers and long names «منطقة التمركز رقم …» lay
+  over the bubbles and each other.
+- **Fixed on every map:** a group bubble fits its two lines (the count larger, the word smaller, the circle sized for them) and keeps
+  other names off it — the request maps and editors, site setup, and «الموقف العملياتي» (sites and units). Occupied ground appears only
+  from the zoom where sites stand on their own (11, where the bubbles open); while grouped the camps are inside the bubbles. Its names
+  no longer overlap one another.
+- **Tests:** MapLibre's style validator accepts every new layer; the map pages load on :8088 without a layer error. Not seen in the
+  browser with grouped sites (this PC has one site).
+- **USB:** `TMRKZ` = signed release 20261130-065437-c29deed-local (c29deed + this map fix, not committed; 986 files checked on the USB);
+  guides updated (`docs/evidence/map-bubbles-20261130/usb-guides-update.py`); SHA256SUMS 1,058 files OK.

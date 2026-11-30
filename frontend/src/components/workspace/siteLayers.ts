@@ -127,6 +127,30 @@ const nameLayout = {
 const namePaint = { 'text-color': sel('#7a4f00', '#14304d') } as never;
 
 /**
+ * A group bubble sized for its two lines — the count, and under it a smaller word — on every map (owner, 30 Nov 2026: «3 مواقع»
+ * spilled out of its circle and other labels ran over it). The count's collision box is padded to the bubble, so the names around
+ * it make way instead of crossing it.
+ */
+export const CLUSTER_RADIUS = ['step', ['get', 'point_count'], 26, 10, 29, 100, 34];
+export function clusterCountLayout(count: unknown, word: string): Record<string, unknown> {
+  return {
+    'text-field': ['format', count, { 'font-scale': 1.15 }, '\n', {}, word, { 'font-scale': 0.72 }],
+    'text-font': [LABEL_FONT],
+    'text-size': 13,
+    'text-line-height': 1.0,
+    'text-allow-overlap': true,
+    'text-ignore-placement': false,
+    'text-padding': 12,
+  };
+}
+
+/**
+ * Occupied ground (other units' camps and deployment areas) shows only where the sites stand on their own: while they are grouped
+ * into bubbles the camps are inside those bubbles, and their own markers and long names only covered them (owner, 30 Nov 2026).
+ */
+export const OCCUPIED_FROM_ZOOM = GROUP_UP_TO_ZOOM + 1;
+
+/**
  * The registered sites' layers (owner decision of 5 Nov 2026, item 4; map-first review of 5 Nov): a faint fill and a
  * dashed outline for a registered boundary, and one symbol and one name per site. Zoomed out (up to
  * GROUP_UP_TO_ZOOM) sites that would cover each other are one bubble «n مواقع» — a click zooms in — so every name on
@@ -164,7 +188,7 @@ export function addSiteLayers(m: MlMap): void {
     filter: ['has', 'point_count'],
     maxzoom: GROUP_UP_TO_ZOOM + 1,
     paint: {
-      'circle-radius': ['step', ['get', 'point_count'], 22, 5, 26, 20, 32],
+      'circle-radius': CLUSTER_RADIUS as never,
       'circle-color': REF_COLOUR,
       'circle-stroke-color': '#ffffff',
       'circle-stroke-width': 3,
@@ -176,13 +200,7 @@ export function addSiteLayers(m: MlMap): void {
     source: 'ref-points',
     filter: ['has', 'point_count'],
     maxzoom: GROUP_UP_TO_ZOOM + 1,
-    layout: {
-      'text-field': ['concat', ['to-string', ['get', 'point_count']], '\nمواقع'],
-      'text-font': [LABEL_FONT],
-      'text-size': 13,
-      'text-line-height': 1.05,
-      'text-allow-overlap': true,
-    },
+    layout: clusterCountLayout(['to-string', ['get', 'point_count']], 'مواقع') as never,
     paint: { 'text-color': '#ffffff' },
   }, 'top');
   addOverlayLayer(m, { id: 'ref-pt', type: 'circle', source: 'ref-points', filter: ['!', ['has', 'point_count']], maxzoom: GROUP_UP_TO_ZOOM + 1, paint: markerPaint }, 'top');
