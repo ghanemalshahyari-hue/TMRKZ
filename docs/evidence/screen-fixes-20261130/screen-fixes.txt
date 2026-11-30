@@ -1,0 +1,12 @@
+PASS  «طبقات» opens «خلفية الخريطة»
+PASS  the terrain background is chosen and the button shows it
+PASS  «الفلاتر» opens «المواقع المعروضة»
+PASS  unchecking «دون تمركز» narrows the map and says how many sites it shows  — يُعرض 1 من 1 موقعاً إظهار الكل
+PASS  «إظهار الكل» shows every site again
+PASS  «عرض حسب: حالة الطلب» shows the sites with a request under review  — يُعرض 0 من 1 موقعاً إظهار الكل
+PASS  the Keycloak card names the sign-in page's button
+PASS  the moved applicant's request is described as moved, not rejected
+PASS  «إعادة توجيه الطلب إلى «الوحدة الجديدة»» is offered
+PASS  the button sends REROUTE (the server moves the same request to the new unit)  — {"taskId":"00000000-0000-0000-0000-00000000b001","decision":"REROUTE","roles":["X"],"scope":{"mode":"UNIT","ids":[]},"recommendReject":false}
+
+Screen fixes PASSED

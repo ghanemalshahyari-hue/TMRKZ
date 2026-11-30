@@ -1071,3 +1071,10 @@ button.tz-summary-row:disabled { cursor: not-allowed; opacity: 0.6; }
 .start-fresh-confirm .field { margin-bottom: 0; }
 .start-fresh-confirm textarea { min-height: 44px; }
 @media (max-width: 900px) { .start-fresh-confirm { grid-template-columns: 1fr; } }
+
+/* the home map's own tools (owner, 30 Nov 2026): «طبقات» and «الفلاتر» open a small panel under the bar */
+.tz-dash-maptool { position: relative; }
+.tz-dash-maptool .tz-mapbtn.is-on { color: var(--accent); border-color: var(--accent); }
+.tz-dash-pop { position: absolute; top: 38px; inset-inline-start: 0; z-index: 30; display: grid; gap: 6px; min-width: 190px; padding: 10px 12px;
+  border: 1px solid var(--tz-line); border-radius: 10px; background: var(--tz-panel); box-shadow: var(--shadow); font-size: 12.5px; }
+.tz-dash-pop b { font-size: 12px; }

@@ -1860,3 +1860,13 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **USB:** `TMRKZ` (the only code folder) = signed release 20261130-050617-123c735 (commit 123c735, 981 files, each checked on the
   USB, signature verified with the VM's trusted key); START_HERE, TMRKZ_COPY_TO_VM and 0_HOW_IT_WORKS name it
   (`docs/evidence/assistant-okf-20261130/usb-guides-update.py`); SHA256SUMS 1,053 files OK.
+
+## Three screen fixes found while writing «دليل تمركز» (30 Nov 2026; owner)
+- **Home map:** «طبقات» chooses the background («الشوارع» / «طبيعة الأرض»); «الفلاتر» shows or hides sites by «تمركز دائم», «تمركز
+  مؤقت», «دون تمركز» and «تحتاج انتباه فقط»; «عرض حسب» shows all sites, those with a unit stationed now, or those with a request under
+  review; a narrowed map says «يُعرض … من … موقعاً» with «إظهار الكل». The three controls did nothing before.
+- **«إعدادات التكامل»:** the Keycloak card names the sign-in page's button «الدخول الآلي برقم الــــ U» (it said «الدخول بالحساب المؤسسي»).
+- **«طلبات الصلاحية»:** a moved applicant's request is described as the server handles it — moved, same number and history, to the new
+  unit's route — with «إعادة توجيه الطلب إلى «…»»; it said the request «يُرفض ليقدّم طلباً جديداً».
+- The guides «الصفحة الرئيسية» and «البت في طلبات الصلاحية» describe the new controls (OKF 37/0).
+- **Tests:** `homeMapView.test.ts` 3/3, frontend 68 files and build, `screen-fixes.mjs` 10/10 in Edge on :8088 (no data changed).

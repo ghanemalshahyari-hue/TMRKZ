@@ -12,6 +12,8 @@ import { rememberReturn } from '../lib/returnContext';
 import { STATIONING_V3_ENABLED } from '../lib/stationingV3';
 import type { Selection } from '../components/workspace/CommandMap';
 import { MapBoundary } from '../components/map/maplibre/MapUnavailable';
+import type { BasemapMode } from '../components/map/maplibre/offlineStyle';
+import { ALL_SITES, KIND_LABEL, SITE_KINDS, VIEW_LABEL, isNarrowed, siteKinds, visibleSites, type HomeMapFilter, type HomeMapView, type SiteKind } from '../lib/homeMapView';
 
 // The offline map is loaded on demand.
 const CommandMap = lazy(() => import('../components/workspace/CommandMap'));
@@ -136,6 +138,21 @@ export function HomePage() {
     [nearReturnStations, oldReviewSites],
   );
   const siteById = useMemo(() => new Map(app.sites.map((s) => [s.id, s])), [app.sites]);
+  // the map's own tools (owner, 30 Nov 2026): «طبقات» the background, «الفلاتر» and «عرض حسب» which sites it shows
+  const [basemap, setBasemap] = useState<BasemapMode>('street');
+  const [mapTool, setMapTool] = useState<'layers' | 'filters' | null>(null);
+  const [mapFilter, setMapFilter] = useState<HomeMapFilter>(ALL_SITES);
+  const kindOf = useMemo(() => siteKinds(current ?? []), [current]);
+  const shownSites = useMemo(
+    () => visibleSites(app.sites, mapFilter, kindOf, new Set(reviewSiteIds), needsAttentionSites),
+    [app.sites, mapFilter, kindOf, reviewSiteIds, needsAttentionSites],
+  );
+  const shownIds = useMemo(() => new Set(shownSites.map((s) => s.id)), [shownSites]);
+  const toggleKind = (k: SiteKind) => setMapFilter((f) => {
+    const kinds = new Set(f.kinds);
+    if (kinds.has(k)) kinds.delete(k); else kinds.add(k);
+    return { ...f, kinds };
+  });
 
   // Selection: nothing, a site, a cluster, or a request from the attention list.
   type DashSelection = Selection | { kind: 'request'; requestId: string };
@@ -324,13 +341,35 @@ export function HomePage() {
         {/* ---- MAP centre (owner §7 — dominant area) -------------------------------------------------- */}
         <section className="tz-dash-centre" aria-label="الخريطة">
           <div className="tz-dash-maptool">
-            <button className="tz-mapbtn" title="طبقات" aria-label="طبقات"><Icon name="layers" /></button>
-            <button className="tz-mapbtn" title="الفلاتر" aria-label="الفلاتر"><Icon name="filter" /></button>
-            <select className="tz-mapselect" aria-label="عرض حسب" defaultValue="sites">
-              <option value="sites">عرض حسب: المواقع</option>
-              <option value="units">عرض حسب: التمركز</option>
-              <option value="state">عرض حسب: حالة الطلب</option>
+            <button type="button" className={'tz-mapbtn' + (mapTool === 'layers' || basemap !== 'street' ? ' is-on' : '')} title="طبقات" aria-label="طبقات"
+              aria-expanded={mapTool === 'layers'} data-testid="home-map-layers" onClick={() => setMapTool((t) => (t === 'layers' ? null : 'layers'))}><Icon name="layers" /></button>
+            <button type="button" className={'tz-mapbtn' + (mapTool === 'filters' || isNarrowed({ ...mapFilter, view: 'sites' }) ? ' is-on' : '')} title="الفلاتر" aria-label="الفلاتر"
+              aria-expanded={mapTool === 'filters'} data-testid="home-map-filters" onClick={() => setMapTool((t) => (t === 'filters' ? null : 'filters'))}><Icon name="filter" /></button>
+            <select className="tz-mapselect" aria-label="عرض حسب" value={mapFilter.view} data-testid="home-map-view"
+              onChange={(e) => setMapFilter((f) => ({ ...f, view: e.target.value as HomeMapView }))}>
+              {(Object.keys(VIEW_LABEL) as HomeMapView[]).map((v) => <option key={v} value={v}>{VIEW_LABEL[v]}</option>)}
             </select>
+            {mapTool === 'layers' && (
+              <div className="tz-dash-pop" role="group" aria-label="خلفية الخريطة" data-testid="home-map-layers-pop">
+                <b>خلفية الخريطة</b>
+                <label className="check-label"><input type="radio" name="home-basemap" checked={basemap === 'street'} onChange={() => setBasemap('street')} /> الشوارع</label>
+                <label className="check-label"><input type="radio" name="home-basemap" checked={basemap === 'terrain'} onChange={() => setBasemap('terrain')} /> طبيعة الأرض</label>
+              </div>
+            )}
+            {mapTool === 'filters' && (
+              <div className="tz-dash-pop" role="group" aria-label="الفلاتر" data-testid="home-map-filters-pop">
+                <b>المواقع المعروضة</b>
+                {SITE_KINDS.map((k) => (
+                  <label key={k} className="check-label"><input type="checkbox" checked={mapFilter.kinds.has(k)} onChange={() => toggleKind(k)} /> {KIND_LABEL[k]}</label>
+                ))}
+                <label className="check-label"><input type="checkbox" checked={mapFilter.attentionOnly}
+                  onChange={(e) => setMapFilter((f) => ({ ...f, attentionOnly: e.target.checked }))} /> تحتاج انتباه فقط</label>
+              </div>
+            )}
+            {isNarrowed(mapFilter) && (
+              <span className="tz-dash-filtertag" data-testid="home-map-narrowed">يُعرض {ar(shownSites.length)} من {ar(app.sites.length)} موقعاً
+                {' '}<button type="button" onClick={() => setMapFilter(ALL_SITES)}>إظهار الكل</button></span>
+            )}
             {highlight.length > 0 && (
               <span className="tz-dash-filtertag">يُعرض {ar(highlight.length)} موقعاً مرتبطاً <button type="button" onClick={clearHighlight}>مسح</button></span>
             )}
@@ -341,8 +380,9 @@ export function HomePage() {
               <MapBoundary>
                 <Suspense fallback={<p className="muted" style={{ padding: 16 }}>جارٍ تحميل الخريطة…</p>}>
                   <CommandMap
-                    sites={app.sites}
-                    current={current ?? []}
+                    sites={shownSites}
+                    current={(current ?? []).filter((c) => shownIds.has(c.siteId))}
+                    mode={basemap}
                     highlight={highlight}
                     warning={[...needsAttentionSites]}
                     inReview={reviewSiteIds}

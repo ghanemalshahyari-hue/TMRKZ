@@ -106,7 +106,7 @@
     {
       "path": "how-to/decide-access-request.md",
       "resource": "tmrkz://okf/how-to/decide-access-request",
-      "sha256": "15f2e2d7d18016b19a479472ff21b45800ad6d0fe13ff0b5b9c43a9aad387150",
+      "sha256": "af13a5b70fd244c01c6daee9993e4036e6e4d51d426784aa3711a2d67d2b2fce",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
@@ -166,7 +166,7 @@
     {
       "path": "how-to/home.md",
       "resource": "tmrkz://okf/how-to/home",
-      "sha256": "3a6786b498b0e076bab445ae6a1158d8d887af06a9f113cdccf95d293210bf49",
+      "sha256": "109af9eb29249dd08011adb5e17365456996b31875c2187c71e6797d9c50d418",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",

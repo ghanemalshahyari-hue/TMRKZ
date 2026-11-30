@@ -410,7 +410,7 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
       </div>
       <Source view={view} />
       <p className="micro muted" style={{ margin: '0 0 12px' }}>
-        زر «الدخول بالحساب المؤسسي» يفتح Keycloak المؤسسي الذي يُكتب هنا (الخادم، المجال، عميل تمركز وسره). حسابا المنصة
+        زر «الدخول الآلي برقم الــــ U» في صفحة الدخول يفتح Keycloak المؤسسي الذي يُكتب هنا (الخادم، المجال، عميل تمركز وسره). حسابا المنصة
         admin وdeveloper يبقيان على Keycloak المحلي ولا يتأثران. اطلب من فريق Keycloak عميلاً سرياً بتدفق الرمز (Authorization Code + PKCE)
         وعنوان العودة المبين أدناه.
       </p>

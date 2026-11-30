@@ -24,11 +24,12 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
   const [scope, setScope] = useState<AccessScope>(item.proposedScope ?? item.scope ?? { mode: 'UNIT', ids: [] });
   const [advice, setAdvice] = useState<'APPROVE' | 'REJECT'>('APPROVE');
   const [busy, setBusy] = useState(false);
-  const act = async (decision: 'APPROVE' | 'REJECT' | 'RETURN') => {
+  const act = async (decision: 'APPROVE' | 'REJECT' | 'RETURN' | 'REROUTE') => {
     setBusy(true);
     try {
       await api.decideAccessRequest(item.requestId, { taskId: item.taskId, decision, roles: chosen, note: note || undefined, scope, recommendReject: !item.final && advice === 'REJECT' });
-      app.toast(decision === 'REJECT' ? 'رُفض الطلب' : decision === 'RETURN' ? 'أُعيد الطلب للتعديل' : item.final ? 'فُعّلت الصلاحيات' : 'أُرسلت التوصية');
+      app.toast(decision === 'REJECT' ? 'رُفض الطلب' : decision === 'RETURN' ? 'أُعيد الطلب للتعديل'
+        : decision === 'REROUTE' ? 'أُعيد توجيه الطلب نفسه إلى مسار وحدته الجديدة' : item.final ? 'فُعّلت الصلاحيات' : 'أُرسلت التوصية');
       onDone();
     } catch (e) {
       app.toast((e as Error).message);
@@ -43,7 +44,14 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         <span className="pill">{item.stage}</span>
       </div>
       <p className="micro muted">{item.unit} · {fullDate(item.submittedAt)} · {item.number}</p>
-      {item.movedTo && <p className="error-text">نُقل إلى «{item.movedTo}» بعد تقديم الطلب؛ يُرفض ليقدّم طلباً جديداً لوحدته الجديدة.</p>}
+      {/* the server never grants for the old unit: it moves the same request — its number and history kept — to the person's
+          current unit and that unit's route (AccessRequestService.reroute; owner, 30 Nov 2026: the screen said it would be rejected) */}
+      {item.movedTo && (
+        <p className="note orange" data-testid="access-moved">
+          نُقل إلى «{item.movedTo}» بعد تقديم الطلب، فلا يُمنح شيء لوحدته السابقة. «إعادة توجيه الطلب» ينقل الطلب نفسه — برقمه وسجله — إلى مسار
+          وحدته الجديدة؛ أو ارفضه بملاحظة.
+        </p>
+      )}
       <p><b>السبب:</b> {item.reason}</p>
       <p className="micro"><b>طلب:</b> {item.requested.map((r) => r.name).join('، ')}</p>
       <p className="micro" data-testid="access-scope-asked"><b>النطاق المطلوب:</b> {item.scope ? SCOPE_WORD[item.scope.mode] : 'النطاق الافتراضي للدور'}{item.scopeNames?.length ? ' — ' + item.scopeNames.join('، ') : ''}</p>
@@ -87,7 +95,13 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         <textarea aria-label="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="flex" style={{ gap: 8 }}>
-        <button className="button primary" disabled={busy || (!chosen.length && advice === 'APPROVE') || (!item.final && advice === 'REJECT' && note.trim().length < 5)} onClick={() => act('APPROVE')}>{item.final ? 'اعتماد وتفعيل' : 'إرسال التوصية'}</button>
+        {item.movedTo ? (
+          <button className="button primary" disabled={busy} onClick={() => act('REROUTE')} data-testid="access-reroute">
+            إعادة توجيه الطلب إلى «{item.movedTo}»
+          </button>
+        ) : (
+          <button className="button primary" disabled={busy || (!chosen.length && advice === 'APPROVE') || (!item.final && advice === 'REJECT' && note.trim().length < 5)} onClick={() => act('APPROVE')}>{item.final ? 'اعتماد وتفعيل' : 'إرسال التوصية'}</button>
+        )}
         <button className="button" disabled={busy || note.trim().length < 5} onClick={() => act('RETURN')}>إرجاع للتعديل</button>
         <button className="button danger" disabled={busy || note.trim().length < 5} onClick={() => act('REJECT')}>رفض</button>
         {/* «حذف الطلب نهائياً» (ADR-126): the system administrator only */}
