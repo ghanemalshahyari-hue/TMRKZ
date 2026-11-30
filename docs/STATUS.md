@@ -1900,3 +1900,7 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   browser with grouped sites (this PC has one site).
 - **USB:** `TMRKZ` = signed release 20261130-065437-c29deed-local (c29deed + this map fix, not committed; 986 files checked on the USB);
   guides updated (`docs/evidence/map-bubbles-20261130/usb-guides-update.py`); SHA256SUMS 1,058 files OK.
+- **«رأس , الخيمة» in the owner's picture:** the name in the map package is clean (رأس الخيمة, an ordinary space, zooms 6–9); the mark
+  between the words was a camp's red marker under the label, which the occupied-ground zoom rule now hides at that zoom.
+- **USB (pushed):** `TMRKZ` = signed release 20261130-065619-f532480 (commit f532480, 986 files checked on the USB); guides name it;
+  SHA256SUMS 1,058 files OK.
