@@ -7,6 +7,7 @@ import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
 import { STATUS } from '../lib/labels';
 import { PAGE_SIZES, activeFilters, dayEnd, dayStart, loadListState, pageInfo, saveListState, sinceText, type ListState, type SortKey } from '../lib/requestsList';
+import { PurgeRequest } from '../components/PurgeRequest';
 import './requests.css';
 
 const num = (n: number) => n.toLocaleString('en-US');
@@ -264,6 +265,10 @@ export function RequestsPage() {
             <DialogHead title="تفاصيل الطلب" onClose={() => setDetail(null)} />
             <div className="dialog-content">
               <RequestDocument request={detail} actions={detail.status === 'APPROVED' || detail.actions.canEditDraft} onChanged={(r) => r && setDetail(r)} />
+              {/* «حذف الطلب نهائياً» (ADR-126): the system administrator only */}
+              <div style={{ marginTop: 12 }}>
+                <PurgeRequest kind="request" id={detail.id} number={detail.number} onDeleted={() => setDetail(null)} />
+              </div>
             </div>
           </>
         )}

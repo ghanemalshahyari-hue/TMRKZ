@@ -1,0 +1,50 @@
+/* «لم تظهر هذه الشاشة» (30 Nov 2026): over the empty content area, under the top bar, in either theme. */
+.tz-screenwatch {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4000;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 110px);
+  overflow: auto;
+  padding: 20px 22px;
+  text-align: right;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+.tz-screenwatch h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.tz-screenwatch h3 {
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+.tz-screenwatch-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.tz-screenwatch-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.tz-screenwatch-facts dt {
+  color: var(--muted, #6b6b6b);
+}
+.tz-screenwatch-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tz-screenwatch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}

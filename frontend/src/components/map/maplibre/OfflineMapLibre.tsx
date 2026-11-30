@@ -19,6 +19,9 @@ import { ensureOfflineMapSetup } from './setup';
 import { MAP_FONT_URL } from './mapPackage';
 import { drawGlyphsLeftToRight } from './glyphDirection';
 import { constrainToCoverage, coveragePolygon, packageExtent, type PackageExtent } from './packageCoverage';
+import { MapUnavailable } from './MapUnavailable';
+import { mapFailureReason, supportsWebGL2 } from './webgl';
+import { MAP_LOCALE_AR } from './arabicLocale';
 
 /**
  * Owner, 21 Nov 2026: the map follows the app theme by default; the viewer may override and force it to stay light with
@@ -131,32 +134,47 @@ export function OfflineMapLibre({
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
+  // why the map could not start (no WebGL2, a GPU or set-up error): said inside the map's own box, never thrown to the screen
+  const [failure, setFailure] = useState<string | null>(null);
   const mapThemeOverride = useMapThemeOverride();
   const initial = useRef({ mode, labels, center, zoom });
 
   useEffect(() => {
     if (!host.current) return;
-    ensureOfflineMapSetup();
+    if (!supportsWebGL2()) {
+      setFailure(mapFailureReason(null, false));
+      return;
+    }
     const abs = (u: string) => new URL(u, document.baseURI).href;
-    const map = new MlMap({
-      container: host.current,
-      style: buildOfflineStyle({
-        basemapUrl: abs(basemapUrl),
-        fontUrl: abs(fontUrl),
-        hillshade: hillshade && { ...hillshade, url: abs(hillshade.url) },
-        terrain3d: terrain3d && { ...terrain3d, url: abs(terrain3d.url) },
-        mode: initial.current.mode,
-        labels: initial.current.labels,
-      }),
-      ...(fullView ? { bounds: COUNTRY_BOUNDS, fitBoundsOptions: { padding: 24 } } : { center: initial.current.center, zoom: initial.current.zoom }),
-      minZoom,
-      maxZoom,
-      maxBounds,
-      attributionControl: { compact: false },
-      canvasContextAttributes: { preserveDrawingBuffer },
-      // the container is followed by the one observer below, which knows whether the whole-country view is to be kept
-      trackResize: false,
-    });
+    let map: MlMap;
+    try {
+      ensureOfflineMapSetup();
+      map = new MlMap({
+        container: host.current,
+        style: buildOfflineStyle({
+          basemapUrl: abs(basemapUrl),
+          fontUrl: abs(fontUrl),
+          hillshade: hillshade && { ...hillshade, url: abs(hillshade.url) },
+          terrain3d: terrain3d && { ...terrain3d, url: abs(terrain3d.url) },
+          mode: initial.current.mode,
+          labels: initial.current.labels,
+        }),
+        ...(fullView ? { bounds: COUNTRY_BOUNDS, fitBoundsOptions: { padding: 24 } } : { center: initial.current.center, zoom: initial.current.zoom }),
+        minZoom,
+        maxZoom,
+        maxBounds,
+        attributionControl: { compact: false },
+        locale: MAP_LOCALE_AR,
+        canvasContextAttributes: { preserveDrawingBuffer },
+        // the container is followed by the one observer below, which knows whether the whole-country view is to be kept
+        trackResize: false,
+      });
+    } catch (e) {
+      console.error('map unavailable', e);
+      setFailure(mapFailureReason(e, true));
+      return;
+    }
+    setFailure(null);
     drawGlyphsLeftToRight(map);
     // The camera that shows the whole country, while nothing else has moved it (owner, 28 Nov 2026): a page that opens on
     // the whole country keeps showing it when its box is laid out or resized after the first frame — before, a refresh fitted
@@ -251,6 +269,7 @@ export function OfflineMapLibre({
   return (
     <div className={'ml-offline' + (className ? ' ' + className : '')} data-mode={mode} data-map-theme={mapThemeOverride ?? undefined}>
       <div ref={host} className="ml-offline-canvas" />
+      {failure && <MapUnavailable reason={failure} />}
       {/* No label over the map (owner, 28 Nov 2026): the source notices live in the attribution line (offlineStyle.ts);
           only a missing terrain layer is still said on the map */}
       {mode === 'terrain' && !hillshade && (

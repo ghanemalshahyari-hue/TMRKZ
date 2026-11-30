@@ -144,3 +144,27 @@ export const INTEGRATION_STATUS: Record<string, [string, string]> = {
 };
 
 export const SIGNATURE_DISCLAIMER = 'توثيق داخلي — ليس توقيعاً رقمياً بشهادة';
+
+/** What an audit line is about, in Arabic (owner, 30 Nov 2026: no English on the screens); an unknown kind reads «سجل». */
+export const ENTITY_NAMES: Record<string, string> = {
+  ACCESS_OFFER: 'عرض الصلاحيات', ACCESS_REQUEST: 'طلب صلاحية', ASSISTANT: 'المساعد الذكي', CERTIFICATE: 'شهادة', DB_MIGRATION: 'ترحيل قاعدة البيانات',
+  DELEGATION: 'تفويض', EXPORT: 'تصدير', FORM: 'استمارة', HR_MAPPING: 'تعيين أعمدة الموارد البشرية', HR_SNAPSHOT: 'لقطة الموارد البشرية',
+  HR_SOURCE: 'مصدر الموارد البشرية', HR_SYNC_RUN: 'مزامنة الموارد البشرية', IDENTITY: 'الهوية', INTEGRATION: 'تكامل', MAP: 'الخريطة',
+  MAP_IMPORT: 'استيراد خريطة', MAP_PACKAGE: 'حزمة خرائط', MEMBERSHIP: 'صلاحية', ORACLE_UNIT_IMPORT: 'استيراد الوحدات', ORGANIZATION: 'وحدة',
+  ORG_STATIONING: 'تمركز وحدة', PERSON: 'شخص', PLACEMENT_RULE: 'قاعدة توزيع', POLICY: 'سياسة', POSITION_SEAT: 'مقعد وظيفي', REQUEST: 'طلب',
+  REQUEST_TYPE: 'نوع طلب', RESOURCE: 'مورد', RESPONSIBILITY: 'مسؤولية', RESTATIONING_REQUEST: 'طلب تمركز', ROLE: 'دور', SETTINGS: 'الإعدادات',
+  SITE: 'موقع', SITE_LINK: 'ربط موقع', STATIONING_POLICY: 'سياسة التمركز', STATIONING_ROUTE: 'مسار الاعتماد', SUPPORT_CASE: 'حالة دعم',
+  SYSTEM: 'النظام', UNIT_SYMBOL_CATALOG: 'رموز الوحدات', UPDATE: 'تحديث', WORKFLOW: 'مسار عمل',
+};
+export const entityName = (code: string | null | undefined): string => (code ? ENTITY_NAMES[code] ?? 'سجل' : '');
+
+/** File types the attachments accept, by the name people know them by. */
+const FILE_TYPES: Record<string, string> = {
+  'application/pdf': 'PDF', 'image/png': 'صورة PNG', 'image/jpeg': 'صورة JPEG', 'text/plain': 'نص',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'مستند Word',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'جدول Excel',
+};
+export const fileTypeName = (mime: string): string => FILE_TYPES[mime] ?? mime;
+
+/** A time zone by its Arabic name where one is known. */
+export const timeZoneName = (tz: string): string => ({ 'Asia/Dubai': 'توقيت الإمارات (غرينتش +4)', 'Asia/Muscat': 'توقيت عُمان (غرينتش +4)', UTC: 'التوقيت العالمي' } as Record<string, string>)[tz] ?? tz;

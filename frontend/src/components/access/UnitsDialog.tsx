@@ -131,7 +131,7 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
   const incomplete = rows.some((r) => r.mode === 'LEVELS' && !r.levels.length);
   return (
     <Dialog open onClose={close} className="large-dialog">
-      <DialogHead eyebrow="UNITS" title={'تعيين ' + roleName} small={person ? person + ' — ' + home.name : home.name} onClose={close} />
+      <DialogHead eyebrow="الوحدات" title={'تعيين ' + roleName} small={person ? person + ' — ' + home.name : home.name} onClose={close} />
       <div className="dialog-content ud-body" data-testid="units-dialog" data-chain={chain || undefined}>
         {chain && (
           <div className="ud-info" data-testid="chain-info">

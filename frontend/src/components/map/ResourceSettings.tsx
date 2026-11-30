@@ -100,7 +100,7 @@ export function ResourceSettings({ site, onClose }: { site: SiteDetail; onClose:
 
   return (
     <Dialog open onClose={onClose} className="large-dialog">
-      <DialogHead eyebrow="FACILITY / RESOURCES" title={'موارد «' + site.name + '»'} small="الإعداد يسري على الحجوزات المعتمدة القائمة والجديدة" onClose={onClose} />
+      <DialogHead eyebrow="موارد المرفق" title={'موارد «' + site.name + '»'} small="الإعداد يسري على الحجوزات المعتمدة القائمة والجديدة" onClose={onClose} />
       <div className="dialog-content resource-settings">
         <div className="table-scroll">
           <table className="data-table">

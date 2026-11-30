@@ -76,7 +76,7 @@ export function SiteDetailPanel({
   return (
     <aside className="card map-detail" aria-live="polite" aria-label={'تفاصيل ' + site.name}>
       <div className="flex spread">
-        <span className="eyebrow">{site.parentId ? 'ZONE' : 'MAIN SITE'} / {site.code}</span>
+        <span className="eyebrow">{site.parentId ? 'موقع داخلي' : 'موقع رئيسي'} / {site.code}</span>
         <button className="icon-button" onClick={onClose} aria-label="إغلاق التفاصيل">
           ✕
         </button>

@@ -145,7 +145,7 @@ public class SystemController {
                     }
                     m.put("actor", who);
                     m.put("action", rs.getString("action"));
-                    m.put("actionLabel", AuditService.LABELS.getOrDefault(rs.getString("action"), rs.getString("action")));
+                    m.put("actionLabel", AuditService.label(rs.getString("action")));
                     m.put("entityType", rs.getString("entity_type"));
                     m.put("entityId", rs.getString("entity_id"));
                     m.put("entityLabel", rs.getString("entity_label"));

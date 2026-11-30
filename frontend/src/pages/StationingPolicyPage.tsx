@@ -16,6 +16,18 @@ import { fullDate } from '../lib/dates';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import './restationing.css';
 
+/** The slope classes by their Arabic names (the code stays in the policy; owner, 30 Nov 2026: no English on the screens). */
+const TERRAIN_CLASS: Record<string, string> = { FLAT: 'منبسطة', UNDULATING: 'متموجة', ROLLING: 'متدحرجة', HILLY: 'تلالية', MOUNTAINOUS: 'جبلية' };
+
+/** What a published version changed, in the page's own words. */
+const POLICY_KEY: Record<string, string> = {
+  maxFootprintAreaM2: 'أقصى مساحة للموقع', deploymentRequirement: 'إلزام مناطق الانتشار', primary: 'منطقة الانتشار الرئيسية',
+  alternative: 'منطقة الانتشار الفرعية', terrainSlopeClassification: 'تصنيف الانحدار', terrainAllowancesM: 'إضافات التضاريس',
+  terrainClassPriority: 'أولوية فئات التضاريس', terrainAppliesTo: 'ما تنطبق عليه التضاريس', exception: 'تجاوز المسافة',
+  crossBranch: 'إضافة وحدة من فرع آخر', routing: 'مراحل الاعتماد', footprintTerrainExtra: 'إضافة التضاريس لمساحة الموقع',
+  deploymentAreaDefault: 'منطقة الانتشار الافتراضية', slopeDisplay: 'عرض الانحدار', approvalStages: 'مراحل الاعتماد', areaOverMax: 'تجاوز الحد الأقصى للمنطقة',
+};
+
 const AUTHORITIES: [StationingPolicyValues['crossBranch']['authorities'][number], string][] = [
   ['OTHER_UNIT', 'موافقة الوحدة المضافة'],
   ['OTHER_UNIT_PARENT', 'موافقة الجهة الأعلى للوحدة المضافة'],
@@ -152,7 +164,6 @@ export function StationingPolicyPage() {
   return (
     <>
       <Heading
-        en="STATIONING POLICY / SYSTEM ADMINISTRATOR"
         title="سياسة التمركز"
         description="كل قيمة هنا يحددها مسؤول النظام، ولا يفترض النظام أي قيمة. النشر نسخة جديدة بتاريخ سريان وسبب ومرجع وتدقيق، والطلب يبقى مقفلاً على نسخة إرساله."
         actions={
@@ -304,7 +315,7 @@ export function StationingPolicyPage() {
             <tbody>
               {classes.map((c, i) => (
                 <tr key={c.code}>
-                  <td>{c.code}</td>
+                  <td>{TERRAIN_CLASS[c.code] ?? c.code}</td>
                   <td><input value={c.label} onChange={(e) => set({ terrainSlopeClassification: { ...values.terrainSlopeClassification, classes: classes.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) } })} /></td>
                   <td>{c.fromPct}</td>
                   <td>{c.toPct ?? '∞'}</td>
@@ -395,7 +406,7 @@ export function StationingPolicyPage() {
             {history.map((h) => (
               <li key={h.version.id}>
                 <b>نسخة {h.version.version}</b> · سارية من {fullDate(h.version.effectiveFrom)} · {h.version.createdByName} · {h.version.reference} — {h.version.reason}
-                {h.changes.length > 0 && <div className="muted">تغيّر: {h.changes.map((c) => c.key).join('، ')}</div>}
+                {h.changes.length > 0 && <div className="muted">تغيّر: {h.changes.map((c) => POLICY_KEY[c.key] ?? c.key).join('، ')}</div>}
               </li>
             ))}
           </ul>

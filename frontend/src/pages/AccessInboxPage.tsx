@@ -6,6 +6,7 @@ import { Heading } from '../components/ui';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
 import { AccessRoute } from '../components/access/AccessRoute';
+import { PurgeRequest } from '../components/PurgeRequest';
 import { ROLE_MEANING, ScopeChoice } from './AccessRequestPage';
 
 // said of the person asking (owner, 29 Nov 2026)
@@ -89,6 +90,8 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         <button className="button primary" disabled={busy || (!chosen.length && advice === 'APPROVE') || (!item.final && advice === 'REJECT' && note.trim().length < 5)} onClick={() => act('APPROVE')}>{item.final ? 'اعتماد وتفعيل' : 'إرسال التوصية'}</button>
         <button className="button" disabled={busy || note.trim().length < 5} onClick={() => act('RETURN')}>إرجاع للتعديل</button>
         <button className="button danger" disabled={busy || note.trim().length < 5} onClick={() => act('REJECT')}>رفض</button>
+        {/* «حذف الطلب نهائياً» (ADR-126): the system administrator only */}
+        <PurgeRequest kind="request" id={item.requestId} number={item.number} onDeleted={onDone} />
       </div>
     </article>
   );

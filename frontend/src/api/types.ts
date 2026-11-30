@@ -84,9 +84,56 @@ export type Me = {
   supportSeat?: 'AGENT' | 'SUPERVISOR' | null;
   /** «صلاحيات تهيئة المواقع» (ADR-089): the settings' rule lets this person set up sites. */
   siteSetup?: boolean;
+  /** «البدء من جديد» (ADR-126): the system administrator may delete units and requests for good. */
+  startFresh?: boolean;
   serverTime: string;
   timezone: string;
 };
+
+/** A unit in the «حذف الوحدات» picker (ADR-126): whether it may go, and why not. */
+export type StartFreshUnit = {
+  id: string;
+  code: string;
+  name: string;
+  parentId: string | null;
+  source: 'LOCAL' | 'HR';
+  status: 'ACTIVE' | 'RETIRED';
+  deletable: boolean;
+  refusal: string | null;
+  /** the unit and everything under it may go */
+  branchDeletable: boolean;
+};
+
+/** What a request deletion removes and keeps (ADR-126). */
+export type StartFreshRequests = {
+  restationing: number;
+  other: number;
+  access: number;
+  siteDeletion?: number;
+  stationingKept: number;
+  deploymentAreasKept: number;
+  deploymentAreasDeleted: number;
+  bookingsKept: number;
+};
+
+/** The outcome (or exact preview) of deleting units (ADR-126). */
+export type StartFreshUnitsResult = {
+  preview?: boolean;
+  units: number;
+  unitNames: string[];
+  keptUnits?: number;
+  keptSample?: { code: string; name: string; reason: string }[];
+  people: { deleted: number; keptAsNames: number; keptSample: string[]; moved: number };
+  requests: StartFreshRequests;
+  stationing: number;
+  deploymentAreas: number;
+  siteLinks: number;
+  sitesWithoutUnit: string[];
+  grants: number;
+  confirm?: string;
+};
+
+export type StartFreshRequestsResult = StartFreshRequests & { preview?: boolean; confirm?: string; number?: string };
 
 export type AuthStatus = { provider: 'OIDC'; configured: boolean; reachable: boolean; manual: boolean };
 
@@ -1315,6 +1362,8 @@ export type RestationingRequest = {
     editAreas?: boolean;
     /** «حذف المسودة»: a draft never sent, by whoever may edit it (ADR-125) */
     deleteDraft?: boolean;
+    /** «حذف الطلب» for good in any state: the system administrator (ADR-126) */
+    purge?: boolean;
     fyi?: boolean;
     activate: boolean;
     askCancellation?: boolean;

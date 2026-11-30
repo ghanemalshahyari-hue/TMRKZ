@@ -102,7 +102,7 @@ export function FieldRulesDialog({
 
   return (
     <Dialog open onClose={onClose} className="large-dialog">
-      <DialogHead eyebrow="FORM / FIELD RULES" title={'قواعد الحقل «' + field.label + '»'} small={'المعرف ' + field.id + ' — ثابت بين الإصدارات'} onClose={onClose} />
+      <DialogHead eyebrow="قواعد الحقول" title={'قواعد الحقل «' + field.label + '»'} small={'المعرف ' + field.id + ' — ثابت بين الإصدارات'} onClose={onClose} />
       <div className="dialog-content rules-layout">
         <div>
           {!field.visible && <p className="note orange micro">الحقل مخفي دائماً (عمود «ظاهر»)؛ قاعدة الظهور لا أثر لها حتى يُظهر.</p>}

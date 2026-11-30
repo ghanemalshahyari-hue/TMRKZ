@@ -1056,3 +1056,18 @@ button.tz-summary-row:disabled { cursor: not-allowed; opacity: 0.6; }
   .settings-nav-item small { display: none; }
 }
 .settings-nav-item > .pill { flex: none; width: auto; min-width: 22px; padding: 0 7px; text-align: center; }
+
+/* «البدء من جديد» (ADR-126): units picker, exact preview and the typed confirmation */
+.start-fresh .start-fresh-mode { border: 0; padding: 0; margin: 0 0 4px; display: flex; gap: 18px; flex-wrap: wrap; }
+.start-fresh .start-fresh-mode legend { margin-bottom: 4px; }
+.start-fresh-units { list-style: none; margin: 0 0 6px; padding: 0; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.start-fresh-units li { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.start-fresh-units li:last-child { border-bottom: 0; }
+.start-fresh-units li.blocked { opacity: 0.75; }
+.start-fresh-units .check-label { align-items: flex-start; }
+.start-fresh-units .pill { margin-inline-start: 6px; }
+.start-fresh-list { margin: 6px 0; padding-inline-start: 18px; line-height: 1.9; }
+.start-fresh-confirm { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 12px; }
+.start-fresh-confirm .field { margin-bottom: 0; }
+.start-fresh-confirm textarea { min-height: 44px; }
+@media (max-width: 900px) { .start-fresh-confirm { grid-template-columns: 1fr; } }

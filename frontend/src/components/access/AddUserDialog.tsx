@@ -61,7 +61,7 @@ export function AddUserDialog({ unit, onClose, onAdded }: { unit: { id: string; 
 
   return (
     <Dialog open onClose={onClose} className="small-dialog">
-      <DialogHead eyebrow="USER / NEW" title="إضافة مستخدم" small={'إضافة مستخدم إلى «' + unit.name + '»'} onClose={onClose} />
+      <DialogHead eyebrow="مستخدم جديد" title="إضافة مستخدم" small={'إضافة مستخدم إلى «' + unit.name + '»'} onClose={onClose} />
       <div className="dialog-content au-form" data-testid="add-user-dialog">
         <div className="au-ways" role="radiogroup" aria-label="طريقة الإضافة">
           <label className={'au-way' + (way === 'HR' ? ' on' : '')}>
@@ -77,11 +77,11 @@ export function AddUserDialog({ unit, onClose, onAdded }: { unit: { id: string; 
         {way === 'HR' ? (
           <>
             <label className="field">
-              <span>ابحث بالرقم العسكري أو User ID</span>
+              <span>ابحث بالرقم العسكري أو رقم المستخدم</span>
               <div className="au-search">
                 <input
                   aria-label="الرقم العسكري أو رقم المستخدم"
-                  placeholder="الرقم الوظيفي أو User ID"
+                  placeholder="الرقم الوظيفي أو رقم المستخدم"
                   value={key}
                   onChange={(e) => (setKey(e.target.value), setCard(null))}
                   onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), search())}
@@ -120,7 +120,7 @@ export function AddUserDialog({ unit, onClose, onAdded }: { unit: { id: string; 
         ) : (
           <>
             <label className="field">
-              <span>رقم المستخدم (User ID)</span>
+              <span>رقم المستخدم</span>
               <input aria-label="رقم المستخدم" className="latin" placeholder="u1234567" value={userId} onChange={(e) => setUserId(e.target.value)} autoFocus />
             </label>
             {userId.trim() && !login && <p className="error-text">رقم المستخدم: أحرف لاتينية وأرقام فقط، مثل u1234567.</p>}

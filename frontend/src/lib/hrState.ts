@@ -3,7 +3,7 @@ import { fullTime } from './dates';
 
 /** The HR line of «بياناتي» (ADR-094): matched and when, pending, stale, or none. */
 export function hrState(me: Pick<Me, 'hrMatch' | 'hrFetchedAt' | 'hrStale'>): string {
-  if (me.hrMatch === 'PENDING') return 'بانتظار تحديث HR';
+  if (me.hrMatch === 'PENDING') return 'بانتظار تحديث الموارد البشرية';
   if (me.hrMatch !== 'MATCHED') return '—';
   const when = me.hrFetchedAt ? ' · آخر تحديث ' + fullTime(me.hrFetchedAt) : '';
   return (me.hrStale ? 'مطابق — بيانات قديمة، تُحدَّث عند الحاجة' : 'مطابق') + when;

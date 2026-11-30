@@ -91,7 +91,6 @@ export function ReviewPage() {
   return (
     <>
       <Heading
-        en="REVIEW / DECISION DESK"
         title="مكتب المراجعة"
         description="البيانات، ومهام المراجعة، وسجل القرار، في مساحة واحدة."
         actions={<span className="pill orange">{submitted} طلب قيد المراجعة</span>}

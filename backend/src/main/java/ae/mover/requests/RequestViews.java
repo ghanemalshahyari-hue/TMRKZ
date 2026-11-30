@@ -541,7 +541,7 @@ public class RequestViews {
                        coalesce((detail->>'byRequester')::boolean, false) as by_requester from audit_event
                 where entity_type = 'REQUEST' and entity_id = :id order by id""")
                 .param("id", requestId.toString())
-                .query((rs, n) -> new HistoryItem(AuditService.LABELS.getOrDefault(rs.getString("action"), rs.getString("action")),
+                .query((rs, n) -> new HistoryItem(AuditService.label(rs.getString("action")),
                         (rs.getString("actor_role") == null ? rs.getString("actor_name") : rs.getString("actor_name") + " — " + rs.getString("actor_role"))
                                 + (rs.getBoolean("by_requester") ? " (مقدم الطلب)" : ""),
                         Db.iso(rs, "occurred_at"), rs.getString("reason") != null ? rs.getString("reason") : rs.getString("note")))

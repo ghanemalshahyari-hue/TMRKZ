@@ -1925,6 +1925,8 @@ public class RestationingService {
         can.put("edit", owner && askable && EDITABLE.contains(r.state()));
         can.put("submit", owner && askable && EDITABLE.contains(r.state()));
         can.put("deleteDraft", owner && "DRAFT".equals(r.state()));
+        // «حذف الطلب» for good, in any state (owner, 30 Nov 2026; ADR-126): the system administrator only
+        can.put("purge", ae.mover.system.StartFreshService.allowed(ctx));
         can.put("decide",current != null && mayDecide(ctx, r, current, route));
         can.put("decideAs", current == null ? null : decisionLabel(current));
         // «تعديل بنفسي» inside the unit only (owner, 29 Nov 2026): its levels and unit operations, never the final approval

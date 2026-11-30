@@ -187,7 +187,7 @@ export function SiteMarkerEditor({
   return (
     <aside className="card boundary-editor" aria-label={mode === 'CREATE' ? 'إضافة موقع جديد بعلامة على الخريطة' : 'نقل علامة ' + (site?.name ?? '')}>
       <div className="flex spread">
-        <span className="eyebrow">{mode === 'CREATE' ? 'ADD SITE / MARKER' : 'EDIT SITE RECORD / MARKER'}</span>
+        <span className="eyebrow">{mode === 'CREATE' ? 'إضافة موقع / علامة' : 'تعديل سجل الموقع / علامة'}</span>
         <button className="icon-button" onClick={onCancel} aria-label="إغلاق دون حفظ">
           ✕
         </button>

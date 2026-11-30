@@ -12,10 +12,11 @@ import { ManagementCenter } from '../components/ManagementCenter';
 import { UpdateCenter } from '../components/UpdateCenter';
 import { CertificateCenter } from '../components/CertificateCenter';
 import { EnvImport } from '../components/EnvImport';
+import { StartFresh } from '../components/StartFresh';
 import { useApp } from '../lib/app';
 import { STATIONING_V3_ENABLED } from '../lib/stationingV3';
 import { formatBytes, fullTime } from '../lib/dates';
-import { INTEGRATION_STATUS } from '../lib/labels';
+import { INTEGRATION_STATUS, fileTypeName, timeZoneName } from '../lib/labels';
 import { parseOrgCsv } from '../lib/csv';
 
 const TOGGLES: [keyof Settings, string, string][] = [
@@ -24,7 +25,7 @@ const TOGGLES: [keyof Settings, string, string][] = [
   ['signatureRequired', 'التوقيع مع الاعتماد النهائي', 'إلزام توثيق المعتمد قبل تثبيت القرار والحجز'],
 ];
 
-type GroupKey = 'general' | 'identity' | 'admins' | 'hr' | 'data' | 'security' | 'maintenance';
+type GroupKey = 'general' | 'identity' | 'admins' | 'hr' | 'data' | 'security' | 'maintenance' | 'fresh';
 type Group = { key: GroupKey; title: string; icon: string; description: string; items: string[]; testid: string; shown: boolean };
 type Tile = { key: GroupKey; title: string; value: string; note: string; tone: '' | 'green' | 'orange' | 'red' };
 
@@ -73,6 +74,8 @@ export function SettingsPage() {
   const [admins, setAdmins] = useState<number | null>(null);
   const configure = app.can('CONFIGURE');
   const global = configure && app.can('MANAGE_ACCESS');
+  // «البدء من جديد» (ADR-126): the server says who may delete for good; it checks every call again
+  const fresh = !!app.me.startFresh;
 
   useEffect(() => {
     api.policy().then(setPolicy).catch((e: Error) => app.toast(e.message));
@@ -151,7 +154,9 @@ export function SettingsPage() {
       items: ['الشهادات', 'https', 'TLS', 'CA', 'PFX'], testid: 'settings-group-security', shown: global },
     { key: 'maintenance', title: 'الصيانة والتحديث', icon: 'reset', description: 'مركز إدارة النظام، ومركز التحديث من المتصفح بإصدارات موقعة.',
       items: ['مركز إدارة النظام', 'مركز التحديث', 'تحديث', 'الرجوع إلى الإصدار السابق'], testid: 'settings-group-management', shown: configure },
-  ], [configure, global]);
+    { key: 'fresh', title: 'البدء من جديد', icon: 'alert', description: 'حذف نهائي لوحدات مختارة مع فروعها وأشخاصها، أو لكل الطلبات؛ بمعاينة دقيقة وسبب وتأكيد مكتوب.',
+      items: ['حذف الوحدات', 'حذف الطلبات', 'حذف جميع الطلبات', 'البدء من جديد'], testid: 'settings-group-fresh', shown: fresh },
+  ], [configure, global, fresh]);
   const visible = groups.filter((g) => g.shown);
   const q = query.trim().toLowerCase();
   const matches = (g: Group) => !q || [g.title, g.description, ...g.items].some((t) => t.toLowerCase().includes(q));
@@ -194,7 +199,6 @@ export function SettingsPage() {
     <>
       <div id="settings-top" />
       <Heading
-        en="CONFIGURATION / SYSTEM POLICIES"
         title="إعدادات النظام"
         description="كل إعداد في مجموعته: اختر مجموعة من القائمة لتعرضها وحدها، أو «الكل». كل تغيير في السياسة ينشئ إصداراً جديداً مع سجل للأثر."
         actions={<span className="pill">إصدار السياسة الحالي {policy?.version ?? '—'}</span>}
@@ -286,7 +290,7 @@ export function SettingsPage() {
               <div className="setting-row">
                 <span>
                   <b>المرفقات</b>
-                  <small>{s ? 'الحد ' + formatBytes(s.attachmentMaxBytes) + ' · ' + s.allowedAttachmentTypes.join('، ') : '—'}</small>
+                  <small>{s ? 'الحد ' + formatBytes(s.attachmentMaxBytes) + ' · ' + s.allowedAttachmentTypes.map(fileTypeName).join('، ') : '—'}</small>
                 </span>
               </div>
               {policy?.publishedAt && (
@@ -310,8 +314,8 @@ export function SettingsPage() {
             <section className="card padding">
               <h2>البيئة المستهدفة <span className="pill">قراءة فقط</span></h2>
               <KeyValue k="النشر" v="Docker داخل شبكة معزولة" />
-              <KeyValue k="اللغة والاتجاه" v="عربي / RTL" />
-              <KeyValue k="المنطقة الزمنية" v={info?.timezone ?? s?.timezone ?? 'Asia/Dubai'} />
+              <KeyValue k="اللغة والاتجاه" v="العربية، من اليمين إلى اليسار" />
+              <KeyValue k="المنطقة الزمنية" v={timeZoneName(info?.timezone ?? s?.timezone ?? 'Asia/Dubai')} />
               <KeyValue k="هدف حجم السجلات" v="7,000 جهة / 200,000 شخص" />
               <KeyValue k="إصدار النظام" v={info?.version ?? '—'} />
               <KeyValue k="وقت الخادم" v={info ? fullTime(info.serverTime) : '—'} />
@@ -397,6 +401,11 @@ export function SettingsPage() {
             <SettingsSection group={byKey('maintenance')} hidden={!show('maintenance')}>
               <ManagementCenter />
               {global && <UpdateCenter />}
+            </SettingsSection>
+          )}
+          {fresh && (
+            <SettingsSection group={byKey('fresh')} hidden={!show('fresh')}>
+              <StartFresh />
             </SettingsSection>
           )}
         </div>

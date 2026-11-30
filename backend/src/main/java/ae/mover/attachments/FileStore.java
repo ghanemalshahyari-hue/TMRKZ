@@ -60,6 +60,15 @@ public class FileStore {
         }
     }
 
+    /** Removes a stored file no record uses any more (a deleted request's attachment, ADR-126); a missing file is fine. */
+    public void delete(String key) {
+        try {
+            Files.deleteIfExists(resolve(key));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private Path resolve(String key) {
         Path p = root.resolve(key).normalize();
         if (!p.startsWith(root)) {

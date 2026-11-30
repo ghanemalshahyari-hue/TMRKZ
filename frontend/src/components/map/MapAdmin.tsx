@@ -7,7 +7,7 @@ import { Dialog } from '../ui';
 const CRS_OPTIONS: [string, string][] = [
   ['', 'من الملف (crs) — مطلوب إن لم يعرّفه الملف'],
   ['EPSG:4326', 'EPSG:4326 / CRS84 — خط الطول، خط العرض (GeoJSON)'],
-  ['EPSG:3857', 'EPSG:3857 — Web Mercator (متر)'],
+  ['EPSG:3857', 'EPSG:3857 — ميركاتور للويب (متر)'],
   ['EPSG:32640', 'EPSG:32640 — UTM نطاق 40 شمال (متر)'],
   ['EPSG:32639', 'EPSG:32639 — UTM نطاق 39 شمال (متر)'],
 ];
@@ -91,7 +91,7 @@ export function ImportDialog({
     <Dialog open={open} onClose={cancel} className="large-dialog">
       <div className="dialog-head">
         <div>
-          <span className="eyebrow">IMPORT / SITE BOUNDARIES</span>
+          <span className="eyebrow">استيراد حدود المواقع</span>
           <h2>استيراد حدود المواقع</h2>
           <small>{targetSite ? 'لموقع «' + targetSite.name + '» (ملف بشكل واحد)' : 'كل شكل يحمل رمز الموقع site_code'}</small>
         </div>
@@ -274,7 +274,7 @@ export function PackageManager({ open, onClose, onChanged, onPreview }: { open: 
     <Dialog open={open} onClose={onClose} className="large-dialog">
       <div className="dialog-head">
         <div>
-          <span className="eyebrow">MAP PACKAGES / LOCAL</span>
+          <span className="eyebrow">حزم الخرائط المحلية</span>
           <h2>مدير الخرائط</h2>
           <small>حزم محلية بمصدر وترخيص وتغطية وإصدار وبصمات؛ لا تنزيل من الشبكة</small>
         </div>

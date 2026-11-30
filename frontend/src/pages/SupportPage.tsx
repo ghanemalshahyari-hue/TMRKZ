@@ -34,7 +34,7 @@ function Hub() {
   }, [app.revision]);
   return (
     <div className="sp-page">
-      <Heading en="SUPPORT" title="مركز الدعم" description="كيف يمكننا مساعدتك؟ ابحث في دليل تمركز، أو أبلغ عن مشكلة وتابعها." />
+      <Heading title="مركز الدعم" description="كيف يمكننا مساعدتك؟ ابحث في دليل تمركز، أو أبلغ عن مشكلة وتابعها." />
       <div className="sp-doors" role="tablist" aria-label="طرق المساعدة">
         <button role="tab" aria-selected={mode === 'search'} className={'sp-door' + (mode === 'search' ? ' on' : '')} onClick={() => setMode('search')}>
           <Icon name="search" />
@@ -226,7 +226,7 @@ function CaseView({ id }: { id: string }) {
   return (
     <div className="sp-page" data-testid="support-case">
       <a href="#support" className="button compact">→ مركز الدعم</a>
-      <Heading en={c.number} title={c.title} description={CATEGORY_LABEL[c.category] + ' · الأولوية ' + PRIORITY_LABEL[c.priority].name + ' · فُتح ' + dateTime(c.createdAt)} />
+      <Heading title={c.title} description={c.number + ' · ' + CATEGORY_LABEL[c.category] + ' · الأولوية ' + PRIORITY_LABEL[c.priority].name + ' · فُتح ' + dateTime(c.createdAt)} />
       <p>
         <span className={'sp-status s-' + c.status}>{STATUS_LABEL[c.status]}</span>
         {c.assigneeName && <span className="muted"> · يتابعه {c.assigneeName}</span>}

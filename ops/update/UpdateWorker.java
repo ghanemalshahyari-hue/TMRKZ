@@ -142,26 +142,32 @@ public class UpdateWorker {
     }
 
     static void compare(Path s) {
-        setState(s, "VERIFYING", "التحقق من توقيع الإصدار ومقارنته بالتثبيت");
+        // ADR-128: a folder without a signature is accepted as an UNSIGNED session (the browser built its file list); only the
+        // administrator's explicit acceptance at approval lets it apply. A signature that is present must verify.
+        boolean unsigned = Files.exists(s.resolve("release/UNSIGNED"));
+        setState(s, "VERIFYING", unsigned ? "قراءة قائمة الإصدار غير الموقّع ومقارنته بالتثبيت" : "التحقق من توقيع الإصدار ومقارنته بالتثبيت");
         try {
             byte[] release = Files.readAllBytes(s.resolve("release/RELEASE.json"));
-            String sig = Files.readString(s.resolve("release/RELEASE.sig")).trim();
             byte[] manifest = Files.readAllBytes(s.resolve("release/MANIFEST.tsv"));
-            Path trust = INSTALL.resolve("ops/local/.generated/release-trust.pub");
-            if (!Files.exists(trust)) {
-                reject(s, "لا يوجد مفتاح الثقة ops/local/.generated/release-trust.pub على هذا الجهاز؛ يُثبت مرة واحدة (تعليمات التهيئة).");
-                return;
-            }
-            if (!verify(Files.readString(trust), release, sig)) {
-                reject(s, "توقيع الإصدار غير صحيح أو ليس من المفتاح الموثوق على هذا الجهاز؛ لا يُقبل.");
-                return;
+            if (!unsigned) {
+                String sig = Files.readString(s.resolve("release/RELEASE.sig")).trim();
+                Path trust = INSTALL.resolve("ops/local/.generated/release-trust.pub");
+                if (!Files.exists(trust)) {
+                    reject(s, "لا يوجد مفتاح الثقة ops/local/.generated/release-trust.pub على هذا الجهاز؛ يُثبت مرة واحدة (تعليمات التهيئة).");
+                    return;
+                }
+                if (!verify(Files.readString(trust), release, sig)) {
+                    reject(s, "توقيع الإصدار غير صحيح أو ليس من المفتاح الموثوق على هذا الجهاز: المجلد عُدّل بعد توقيعه؛ لا يُقبل.");
+                    return;
+                }
             }
             String json = new String(release, StandardCharsets.UTF_8);
             if (!sha256(manifest).equals(field(json, "manifestSha256"))) {
-                reject(s, "قائمة ملفات الإصدار لا تطابق القائمة الموقعة؛ لا يُقبل.");
+                reject(s, "قائمة ملفات الإصدار لا تطابق وصفه؛ لا يُقبل.");
                 return;
             }
-            progress(s, "التوقيع صحيح: الإصدار " + field(json, "release"));
+            progress(s, unsigned ? "إصدار غير موقّع: " + field(json, "release") + " — لا يُطبَّق إلا بإقرار مدير النظام عند الاعتماد"
+                    : "التوقيع صحيح: الإصدار " + field(json, "release"));
             List<Rule> rules = rules();
             Map<String, Entry> wanted = new TreeMap<>();
             List<Change> changes = new ArrayList<>();
@@ -285,7 +291,12 @@ public class UpdateWorker {
         Map<String, Map<String, String>> changes = changes(Files.readString(s.resolve("compare.json")));
         List<Rule> rules = rules();
         setState(s, "VALIDATING", "التحقق من الملفات المعتمدة (" + approved.size() + ") قبل التطبيق");
-        progress(s, "اعتمده " + approval.getProperty("byName", "?") + ": " + approval.getProperty("reason", ""));
+        if (Files.exists(s.resolve("release/UNSIGNED")) && !"accepted".equals(approval.getProperty("unsigned"))) {
+            fail(s, "الإصدار غير موقّع ولم يُقرّ مدير النظام باعتماده غير موقّع؛ لا يُطبَّق.");
+            return;
+        }
+        progress(s, "اعتمده " + approval.getProperty("byName", "?") + ": " + approval.getProperty("reason", "")
+                + ("accepted".equals(approval.getProperty("unsigned")) ? " (إصدار غير موقّع، بإقراره)" : ""));
         boolean backend = false;
         boolean frontend = false;
         boolean config = false;
@@ -301,7 +312,7 @@ public class UpdateWorker {
                 Path staged = s.resolve("files").resolve(p).normalize();
                 if (!staged.startsWith(s.resolve("files")) || !Files.isRegularFile(staged, LinkOption.NOFOLLOW_LINKS)
                         || !sha256(Files.readAllBytes(staged)).equals(c.get("sha256"))) {
-                    fail(s, "الملف المرفوع لا يطابق الإصدار الموقع: " + p);
+                    fail(s, "الملف المرفوع لا يطابق قائمة الإصدار: " + p);
                     return;
                 }
             }
@@ -922,7 +933,7 @@ public class UpdateWorker {
         out.append(",\"certsDir\":\"certs\",\"httpsEnabled\":").append(https).append(",\"publicUrl\":").append(q(publicUrl));
         out.append(",\"publicHost\":").append(q(host)).append(",\"envError\":").append(q(env.get("_error"))).append("},\"stores\":[");
         List<String[]> stores = new ArrayList<>();
-        stores.add(new String[]{"HTTPS", tls, "نقطة https (proxy)"});
+        stores.add(new String[]{"HTTPS", tls, "نقطة https (الوكيل)"});
         stores.add(new String[]{"TRUST_FOLDER", trust, "الخادم (الدليل وKeycloak المؤسسة) وKeycloak المحلي عند بدء تشغيله"});
         if (!tls.equals("certs") && !trust.equals("certs")) {
             stores.add(new String[]{"CERTS", "certs", "مجلد الشهادات على هذا الجهاز (مصدر للاستيراد)"});

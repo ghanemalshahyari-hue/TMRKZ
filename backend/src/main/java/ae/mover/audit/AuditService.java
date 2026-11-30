@@ -164,4 +164,167 @@ public class AuditService {
             Map.entry("STATIONING_START_HELD", "إيقاف بدء تمركز مؤقت بانتظار قرار الإلغاء"),
             Map.entry("STATIONING_TEMPORARY_STARTED", "بدء نفاذ تمركز مؤقت بعد رفض إلغائه"),
             Map.entry("STATIONING_TEMPORARY_WINDOW_EXPIRED_WITHOUT_START", "انقضاء نافذة تمركز مؤقت دون بدء"));
+
+    /** The rest of the actions, so the audit page never shows a code (owner, 30 Nov 2026: no English on the screens). */
+    private static final Map<String, String> MORE = Map.ofEntries(
+            Map.entry("ACCESS_BATCH_SAVED", "حفظ دفعة صلاحيات"),
+            Map.entry("ACCESS_OFFER_CHANGED", "تعديل الأدوار القابلة للطلب"),
+            Map.entry("ACCESS_REQUEST_FINAL_APPROVED", "اعتماد نهائي لطلب صلاحية"),
+            Map.entry("ACCESS_REQUEST_RECOMMENDED", "توصية على طلب صلاحية"),
+            Map.entry("ACCESS_REQUEST_SUBMITTED", "تقديم طلب صلاحية"),
+            Map.entry("ACCESS_REQUEST_UNIT_CHANGED", "تغيرت وحدة مقدم طلب الصلاحية"),
+            Map.entry("ACCESS_REVIEW_SKIPPED", "تجاوز مراجعة طلب صلاحية"),
+            Map.entry("ACCESS_ROLES_DELETED_PERMANENTLY", "حذف أدوار نهائياً"),
+            Map.entry("ACCESS_ROLES_SIMPLIFIED", "تبسيط الأدوار"),
+            Map.entry("ACCESS_V64_APPLIED", "تطبيق ترحيل الصلاحيات"),
+            Map.entry("ADMIN_REVOKED", "سحب صلاحية مدير النظام"),
+            Map.entry("ASSISTANT_ASKED", "سؤال للمساعد الذكي"),
+            Map.entry("BOOTSTRAP_ADMIN_REFUSED", "رفض تسجيل أول مدير"),
+            Map.entry("CERT_APPLIED", "تطبيق شهادة"),
+            Map.entry("CERT_APPLY_FAILED", "فشل تطبيق شهادة"),
+            Map.entry("CERT_APPROVED", "اعتماد شهادة"),
+            Map.entry("CERT_CHECKED", "فحص شهادة"),
+            Map.entry("CERT_DISCARDED", "إلغاء شهادة مرفوعة"),
+            Map.entry("CERT_RESTORE_REQUESTED", "طلب استعادة الشهادة السابقة"),
+            Map.entry("DB_MIGRATION_ABANDONED", "ترك عملية ترحيل قاعدة البيانات"),
+            Map.entry("DB_MIGRATION_DUMP_UPLOADED", "رفع نسخة قاعدة بيانات للترحيل"),
+            Map.entry("DB_MIGRATION_PREVIEWED", "معاينة ترحيل قاعدة البيانات"),
+            Map.entry("DB_MIGRATION_RUN", "تنفيذ ترحيل قاعدة البيانات"),
+            Map.entry("DB_MIGRATION_VALIDATED", "التحقق من نسخة الترحيل"),
+            Map.entry("DIRECTORY_USER_CONNECTED", "ربط مستخدم من الدليل"),
+            Map.entry("DUTY_PERMIT_ACTIVATED", "تفعيل تصريح مناوبة"),
+            Map.entry("DUTY_PERMIT_ENDED", "إنهاء تصريح مناوبة"),
+            Map.entry("DUTY_PERMIT_ISSUED", "إصدار تصريح مناوبة"),
+            Map.entry("EMBEDDING_ORIGINS_CHANGED", "تعديل الأصول المسموح لها بتضمين النظام"),
+            Map.entry("EMPLOYEE_NO_SET", "تعديل الرقم الوظيفي"),
+            Map.entry("HIERARCHY_LEVEL_SKIPPED", "تجاوز مستوى في الهيكل"),
+            Map.entry("HR_AFFILIATION_CHANGED", "تغير ارتباط وظيفي من الموارد البشرية"),
+            Map.entry("HR_CONNECTION_TESTED", "اختبار الاتصال بالموارد البشرية"),
+            Map.entry("HR_FIELDS_DISCOVERED", "قراءة أعمدة الموارد البشرية"),
+            Map.entry("HR_LOCAL_UNITS_RETIRED", "إيقاف وحدات محلية بملف الوحدات"),
+            Map.entry("HR_MAPPING_CHANGED", "تعديل تعيين أعمدة الموارد البشرية"),
+            Map.entry("HR_MAPPING_PUBLISHED", "نشر تعيين أعمدة الموارد البشرية"),
+            Map.entry("HR_PERSON_REFRESH_NOT_ACTIVE", "تحديث شخص: غير نشط في الموارد البشرية"),
+            Map.entry("HR_PERSON_REFRESH_REFUSED", "رفض تحديث شخص من الموارد البشرية"),
+            Map.entry("HR_SOURCE_CHANGED", "تعديل مصدر الموارد البشرية"),
+            Map.entry("HR_SYNC_COMPLETED", "اكتمال مزامنة الموارد البشرية"),
+            Map.entry("HR_SYNC_FAILED", "فشل مزامنة الموارد البشرية"),
+            Map.entry("HR_SYNC_OVERRIDE_USED", "مزامنة بتجاوز معتمد"),
+            Map.entry("HR_SYNC_REJECTED", "رفض نتيجة مزامنة الموارد البشرية"),
+            Map.entry("HR_SYNC_REQUESTED", "طلب مزامنة الموارد البشرية"),
+            Map.entry("HR_UNITS_ADOPTED", "ربط وحدات محلية بالموارد البشرية"),
+            Map.entry("HR_UNITS_PREVIEWED", "معاينة وحدات الموارد البشرية"),
+            Map.entry("IDENTITY_HR_MATCHED", "مطابقة الهوية مع الموارد البشرية"),
+            Map.entry("IDENTITY_HR_MATCH_PENDING", "هوية بانتظار مطابقة الموارد البشرية"),
+            Map.entry("IDENTITY_ORG_SOURCE_MISMATCH", "اختلاف الوحدة بين الدليل والموارد البشرية"),
+            Map.entry("IDENTITY_PROVISIONED_FROM_DIRECTORY", "إنشاء حساب من الدليل"),
+            Map.entry("IDENTITY_SOURCE_TRANSITION_DEFERRED", "تأجيل تحويل مصدر الهوية"),
+            Map.entry("IDENTITY_UNIT_CHANGED", "تغير وحدة الشخص"),
+            Map.entry("INITIAL_STATIONING_ACTIVATED", "تفعيل التمركز المبدئي"),
+            Map.entry("INTEGRATION_ASSISTANT_CLEARED", "مسح إعدادات المساعد"),
+            Map.entry("INTEGRATION_ASSISTANT_SAVED", "حفظ إعدادات المساعد"),
+            Map.entry("INTEGRATION_DIRECTORY_CLEARED", "مسح إعدادات الدليل المؤسسي"),
+            Map.entry("INTEGRATION_DIRECTORY_SAVED", "حفظ إعدادات الدليل المؤسسي"),
+            Map.entry("INTEGRATION_ENV_IMPORTED", "استيراد ملف إعدادات"),
+            Map.entry("INTEGRATION_ENV_PREVIEWED", "معاينة ملف إعدادات"),
+            Map.entry("INTEGRATION_ENV_TESTED", "اختبار ملف إعدادات"),
+            Map.entry("INTEGRATION_OIDC_CLEARED", "مسح إعدادات الدخول الآلي"),
+            Map.entry("INTEGRATION_OIDC_SAVED", "حفظ إعدادات الدخول الآلي"),
+            Map.entry("LEVEL_DELETED", "حذف مستوى"),
+            Map.entry("LEVEL_SET", "تعديل مستوى"),
+            Map.entry("LOCAL_METADATA_CHANGED", "تعديل بيانات محلية"),
+            Map.entry("LOCAL_USER_CREATED", "إضافة مستخدم محلي"),
+            Map.entry("ORACLE_UNIT_IMPORT_FILE_VALIDATED", "التحقق من ملف الوحدات"),
+            Map.entry("ORACLE_UNIT_IMPORT_PREVIEWED", "معاينة استيراد الوحدات"),
+            Map.entry("ORACLE_UNIT_IMPORT_PUBLISHED", "نشر استيراد الوحدات"),
+            Map.entry("PERSON_PROFILE_CHANGED", "تعديل بيانات شخص"),
+            Map.entry("PERSON_REINSTATED", "إعادة حساب"),
+            Map.entry("PERSON_RETIRED", "إيقاف حساب"),
+            Map.entry("POLICY_DRAFT_CREATED", "إنشاء مسودة سياسة"),
+            Map.entry("POLICY_DRAFT_DISCARDED", "إلغاء مسودة سياسة"),
+            Map.entry("POSITION_SEAT_CREATED", "إنشاء مقعد وظيفي"),
+            Map.entry("POSITION_SEAT_DEACTIVATED", "إيقاف مقعد وظيفي"),
+            Map.entry("PROVIDER_DEPARTMENT_ADDED", "إضافة جهة مزودة"),
+            Map.entry("REQUESTS_DELETED", "حذف جميع الطلبات"),
+            Map.entry("REQUEST_DELETED", "حذف طلب نهائياً"),
+            Map.entry("REQUEST_INFO_ROUTED", "توجيه طلب للعلم"),
+            Map.entry("REQUEST_TYPE_CREATED", "إنشاء نوع طلب"),
+            Map.entry("REQUEST_TYPE_REMOVED", "حذف نوع طلب"),
+            Map.entry("RESOURCE_UPDATED", "تعديل مورد"),
+            Map.entry("RESPONSIBILITY_CREATED", "إنشاء مسؤولية"),
+            Map.entry("RESPONSIBILITY_RULE_REMOVED", "حذف قاعدة مسؤولية"),
+            Map.entry("RESPONSIBILITY_RULE_SET", "تعديل قاعدة مسؤولية"),
+            Map.entry("RESTATIONING_DRAFT_DELETED", "حذف مسودة طلب تمركز"),
+            Map.entry("RESTATIONING_FYI_DISTRIBUTED", "توزيع نسخ للعلم"),
+            Map.entry("RESTATIONING_REQUEST_DELETED", "حذف طلب تمركز نهائياً"),
+            Map.entry("SIGN_IN_NOTES_SAVED", "حفظ ملاحظات شاشة الدخول"),
+            Map.entry("SITE_DELETION_REFUSED", "رفض حذف موقع"),
+            Map.entry("SITE_DELETION_REQUESTED", "طلب حذف موقع"),
+            Map.entry("SITE_REGISTERED", "تسجيل موقع"),
+            Map.entry("SITE_SETUP_ACCESS_SAVED", "حفظ صلاحيات تحديد المواقع"),
+            Map.entry("SITE_SETUP_BOOTSTRAPPED", "تهيئة موقع مع تمركزه"),
+            Map.entry("SITE_SYMBOL_SET", "تعيين رمز موقع"),
+            Map.entry("STATIONING_DATA_ERASED", "مسح بيانات التمركز"),
+            Map.entry("STATIONING_ROUTE_DRAFT_SAVED", "حفظ مسودة مسار الاعتماد"),
+            Map.entry("STATIONING_ROUTE_PUBLISHED", "نشر مسار الاعتماد"),
+            Map.entry("SUPPORT_CASE_OPENED", "فتح حالة دعم"),
+            Map.entry("SUPPORT_SEAT_ENDED", "إنهاء مقعد دعم"),
+            Map.entry("SUPPORT_SEAT_GRANTED", "منح مقعد دعم"),
+            Map.entry("SYSTEM_REQUEST_HEALTH_READ", "عرض صحة الطلبات"),
+            Map.entry("SYSTEM_REQUEST_HEALTH_SEARCHED", "بحث في صحة الطلبات"),
+            Map.entry("TASK_ASSIGNED_BY_ACCESS_MANAGER", "إسناد مهمة من مدير الصلاحيات"),
+            Map.entry("TASK_RELEASED_ON_APPOINTMENT", "إسناد مهمة منتظرة عند التعيين"),
+            Map.entry("UNITS_DELETED", "حذف وحدات نهائياً"),
+            Map.entry("UNIT_CREATED", "إضافة وحدة"),
+            Map.entry("UNIT_GRANT_ADDED", "إضافة صلاحية للوحدة"),
+            Map.entry("UNIT_GRANT_ENDED", "إنهاء صلاحية للوحدة"),
+            Map.entry("UNIT_MEMBER_ADDED", "إضافة عضو إلى وحدة"),
+            Map.entry("UNIT_MEMBER_ENDED", "إنهاء عضوية في وحدة"),
+            Map.entry("UNIT_OPS_ROUTES_SAVED", "حفظ مسارات عمليات الوحدات"),
+            Map.entry("UNIT_RETIRED", "إيقاف وحدة"),
+            Map.entry("UNIT_SEAT_RELEASED", "تحرير مقعد في وحدة"),
+            Map.entry("UNIT_SYMBOL_ASSIGNED", "تعيين رمز وحدة"),
+            Map.entry("UNIT_SYMBOL_CATALOG_ADDED", "إضافة رمز إلى الكتالوج"),
+            Map.entry("UNIT_SYMBOL_REMOVED", "إزالة رمز وحدة"),
+            Map.entry("UNIT_UPDATED", "تعديل وحدة"),
+            Map.entry("UPDATE_APPROVED", "اعتماد تحديث"),
+            Map.entry("UPDATE_RECEIVED", "استلام تحديث"),
+            Map.entry("UPDATE_ROLLBACK_REQUESTED", "طلب الرجوع عن تحديث"));
+
+    /** Words of the actions built at run time (a state or an action appended to a prefix). */
+    private static final Map<String, String> WORDS = Map.ofEntries(
+            Map.entry("APPLIED", "طُبّق"), Map.entry("APPLIED_INACTIVE", "طُبّق دون تفعيل"), Map.entry("FAILED", "فشل"),
+            Map.entry("DONE", "اكتمل"), Map.entry("DONE_RESTART_REQUIRED", "اكتمل ويحتاج إعادة تشغيل"), Map.entry("ROLLED_BACK", "أُرجع"),
+            Map.entry("VERIFIED", "تُحقّق منه"), Map.entry("REJECTED", "رُفض"), Map.entry("ASSIGN", "إسناد"), Map.entry("CLAIM", "استلام"),
+            Map.entry("CLOSE", "إغلاق"), Map.entry("REOPEN", "إعادة فتح"), Map.entry("REPLY", "رد"), Map.entry("RESOLVE", "حل"),
+            Map.entry("PRIORITY", "تغيير الأولوية"), Map.entry("NOTE", "ملاحظة داخلية"), Map.entry("RETRI", "أُعيدت محاولته"),
+            Map.entry("DISCARD", "أُهمل"), Map.entry("PRE_ACTIVATION_CANCELLATION", "إلغاء قبل التفعيل"),
+            Map.entry("BEFORE_START_CANCELLATION", "إلغاء قبل البدء"), Map.entry("EARLY_RETURN", "عودة مبكرة"));
+
+    /** An action in Arabic: its label, a prefix and its word for one built at run time, or a plain «إجراء في النظام». */
+    public static String label(String action) {
+        if (action == null) {
+            return "";
+        }
+        String known = LABELS.getOrDefault(action, MORE.get(action));
+        if (known != null) {
+            return known;
+        }
+        for (String[] p : new String[][] { { "CERT_", "الشهادة: " }, { "UPDATE_", "التحديث: " }, { "SUPPORT_CASE_", "حالة دعم: " },
+                { "STATIONING_EVENT_", "حدث تمركز: " }, { "HR_SYNC_", "مزامنة الموارد البشرية: " } }) {
+            if (action.startsWith(p[0])) {
+                String rest = action.substring(p[0].length());
+                String word = WORDS.get(rest.endsWith("ED") && p[0].equals("STATIONING_EVENT_") ? rest.substring(0, rest.length() - 2) : rest);
+                return p[1] + (word == null ? "إجراء" : word);
+            }
+        }
+        if (action.startsWith("RESTATIONING_") && (action.endsWith("_APPROVED") || action.endsWith("_REJECTED"))) {
+            String kind = action.substring("RESTATIONING_".length(), action.lastIndexOf('_'));
+            String word = WORDS.get(kind);
+            if (word != null) {
+                return (action.endsWith("_APPROVED") ? "اعتماد " : "رفض ") + word;
+            }
+        }
+        return "إجراء في النظام";
+    }
 }

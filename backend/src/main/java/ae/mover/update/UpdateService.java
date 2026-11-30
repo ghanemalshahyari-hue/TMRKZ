@@ -64,7 +64,8 @@ public class UpdateService {
     public record CreateInput(String release, String signature, String manifest) {
     }
 
-    public record ApproveInput(List<String> paths, String reason) {
+    /** {@code acceptUnsigned}: the administrator applies a release that carries no signature (ADR-128). */
+    public record ApproveInput(List<String> paths, String reason, Boolean acceptUnsigned) {
     }
 
     public record ReasonInput(String reason) {
@@ -165,10 +166,13 @@ public class UpdateService {
 
     public Map<String, Object> create(AccessContext ctx, CreateInput in) {
         require(ctx);
-        if (in == null || blank(in.release()) || blank(in.signature()) || blank(in.manifest())) {
-            throw ApiException.validation("اختر مجلد TMRKZ الذي فيه release/RELEASE.json و release/RELEASE.sig و release/MANIFEST.tsv.");
+        if (in == null || blank(in.release()) || blank(in.manifest())) {
+            throw ApiException.validation("اختر مجلد TMRKZ: لم تُقرأ قائمة ملفاته.");
         }
-        if (in.release().length() > 4096 || in.signature().length() > 1024 || in.manifest().length() > MAX_LIST) {
+        // ADR-128: a folder without a signature is an unsigned session (its list built by the browser from the folder); it is
+        // applied only when the administrator accepts it unsigned. A signature that is sent must verify (the worker checks).
+        boolean unsigned = blank(in.signature());
+        if (in.release().length() > 4096 || (!unsigned && in.signature().length() > 1024) || in.manifest().length() > MAX_LIST) {
             throw ApiException.validation("ملفات الإصدار أكبر من المتوقع.");
         }
         byte[] r = new byte[4];
@@ -178,7 +182,11 @@ public class UpdateService {
         try {
             Files.createDirectories(s.resolve("release"));
             Files.writeString(s.resolve("release/RELEASE.json"), in.release(), StandardCharsets.UTF_8);
-            Files.writeString(s.resolve("release/RELEASE.sig"), in.signature().trim(), StandardCharsets.UTF_8);
+            if (unsigned) {
+                Files.writeString(s.resolve("release/UNSIGNED"), "unsigned", StandardCharsets.UTF_8);
+            } else {
+                Files.writeString(s.resolve("release/RELEASE.sig"), in.signature().trim(), StandardCharsets.UTF_8);
+            }
             Files.writeString(s.resolve("release/MANIFEST.tsv"), in.manifest(), StandardCharsets.UTF_8);
             Properties p = new Properties();
             p.setProperty("by", ctx.personId().toString());
@@ -189,7 +197,7 @@ public class UpdateService {
             throw new IllegalStateException("staging volume not writable: " + e.getMessage(), e);
         }
         String release = field(in.release(), "release");
-        audit.recordAs(ctx.actor(), "UPDATE_RECEIVED", "UPDATE", id, release, Map.of("release", String.valueOf(release)), null);
+        audit.recordAs(ctx.actor(), "UPDATE_RECEIVED", "UPDATE", id, release, Map.of("release", String.valueOf(release), "signed", !unsigned), null);
         return view(ctx, id);
     }
 
@@ -200,6 +208,7 @@ public class UpdateService {
         Map<String, Object> st = readJson(s.resolve("state.json"));
         out.put("id", id);
         out.put("release", releaseId(s));
+        out.put("signed", !Files.exists(s.resolve("release/UNSIGNED")));
         out.put("state", shownState(s));
         out.put("message", st == null ? null : st.get("message"));
         Map<String, Object> compare = readJson(s.resolve("compare.json"));
@@ -273,7 +282,7 @@ public class UpdateService {
             }
             if (n != size || !HexFormat.of().formatHex(md.digest()).equals(c.get("sha256"))) {
                 throw ApiException.validation(n < size ? "انقطع رفع الملف قبل اكتماله؛ أعد رفعه: " + path
-                        : "محتوى الملف لا يطابق الإصدار الموقع (تغير بعد التوقيع؟): " + path);
+                        : "محتوى الملف لا يطابق قائمة الإصدار (تغير بعد قراءة المجلد؟): " + path);
             }
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
@@ -305,6 +314,10 @@ public class UpdateService {
         if (paths.isEmpty()) {
             throw ApiException.validation("اختر التغييرات المعتمدة.");
         }
+        boolean unsigned = Files.exists(s.resolve("release/UNSIGNED"));
+        if (unsigned && !(in != null && Boolean.TRUE.equals(in.acceptUnsigned()))) {
+            throw ApiException.validation("هذا الإصدار غير موقّع: أقرّ باعتماده غير موقّع قبل التطبيق.");
+        }
         int config = 0;
         int deleted = 0;
         for (String p : paths) {
@@ -328,6 +341,9 @@ public class UpdateService {
             p.setProperty("byName", String.valueOf(ctx.actor().displayName()));
             p.setProperty("at", clock.instant().toString());
             p.setProperty("reason", reason);
+            if (unsigned) {
+                p.setProperty("unsigned", "accepted");
+            }
             writeProps(s.resolve("approval.properties"), p); // last: the worker applies when this file appears
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -337,6 +353,7 @@ public class UpdateService {
         detail.put("files", paths.size());
         detail.put("deleted", deleted);
         detail.put("config", config);
+        detail.put("signed", !unsigned);
         audit.recordAs(ctx.actor(), "UPDATE_APPROVED", "UPDATE", id, String.valueOf(releaseId(s)), detail, reason);
         return view(ctx, id);
     }

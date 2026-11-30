@@ -121,7 +121,7 @@ export function DecisionDialog({ target, onClose, onDone }: { target: DecisionTa
 
   return (
     <Dialog open onClose={onClose} className="small-dialog">
-      <DialogHead eyebrow={'DECISION / ' + r.number} title={title} onClose={onClose} />
+      <DialogHead eyebrow={'القرار / ' + r.number} title={title} onClose={onClose} />
       <div className="dialog-content">
         <p className="micro muted" style={{ marginBottom: 12 }}>
           {task.stageName} · {task.roleName} · المراجعة {r.revision}
@@ -238,7 +238,7 @@ export function DecisionDialog({ target, onClose, onDone }: { target: DecisionTa
               </>
             )}
             <div className="signature-preview">
-              <span className="eyebrow">SIGNATURE / {pki ? 'JAdES — CERTIFICATE + SEAL' : 'INTERNAL ATTESTATION'}</span>
+              <span className="eyebrow">التوقيع / {pki ? 'بالشهادة وختم الجهة' : 'توثيق داخلي'}</span>
               <span className="signature-name">{app.me.displayName}</span>
               <br />
               <small>

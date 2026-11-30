@@ -1812,3 +1812,34 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   (`update_connector.py`, settings centre …), main carries «Support seats» a59d3acf (8 files, a new table and OpenFGA model) not on
   the USB — left for the owner.
 - **Not run:** VM_TOOL against the real VM; the helper's own `check` on a stand-in copy (stopped twice in this session).
+
+## Start fresh, map failure contained, empty-screen panel, update by choosing a folder, Arabic-only screens (30 Nov 2026; owner; ADR-126…129)
+- **Pulled on this PC:** `fa3fea2..1f4b2de` (9 commits from the home PC, no migration); :8088 rebuilt from the folder. Backup before
+  V70: `backups/before-v70-20261130/tmrkz.dump` (pg_dump, taken before V70 applied).
+- **«البدء من جديد» (ADR-126, V70):** in «إعدادات النظام», for the system administrator only — delete chosen units with their branches,
+  or every unit that may go (added in TMRKZ, or HR units the sync retired as gone from HR; never `LOCAL-ROOT`, an HR unit still in HR,
+  or a unit holding a platform account's or one's own grant), with the people who belong only there, their grants, stationing, areas,
+  links and requests; delete every request (what approved requests put in force stays, re-labelled); «حذف الطلب نهائياً» on a request's
+  page. Exact previews (the deletion done and rolled back), a reason and the typed words «حذف نهائي»; one audit line each.
+  On this PC nothing is deletable yet (1,143 HR units still in the HR source + the root) and the only requests are 2 permission requests:
+  nothing was deleted here.
+- **Empty page (ADR-127):** no WebGL2 replaced the whole home page with an error card — now the map's own box says it cannot draw and the
+  page works; a content area that stays empty for 8 s opens «لم تظهر هذه الشاشة» with what failed and what the browser lacks. The VM's
+  own cause (2.png: top bar only, also after Ctrl+F5) is still unproven: the next picture of that panel from the VM names it.
+- **«مركز التحديث» (ADR-128):** choose the update folder, nothing to run. Signed folders as before (a wrong signature refused); an unsigned
+  one is listed by the browser and applies only with «أعتمد هذا الإصدار غير الموقّع». The first update bringing this must be signed.
+- **Arabic only (ADR-129):** English removed from the screens apart from TMRKZ, licence notices, names typed or matched, and data.
+- **Tests:** backend `StartFreshIT` 3/3, `UpdateCenterIT` 4/4, `RestationingWorkflowIT` 18/18, `SiteDeletionIT` 3/3, `AuthorizationIT`
+  10/10 (PostgreSQL + PostGIS + OpenFGA); frontend 472/472 and build; Edge on :8088: `start-fresh.mjs` 15/15 (no data changed),
+  `empty-screen.mjs` 14/14, `update-unsigned.mjs` 7/7 (nothing applied), `no-english.mjs` (73 → 1 still to translate).
+- **Not run:** the full backend suite; the map, journey and 3D Edge scripts (five of them now click «مجسّم»); the real VM. A test
+  update session (unsigned fixture, never approved) stays listed in :8088's Update Center.
+- **USB (after the release was built):** `F:\TMRKZ_FINAL_20261127_2de0978\TMRKZ` and `2_FIRST_BROWSER_UPDATE\TMRKZ` hold the SIGNED release
+  20261130-040825-1f4b2de-local (955 files, each checked on the USB; signature verified with the VM's trusted key 450e633c; the
+  signed folder read and compared «موقّع ✓» by :8088's Update Center). The unsigned 29 Nov folder moved to
+  `9_SUPERSEDED_DO_NOT_APPLY\TMRKZ_5acc0a1_unsigned_20261129`. START_HERE, TMRKZ_COPY_TO_VM and 0_HOW_IT_WORKS rewritten
+  (`docs/evidence/start-fresh-20261130/usb-guides-update.py`); SHA256SUMS regenerated. Nothing committed or pushed.
+- **USB, one code folder (owner: «only keep one that has everything»):** `TMRKZ` (the signed release) is the only code folder;
+  `2_FIRST_BROWSER_UPDATE` (a copy), `1_VM_FORCE_RELEASE`, `1_VM_BOOTSTRAP` (100f51d) and `9_SUPERSEDED_DO_NOT_APPLY` (older code)
+  removed. UPDATE_DRAG_HERE.cmd and CONNECT_VM.cmd use `TMRKZ`; CONNECT_VM options F and 7 retired with a pointer to the browser
+  update and the drag tool; guides carry a note (`docs/evidence/start-fresh-20261130/usb-one-folder.py`); SHA256SUMS 1,027 files OK.

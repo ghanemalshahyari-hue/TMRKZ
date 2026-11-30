@@ -92,7 +92,7 @@ export function ManagementCenter() {
       <section className="card padding" data-testid="mgmt-embedding">
         <h2>التضمين في مواقع أخرى</h2>
         <p className="micro muted" style={{ marginBottom: 12 }}>
-          بشكل افتراضي لا يُسمح بتضمين التطبيق في إطار (iframe). أضف أصول HTTPS المسموحة هنا. كل أصل يجب أن يكون بالصيغة <code dir="ltr">https://host</code> أو <code dir="ltr">https://host:port</code>.
+          بشكل افتراضي لا يُسمح بتضمين التطبيق داخل صفحة أخرى. أضف أصول HTTPS المسموحة هنا. كل أصل يجب أن يكون بالصيغة <code dir="ltr">https://host</code> أو <code dir="ltr">https://host:port</code>.
         </p>
         {origins.length > 0 && (
           <ul style={{ margin: '0 0 10px', padding: '0 20px' }}>

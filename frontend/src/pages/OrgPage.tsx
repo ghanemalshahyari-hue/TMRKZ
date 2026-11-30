@@ -170,7 +170,6 @@ export function OrgPage() {
   return (
     <>
       <Heading
-        en="ORGANIZATION / MEMBERSHIP & SCOPE"
         title="الهيكل التنظيمي"
         description="الجهة والموقع سجّلان مستقلان، ويرتبطان بالحجوزات والطلبات."
         actions={<>
@@ -198,7 +197,7 @@ export function OrgPage() {
         </aside>
         <div className="stack">
           <section className="card org-summary">
-            <span className="eyebrow">ORGANIZATION / {detail?.org.code ?? 'PROFILE'}</span>
+            <span className="eyebrow">الوحدة / {detail?.org.code ?? 'الملف'}</span>
             <div className="org-identity">
               <OrgSymbol orgId={current} size={44} withText />
               <h2>{name}</h2>
@@ -423,7 +422,7 @@ export function OrgPage() {
       <Dialog open={!!membershipForm} onClose={() => setMembershipForm(null)} className="small-dialog">
         {membershipForm && (
           <>
-            <DialogHead eyebrow="MEMBERSHIP / NEW" title={'عضوية في ' + name} onClose={() => setMembershipForm(null)} />
+            <DialogHead eyebrow="عضوية جديدة" title={'عضوية في ' + name} onClose={() => setMembershipForm(null)} />
             <div className="dialog-content">
               <label className="field">
                 <span>الشخص</span>
@@ -473,7 +472,7 @@ export function OrgPage() {
         {delegationForm && (
           <>
             <DialogHead
-              eyebrow="DELEGATION / NEW"
+              eyebrow="تفويض جديد"
               title={'تفويض دور ' + delegationForm.membership.role.name}
               small="لا يمنح التفويض صلاحية أوسع من العضوية الأصلية"
               onClose={() => setDelegationForm(null)}
@@ -517,7 +516,7 @@ export function OrgPage() {
       <Dialog open={!!createUnitForm} onClose={() => setCreateUnitForm(null)} className="small-dialog">
         {createUnitForm && (
           <>
-            <DialogHead eyebrow="ORGANIZATION / NEW" title="وحدة جديدة" onClose={() => setCreateUnitForm(null)} />
+            <DialogHead eyebrow="وحدة جديدة" title="وحدة جديدة" onClose={() => setCreateUnitForm(null)} />
             <div className="dialog-content">
               <label className="field"><span>رمز الوحدة</span><input dir="ltr" value={createUnitForm.code} onChange={(e) => setCreateUnitForm({ ...createUnitForm, code: e.target.value })} /></label>
               <label className="field"><span>اسم الوحدة</span><input value={createUnitForm.name} onChange={(e) => setCreateUnitForm({ ...createUnitForm, name: e.target.value })} /></label>
@@ -541,7 +540,7 @@ export function OrgPage() {
       <Dialog open={!!editUnitForm} onClose={() => setEditUnitForm(null)} className="small-dialog">
         {editUnitForm && (
           <>
-            <DialogHead eyebrow="ORGANIZATION / EDIT" title={'تعديل ' + name} onClose={() => setEditUnitForm(null)} />
+            <DialogHead eyebrow="تعديل الوحدة" title={'تعديل ' + name} onClose={() => setEditUnitForm(null)} />
             <div className="dialog-content">
               <label className="field"><span>اسم الوحدة</span><input value={editUnitForm.name} onChange={(e) => setEditUnitForm({ ...editUnitForm, name: e.target.value })} /></label>
               <label className="field"><span>الوحدة الأم</span>

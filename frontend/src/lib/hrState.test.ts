@@ -3,7 +3,7 @@ import { hrState, unitTrail } from './hrState';
 
 describe('hrState', () => {
   it('names the pending, matched, stale and absent states', () => {
-    expect(hrState({ hrMatch: 'PENDING' })).toBe('بانتظار تحديث HR');
+    expect(hrState({ hrMatch: 'PENDING' })).toBe('بانتظار تحديث الموارد البشرية');
     expect(hrState({ hrMatch: 'NONE' })).toBe('—');
     expect(hrState({ hrMatch: 'MATCHED', hrStale: false, hrFetchedAt: null })).toBe('مطابق');
     expect(hrState({ hrMatch: 'MATCHED', hrStale: true, hrFetchedAt: null })).toContain('بيانات قديمة');

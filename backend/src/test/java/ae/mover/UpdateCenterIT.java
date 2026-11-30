@@ -175,6 +175,36 @@ class UpdateCenterIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("UPD-4 (ADR-128): a folder without a signature is an unsigned session; it applies only when the administrator accepts it unsigned, and says so")
+    void unsignedNeedsExplicitAcceptance() throws Exception {
+        Res created = admin.post("/updates/sessions", Map.of("release", "{\"format\":1,\"release\":\"r4-" + sfx + "-unsigned\"}",
+                "manifest", "docs\t" + "2".repeat(64) + "\t1\tdocs/y.md\n"));
+        assertThat(created.status()).as(created.toString()).isEqualTo(200);
+        String id = created.body().path("id").asText();
+        assertThat(created.body().path("signed").asBoolean()).isFalse();
+        Path s = STAGE.resolve("sessions").resolve(id);
+        assertThat(Files.exists(s.resolve("release/UNSIGNED"))).isTrue();
+        assertThat(Files.exists(s.resolve("release/RELEASE.sig"))).isFalse();
+        byte[] content = ("غير موقّع " + sfx).getBytes(StandardCharsets.UTF_8);
+        compared(id, sha(content), content.length);
+        assertThat(put(admin, id, "docs/new-" + sfx + ".md", content).status()).isEqualTo(204);
+        List<String> both = List.of("docs/new-" + sfx + ".md", "docs/old.md");
+        Res refused = admin.post("/updates/sessions/" + id + "/approve", Map.of("paths", both, "reason", "تحديث من مجلد غير موقّع"));
+        assertThat(refused.status()).as("not accepted unsigned").isEqualTo(400);
+        assertThat(refused.toString()).contains("غير موقّع");
+        Res approved = admin.post("/updates/sessions/" + id + "/approve", Map.of("paths", both, "reason", "تحديث من مجلد غير موقّع", "acceptUnsigned", true));
+        assertThat(approved.status()).as(approved.toString()).isEqualTo(200);
+        assertThat(Files.readString(s.resolve("approval.properties"))).contains("unsigned=accepted");
+        assertThat(jdbc.sql("select count(*) from audit_event where action = 'UPDATE_APPROVED' and entity_id = :id and detail::text like '%\"signed\": false%'")
+                .param("id", id).query(Long.class).single() + jdbc.sql("select count(*) from audit_event where action = 'UPDATE_APPROVED' and entity_id = :id and detail::text like '%\"signed\":false%'")
+                .param("id", id).query(Long.class).single()).isEqualTo(1);
+        // a signed session keeps its signature file and needs no acceptance
+        Res signed = admin.post("/updates/sessions", Map.of("release", "{\"format\":1,\"release\":\"r4s-" + sfx + "\"}", "signature", "c2ln",
+                "manifest", "docs\t" + "3".repeat(64) + "\t1\tdocs/z.md\n"));
+        assertThat(signed.body().path("signed").asBoolean()).isTrue();
+    }
+
+    @Test
     @DisplayName("UPD-3: the backend's start time is public (the worker's proof that a new build runs); nothing else is")
     void liveness() throws Exception {
         HttpResponse<String> r = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/system/liveness"))

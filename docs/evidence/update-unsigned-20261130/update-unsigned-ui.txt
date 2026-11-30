@@ -1,0 +1,12 @@
+PASS  the page asks to run nothing
+PASS  the worker compared the unsigned release  — COMPARED
+PASS  the session says it is unsigned
+PASS  the new file of the folder is listed as added  — مضاف 1 · معدّل 0 · محذوف 956 · ممنوع 0 · بلا تغيير 2 · يشمل تعديلات محلية لم تُسجَّل في المستودع
+PASS  the acceptance box is shown
+PASS  approval stays closed without the acceptance (and before upload)
+PASS  nothing was approved or applied
+PASS  the page asks to run nothing
+PASS  the signed folder was read and compared  — COMPARED
+PASS  the signed folder verifies on this installation  — موقّع ✓ · قارن الإصدار بالتثبيت؛ بانتظار رفع الملفات المختلفة واعتماد مدير النظام
+
+Unsigned update PASSED

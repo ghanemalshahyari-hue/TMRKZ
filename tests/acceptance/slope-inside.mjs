@@ -115,7 +115,7 @@ ok(!whole.old && whole.rasters === 0, 'S02', 'no slope colouring over the whole 
 const iz = whole.order.indexOf('rs-slope-zones');
 ok(iz >= 0 && iz < whole.order.indexOf('rs-line') && iz < whole.order.indexOf('rs-edit-line'), 'S03', 'the zones lie under the outlines');
 
-await page.locator('[data-testid=view-switch] button', { hasText: '3D' }).click();
+await page.locator('[data-testid=view-switch] button', { hasText: 'مجسّم' }).click();
 await settle(2500);
 const zoomOut = async (n) => { for (let i = 0; i < n; i++) { await page.getByRole('button', { name: 'تصغير' }).click(); await settle(400); } };
 for (let i = 0; i < 4; i++) { await page.getByRole('button', { name: 'تصغير' }).click(); await settle(400); }
@@ -190,7 +190,7 @@ const on = await zones();
 ok(on.rects > 0 && on.outside === 0, 'S11', 'switched on again: the colours return for the shape where it is');
 
 // a new boundary around the mountain flank: the colours appear as it encloses ground, before it is closed
-await page.locator('[data-testid=view-switch] button', { hasText: '3D' }).click();
+await page.locator('[data-testid=view-switch] button', { hasText: 'مجسّم' }).click();
 await settle(2200);
 await page.getByRole('tab', { name: /رسم حدود جديدة/ }).click();
 await settle(500);

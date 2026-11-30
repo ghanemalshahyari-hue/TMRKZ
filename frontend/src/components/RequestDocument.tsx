@@ -210,7 +210,7 @@ export function RequestDocument({
       </div>
       {sig && (
         <div className="document-signoff">
-          <span className="eyebrow">APPROVAL / {sig.signatureMode === 'PKI' ? 'PKI SIGNATURE' : 'INTERNAL ATTESTATION'}</span>
+          <span className="eyebrow">الاعتماد / {sig.signatureMode === 'PKI' ? 'توقيع بالشهادة' : 'توثيق داخلي'}</span>
           <strong>{sig.signerName}</strong>
           <small>
             {sig.signerRole} · {fullTime(sig.signedAt)} · مراجعة {sig.revision}

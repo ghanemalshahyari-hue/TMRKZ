@@ -11,6 +11,7 @@ import { restriction } from '../lib/navigation';
 import { rememberReturn } from '../lib/returnContext';
 import { STATIONING_V3_ENABLED } from '../lib/stationingV3';
 import type { Selection } from '../components/workspace/CommandMap';
+import { MapBoundary } from '../components/map/maplibre/MapUnavailable';
 
 // The offline map is loaded on demand.
 const CommandMap = lazy(() => import('../components/workspace/CommandMap'));
@@ -336,18 +337,21 @@ export function HomePage() {
           </div>
           <div className="tz-dash-mapbox">
             {canMap ? (
-              <Suspense fallback={<p className="muted" style={{ padding: 16 }}>جارٍ تحميل الخريطة…</p>}>
-                <CommandMap
-                  sites={app.sites}
-                  current={current ?? []}
-                  highlight={highlight}
-                  warning={[...needsAttentionSites]}
-                  inReview={reviewSiteIds}
-                  selection={selection.kind === 'request' ? { kind: 'none' } : selection}
-                  onSelect={onSelect}
-                  onMap={(m) => { mapRef.current = m; }}
-                />
-              </Suspense>
+              // a map that fails (its script file, WebGL2) stays inside this box; the dashboard around it keeps working
+              <MapBoundary>
+                <Suspense fallback={<p className="muted" style={{ padding: 16 }}>جارٍ تحميل الخريطة…</p>}>
+                  <CommandMap
+                    sites={app.sites}
+                    current={current ?? []}
+                    highlight={highlight}
+                    warning={[...needsAttentionSites]}
+                    inReview={reviewSiteIds}
+                    selection={selection.kind === 'request' ? { kind: 'none' } : selection}
+                    onSelect={onSelect}
+                    onMap={(m) => { mapRef.current = m; }}
+                  />
+                </Suspense>
+              </MapBoundary>
             ) : (
               <p className="muted" style={{ padding: 16 }}>لا تملك عرض الخريطة.</p>
             )}

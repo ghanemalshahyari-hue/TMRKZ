@@ -105,7 +105,7 @@ try {
   const bad = await buttons(p10, [], ['اعتماد', 'اعتماد عمليات الوحدة', 'اعتماد نهائي', 'تحديد وحدات العلم', 'تفعيل', 'حفظ المسودة والفحص', 'إرسال للاعتماد', 'إضافة ربط', 'تعديل الطلب', '＋ طلب جديد']);
   ok(bad.length === 0, 'POSTURE-04', 'لا أزرار تعديل أو قرار', bad.join(' | '));
   await shot(p10, '23-operational-posture-2d.png');
-  await button(p10, '3D').click();
+  await button(p10, 'مجسّم').click();
   await p10.waitForTimeout(7000);
   await shot(p10, '24-operational-posture-3d.png');
   await button(p10, '2D').click().catch(() => undefined);

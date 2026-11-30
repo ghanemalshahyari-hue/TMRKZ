@@ -1,0 +1,76 @@
+docs/evidence/no-english-20261130/before.txt: 214 line(s) with Latin letters · 73 still to translate
+   aria-label: Map
+   text: 50 km
+   aria-label: Map
+   title: Drag to rotate map, click to reset north
+   aria-label: Drag to rotate map, click to reset north
+   aria-label: Map
+   aria-label: Map
+   aria-label: Map
+   text: ORGANIZATION / MEMBERSHIP & SCOPE
+   text: ORGANIZATION / HR-100000
+   text: AUDIT / ADMINISTRATIVE RECORD
+   text: PERSON	مدير النظام
+   text: SYSTEM	صحة الطلبات
+   aria-label: Map
+   text: STATIONING POLICY / SYSTEM ADMINISTRATOR
+   text: FLAT		0	2
+   text: UNDULATING		2	10
+   text: ROLLING		10	15
+   text: HILLY		15	30
+   text: MOUNTAINOUS		30	∞
+   text: تغيّر: maxFootprintAreaM2، deploymentRequirement، primary، alternative، terrainSlopeClassification، terrainAllowancesM، terrainClassPriority، terrainAppliesTo، exception، cro
+   text: CALENDAR / SPACE OVER TIME
+   text: DAY / 30
+   aria-label: Map
+   text: STUDIO / FORM BUILDER
+   text: reason
+   text: headcount
+   text: reference
+   text: attachments
+   text: FORM / LIVE PREVIEW
+   text: SYSTEM / REQUEST HEALTH
+   text: DOCUMENTATION / OPERATIONS
+   text: TMRKZ / ADMINISTRATIVE FACILITIES
+   text: SUPPORT
+   text: SUPPORT CONSOLE
+   aria-label: Map
+   text: CONFIGURATION / SYSTEM POLICIES
+   text: الحد 10.0 م.ب · application/pdf، image/png، image/jpeg، text/plain، application/vnd.openxmlformats-officedocument.wordprocessingml.document، application/vnd.openxmlformats-of
+   text: عربي / RTL
+   text: Asia/Dubai
+   text: service_name
+   text: sid
+   text: من يتحقق منه الدليل يدخل بلا صلاحيات ولو لم تُجب الموارد البشرية أو لم تعرفه، بحالة «بانتظار مطابقة HR»؛ تُطابق بياناته لاحقاً. معطلاً: لا دخول جديد حتى تؤكده الموارد البشرية
+   text: external_unit_id
+   text: none
+   text: trim
+   text: upper
+   text: lower
+   text: first_non_empty
+   text: path_parent
+   text: name
+   text: parent_external_unit_id
+   text: status
+   text: code
+   text: name_en
+   text: level
+   text: main_external_unit_id
+   text: external_person_id
+   text: employee_number
+   text: full_name
+   text: unit_external_id
+   text: status_text
+   text: legacy_employee_number
+   text: domain_account
+   text: position_id
+   text: position
+   text: job
+   text: rank
+   text: leave_status
+   text: يستخدمه: نقطة https (proxy)
+   text: بشكل افتراضي لا يُسمح بتضمين التطبيق في إطار (iframe). أضف أصول HTTPS المسموحة هنا. كل أصل يجب أن يكون بالصيغة https://host أو https://host:port.
+   text: ORGANIZATION / MEMBERSHIP & SCOPE
+   text: ORGANIZATION / HR-100000
+docs/evidence/no-english-20261130/after.txt: 134 line(s) with Latin letters · 1 still to translate
+   text: يستخدمه: نقطة https (proxy)

@@ -828,7 +828,7 @@ export function RequestWizard({
     <>
       <div className="dialog-head">
         <div>
-          <span className="eyebrow">NEW / ADMINISTRATIVE REQUEST</span>
+          <span className="eyebrow">طلب إداري جديد</span>
           <h2>{w.requestId && w.status !== 'DRAFT' ? 'تعديل وإعادة تقديم' : w.requestId ? 'استكمال مسودة' : 'طلب إداري جديد'}</h2>
           <small>{w.requestId ? 'مراجعة ' + w.revision + ' · تحفظ في قاعدة بيانات الخادم' : 'يحفظ في قاعدة بيانات الخادم عند المسودة أو الإرسال'}</small>
         </div>

@@ -241,7 +241,7 @@ export function GrantsStudio() {
       <Dialog open={!!form} onClose={() => setForm(null)} className="large-dialog">
         {form && org && (
           <>
-            <DialogHead eyebrow="GRANT / NEW" title={'منحة جديدة في «' + org.name + '»'} small="المنحة مؤرخة وثابتة النطاق؛ تغيير النطاق منحة جديدة" onClose={() => setForm(null)} />
+            <DialogHead eyebrow="صلاحية جديدة" title={'منحة جديدة في «' + org.name + '»'} small="المنحة مؤرخة وثابتة النطاق؛ تغيير النطاق منحة جديدة" onClose={() => setForm(null)} />
             <div className={'dialog-content grant-form' + (form.mode === 'CUSTOM' && !form.all ? ' with-pickers' : '')}>
               <div className="grant-form-main">
                 <label className="field">

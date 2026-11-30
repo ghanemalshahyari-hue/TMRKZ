@@ -49,6 +49,10 @@ public class IntegrationService {
     public record Connector(String code, String name, String status, String description, Map<String, Object> lastRun) {
     }
 
+    /** A moment as the screens show it: Arabic month names, Dubai time (owner, 30 Nov 2026: no English on the screens). */
+    private static final java.time.format.DateTimeFormatter ARABIC_TIME = java.time.format.DateTimeFormatter
+            .ofPattern("d MMMM yyyy، HH:mm", java.util.Locale.forLanguageTag("ar")).withZone(java.time.ZoneId.of("Asia/Dubai"));
+
     public List<Connector> list(AccessContext ctx) {
         ctx.require(Permission.CONFIGURE);
         return List.of(
@@ -112,7 +116,7 @@ public class IntegrationService {
         }
         boolean synced = src.get("last_success_at") != null;
         return new Connector("PEOPLE", "مصدر الموارد البشرية (الجهات والأشخاص)", synced ? "CONNECTED" : "CONFIGURED",
-                synced ? "مرآة للقراءة فقط تُحدّث كل ساعة؛ آخر نجاح " + Db.toInstant(src.get("last_success_at"))
+                synced ? "مرآة للقراءة فقط تُحدّث كل ساعة؛ آخر نجاح " + ARABIC_TIME.format(Db.toInstant(src.get("last_success_at")))
                         : "الإعدادات محفوظة ولم تنجح مزامنة بعد" + (Boolean.FALSE.equals(src.get("last_connection_ok")) ? "؛ فشل آخر اختبار اتصال." : "."),
                 run);
     }

@@ -164,7 +164,7 @@ export function PolicyStudio({ global }: { global: boolean }) {
     <>
       <section className="card padding policy-banner">
         <div>
-          <span className="eyebrow">POLICY / PUBLISHED</span>
+          <span className="eyebrow">السياسة المنشورة</span>
           <h3>
             {published ? 'الإصدار المنشور ' + published.version : 'لا يوجد إصدار منشور'}
             {draft && <span className="pill orange" style={{ marginInlineStart: 8 }}>مسودة الإصدار {draft.version} مفتوحة</span>}
@@ -353,7 +353,7 @@ export function PolicyStudio({ global }: { global: boolean }) {
       <Dialog open={!!grantableRole} onClose={() => setGrantableFor(null)} className="small-dialog">
         {grantableRole && (
           <>
-            <DialogHead eyebrow="GRANTABLE ROLES" title={'الأدوار التي يمنحها «' + grantableRole.name + '»'} onClose={() => setGrantableFor(null)} />
+            <DialogHead eyebrow="الأدوار القابلة للطلب" title={'الأدوار التي يمنحها «' + grantableRole.name + '»'} onClose={() => setGrantableFor(null)} />
             <div className="dialog-content">
               <p className="micro muted">
                 حامل هذا الدور يدير الصلاحيات داخل نطاق منحته فقط، ويمنح الأدوار المختارة هنا. النطاق الشامل والتهيئة ومعرفات المصدر يمنحها
@@ -390,7 +390,7 @@ export function PolicyStudio({ global }: { global: boolean }) {
       </Dialog>
 
       <Dialog open={publishing} onClose={() => setPublishing(false)} className="small-dialog">
-        <DialogHead eyebrow="POLICY / PUBLISH" title={'نشر الإصدار ' + (draft?.version ?? '')} onClose={() => setPublishing(false)} />
+        <DialogHead eyebrow="نشر السياسة" title={'نشر الإصدار ' + (draft?.version ?? '')} onClose={() => setPublishing(false)} />
         <div className="dialog-content">
           {impact && (
             <ul className="test-list">

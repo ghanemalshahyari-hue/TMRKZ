@@ -1,0 +1,243 @@
+English left on the screens: 214 line(s) — 2026-11-30T03:46:52.390Z
+== sign-in (1)
+   text: يتحقق Keycloak من حسابي admin وdeveloper المحليين، ويتحقق الدليل المؤسسي من باقي الحسابات. لا يحفظ النظام كلمة المرور.
+== sign-in (manual form) (1)
+   text: يتحقق Keycloak من حسابي admin وdeveloper المحليين، ويتحقق الدليل المؤسسي من باقي الحسابات. لا يحفظ النظام كلمة المرور.
+== home (1)
+   aria-label: Map
+== #siteSetup (10)
+   text: gfhbfgbfg
+   text: 50 km
+   text: 2D
+   text: 3D
+   text: Level 1 (تجريبي)
+   aria-label: Map
+   title: Drag to rotate map, click to reset north
+   aria-label: Drag to rotate map, click to reset north
+   aria-label: فتح Level 1 (تجريبي)
+   title: Level 1 (تجريبي)
+== #restationing/new?purpose=DEPLOYMENT_AREAS (6)
+   text: 2D
+   text: 3D
+   text: gfhbfgbfg
+   aria-label: Map
+   aria-label: فتح «gfhbfgbfg»
+   aria-label: فتح «Level 1 (تجريبي)»
+== #restationing/new?purpose=RESTATIONING (6)
+   text: 2D
+   text: 3D
+   text: gfhbfgbfg
+   aria-label: Map
+   aria-label: فتح «gfhbfgbfg»
+   aria-label: فتح «Level 1 (تجريبي)»
+== #restationing (6)
+   text: 2D
+   text: 3D
+   text: gfhbfgbfg
+   aria-label: Map
+   aria-label: فتح «gfhbfgbfg»
+   aria-label: فتح «Level 1 (تجريبي)»
+== #org (7)
+   text: ORGANIZATION / MEMBERSHIP & SCOPE
+   text: Level 1 (تجريبي)
+   text: ORGANIZATION / HR-100000
+   text: المعيار المعتمد: لم تحدده المؤسسة بعد — يُحدد في إعدادات النظام قبل الإسناد · العارض المحلي milsymbol 3.0.4 (MIT). الإسناد إضافة محلية لا يغيّرها تحديث الموارد البشرية.
+   aria-label: فتح Level 1 (تجريبي)
+   title: Level 1 (تجريبي)
+   aria-label: رمز الوحدة — Level 1 (تجريبي)
+== #audit (3)
+   text: AUDIT / ADMINISTRATIVE RECORD
+   text: PERSON	مدير النظام
+   text: SYSTEM	صحة الطلبات
+== #stationing (2)
+   text: gfhbfgbfg
+   aria-label: Map
+== #stationingPolicy (21)
+   text: STATIONING POLICY / SYSTEM ADMINISTRATOR
+   text: copernicus-glo30 2026.11 (نموذج سطح DSM)
+   text: FLAT		0	2
+   text: UNDULATING		2	10
+   text: ROLLING		10	15
+   text: HILLY		15	30
+   text: MOUNTAINOUS		30	∞
+   text: 33 وحدات · AOC، آلية إنقاذ، إدارة الإطفاء 1 · وحدة 2…
+   text: 10 وحدات · Level 5-1-1-1-1، Level 5-10-1-1-1، Level 5-2-1-1-1…
+   text: 10 وحدات · Level 4-1-1-1، Level 4-10-1-1، Level 4-2-1-1…
+   text: 10 وحدات · Level 3-1-1، Level 3-10-1، Level 3-2-1…
+   text: 10 وحدات · Level 2-1، Level 2-10، Level 2-2…
+   text: 1 وحدة · Level 1 (تجريبي)
+   text: نسخة 1 · سارية من 16 نوفمبر 2026 · مدير النظام · FULL26-ACCEPTANCE — ACCEPTANCE ONLY — OWNER DECISION PENDING: قيم قبول المالك في 4 نوفمبر 2026 لاختبار القبول الشامل
+   text: تغيّر: maxFootprintAreaM2، deploymentRequirement، primary، alternative، terrainSlopeClassification، terrainAllowancesM، terrainClassPriority، terrainAppliesTo، exception، crossBranch، routing، deploymentAreaDefault
+   title: AOC، آلية إنقاذ، إدارة الإطفاء 1 · وحدة 2
+   title: Level 5-1-1-1-1، Level 5-10-1-1-1، Level 5-2-1-1-1
+   title: Level 4-1-1-1، Level 4-10-1-1، Level 4-2-1-1
+   title: Level 3-1-1، Level 3-10-1، Level 3-2-1
+   title: Level 2-1، Level 2-10، Level 2-2
+   title: Level 1 (تجريبي)
+== #requests (0)
+== #calendar (11)
+   text: CALENDAR / SPACE OVER TIME
+   text: gfhbfgbfg
+   text: DAY / 30
+   aria-label: Map
+   aria-label: gfhbfgbfg 30 نوفمبر لا موارد للطلب
+   aria-label: gfhbfgbfg 01 ديسمبر لا موارد للطلب
+   aria-label: gfhbfgbfg 02 ديسمبر لا موارد للطلب
+   aria-label: gfhbfgbfg 03 ديسمبر لا موارد للطلب
+   aria-label: gfhbfgbfg 04 ديسمبر لا موارد للطلب
+   aria-label: gfhbfgbfg 05 ديسمبر لا موارد للطلب
+   aria-label: gfhbfgbfg 06 ديسمبر لا موارد للطلب
+== #forms (6)
+   text: STUDIO / FORM BUILDER
+   text: reason
+   text: headcount
+   text: reference
+   text: attachments
+   text: FORM / LIVE PREVIEW
+== #permissions (3)
+   text: Level 1 (تجريبي)
+   aria-label: فتح Level 1 (تجريبي)
+   title: Level 1 (تجريبي)
+== #requestHealth (1)
+   text: SYSTEM / REQUEST HEALTH
+== #docs (10)
+   text: DOCUMENTATION / OPERATIONS
+   text: TMRKZ / ADMINISTRATIVE FACILITIES
+   text: ARCHITECTURE_DECISIONS.md ↓
+   text: INSTALL_AIRGAPPED.md ↓
+   text: API_V1.md ↓
+   text: وصف OpenAPI
+   text: START_HERE.md ↓
+   text: DATA_MODEL.md ↓
+   text: API_CONTRACT.md ↓
+   text: ACCEPTANCE_TESTS.md ↓
+== #support (1)
+   text: SUPPORT
+== #supportConsole (1)
+   text: SUPPORT CONSOLE
+== #posture (0)
+== #allRequests (2)
+   text: 2D
+   text: 3D
+== #review (0)
+== #workflow (2)
+   text: gfhbfgbfg
+   aria-label: Map
+== #requestAccess (0)
+== #newRequest (0)
+== #settings (all groups) (106)
+   text: CONFIGURATION / SYSTEM POLICIES
+   text: الحد 10.0 م.ب · application/pdf، image/png، image/jpeg، text/plain، application/vnd.openxmlformats-officedocument.wordprocessingml.document، application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+   text: عربي / RTL
+   text: Asia/Dubai
+   text: مرآة للقراءة فقط تُحدّث كل ساعة؛ آخر نجاح 2026-11-24T01:24:04.264087Z
+   text: لا مزود توقيع مربوط (TMRKZ_SIGNING_PROVIDER=NONE). نمط PKI يرفض الاعتماد برسالة واضحة.
+   text: فحص مدمج للنوع الفعلي والتوقيعات المعروفة (EICAR، الماكرو، محتوى PDF النشط). ماسح خارجي غير مربوط.
+   text: يتحقق Keycloak من حسابي admin وdeveloper المحليين، ويتحقق الدليل المؤسسي من باقي الحسابات. لا يحفظ النظام كلمة المرور.
+   text: من ملف البيئة (.env) على الخادم
+   text: الحالة: من ملف البيئة (.env) على الخادم
+   text: الدخول اليدوي: يُتحقق من اسم المستخدم وكلمة المرور بربطٍ مباشر بالدليل عبر اتصال مؤمَّن (LDAPS أو StartTLS) بشهادة الجهة المصدرة. التغيير يسري فور الحفظ من غير إعادة تشغيل، ويتقدم على قيم ملف البيئة.
+   text: StartTLS (389)
+   text: نطاق الدخول — يدخل كل شخص بحسابه user@domain؛ فارغاً: من DC=… في قاعدة البحث
+   text: قاعدة البحث (Base DN) — مثل DC=example,DC=local
+   text: شهادة الجهة المصدرة (CA) بصيغة PEM — تُلصق هنا، وتُضاف إلى شهادات مجلد الخادم
+   text: زر «الدخول بالحساب المؤسسي» يفتح Keycloak المؤسسي الذي يُكتب هنا (الخادم، المجال، عميل تمركز وسره). حسابا المنصة admin وdeveloper يبقيان على Keycloak المحلي ولا يتأثران. اطلب من فريق Keycloak عميلاً سرياً بتدفق الر
+   text: عنوان خادم Keycloak — الذي يفتحه المتصفح، مثل https://sso.example.local/auth
+   text: المجال (Realm)
+   text: معرّف العميل (Client ID)
+   text: سر العميل (Client Secret)
+   text: المُصدر (Issuer) — اختياري: إن لم يكن <الخادم>/realms/<المجال>
+   text: عنوان العودة — فارغ = http://localhost:8088/api/v1/auth/oidc/callback
+   text: شهادة الجهة المصدرة (CA) لخادم Keycloak بصيغة PEM — إن كانت من جهة داخلية
+   text: المساعد يُجيب فقط من الدليل المفتوح OKF عبر النموذج هنا؛ لا توجد إجابات مُعدّة مسبقاً. حين لا يكون النموذج متاحاً، تَظهر المراجع من الدليل فقط.
+   text: قيم ملف البيئة (.env)
+   text: اختر ملف الإعدادات (.env) لتطبيق متوافق: يتعرف تمركز على إعدادات الدليل المؤسسي وKeycloak والمساعد، ويقارنها بالمعمول به، ويختبرها قبل الحفظ في «إعدادات التكامل». لا يُكتب ملف .env، ولا تُستورد أبداً بيانات قاعدة ا
+   text: admin · PLATFORM-admin · منذ 6 نوفمبر 2026، 08:48
+   text: developer · PLATFORM-developer · منذ 19 نوفمبر 2026، 10:01
+   text: قراءة فقط عبر حساب يملك SELECT على العروض المعتمدة. كلمة المرور تُحفظ مشفرة بمفتاح TMRKZ ولا تُعرض؛ اتركها فارغة للإبقاء على الحالية.
+   text: اسم الخدمة أو SID
+   text: service_name
+   text: sid
+   text: من يتحقق منه الدليل يدخل بلا صلاحيات ولو لم تُجب الموارد البشرية أو لم تعرفه، بحالة «بانتظار مطابقة HR»؛ تُطابق بياناته لاحقاً. معطلاً: لا دخول جديد حتى تؤكده الموارد البشرية
+   text: external_unit_id
+   text: CODE
+   text: NAME
+   text: STATUS
+   text: none
+   text: trim
+   text: upper
+   text: lower
+   text: first_non_empty
+   text: path_parent
+   text: name
+   text: parent_external_unit_id
+   text: status
+   text: code
+   text: name_en
+   text: level
+   text: main_external_unit_id
+   text: external_person_id
+   text: GENDER
+   text: MOBILE
+   text: MOBILE2
+   text: employee_number
+   text: full_name
+   text: unit_external_id
+   text: status_text
+   text: legacy_employee_number
+   text: domain_account
+   text: position_id
+   text: position
+   text: job
+   text: rank
+   text: leave_status
+   text: ملف نسخة pg_dump
+   text: المخطط — عادة public
+   text: مجلد https: ops/tls/private (من .env) · مجلد الثقة: ops/local/.generated/truststore · https غير مفعل · الاسم: localhost
+   text: ops/tls/private
+   text: يستخدمه: نقطة https (proxy)
+   text: ops/local/.generated/truststore
+   text: enterprise-enterprise-ldap-ca.pem	GHQ-CA12
+   text: من GHQ-CA1	وسيطة · RSA 2048	—	سارية (1103 يوماً)
+   text: 7 ديسمبر 2029، 12:17	5bb64dcc7353e39d…	استخدام
+   text: GHQ-CA1
+   text: من GHQ-CA1	جذرية · RSA 4096	—	سارية (3254 يوماً)
+   text: 28 أكتوبر 2035، 11:33	2cbb02f1aef5cef4…
+   text: tmrkz-local-directory-ca.pem	TMRKZ Local Directory CA
+   text: من TMRKZ Local Directory CA	جذرية · RSA 2048	—	سارية (805 يوماً)
+   text: 12 فبراير 2029، 21:47	8c7b5b00aad4d15d…	استخدام
+   text: مجلد الشهادات certs/
+   text: certs
+   text: اختيار ملفات (PEM · CER · P7B · PFX)
+   text: شهادة HTTPS
+   text: HTTPS غير مهيأ — يعمل النظام عبر HTTP فقط.
+   text: لتفعيل HTTPS: sh ops/tls/make-csr.sh ← sh ops/tls/install-cert.sh <cert> <chain> ← sh ops/tls/enable.sh
+   text: بشكل افتراضي لا يُسمح بتضمين التطبيق في إطار (iframe). أضف أصول HTTPS المسموحة هنا. كل أصل يجب أن يكون بالصيغة https://host أو https://host:port.
+   text: لإنشاء نسخة احتياطية: sh ops/tmrkzctl.sh backup أو sh ops/backup.sh
+   text: للتحقق: sh ops/verify-restore.sh
+   text: للاستعادة: sh ops/tmrkzctl.sh rollback <backup-dir>
+   text: sh ops/tmrkzctl.sh doctor
+   text: sh ops/tmrkzctl.sh status
+   text: sh ops/tmrkzctl.sh verify
+   text: sh ops/tmrkzctl.sh setup
+   text: sh ops/tmrkzctl.sh update <bundle.tar.gz>
+   text: sh ops/tmrkzctl.sh backup
+   text: sh ops/tmrkzctl.sh rollback <backup-dir>
+   text: sh ops/tmrkzctl.sh inventory
+   text: عامل الصيانة يعمل (c227a6fe0b5f)
+   text: اختر مجلد TMRKZ نفسه (من سطح المكتب مثلاً) بعد تشغيل ops/update/make-release.sh فيه. يُتحقق من توقيعه، ويُقارن بالتثبيت، ويُرفع المختلف فقط. البيانات والشهادات والخرائط وملف .env وإعدادات هذا الجهاز لا تُمس.
+   placeholder: -----BEGIN CERTIFICATE-----
+   placeholder: http://host.docker.internal:11434/v1
+   placeholder: qwen2.5:7b
+   title: 5bb64dcc7353e39d7705803cf340e30c90218d91902780ec535ea161c88d2264
+   title: 2cbb02f1aef5cef4e81d988d6d7db7678e931c4fc1a5f2811cfb224f0556b4ad
+   title: 8c7b5b00aad4d15d7e8d1b6e907c736b9a822eb1979c42cd70c739e3a2d26000
+== #org (a unit opened) (7)
+   text: ORGANIZATION / MEMBERSHIP & SCOPE
+   text: Level 1 (تجريبي)
+   text: ORGANIZATION / HR-100000
+   text: المعيار المعتمد: لم تحدده المؤسسة بعد — يُحدد في إعدادات النظام قبل الإسناد · العارض المحلي milsymbol 3.0.4 (MIT). الإسناد إضافة محلية لا يغيّرها تحديث الموارد البشرية.
+   aria-label: فتح Level 1 (تجريبي)
+   title: Level 1 (تجريبي)
+   aria-label: رمز الوحدة — Level 1 (تجريبي)
+== #posture (layers open) (0)

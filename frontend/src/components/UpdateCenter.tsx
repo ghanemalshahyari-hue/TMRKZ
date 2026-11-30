@@ -3,11 +3,12 @@ import { ApiError, api, type UpdateChange, type UpdateOverview, type UpdateSessi
 import { useApp } from '../lib/app';
 import { fullTime } from '../lib/dates';
 import { sha256File } from '../lib/sha256';
+import { buildRelease, rootOf, underRoot } from '../lib/releaseList';
 import { StepUpNotice, takeResume } from './StepUpNotice';
 
 const STATE: Record<string, string> = {
   RECEIVED: 'استُلم الإصدار',
-  VERIFYING: 'التحقق من التوقيع والمقارنة',
+  VERIFYING: 'التحقق والمقارنة بالتثبيت',
   COMPARED: 'قورن بالتثبيت — بانتظار الرفع والاعتماد',
   APPROVED: 'اعتُمد — بانتظار عامل الصيانة',
   ROLLBACK_REQUESTED: 'طُلب الرجوع — بانتظار عامل الصيانة',
@@ -63,6 +64,8 @@ export function UpdateCenter() {
   const [check, setCheck] = useState<Check>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState('');
+  // ADR-128: an unsigned folder applies only after this explicit acceptance
+  const [acceptUnsigned, setAcceptUnsigned] = useState(false);
   const [busy, setBusy] = useState('');
   const [offline, setOffline] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -117,19 +120,30 @@ export function UpdateCenter() {
 
   const choose = async (list: FileList | null) => {
     if (!list || list.length === 0) return;
-    const l = folderFiles(list);
+    const picked = folderFiles(list);
+    // the TMRKZ folder inside what was chosen: the folder itself, or the USB folder that holds it (ADR-128)
+    const prefix = rootOf([...picked.files.keys()]);
+    if (prefix === null) {
+      app.toast('لم يُعثر على مجلد التحديث في المجلد المختار: اختر مجلد TMRKZ (فيه backend و frontend و ops) أو المجلد الذي يحويه.');
+      return;
+    }
+    const l: Local = { files: underRoot(picked.files, prefix), folder: prefix ? prefix.replace(/\/$/, '') : picked.folder };
     const rel = l.files.get('release/RELEASE.json');
     const sig = l.files.get('release/RELEASE.sig');
     const man = l.files.get('release/MANIFEST.tsv');
-    if (!rel || !sig || !man) {
-      app.toast('لا يوجد إصدار موقّع في هذا المجلد: شغّل فيه  sh ops/update/make-release.sh  ثم اختره من جديد.');
-      return;
-    }
-    setBusy('قراءة الإصدار …');
     setLocal(l);
     setCheck({});
+    setAcceptUnsigned(false);
     try {
-      setSession(await api.createUpdate(await rel.text(), await sig.text(), await man.text()));
+      if (rel && sig && man) {
+        setBusy('قراءة الإصدار الموقّع …');
+        setSession(await api.createUpdate(await rel.text(), await sig.text(), await man.text()));
+      } else {
+        // no signature: the app reads the folder and lists its files itself; applying it needs the administrator's acceptance
+        const built = await buildRelease(l.files, (done, total) => setBusy(`قراءة ملفات المجلد ${done} من ${total} …`));
+        setBusy('إرسال قائمة الملفات …');
+        setSession(await api.createUpdate(built.release, '', built.manifest));
+      }
     } catch (e) {
       app.toast((e as Error).message);
     } finally {
@@ -157,7 +171,7 @@ export function UpdateCenter() {
     if (!session) return;
     setBusy('اعتماد …');
     try {
-      setSession(await api.approveUpdate(session.id, Array.from(selected), reason.trim()));
+      setSession(await api.approveUpdate(session.id, Array.from(selected), reason.trim(), session.signed === false ? acceptUnsigned : undefined));
       setStepUp(null);
     } catch (e) {
       if (needsStepUp(e)) setStepUp({ action: 'approve', reason: reason.trim() });
@@ -198,8 +212,9 @@ export function UpdateCenter() {
         </span>
       </div>
       <p className="micro muted" style={{ margin: '6px 0 12px' }}>
-        اختر مجلد TMRKZ نفسه (من سطح المكتب مثلاً) بعد تشغيل ops/update/make-release.sh فيه. يُتحقق من توقيعه، ويُقارن بالتثبيت، ويُرفع
-        المختلف فقط. البيانات والشهادات والخرائط وملف .env وإعدادات هذا الجهاز لا تُمس.
+        اختر مجلد التحديث فقط (مجلد TMRKZ، أو المجلد الذي يحويه على الذاكرة المحمولة) — لا تشغّل شيئاً. المجلد الموقّع يُتحقق من توقيعه؛ وغير
+        الموقّع يقرأ التطبيق ملفاته ويعدّ قائمتها ويطلب إقرارك قبل التطبيق. يُقارن بالتثبيت ويُرفع المختلف فقط، ثم يبني عامل الصيانة ويطبّق ويتحقق،
+        ويرجع إلى السابق تلقائياً إن فشل التحقق. البيانات والشهادات والخرائط وملف .env وإعدادات هذا الجهاز لا تُمس.
       </p>
 
       <input
@@ -219,6 +234,9 @@ export function UpdateCenter() {
       {session && (
         <div className="card padding" data-testid="update-session" style={{ marginTop: 12 }}>
           <div className="key-value"><span>الإصدار</span><b dir="ltr">{session.release ?? '—'}</b></div>
+          <div className="key-value"><span>التوقيع</span>
+            <b data-testid="update-signed" data-signed={session.signed !== false}>{session.signed === false ? 'غير موقّع — قرأ التطبيق المجلد وأعدّ قائمة ملفاته' : 'موقّع ✓'}</b>
+          </div>
           <div className="key-value"><span>الحالة</span><b data-testid="update-state" data-state={session.state}>{STATE[session.state] ?? session.state}</b></div>
           {session.message && <p className="micro" data-testid="update-message">{session.message}</p>}
           {offline && <p className="micro muted">الخادم يعيد التشغيل بالبناء الجديد …</p>}
@@ -232,7 +250,7 @@ export function UpdateCenter() {
               <p className="micro" data-testid="update-counts">
                 مضاف {session.compare.counts.ADDED ?? 0} · معدّل {session.compare.counts.MODIFIED ?? 0} · محذوف {session.compare.counts.DELETED ?? 0}
                 {' '}· ممنوع {session.compare.counts.BLOCKED ?? 0} · بلا تغيير {session.compare.unchanged}
-                {session.compare.release.localChanges && ' · يشمل تعديلات لم تُحفظ في git'}
+                {session.compare.release.localChanges && ' · يشمل تعديلات محلية لم تُسجَّل في المستودع'}
               </p>
               <table className="table" data-testid="update-changes">
                 <thead><tr><th /><th>الملف</th><th>التغيير</th><th>ملاحظات</th></tr></thead>
@@ -246,14 +264,20 @@ export function UpdateCenter() {
                       <td dir="ltr" style={{ fontFamily: 'monospace', fontSize: 12 }}>{c.path}</td>
                       <td>{CHANGE[c.change]}</td>
                       <td className="micro">
-                        {[...c.flags.map((f) => FLAG[f] ?? f), c.reason, check[c.path] === 'changed' ? 'تغير بعد التوقيع' : null,
+                        {[...c.flags.map((f) => FLAG[f] ?? f), c.reason, check[c.path] === 'changed' ? 'تغير بعد قراءة المجلد' : null,
                           check[c.path] === 'missing' ? 'غير موجود في المجلد' : null, c.uploaded ? 'مرفوع' : null].filter(Boolean).join(' · ')}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {badLocal.length > 0 && <p className="micro">ملفات تختلف عن الإصدار الموقع أو مفقودة: أعد تشغيل make-release.sh.</p>}
+              {badLocal.length > 0 && <p className="micro">ملفات تختلف عن قائمة الإصدار أو مفقودة: اختر المجلد من جديد.</p>}
+              {session.signed === false && (
+                <label className="check-label" data-testid="update-accept-unsigned" style={{ margin: '8px 0' }}>
+                  <input type="checkbox" checked={acceptUnsigned} onChange={(e) => setAcceptUnsigned(e.target.checked)} />
+                  <span>أعتمد هذا الإصدار غير الموقّع: راجعت التغييرات أعلاه وأعرف مصدر المجلد (يُسجَّل في التدقيق).</span>
+                </label>
+              )}
               <div className="flex" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                 <button className="button" data-testid="update-upload" disabled={!!busy || missingUploads.length === 0 || badLocal.length > 0} onClick={upload}>
                   رفع الملفات المختلفة ({missingUploads.length})
@@ -261,7 +285,7 @@ export function UpdateCenter() {
                 <input data-testid="update-reason" placeholder="سبب التحديث (يُسجل في التدقيق)" value={reason} onChange={(e) => setReason(e.target.value)}
                   style={{ flex: 1, minWidth: 220 }} />
                 <button className="button primary" data-testid="update-approve"
-                  disabled={!!busy || selected.size === 0 || missingUploads.length > 0 || badLocal.length > 0 || reason.trim().length < 3} onClick={approve}>
+                  disabled={!!busy || selected.size === 0 || missingUploads.length > 0 || badLocal.length > 0 || reason.trim().length < 3 || (session.signed === false && !acceptUnsigned)} onClick={approve}>
                   اعتماد وتطبيق ({selected.size})
                 </button>
               </div>

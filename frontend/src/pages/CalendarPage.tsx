@@ -66,7 +66,6 @@ export function CalendarPage() {
   return (
     <>
       <Heading
-        en="CALENDAR / SPACE OVER TIME"
         title="الإشغال عبر الزمن"
         description="حالة المرفق تتبع الفترة؛ سجل الموقع يحتفظ بهويته."
         // the seven days are chosen by click: year, month and day (owner, 11 Nov 2026)
@@ -118,7 +117,7 @@ export function CalendarPage() {
           </section>
         </div>
         <aside className="card calendar-side">
-          <span className="eyebrow">DAY / {day.slice(8, 10)}</span>
+          <span className="eyebrow">اليوم / {day.slice(8, 10)}</span>
           <h2>{fullDate(dubaiISO(day))}</h2>
           <div className="calendar-daylist">
             {Array.from({ length: 7 }, (_, i) => (

@@ -101,17 +101,17 @@ export function MapLegend({ bands = true, move = true, stage = 'full', fold = fa
 export function ViewSwitcher({ view, setView, available }: { view: MapView; setView: (v: MapView) => void; available: boolean }) {
   return (
     <div className="tz-view-switch" role="group" aria-label="عرض الخريطة" data-testid="view-switch" data-view={view}>
-      <button className={view === '2d' ? 'on' : ''} aria-pressed={view === '2d'} onClick={() => setView('2d')}>
-        2D
+      <button className={view === '2d' ? 'on' : ''} aria-pressed={view === '2d'} title="الخريطة المسطحة" onClick={() => setView('2d')}>
+        مسطّح
       </button>
       <button
         className={view === '3d' ? 'on' : ''}
         aria-pressed={view === '3d'}
         disabled={!available}
-        title={available ? 'طبيعة الأرض ثلاثية الأبعاد (Copernicus GLO-30، للعرض)' : 'نموذج الارتفاع ثلاثي الأبعاد غير مثبت في حزمة الخرائط'}
+        title={available ? 'طبيعة الأرض مجسّمة (بيانات Copernicus GLO-30، للعرض)' : 'نموذج الارتفاع ثلاثي الأبعاد غير مثبت في حزمة الخرائط'}
         onClick={() => setView('3d')}
       >
-        3D
+        مجسّم
       </button>
     </div>
   );

@@ -28,7 +28,7 @@ for (let i = 0; i < 3; i++) {
   tiles = 0;
   const t0 = Date.now();
   last = t0;
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.getByRole('button', { name: 'مجسّم', exact: true }).click();
   while (Date.now() - last < 1500 && Date.now() - t0 < 60000) await page.waitForTimeout(100);
   const settle = last - t0;
   const fetched = tiles;

@@ -26,7 +26,7 @@ export function SupportConsolePage() {
   const [tab, setTab] = useState<'queue' | 'seats'>(seat ? 'queue' : 'seats');
   return (
     <div className="sp-page">
-      <Heading en="SUPPORT CONSOLE" title="لوحة الدعم" description={seat ? (seat === 'SUPERVISOR' ? 'مشرف دعم' : 'موظف دعم') + ': بلاغات المستخدمين حسب الأولوية وموعد الاستجابة.' : 'لا تملك مقعد دعم؛ تستطيع تعيين مقاعد الدعم فقط.'} />
+      <Heading title="لوحة الدعم" description={seat ? (seat === 'SUPERVISOR' ? 'مشرف دعم' : 'موظف دعم') + ': بلاغات المستخدمين حسب الأولوية وموعد الاستجابة.' : 'لا تملك مقعد دعم؛ تستطيع تعيين مقاعد الدعم فقط.'} />
       <div className="tabs" role="tablist" aria-label="أقسام لوحة الدعم">
         {seat && <button role="tab" aria-selected={tab === 'queue'} className={tab === 'queue' ? 'active' : ''} onClick={() => setTab('queue')}>البلاغات</button>}
         {managesSeats && <button role="tab" aria-selected={tab === 'seats'} className={tab === 'seats' ? 'active' : ''} onClick={() => setTab('seats')}>مقاعد الدعم</button>}

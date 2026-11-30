@@ -1,0 +1,61 @@
+components\CertificateCenter.tsx:16: [certs] مجلد الشهادات certs/
+components\DbMigrationCenter.tsx:89: [Fc] الملف ليس نسخة pg_dump بالصيغة المخصصة (-Fc)
+components\DbMigrationCenter.tsx:198: [public] عادة public
+components\DbMigrationCenter.tsx:217: [data, files, migration, inbox] الملفات الكبيرة توضع في المجلد مباشرة (data/files/migration-inbox). تُستعاد النسخة في قاعدة مؤقتة معزولة على الخادم نفسه وتُحذف بعد الترحيل.
+components\HrSourcePanel.tsx:246: [status, pendingHrMatches] ${status.peopleFetched.toLocaleString('ar-AE')} جُلبوا عند الحاجة · ${status.peopleRefreshedLastDay ?? 0} حُدّثوا خلال يوم${status.pendingHrMatches ? 
+components\IntegrationSettings.tsx:174: [example, local] مثل DC=example,DC=local
+components\IntegrationSettings.tsx:184: [IP]  · كُتب الخادم كعنوان IP: يجب أن تذكر الشهادة هذا العنوان، وإلا فاكتب اسم الخادم.
+components\IntegrationSettings.tsx:273: [found, found, values, join]  : found ? found.values.join('، ') : 
+components\IntegrationSettings.tsx:418: [sso, example, local, auth] الذي يفتحه المتصفح، مثل https://sso.example.local/auth
+components\IntegrationSettings.tsx:426: [realms] اختياري: إن لم يكن <الخادم>/realms/<المجال>
+components\IntegrationSettings.tsx:427: [api, auth, oidc, callback] العنوان العام لتمركز + /api/v1/auth/oidc/callback
+components\ManagementCenter.tsx:38: [host, host, port] المصدر يجب أن يكون https://host أو https://host:port فقط
+components\UpdateCenter.tsx:125: [sh] لا يوجد إصدار موقّع في هذا المجلد: شغّل فيه  sh ops/update/make-release.sh  ثم اختره من جديد.
+components\UpdateCenter.tsx:235: [git]  · يشمل تعديلات لم تُحفظ في git
+components\access\AddUserDialog.tsx:80: [User] ابحث بالرقم العسكري أو User ID
+components\access\AddUserDialog.tsx:84: [User] الرقم الوظيفي أو User ID
+components\access\AddUserDialog.tsx:123: [User] رقم المستخدم (User ID)
+components\map\MapAdmin.tsx:8: [crs] من الملف (crs) — مطلوب إن لم يعرّفه الملف
+components\map\MapAdmin.tsx:9: [CRS] EPSG:4326 / CRS84 — خط الطول، خط العرض (GeoJSON)
+components\map\MapAdmin.tsx:10: [Web, Mercator] EPSG:3857 — Web Mercator (متر)
+components\map\MapAdmin.tsx:11: [UTM] EPSG:32640 — UTM نطاق 40 شمال (متر)
+components\map\MapAdmin.tsx:12: [UTM] EPSG:32639 — UTM نطاق 39 شمال (متر)
+components\map\MapAdmin.tsx:50: [KML] اختر ملف GeoJSON أو KML.
+components\map\MapAdmin.tsx:96: [site, code] كل شكل يحمل رمز الموقع site_code
+components\map\MapAdmin.tsx:289: [MBTiles, XYZ] العارض المثبت يدعم SVG وصور PNG/JPEG مسندة بحدود EPSG:4326. حزم PMTiles وMBTiles وXYZ غير مدعومة في هذا الإصدار.
+components\map\MapAdmin.tsx:335: [minZoom] )[0]} · تكبير {p.minZoom ?? 
+components\map\MapCanvas.tsx:252: [em, em]  · <em>حدود غير مسجلة</em>
+components\map\SiteMarkerEditor.tsx:207: [FAC] مثال: FAC-120
+components\map\maplibre\offlineStyle.ts:74: [contributors] © OpenStreetMap contributors (ODbL) · Protomaps — أسماء الطرق من OpenStreetMap وليست أسماء رسمية
+components\shell\TopNavigation.tsx:350: [body, includes] )[0]}>فتح الطلب</a>{n.body.includes(
+components\stationing\FootprintEditor.ts:102: [span, class, lbl, span, div] <span class="lbl">مقترح</span></div>
+components\stationing\FootprintEditor.ts:117: [span, class, lbl, span, div] <span class="lbl">مقترح</span></div>
+components\stationing\PointsTable.tsx:49: [aria, pressed, title, aria, label] )} aria-pressed={picking === i} title="حدد هذه النقطة على الخريطة" aria-label={
+components\workspace\CommandMap.tsx:160: [br, small, small] <br><small>متمركز حالياً</small>
+components\workspace\CommandMap.tsx:161: [br, small, style, color, small] <br><small style="color:#d97706">يحتاج انتباه</small>
+components\workspace\MapFrame.tsx:104: [title, onClick, setView] } title="الخريطة المسطحة" onClick={() => setView(
+components\workspace\TerrainPanel.tsx:198: [policyVersion, null] التصنيف من تحليل الانحدار المعتمد على الخادم (${a.datasetCode} ${a.datasetVersion}، ${a.surfaceModel})${a.policyVersion != null ? 
+lib\coordFormats.ts:205: [UTM] رقم نطاق UTM يجب أن يكون بين 1 و60
+lib\coordFormats.ts:208: [UTM] إحداثيات UTM خارج المدى الممكن (الشرق 100000–900000، الشمال 0–10000000)
+lib\coordFormats.ts:210: [UTM] إحداثيات UTM خارج النطاق
+lib\coordFormats.ts:222: [UTM, MGRS] صيغة غير مفهومة: استخدم «خط العرض, خط الطول» أو UTM أو MGRS
+lib\dbMigration.ts:74: [sh] لا نسخة احتياطية؛ خذ نسخة بـ sh ops/backup.sh أولاً
+lib\dbMigration.ts:76: [sh] النسخة لم يُتحقق منها: شغّل sh ops/verify-backup.sh 
+lib\hrState.ts:6: [HR] بانتظار تحديث HR
+lib\integrationSettings.ts:131: [corp, example] اكتب نطاق الدخول (مثل corp.example)
+lib\integrationSettings.ts:146: [corp, example] اكتب نطاق الدخول (مثل corp.example): قاعدة البحث لا تحوي DC=… يُستنتج منها.
+lib\releaseList.ts:101: [backend, frontend, ops] لم يُعثر على مجلد TMRKZ في المجلد المختار: اختر مجلد التحديث نفسه (فيه backend و frontend و ops).
+lib\signInNotes.ts:21: [admin, developer] يتحقق Keycloak من حسابي admin وdeveloper المحليين، ويتحقق الدليل المؤسسي من باقي الحسابات. لا يحفظ النظام كلمة المرور.
+lib\siteSymbols.ts:137: [MIL, STD, APP] رمز غير صالح: يُقبل رمز MIL-STD-2525C من 15 حرفاً أو رمز APP-6D من 20 رقماً.
+pages\DeploymentAreasRequest.tsx:881: [data, tool, select, disabled, title, onClick] )} data-tool="select" disabled={!has || drawing} title="تحديد: الإطار ومقابضه — الزوايا تكبّر وتصغّر، الجوانب تغيّر العرض أو الطول، ↻ يدوّر" onClick={
+pages\DeploymentAreasRequest.tsx:882: [data, tool, move, disabled, title, onClick] )} data-tool="move" disabled={!has || drawing} title="تحريك: اسحب الشكل كاملاً" onClick={() => setTool(
+pages\DeploymentAreasRequest.tsx:895: [data, tool, vertices, disabled, title, onClick] )} data-tool="vertices" disabled={!has || drawing} title="تعديل الرؤوس واحداً واحداً" onClick={() => setTool(tool === 
+pages\DeploymentAreasRequest.tsx:958: [assessedOf, label] ${assessedOf(r)!.moved ? 'أُعيدت المنطقة إلى أقصى مسافة تسمح بها الأرض تحتها — ' : ''}على هذه الأرض${assessedOf(r)!.label ? 
+pages\DocsPage.tsx:6: [AT] كل متطلب R واختبار AT: موضع التنفيذ والاختبار والحالة.
+pages\RestationingEditor.tsx:1224: [data, tool, select, disabled, title, onClick] )} data-tool="select" disabled={!live?.geometry || open} title="تحديد: الإطار ومقابضه — الزوايا تكبّر وتصغّر، الجوانب تغيّر العرض أو الطول، ↻ يدوّر" o
+pages\RestationingEditor.tsx:1225: [data, tool, move, disabled, title, onClick] )} data-tool="move" disabled={!live?.geometry || open} title="تحريك: اسحب الشكل كاملاً" onClick={() => setTool(
+pages\SettingsPage.tsx:144: [Keycloak] رسائل شاشة الدخول، الدليل المؤسسي وKeycloak والمساعد، واستيراد ملف إعدادات من تطبيق متوافق.
+pages\SettingsPage.tsx:153: [Keycloak] شهادة https وثقة الدليل وKeycloak: فحص ومعاينة وتطبيق صريح واستعادة.
+pages\SettingsPage.tsx:185: [Keycloak] https والدليل وKeycloak
+pages\SiteSetupPage.tsx:1141: [occ, otherStationed] ) + (occ.otherStationed ? ` · وجهة أخرى: ${occ.otherStationed}` : 
+pages\WorkflowStudio.tsx:450: [check, outcome] )}>النتيجة: {check.outcome === 

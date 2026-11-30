@@ -9,6 +9,9 @@ import type { DbMigration, DbMigrationBackup, DbMigrationConnectInput, DbMigrati
   RequestHealthDiagnosis,
 } from './types';
 import type {
+  StartFreshUnit,
+  StartFreshUnitsResult,
+  StartFreshRequestsResult,
   HierarchyLevel,
   SiteLinkRecord,
   StationingRecord,
@@ -584,6 +587,8 @@ export type UpdateChange = {
 };
 export type UpdateSession = {
   id: string; release: string | null; state: string; message: string | null;
+  /** false: a folder without a signature, applied only with the administrator's acceptance (ADR-128) */
+  signed?: boolean;
   compare: null | { release: { release: string; createdAt: string; commit: string; localChanges: boolean; files: number }; signature: string;
     baseline: boolean; unchanged: number; counts: Record<string, number>; changes: UpdateChange[] };
   approval: null | { by: string; at: string; reason: string }; progress: { at: string; text: string }[]; buildLog: boolean;
@@ -792,7 +797,8 @@ export const api = {
   listAdministrators: () => get<Administrator[]>('/administrators'),
   // «مركز التحديث» (ADR-104): the maintenance worker applies; these calls hand it the signed release, the files and the approval
   updatesOverview: () => get<UpdateOverview>('/updates'),
-  createUpdate: (release: string, signature: string, manifest: string) => post<UpdateSession>('/updates/sessions', { release, signature, manifest }),
+  /** {@code signature} empty: an unsigned release whose list the browser built from the folder (ADR-128). */
+  createUpdate: (release: string, signature: string, manifest: string) => post<UpdateSession>('/updates/sessions', { release, signature: signature || undefined, manifest }),
   updateSession: (id: string) => get<UpdateSession>(`/updates/sessions/${id}`),
   uploadUpdateFile: async (id: string, path: string, content: Blob) => {
     const res = await fetch(`${API_BASE}/updates/sessions/${id}/files?path=${encodeURIComponent(path)}`, {
@@ -800,7 +806,8 @@ export const api = {
     });
     if (!res.ok) throw parseApiError(res.status, await res.text());
   },
-  approveUpdate: (id: string, paths: string[], reason: string) => post<UpdateSession>(`/updates/sessions/${id}/approve`, { paths, reason }),
+  approveUpdate: (id: string, paths: string[], reason: string, acceptUnsigned?: boolean) =>
+    post<UpdateSession>(`/updates/sessions/${id}/approve`, { paths, reason, acceptUnsigned: acceptUnsigned || undefined }),
   rollbackUpdate: (id: string, reason: string) => post<UpdateSession>(`/updates/sessions/${id}/rollback`, { reason }),
   resolveAdministrator: (method: AdminLookup, value: string, directoryPassword?: string) =>
     post<AdminCandidate>('/administrators/resolve', { method, value, directoryPassword: directoryPassword || undefined }),
@@ -1237,6 +1244,14 @@ export const api = {
     post<RestationingRequest>('/restationing-requests', { requestingUnitId, content, purpose }),
   editRestationing: (id: string, content: RestationingContent) => put<RestationingRequest>(`/restationing-requests/${id}/content`, content),
   deleteRestationingDraft: (id: string) => del<{ deleted: string }>(`/restationing-requests/${id}`),
+  // «البدء من جديد» (ADR-126): the system administrator deletes units with their branches, every request, or one request
+  startFreshUnits: () => get<{ units: StartFreshUnit[]; confirm: string }>('/start-fresh/units'),
+  previewUnitDeletion: (body: { unitIds?: string[]; all?: boolean }) => post<StartFreshUnitsResult>('/start-fresh/units/preview', body),
+  deleteUnits: (body: { unitIds?: string[]; all?: boolean; reason: string; confirm: string }) => post<StartFreshUnitsResult>('/start-fresh/units/delete', body),
+  previewRequestDeletion: () => get<StartFreshRequestsResult>('/start-fresh/requests/preview'),
+  deleteAllRequests: (body: { reason: string; confirm: string }) => post<StartFreshRequestsResult>('/start-fresh/requests/delete', body),
+  purgeRestationing: (id: string, reason: string) => post<StartFreshRequestsResult>(`/restationing-requests/${id}/purge`, { reason }),
+  purgeRequest: (id: string, reason: string) => post<StartFreshRequestsResult>(`/requests/${id}/purge`, { reason }),
   restationingChecks: (id: string) => get<RestationingChecks>(`/restationing-requests/${id}/checks`),
   /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» (ADR-055): drawn from the recorded approvals; visual only. */
   restationingStamps: (id: string) => get<RestationingStamps>(`/restationing-requests/${id}/stamps`),

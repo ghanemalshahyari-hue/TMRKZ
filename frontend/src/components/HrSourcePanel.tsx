@@ -15,6 +15,10 @@ const RUN_STATUS: Record<HrRun['status'], [string, string]> = {
 const ENTITY: Record<HrEntity, string> = { UNIT: 'الجهات', PERSON: 'الأشخاص' };
 // path_parent: the parent unit from TNQL's ID path UNIT_PATH, for the parent field only (as TNQL reads it)
 const TRANSFORMS = ['none', 'trim', 'upper', 'lower', 'first_non_empty', 'path_parent'];
+/** The transforms by what they do (the stored value stays the code). */
+const TRANSFORM_NAMES: Record<string, string> = {
+  none: 'كما هو', trim: 'حذف المسافات الزائدة', upper: 'أحرف كبيرة', lower: 'أحرف صغيرة', first_non_empty: 'أول قيمة غير فارغة', path_parent: 'الأم من مسار الوحدة',
+};
 
 const EMPTY: HrSourceInput = {
   name: 'مصدر الموارد البشرية',
@@ -239,7 +243,7 @@ export function HrSourcePanel() {
               v={status.published ? `${status.published.activeUnits}/${status.published.units} جهة · ${status.published.activePeople}/${status.published.people} من مستخدمي تمركز` : '—'}
             />
             <KeyValue k="الوحدات المستوردة" v={status.unitsImported != null ? status.unitsImported.toLocaleString('ar-AE') + ' وحدة نشطة' : '—'} />
-            <KeyValue k="الأشخاص" v={status.peopleFetched != null ? `${status.peopleFetched.toLocaleString('ar-AE')} جُلبوا عند الحاجة · ${status.peopleRefreshedLastDay ?? 0} حُدّثوا خلال يوم${status.pendingHrMatches ? ` · ${status.pendingHrMatches} بانتظار مطابقة HR` : ''}` : '—'} />
+            <KeyValue k="الأشخاص" v={status.peopleFetched != null ? `${status.peopleFetched.toLocaleString('ar-AE')} جُلبوا عند الحاجة · ${status.peopleRefreshedLastDay ?? 0} حُدّثوا خلال يوم${status.pendingHrMatches ? ` · ${status.pendingHrMatches} بانتظار مطابقة الموارد البشرية` : ''}` : '—'} />
             <KeyValue k="المزامنة التلقائية" v={status.autoSync ? `كل ${status.syncIntervalHours} ساعة · ${status.syncDue ? 'مستحقة الآن' : status.nextRunAt ? 'التالية ' + fullTime(status.nextRunAt) : ''}` : 'متوقفة — الاستيراد يدوي'} />
             {lastRun && (
               <div className={'note ' + (lastRun.status === 'FAILED' ? 'red' : lastRun.status === 'REJECTED' ? 'orange' : '')} style={{ marginTop: 10 }}>
@@ -327,8 +331,8 @@ export function HrSourcePanel() {
           <label className="field">
             <span>نوع الاسم</span>
             <select value={form.nameType} onChange={(e) => setForm({ ...form, nameType: e.target.value as HrSourceInput['nameType'] })}>
-              <option value="service_name">service_name</option>
-              <option value="sid">sid</option>
+              <option value="service_name">اسم الخدمة (SERVICE_NAME)</option>
+              <option value="sid">معرّف قاعدة البيانات (SID)</option>
             </select>
           </label>
           {input('username', 'اسم المستخدم')}
@@ -382,7 +386,7 @@ export function HrSourcePanel() {
         <label className="setting-row" data-testid="hr-directory-suffices">
           <span>
             <b>الدخول بالدليل يكفي</b>
-            <small>من يتحقق منه الدليل يدخل بلا صلاحيات ولو لم تُجب الموارد البشرية أو لم تعرفه، بحالة «بانتظار مطابقة HR»؛ تُطابق بياناته لاحقاً. معطلاً: لا دخول جديد حتى تؤكده الموارد البشرية</small>
+            <small>من يتحقق منه الدليل يدخل بلا صلاحيات ولو لم تُجب الموارد البشرية أو لم تعرفه، بحالة «بانتظار مطابقة الموارد البشرية»؛ تُطابق بياناته لاحقاً. معطلاً: لا دخول جديد حتى تؤكده الموارد البشرية</small>
           </span>
           <input className="toggle" type="checkbox" checked={form.directorySignInSuffices !== false} onChange={(e) => setForm({ ...form, directorySignInSuffices: e.target.checked })} aria-label="الدخول بالدليل يكفي" />
         </label>
@@ -437,8 +441,6 @@ export function HrSourcePanel() {
                         <td>
                           {c.label}
                           {c.required ? ' *' : ''}
-                          <br />
-                          <small className="latin muted">{c.field}</small>
                         </td>
                         <td>
                           {cols.length ? (
@@ -457,7 +459,7 @@ export function HrSourcePanel() {
                         <td>
                           <select dir="ltr" value={f?.transform ?? 'none'} onChange={(e) => setField(c, { transform: e.target.value })}>
                             {TRANSFORMS.map((t) => (
-                              <option key={t}>{t}</option>
+                              <option key={t} value={t}>{TRANSFORM_NAMES[t] ?? t}</option>
                             ))}
                           </select>
                         </td>

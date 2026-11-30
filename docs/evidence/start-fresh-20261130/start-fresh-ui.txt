@@ -1,0 +1,17 @@
+PASS  the system administrator may start fresh (/me)
+PASS  «البدء من جديد» group in «إعدادات النظام»
+PASS  the picker shows the deletable branches, or says there are none  — none deletable on this install
+PASS  the setup root is shown, cannot be chosen, with its reason
+PASS  its checkbox is disabled
+PASS  units preview shown as exact and not yet applied
+PASS  the units that stay are counted with their reasons  — تبقى 1,144 وحدة لا تُحذف: «AOC» (وحدة من الموارد البشرية ما زالت في مصدرها: تعيدها المزامن
+PASS  delete stays disabled before a reason and the typed words
+PASS  wrong words keep it disabled
+PASS  enabled with a reason and «حذف نهائي»
+PASS  the body names every deletable unit, the reason and the words  — {"all":true,"reason":"وحدات تجريبية","confirm":"حذف نهائي"}
+PASS  requests preview counts every kind and what stays  — معاينة دقيقة: نُفّذ الحذف ثم تُراجع عنه، فلم يتغير شيء بعدطلبات إعادة التمركز ومناطق الانتشار وتحديد المواقع يُحذف: 0طلبات أخرى (حجوزات وتسج
+PASS  delete-all sends the reason and the words  — {"reason":"بداية جديدة","confirm":"حذف نهائي"}
+PASS  no request in «الطلبات» on this install
+PASS  calls that would change data were answered in the browser  — POST /api/v1/start-fresh/units/delete, POST /api/v1/start-fresh/requests/delete
+
+Start fresh UI PASSED

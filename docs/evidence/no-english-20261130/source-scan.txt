@@ -1,0 +1,176 @@
+App.tsx:298: jsx:(restriction('restationing', can, me.summaryOnly) ?
+components\CertificateCenter.tsx:242: placeholder:tmrkz.example.local
+components\CertificateCenter.tsx:250: jsx:اختيار ملفات (PEM · CER · P7B · PFX)
+components\CertificateCenter.tsx:259: placeholder:كلمة مرور ملف PFX أو المفتاح المشفر (إن وجدت)
+components\DbMigrationCenter.tsx:50: jsx:Promise
+components\DbMigrationCenter.tsx:217: jsx:الملفات الكبيرة توضع في المجلد مباشرة (data/files/migration-inbox). تُستعاد النسخة في قاعدة مؤقتة معزولة على الخادم نفسه وتُحذف بعد التر
+components\EnvImport.tsx:152: jsx:0 || reason.trim().length
+components\HrSourcePanel.tsx:162: jsx:Promise
+components\HrSourcePanel.tsx:207: jsx:مفتاح حماية الإعدادات غير مهيأ في بيئة التشغيل (TMRKZ_HR_SETTINGS_KEY).
+components\HrSourcePanel.tsx:267: jsx:0 && override.trim().length
+components\HrSourcePanel.tsx:330: jsx:service_name
+components\HrSourcePanel.tsx:331: jsx:sid
+components\HrSourcePanel.tsx:385: jsx:من يتحقق منه الدليل يدخل بلا صلاحيات ولو لم تُجب الموارد البشرية أو لم تعرفه، بحالة «بانتظار مطابقة HR»؛ تُطابق بياناته لاحقاً. معطلاً: 
+components\IntegrationSettings.tsx:61: jsx:مفتاح حماية الإعدادات (TMRKZ_HR_SETTINGS_KEY) غير مهيأ في بيئة التشغيل؛ لا يمكن حفظ كلمة مرور أو سر.
+components\IntegrationSettings.tsx:125: jsx:Promise
+components\IntegrationSettings.tsx:155: jsx:إعدادات التكامل — الدليل المؤسسي (LDAP)
+components\IntegrationSettings.tsx:168: jsx:LDAPS (636)
+components\IntegrationSettings.tsx:169: jsx:StartTLS (389)
+components\IntegrationSettings.tsx:209: jsx:شهادة الجهة المصدرة (CA) بصيغة PEM — تُلصق هنا، وتُضاف إلى شهادات مجلد الخادم
+components\IntegrationSettings.tsx:210: placeholder:-----BEGIN CERTIFICATE-----
+components\IntegrationSettings.tsx:273: jsx:: found ? found.values.join('، ') :
+components\IntegrationSettings.tsx:383: jsx:Promise
+components\IntegrationSettings.tsx:408: jsx:إعدادات التكامل — الدخول الآلي (Keycloak)
+components\IntegrationSettings.tsx:426: jsx:/realms/
+components\IntegrationSettings.tsx:433: jsx:شهادة الجهة المصدرة (CA) لخادم Keycloak بصيغة PEM — إن كانت من جهة داخلية
+components\IntegrationSettings.tsx:434: placeholder:-----BEGIN CERTIFICATE-----
+components\IntegrationSettings.tsx:439: jsx:معطلة: يعود الدخول الآلي إلى ما في ملف البيئة (Keycloak المحلي عادةً)
+components\IntegrationSettings.tsx:441: aria-label:تفعيل إعدادات Keycloak
+components\IntegrationSettings.tsx:512: jsx:Promise
+components\IntegrationSettings.tsx:526: jsx:OKF
+components\IntegrationSettings.tsx:534: placeholder:http://host.docker.internal:11434/v1
+components\IntegrationSettings.tsx:536: placeholder:qwen2.5:7b
+components\IntegrationSettings.tsx:555: jsx:قيم ملف البيئة (.env)
+components\IntegrationSettings.tsx:557: jsx:TMRKZ_AI_ENABLED
+components\IntegrationSettings.tsx:558: jsx:TMRKZ_AI_BASE_URL
+components\IntegrationSettings.tsx:559: jsx:TMRKZ_AI_MODEL
+components\IntegrationSettings.tsx:560: jsx:TMRKZ_AI_API_KEY
+components\IntegrationSettings.tsx:561: jsx:TMRKZ_AI_TIMEOUT_SECONDS
+components\ManagementCenter.tsx:68: jsx:شهادة HTTPS
+components\ManagementCenter.tsx:75: jsx:الأسماء البديلة (SAN)
+components\ManagementCenter.tsx:79: jsx:sh ops/tls/make-csr.sh
+components\ManagementCenter.tsx:79: jsx:sh ops/tls/install-cert.sh
+components\ManagementCenter.tsx:84: jsx:HTTPS غير مهيأ — يعمل النظام عبر HTTP فقط.
+components\ManagementCenter.tsx:86: jsx:sh ops/tls/make-csr.sh
+components\ManagementCenter.tsx:86: jsx:sh ops/tls/install-cert.sh &lt;cert&gt; &lt;chain&gt;
+components\ManagementCenter.tsx:86: jsx:sh ops/tls/enable.sh
+components\ManagementCenter.tsx:95: jsx:https://host
+components\ManagementCenter.tsx:95: jsx:https://host:port
+components\ManagementCenter.tsx:108: placeholder:https://portal.example.local
+components\ManagementCenter.tsx:122: jsx:sh ops/tmrkzctl.sh backup
+components\ManagementCenter.tsx:122: jsx:sh ops/backup.sh
+components\ManagementCenter.tsx:124: jsx:sh ops/verify-restore.sh
+components\ManagementCenter.tsx:126: jsx:sh ops/tmrkzctl.sh rollback &lt;backup-dir&gt;
+components\ManagementCenter.tsx:134: jsx:sh ops/tmrkzctl.sh doctor
+components\ManagementCenter.tsx:135: jsx:sh ops/tmrkzctl.sh status
+components\ManagementCenter.tsx:136: jsx:sh ops/tmrkzctl.sh verify
+components\ManagementCenter.tsx:137: jsx:sh ops/tmrkzctl.sh setup
+components\ManagementCenter.tsx:138: jsx:sh ops/tmrkzctl.sh update &lt;bundle.tar.gz&gt;
+components\ManagementCenter.tsx:139: jsx:sh ops/tmrkzctl.sh backup
+components\ManagementCenter.tsx:140: jsx:sh ops/tmrkzctl.sh rollback &lt;backup-dir&gt;
+components\ManagementCenter.tsx:141: jsx:sh ops/tmrkzctl.sh inventory
+components\RequestWizard.tsx:114: jsx:= 0 && o.depth
+components\RequestWizard.tsx:314: jsx:= 4 && w!.status === 'RETURNED' && w!.resubmissionReason.trim().length
+components\RequestWizard.tsx:831: jsx:NEW / ADMINISTRATIVE REQUEST
+components\RoutingLadder.tsx:58: jsx:مستويات الهيكل كما يرسلها Oracle، بالترتيب الذي يصعد به الطلب. شغّل «يعتمد» للمستوى الذي يوقّع، واجعل مستوى واحداً «المرحلة النهائية»: ع
+components\ScreenWatch.tsx:127: jsx:WebGL2
+components\StepUpNotice.tsx:11: jsx:Promise
+components\UnitSymbol.tsx:181: jsx:رمز التعريف (SIDC رقمي، 20 أو 30 رقماً)
+components\UpdateCenter.tsx:256: jsx:ملفات تختلف عن الإصدار الموقع أو مفقودة: أعد تشغيل make-release.sh.
+components\UpdateCenter.tsx:264: jsx:0 || reason.trim().length
+components\WeekPicker.tsx:82: jsx:= start && d
+components\access\AccessAdmin.tsx:435: jsx:!g.system).length === 0 &&
+components\access\AddUserDialog.tsx:64: eyebrow:USER / NEW
+components\access\AddUserDialog.tsx:80: jsx:ابحث بالرقم العسكري أو User ID
+components\access\AddUserDialog.tsx:84: placeholder:الرقم الوظيفي أو User ID
+components\access\AddUserDialog.tsx:123: jsx:رقم المستخدم (User ID)
+components\access\AuthzStatusPanel.tsx:44: jsx:خدمة قرارات الصلاحيات (OpenFGA)
+components\access\GrantsStudio.tsx:244: eyebrow:GRANT / NEW
+components\access\PolicyStudio.tsx:62: jsx:Promise
+components\access\PolicyStudio.tsx:167: jsx:POLICY / PUBLISHED
+components\access\PolicyStudio.tsx:289: placeholder:ROLE_CODE
+components\access\PolicyStudio.tsx:356: eyebrow:GRANTABLE ROLES
+components\access\PolicyStudio.tsx:393: eyebrow:POLICY / PUBLISH
+components\access\UnitsDialog.tsx:134: eyebrow:UNITS
+components\map\BrowseTrees.tsx:10: jsx:= Record
+components\map\BrowseTrees.tsx:13: jsx:Promise
+components\map\MapAdmin.tsx:94: jsx:IMPORT / SITE BOUNDARIES
+components\map\MapAdmin.tsx:277: jsx:MAP PACKAGES / LOCAL
+components\map\MapAdmin.tsx:287: jsx:رفع حزمة (ZIP يحتوي manifest.json وملف الخلفية)
+components\map\MapAdmin.tsx:289: jsx:العارض المثبت يدعم SVG وصور PNG/JPEG مسندة بحدود EPSG:4326. حزم PMTiles وMBTiles وXYZ غير مدعومة في هذا الإصدار.
+components\map\MapCanvas.tsx:95: jsx:Leaflet
+components\map\MapCanvas.tsx:248: jsx:⏳' + f.pendingCount + '
+components\map\MapCanvas.tsx:251: jsx:' + escapeHtml(st.symbol) + '
+components\map\MapCanvas.tsx:252: jsx:' + escapeHtml(f.name) + (noBoundary ? ' ·
+components\map\MapPanels.tsx:70: jsx:p.kind === 'FACILITY_PLAN') &&
+components\map\ResourceSettings.tsx:103: eyebrow:FACILITY / RESOURCES
+components\map\SiteActionMenu.tsx:249: jsx:= box.left && px
+components\map\SiteActionMenu.tsx:249: jsx:= box.top && py
+components\map\SiteMarkerEditor.tsx:45: jsx:= 0 && o.depth
+components\map\SiteMarkerEditor.tsx:207: placeholder:مثال: FAC-120
+components\map\maplibre\OfflineMapLibre.tsx:185: jsx:Math.abs(v - countryView![i])
+components\rules\FieldRulesDialog.tsx:105: eyebrow:FORM / FIELD RULES
+components\shell\TopNavigation.tsx:131: aria-label:TMRKZ — الرئيسية
+components\shell\TopNavigation.tsx:135: jsx:TMRKZ
+components\shell\TopNavigation.tsx:304: jsx:Promise
+components\stationing\PointsTable.tsx:46: jsx:: r.point && fmt !== 'dd' && fmt !== '' ?
+components\stationing\SiteSymbolPicker.tsx:175: placeholder:SFGPIB----H----
+components\studio\FlowCanvas.tsx:78: jsx:; taken: Map
+components\studio\StationingRoutePanel.tsx:47: jsx:Promise
+components\studio\StationingRoutePanel.tsx:83: jsx:المستويات كما يرسلها Oracle. يصعد الطلب من الوحدة الطالبة إلى آخر مستوى تحدده.
+components\support\Markdown.tsx:7: jsx:(p.bold ?
+components\support\Markdown.tsx:7: jsx:: p.code ?
+components\tree\UnitTree.tsx:55: jsx:(p: Props
+components\tree\UnitTree.tsx:191: jsx:(e: KeyboardEvent
+components\workspace\CommandMap.tsx:48: jsx:= r - halfW && d
+components\workspace\OrgContextPanel.tsx:103: jsx:(u.id === requesting ?
+components\workspace\OrgContextPanel.tsx:103: jsx:: moving.has(u.id) ?
+components\workspace\PartReviewPanel.tsx:28: jsx:, notes: Record
+components\workspace\PartReviewPanel.tsx:79: jsx:[p.part, choice[p.part]])) as Record
+components\workspace\SiteInfoCard.tsx:49: jsx:(onSelect ?
+lib\app.tsx:74: jsx:Promise
+pages\AuditPage.tsx:120: en:AUDIT / ADMINISTRATIVE RECORD
+pages\CalendarPage.tsx:69: en:CALENDAR / SPACE OVER TIME
+pages\DeploymentAreasRequest.tsx:308: jsx:leg.maxM && d
+pages\DeploymentAreasRequest.tsx:518: jsx:r.maxM - Math.max(10, r.maxM * 0.005) + 1 && autoMoves.current
+pages\DeploymentAreasRequest.tsx:625: jsx:[] = tree.camps): CampNode
+pages\DeploymentAreasRequest.tsx:719: jsx:1 && to
+pages\DeploymentAreasRequest.tsx:784: jsx:c.eligible) &&
+pages\DeploymentAreasRequest.tsx:839: jsx:t === target && dims &&
+pages\DocsPage.tsx:27: en:DOCUMENTATION / OPERATIONS
+pages\DocsPage.tsx:30: jsx:TMRKZ / ADMINISTRATIVE FACILITIES
+pages\FormStudio.tsx:156: en:STUDIO / FORM BUILDER
+pages\FormStudio.tsx:287: jsx:FORM / LIVE PREVIEW
+pages\HomePage.tsx:103: jsx:c.plannedEnd && new Date(c.plannedEnd).getTime() - Date.now()
+pages\HomePage.tsx:135: jsx:new Set
+pages\LoginPage.tsx:255: jsx:الحساب المحلي يتحقق منه Keycloak، والحساب المؤسسي يتحقق منه الدليل. لا يحفظ النظام كلمة المرور.
+pages\LoginPage.tsx:258: jsx:بيئة تشغيل داخلية معزولة · TMRKZ نسخة 1.0.0
+pages\NewRequestPage.tsx:74: jsx:a.openRequest) &&
+pages\NewRequestPage.tsx:82: jsx:hub.units.length &&
+pages\OrgPage.tsx:64: jsx:Promise
+pages\OrgPage.tsx:173: en:ORGANIZATION / MEMBERSHIP & SCOPE
+pages\OrgPage.tsx:243: jsx:m.active) &&
+pages\OrgPage.tsx:426: eyebrow:MEMBERSHIP / NEW
+pages\OrgPage.tsx:476: eyebrow:DELEGATION / NEW
+pages\OrgPage.tsx:520: eyebrow:ORGANIZATION / NEW
+pages\OrgPage.tsx:544: eyebrow:ORGANIZATION / EDIT
+pages\PermissionsPage.tsx:49: en:ACCESS / POLICY STUDIO
+pages\PosturePage.tsx:636: jsx:maxLng) maxLng = lng; if (lat
+pages\PosturePage.tsx:686: jsx:maxLng) maxLng = lng; if (lat
+pages\RequestHealthPage.tsx:121: en:SYSTEM / REQUEST HEALTH
+pages\RestationingEditor.tsx:820: jsx:1 && !current && currentSite &&
+pages\RestationingEditor.tsx:921: jsx:0 && !requestingId && !id &&
+pages\RestationingEditor.tsx:1105: jsx:= 2 && step
+pages\RestationingPage.tsx:312: jsx:Promise
+pages\RestationingPage.tsx:371: jsx:Promise
+pages\RestationingPage.tsx:440: jsx:Promise
+pages\RestationingPage.tsx:500: jsx:p.last) &&
+pages\RestationingPage.tsx:674: jsx:Promise
+pages\ReviewPage.tsx:94: en:REVIEW / DECISION DESK
+pages\SettingsPage.tsx:202: en:CONFIGURATION / SYSTEM POLICIES
+pages\SettingsPage.tsx:270: jsx:توقيع بشهادة المعتمد وختم الجهة (PKI)
+pages\SettingsPage.tsx:285: jsx:STANAG APP-6 D
+pages\SettingsPage.tsx:286: jsx:STANAG APP-6 E
+pages\SettingsPage.tsx:287: jsx:MIL-STD-2525 D
+pages\SettingsPage.tsx:288: jsx:MIL-STD-2525 E
+pages\SettingsPage.tsx:372: jsx:code,name,parentCode
+pages\SiteSetupPage.tsx:753: jsx:Promise
+pages\SiteSetupPage.tsx:836: jsx:q.siteId === s.siteId) &&
+pages\SiteSetupPage.tsx:1129: jsx:Promise
+pages\SiteSetupPage.tsx:1197: jsx:0 || delReason.trim().length
+pages\StationingPolicyPage.tsx:155: en:STATIONING POLICY / SYSTEM ADMINISTRATOR
+pages\SupportConsolePage.tsx:29: en:SUPPORT CONSOLE
+pages\SupportConsolePage.tsx:34: jsx:: managesSeats ?
+pages\SupportPage.tsx:37: en:SUPPORT
+pages\WorkflowStudio.tsx:220: jsx:Promise
+pages\WorkflowStudio.tsx:357: jsx:اسحب من النقطة أسفل الخطوة إلى النقطة أعلى الخطوة التالية. لحذف خطوة أو خط: حدده ثم اضغط Delete.

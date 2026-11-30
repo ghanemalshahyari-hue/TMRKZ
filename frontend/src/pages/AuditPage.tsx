@@ -4,6 +4,7 @@ import type { AuditEvent, Kpis, Page } from '../api/types';
 import { Heading, Icon, Stat, download } from '../components/ui';
 import { useApp } from '../lib/app';
 import { addDays, dubaiISO, fullDate, fullTime, todayDubai } from '../lib/dates';
+import { entityName } from '../lib/labels';
 
 const PAGE_SIZE = 50;
 const hours = (h: number) => (Number.isFinite(h) ? h.toFixed(1) : '—');
@@ -117,7 +118,6 @@ export function AuditPage() {
   return (
     <>
       <Heading
-        en="AUDIT / ADMINISTRATIVE RECORD"
         title="سجل الإجراءات"
         description="تغييرات الطلبات والموافقات والإعدادات كما سجلها الخادم، مع مؤشرات الأداء الإداري."
         actions={
@@ -182,9 +182,9 @@ export function AuditPage() {
                     )}
                   </td>
                   <td>
-                    {a.entityLabel || a.entityType}
+                    {a.entityLabel || entityName(a.entityType)}
                     <br />
-                    <span className="latin tiny muted">{a.entityType}</span>
+                    <span className="tiny muted">{entityName(a.entityType)}</span>
                   </td>
                   <td style={{ whiteSpace: 'normal', maxWidth: 400 }}>
                     {a.detail}

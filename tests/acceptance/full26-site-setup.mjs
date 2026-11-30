@@ -137,7 +137,7 @@ try {
   await jump(p, [(C[0] + P[0]) / 2, (C[1] + A[1]) / 2], 11.6);
   await p.waitForTimeout(2500);
   await shot(p, '14-final-setup-review.png');
-  await button(p, '3D').click();
+  await button(p, 'مجسّم').click();
   await p.waitForTimeout(6000);
   await shot(p, '13-3d-terrain-review.png');
   await button(p, '2D').click();

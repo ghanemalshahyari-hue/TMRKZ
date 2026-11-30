@@ -3595,3 +3595,110 @@ site is; and «أول أخطاء قم بإصلاحها كليا» for the known 
 **Evidence.** `ExecutionIntegrityIT.unheldStage` (routed, then released to the appointed holder, told, able to decide);
 `RestationingWorkflowIT.deleteDraft`; `OccupiedGroundIT.otherUnitsAreasAreOccupiedForAreas`; `occupiedGround.test.ts`; the platform
 exclusion with `StationingNextIT`, `RestationingWorkflowIT`, `WorkflowGraphIT`, `RequestHealthIT`, `ApproverEditIT` unchanged (79/79).
+
+## ADR-126 «البدء من جديد»: the system administrator deletes units with their branches, every request, or one request (30 Nov 2026)
+
+**Owner (30 Nov, in Arabic and English).** «add a function that I can delete the units and also delete all the requests»; asked
+how: «make it in the setting if I want to start fresh and delete all units or selected units and its child even though it will
+delete all users with them, and also we can remove the request from request page or from the setting like we start fresh»; units
+that may go: «Local + HR units gone from HR» (a unit still in the HR source would come back with the next hourly sync).
+
+**Decision.**
+- *Who.* The system administrator only: `CONFIGURE` and `MANAGE_ACCESS` over every unit, as «مركز التحديث»
+  (`StartFreshService.allowed`; `/me` says `startFresh`; every call is checked again). A reason (5+ characters) and the typed words
+  «حذف نهائي» are required; the server checks both.
+- *Which units.* Added in TMRKZ (`source = LOCAL`), or from HR and already retired by the sync because the published snapshot no
+  longer has them. Never: the first-setup root `LOCAL-ROOT` (it carries the platform accounts), a unit where a platform account or the
+  administrator himself holds a grant, an HR unit still in the source. A chosen unit takes its whole branch; a branch holding a unit
+  that may not go is refused with each reason. «كل الوحدات القابلة للحذف» takes every branch that may go whole and lists what stays.
+- *What goes with units.* Their stationing, deployment areas, site links, site responsibilities (the sites stay, listed as without
+  a unit), grants and their scope targets (also other people's scope targets naming them), unit members, affiliations, duty permits,
+  FYI settings, responsibility rules, symbols, placement rules, seats, provider units, bookings, operations routes and pending
+  stationing events; every request that involves them (owned, routed through, scoped to, decided or tasked there) or was made by
+  the people who go. A person goes when every link they have is inside the deleted units (never a platform account or the
+  administrator): sign-in links, sessions, directory profile, notifications, support seats and cases, delegations, grants. Someone
+  other records still name (read from the catalogue's foreign keys, so a new table is covered) stays as that name, access off
+  (`access_disabled`, «حُذفت وحدته («البدء من جديد»)»).
+- *Requests.* «حذف جميع الطلبات» deletes every request of every kind (re-stationing, deployment areas, initial stationing, site
+  registration, permission requests, bookings, site-deletion requests) with stages, revisions, decisions, tasks, signatures,
+  attachments (their files after the commit when nothing else uses them), notifications, FYI copies and the Flowable run (runtime and
+  history); the extensions of a deleted request go with it. What approved requests put in force stays, truthfully re-labelled: a
+  stationing record becomes `CORRECTION` with «من الطلب … (حُذف الطلب)» in its reference, a deployment area in force becomes `SETUP`,
+  a booking stays without its request. One request is deleted from its page («حذف الطلب نهائياً»: the re-stationing request page,
+  the details of «الطلبات», each permission request in «طلبات الصلاحية»), in any state; a draft keeps «حذف المسودة» (ADR-125).
+- *Guards.* V70 lets only a transaction that declares `tmrkz.purge` (`set_config(..., true)`) delete units and the append-only
+  request history (decision, approval document, revision, signature evidence, validation report, decision communication,
+  reservation change, scope targets); updates stay refused, and `audit_event`, policies, workflows, forms and HR mappings keep
+  their guards unchanged. Each deletion writes one audit line (`UNITS_DELETED`, `REQUESTS_DELETED`, `REQUEST_DELETED`,
+  `RESTATIONING_REQUEST_DELETED`) with what went and the reason; OpenFGA follows through `authz_change` (each person, and the unit
+  tree).
+- *Exact preview.* Every preview performs the same deletion inside a transaction that is rolled back, so its counts are exact and
+  nothing is written.
+
+**Evidence.** `StartFreshIT` 3/3 on PostgreSQL + PostGIS + OpenFGA (branch with people, requests and holdings; refusals of the root,
+a live HR unit and the administrator's own grant; every request with stationing and areas kept and the Flowable run gone; one request
+of each kind; guards closed outside a purge, the audit trail closed inside one); `startFresh.test.ts` 5/5;
+`tests/acceptance/start-fresh.mjs` 15/15 in headless Edge on :8088 without changing data (`docs/evidence/start-fresh-20261130/`).
+
+## ADR-127 A map that cannot draw stays inside its box; an empty screen explains itself (30 Nov 2026)
+
+**Owner (30 Nov).** The VM's home page shows only the top bar («empty space»), also after Ctrl+F5 (picture 2.png). The VM's browser
+console was not available; it is the open item of 24 Nov.
+
+**Finding.** Without WebGL2, MapLibre throws `GPUInitializationError` while the map is made; the screen-wide `ScreenBoundary` caught
+it and replaced the whole home page with «تعذر عرض هذه الشاشة» (`docs/evidence/vm-empty-home-20261130/admin-no-webgl*.png`). This is
+a real defect but not exactly the VM's picture (which shows no card), so the cause there is still unproven.
+
+**Decision.**
+- `OfflineMapLibre` checks WebGL2 first (`maplibre/webgl.ts`) and catches any error while the map is made; the map's own box shows
+  «تعذر عرض الخريطة في هذا المتصفح» with the reason, and the page keeps working. The home page's lazily loaded map sits in a
+  `MapBoundary`, so a map file that cannot load shows the same notice.
+- `lib/screenWatch.ts` records from the first script line: script errors, failed promises, files that did not load, failed or
+  unanswered server calls, console errors (the expected 401 before sign-in left out). `ScreenWatch` (its own React root, mounted by
+  `main.tsx`) opens «لم تظهر هذه الشاشة» when `main#main` shows no visible text for 8 seconds: the recorded problems, waiting server
+  calls, the address, WebGL2 yes/no, window size, the build file and the browser, with «إعادة تحميل الصفحة» and «نسخ التفاصيل». It
+  never shows on a screen with content or on the sign-in page.
+
+**Evidence.** `screenWatch.test.ts` 11/11, `webgl.test.ts` 5/5; `tests/acceptance/empty-screen.mjs` 14/14 in headless Edge (normal
+launch, WebGL off, a screen that never fills); `docs/evidence/vm-empty-home-20261130/after-*.png`.
+
+## ADR-128 «مركز التحديث» without a command: the administrator only chooses the update folder; an unsigned folder applies with his acceptance (30 Nov 2026)
+
+**Owner (30 Nov).** Choosing the new folder in «مركز التحديث» asked to «run something» (`sh ops/update/make-release.sh`), and running
+it away from this PC said the signed release was wrong: the home PC had put an UNSIGNED release on the USB (no signing key there), and
+the page accepted signed releases only. «I don't need to do that every time … my job is just to direct the app to the update folder,
+then from backend it will do the rest»; asked how an unsigned folder is treated: «Accept it with my approval».
+
+**Decision.**
+- The page asks to run nothing. The administrator chooses the TMRKZ folder or the folder that holds it (the app finds the shallowest
+  folder carrying `ops/update/managed-paths.conf`).
+- A folder with `release/RELEASE.sig` is sent with its signature, verified by the maintenance worker as before; a signature that does
+  not verify is still refused (the folder was altered after signing).
+- Any other folder is read in the browser: its application, configuration and documentation files are listed with their SHA-256 by the
+  folder's own rules — the globs of `make-release.sh` (`lib/releaseList.ts`) — and sent as an unsigned release (`release/UNSIGNED` in the
+  session, `signed: false`). The worker skips only the signature check; it still checks the list against its description and
+  classifies every path with the INSTALLED rules and the fixed protected list, so a folder's rules never reach `.env`, data,
+  certificates or the machine's Compose file. Approval needs «أعتمد هذا الإصدار غير الموقّع» (`acceptUnsigned`); it is written to the
+  approval (`unsigned=accepted`), which the worker requires before applying, and to the audit line (`signed: false`).
+- Signed folders keep working unchanged; the release made on this PC stays signed. The first update that brings this change must be a
+  signed folder (the VM's current worker accepts nothing else).
+
+**Evidence.** `UpdateCenterIT` 4/4 (UPD-4: unsigned session, refused without acceptance, recorded when accepted); `releaseList.test.ts`
+4/4; `tests/acceptance/update-unsigned.mjs` in headless Edge on :8088 with the restarted worker (unsigned folder compared, acceptance
+box, approval closed without it; nothing applied); the worker compiled with the image's JDK.
+
+## ADR-129 The screens speak Arabic only, apart from the name TMRKZ (30 Nov 2026)
+
+**Owner (30 Nov).** «remove any explanation in English in the app as I see many English writing apart from the app name».
+
+**Decision.** English eyebrows over pages and dialogs are gone (`Heading` has no `en` line), and labels, placeholders, titles, status
+words, units and help text are Arabic. The map controls speak Arabic (MapLibre locale `arabicLocale.ts`, «كم» on the scale, «مسطّح» /
+«مجسّم»); the audit page names every action and entity in Arabic (`AuditService.label`, `entityName`, fallback «إجراء في النظام»);
+terrain classes, file types, the time zone and HR options read in Arabic (stored values unchanged). Latin text kept on purpose: the name
+TMRKZ; licence notices (OpenStreetMap/ODbL, Protomaps, Copernicus, milsymbol MIT); names an administrator must match or type (Oracle,
+LDAP, Keycloak and its fields, HTTPS, PEM/PFX, STANAG APP-6, MIL-STD-2525, `.env` keys, commands, example values); and data (unit and site
+names, codes, certificate subjects).
+
+**Evidence.** `tests/acceptance/no-english.mjs` (sign-in, every view, every settings group, a unit, the map layers): lines with Latin
+letters 214 → 134, still to translate 73 → 1 (the worker's «(proxy)», fixed in the source and shown after the worker restarts);
+`docs/evidence/no-english-20261130/`; frontend 472/472.

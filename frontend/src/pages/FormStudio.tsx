@@ -153,7 +153,6 @@ export function FormStudio() {
   return (
     <>
       <Heading
-        en="STUDIO / FORM BUILDER"
         title="نماذج الطلبات"
         description="خصص الحقول والإلزامية، ثم انشر نسخة تُستخدم في الطلبات الجديدة."
         actions={
@@ -209,8 +208,6 @@ export function FormStudio() {
                   <tr key={f.id}>
                     <td>
                       <input type="text" aria-label={'اسم الحقل ' + (i + 1)} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} />
-                      <br />
-                      <span className="latin tiny muted">{f.id}</span>
                     </td>
                     <td>
                       <select aria-label={'نوع الحقل ' + (i + 1)} value={f.kind} onChange={(e) => setField(i, { kind: e.target.value as FieldKind })}>
@@ -284,7 +281,7 @@ export function FormStudio() {
           </div>
         </section>
         <aside className="card field-preview">
-          <span className="preview-stamp">FORM / LIVE PREVIEW</span>
+          <span className="preview-stamp">معاينة مباشرة للاستمارة</span>
           <h3>{item?.requestType.name ?? ''}</h3>
           {(draft?.fields ?? [])
             .filter((f) => f.visible)

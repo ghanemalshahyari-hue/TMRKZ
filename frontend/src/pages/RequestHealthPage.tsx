@@ -118,7 +118,6 @@ export function RequestHealthPage() {
   return (
     <section data-testid="request-health">
       <Heading
-        en="SYSTEM / REQUEST HEALTH"
         title="صحة الطلبات"
         description="تشخيص قراءة فقط للطلبات المفتوحة: متى يكون الطلب سليماً وينتظر قراراً، ومتى يحتاج تدخلاً، ولماذا — دون أن يقرر النظام نيابةً عن أحد."
         actions={<span className="pill">{summary?.scannedAt ? 'آخر فحص ' + fullTime(summary.scannedAt) : 'لم يبدأ الفحص بعد'}</span>}

@@ -324,6 +324,8 @@ public class AuthController {
                 .param("p", actor.personId()).query(String.class).optional().orElse(null));
         // «صلاحيات تهيئة المواقع» (ADR-089): may the person open «تحديد مواقع التمركز المبدئية»; each save is checked again
         me.put("siteSetup", siteSetup != null && siteSetup.anywhere(ctx));
+        // «البدء من جديد» (ADR-126): may the person delete units and requests for good; each call is checked again
+        me.put("startFresh", ae.mover.system.StartFreshService.allowed(ctx));
         return me;
     }
 

@@ -53,7 +53,7 @@ const frame = (z) => p.evaluate(([c, z]) => document.querySelector('.tz-mapframe
 await frame(12.2);
 await p.waitForTimeout(3000);
 await shot(p, '23-operational-posture-2d.png');
-await p.getByRole('button', { name: '3D', exact: true }).click();
+await p.getByRole('button', { name: 'مجسّم', exact: true }).click();
 await p.waitForTimeout(4000);
 await frame(12.0);
 await p.waitForTimeout(6000);

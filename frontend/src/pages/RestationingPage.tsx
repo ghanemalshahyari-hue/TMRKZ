@@ -32,6 +32,7 @@ import { partsOf, siteArea } from '../lib/siteGeometry';
 import { HIERARCHY_CHANGED } from '../lib/stationingV3';
 import { decidesExcess, excessLines } from '../lib/workspace';
 import { isFlowPurpose } from '../lib/deploymentAreasFlow';
+import { PurgeRequest } from '../components/PurgeRequest';
 import { RestationingEditor } from './RestationingEditor';
 import './restationing.css';
 
@@ -536,7 +537,7 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
       </section>
 
 
-      {(r.can.edit || r.can.submit || r.can.decide || r.can.deleteDraft || !hasLifecycle(r)) && (
+      {(r.can.edit || r.can.submit || r.can.decide || r.can.deleteDraft || r.can.purge || !hasLifecycle(r)) && (
       <section className="tz-card rs-actions" aria-label="الإجراءات">
         {r.can.edit && (
           <button className={'button' + (r.state === 'RETURNED_FOR_CHANGES' ? ' primary' : '')} onClick={() => onEdit()} disabled={busy} data-testid="edit-request">
@@ -581,6 +582,8 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
             </div>
           </div>
         )}
+        {/* «حذف الطلب نهائياً» (owner, 30 Nov 2026; ADR-126): the system administrator, any state; a draft keeps its own button */}
+        {r.can.purge && !r.can.deleteDraft && <PurgeRequest kind="restationing" id={r.id} number={r.number} onDeleted={onDeleted} />}
         {r.can.decide && decidesExcess(r) && (
           <p className="micro" data-testid="final-decides-excess">قرارك يشمل ما يتجاوز المسموح أعلاه: الاعتماد يقبله، والإرجاع أو الرفض يردّه.</p>
         )}
