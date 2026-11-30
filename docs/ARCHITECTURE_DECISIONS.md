@@ -3702,3 +3702,31 @@ names, codes, certificate subjects).
 **Evidence.** `tests/acceptance/no-english.mjs` (sign-in, every view, every settings group, a unit, the map layers): lines with Latin
 letters 214 → 134, still to translate 73 → 1 (the worker's «(proxy)», fixed in the source and shown after the worker restarts);
 `docs/evidence/no-english-20261130/`; frontend 472/472.
+
+## ADR-130 «المساعد الذكي» answers only through the model, only from a current «دليل تمركز» (30 Nov 2026)
+
+**Owner (30 Nov).** «you didn't remove the already programmed AI responses — it should only respond from OKF only, so remove that one
+and apply actual OKF, actual AI».
+
+**Finding.** The model (qwen2.5:7b on this PC) was answering, but three things were written in the code: the instruction to reply
+«لم أجد إجابة موثقة في دليل تمركز.» word for word, three suggested questions in the dock, and a reply text for a question no document
+matched (the search required most of a question's words in one document, so most questions never reached the model). The bundle itself
+held 12 documents of 11 Nov, several of them stale.
+
+**Decision.**
+- *Only the model replies.* The instructions fix no sentence: the model answers from the attached documents only, adds no general steps,
+  starts from the closest document, and when the guide does not cover a question says so in its own words and names the closest guides.
+  Without the model (off, unreachable, busy) there is no reply — the dock shows the model's state as a notice («لا إجابة: …») with the
+  closest guides.
+- *Only OKF.* `KnowledgeService.rank` gives the assistant the three closest documents of the bundle, best first (a question's words and
+  their common forms: present-tense prefix, feminine and plural endings), then the current screen's guides and the overview
+  `tmrkz://okf/concept/overview` when fewer than two match; at most three documents of at most 1,800 characters each, so a 7B model
+  answers in time. The dock's suggestions are the titles of the guides of the current screen (`/help/index`), not questions in the code.
+- *The actual OKF.* «دليل تمركز» rewritten from the code, the ADRs and STATUS: 37 documents (concept, how-to, reference,
+  troubleshooting) covering every top-bar entry, the requests and approvals, sites, units, access, administration, updates, start fresh,
+  support, notifications, the map and the empty-screen panel; manifest rebuilt and validated by `ops/knowledge/okf.py`.
+
+**Evidence.** `AssistantServiceTest` 3/3 (AI-3: a question no guide matches still reaches the model with the screen's guide and the
+overview; «أحذف وحدة» finds «البدء من جديد»), `KnowledgeServiceTest` 3/3; `ops/knowledge/okf.py validate` 37 documents, 0 problems;
+`tests/acceptance/assistant-okf.mjs` with the real model on :8088: 18/18 (suggestions are guide titles; six questions answered by the
+model from tmrkz://okf documents only, none with a sentence from the code); `docs/evidence/assistant-okf-20261130/`.

@@ -146,7 +146,7 @@ def write_manifest() -> int:
         raw = p.read_bytes()
         parsed = front_matter(raw.decode("utf-8"))
         fm = parsed[0] if parsed else {}
-        pv = prov.get(rel) or {"origin": "owner 2026-11-11", "review_state": "verified-current"}
+        pv = prov.get(rel) or {"origin": "owner " + fm.get("verified", "2026-11-11"), "review_state": "verified-current"}
         pv["freshness"] = fm.get("verified", pv.get("freshness", ""))
         docs.append({"path": rel, "resource": fm.get("resource", ""), "sha256": hashlib.sha256(raw).hexdigest(), "provenance": pv})
     out = {"okf_version": "0.2", "bundle": "tmrkz-okf", "description": "TMRKZ's own guide, in TNQL's OKF format (ADR-054)", "documents": docs}

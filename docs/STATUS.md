@@ -1843,3 +1843,17 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   `2_FIRST_BROWSER_UPDATE` (a copy), `1_VM_FORCE_RELEASE`, `1_VM_BOOTSTRAP` (100f51d) and `9_SUPERSEDED_DO_NOT_APPLY` (older code)
   removed. UPDATE_DRAG_HERE.cmd and CONNECT_VM.cmd use `TMRKZ`; CONNECT_VM options F and 7 retired with a pointer to the browser
   update and the drag tool; guides carry a note (`docs/evidence/start-fresh-20261130/usb-one-folder.py`); SHA256SUMS 1,027 files OK.
+
+## «المساعد الذكي» only through the model, only from a current «دليل تمركز» (30 Nov 2026; owner; ADR-130)
+- **Removed from the code:** the fixed reply «لم أجد إجابة موثقة في دليل تمركز.», the three suggested questions, and the reply given when
+  no document matched (most questions never reached the model). Without the model the dock shows its state, not a reply.
+- **OKF:** 37 documents written from the code and ADRs (were 12 of 11 Nov); the model reads the three closest, the screen's guides and
+  the overview when few match. The empty-site hint now names «＋ موقع جديد».
+- **Tests:** `AssistantServiceTest` 3/3, `KnowledgeServiceTest` 3/3, `okf.py validate` 37/0, frontend 472/472 and build,
+  `assistant-okf.mjs` 18/18 with qwen2.5:7b on :8088 (answers in 15–60 s on this PC; the timeout is set in «إعدادات التكامل ← المساعد
+  الذكي»).
+- **The VM:** answers need a model server reachable from the VM, set in «إعدادات التكامل ← المساعد الذكي» (server, model, key). This PC
+  uses Ollama with qwen2.5:7b; without one the dock says the model is off.
+- **Open, found while writing the guides:** «طلبات الصلاحية» says a person who moved units «يُرفض ليقدّم طلباً جديداً», while the server
+  reroutes the same request to the new unit; the Keycloak card calls the sign-in button «الدخول بالحساب المؤسسي» while the sign-in page says
+  «الدخول الآلي برقم الــــ U»; the home map's «طبقات» and «الفلاتر» buttons do nothing.

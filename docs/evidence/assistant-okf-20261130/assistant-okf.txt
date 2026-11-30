@@ -1,0 +1,21 @@
+PASS  the model is on and reachable  — qwen2.5:7b
+PASS  «دليل تمركز» holds the current guides  — 35 documents
+PASS  the suggestions are guide titles, not questions written in the code  — الصفحة الرئيسية · تفعيل إشعارات سطح المكتب · تعذر عرض الخريطة في هذا المتصفح
+PASS  «كيف أحذف وحدة تجريبية؟» answered by the model  — # حذف الوحدات 1. انتقل إلى «إدارة النظام» ← «البدء من جديد». 2. في صفحة «البدء من جديد»، اضغط على «حذف الوحدات». 3. في «ما يُحذف»، اختر «وحد
+PASS    from «دليل تمركز» documents only  — tmrkz://okf/how-to/start-fresh, tmrkz://okf/how-to/delete-request, tmrkz://okf/how-to/delete-site
+PASS    not a sentence written in the code
+PASS  «كيف أحدّث التطبيق على الخادم؟» answered by the model  — لتحديث التطبيق على الخادم، اتبع الخطوات التالية: 1. انتقل إلى «إدارة النظام» ← «الصيانة والتحديث» ← «مركز التحديث». 2. اضغط على «اختيار مجلد
+PASS    from «دليل تمركز» documents only  — tmrkz://okf/how-to/certificates, tmrkz://okf/how-to/integration-settings, tmrkz://okf/how-to/update-center
+PASS    not a sentence written in the code
+PASS  «لماذا تظهر الصفحة فارغة؟» answered by the model  — وفقًا للوثيقة 1: 1. تظهر نافذة "لم تظهر هذه الشاشة" إذا بقيت شاشة فارغة لمدة 8 ثوانٍ. 2. في هذه النافذة يمكنك إعادة تحميل الصفحة أو نسخ التف
+PASS    from «دليل تمركز» documents only  — tmrkz://okf/troubleshooting/empty-screen, tmrkz://okf/how-to/home, tmrkz://okf/troubleshooting/map-cannot-draw
+PASS    not a sentence written in the code
+PASS  «كيف أطلب صلاحية؟» answered by the model  — 1. افتح صلاحية «طلب صلاحية» من «المزيد». 2. راجع بياناتك في «بياناتي». 3. ضع علامة على الصلاحية التي تحتاجها من «الصلاحيات المتاحة للطلب». 4
+PASS    from «دليل تمركز» documents only  — tmrkz://okf/how-to/request-access, tmrkz://okf/how-to/delete-request, tmrkz://okf/reference/roles
+PASS    not a sentence written in the code
+PASS  «ما هذا النظام وما أقسامه؟» answered by the model  — هذا النظام يسمى «تمركز» وهو نظام إدارة تمركز الوحدات والموارد. يحتوي على عدة أقسام رئيسية: 1. **إدارة الأدوار والصلاحيات**: يحدد الأدوار الم
+PASS    from «دليل تمركز» documents only  — tmrkz://okf/reference/roles, tmrkz://okf/how-to/administrators, tmrkz://okf/how-to/home
+PASS    not a sentence written in the code
+PASS  the dock shows the model's reply with its guides  — كيف أحذف جميع الطلبات؟انتقل إلى «إعدادات النظام» ← «البدء من جديد».انقر على «حذف جميع الطلبات».انقر على «معاينة الحذف».اكتب سبب الحذف واكتب «حذف نهائي» للتأكيد.
+
+Assistant from OKF PASSED

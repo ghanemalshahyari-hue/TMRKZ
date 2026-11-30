@@ -257,6 +257,71 @@ public class KnowledgeService {
         return hits.subList(0, Math.min(limit, hits.size()));
     }
 
+    /**
+     * The documents closest to a question for the assistant (owner, 30 Nov 2026; ADR-130): every visible document that shares
+     * a word with it, best first — without {@link #search}'s rule that most of the question be about one document, because the
+     * model reads them and decides what answers. Only documents of the bundle are ever returned.
+     */
+    public List<Hit> rank(String query, Predicate<Doc> visible, int limit) {
+        List<String> q = tokens(query);
+        if (q.isEmpty()) {
+            return List.of();
+        }
+        String phrase = normalise(query).trim();
+        List<Hit> hits = new ArrayList<>();
+        for (Doc d : docs) {
+            if (!visible.test(d)) {
+                continue;
+            }
+            int score = 0;
+            for (String word : q) {
+                int best = 0;
+                // the word as typed and its common forms («أحذف» → «حذف», «وحدة» → «وحد» of «الوحدات»): the best one counts
+                for (String t : forms(word)) {
+                    int s = 0;
+                    if (d.titleTokens().contains(t)) {
+                        s += 6;
+                    } else if (t.length() >= 3 && d.titleTokens().stream().anyMatch(x -> x.startsWith(t) || t.startsWith(x) && x.length() >= 3)) {
+                        s += 3;
+                    }
+                    if (d.keywordTokens().contains(t)) {
+                        s += 4;
+                    } else if (t.length() >= 3 && d.keywordTokens().stream().anyMatch(x -> x.startsWith(t) || t.startsWith(x) && x.length() >= 3)) {
+                        s += 2;
+                    }
+                    s += (int) Math.min(3, d.bodyTokens().stream().filter(x -> x.equals(t) || t.length() >= 3 && x.startsWith(t)).count());
+                    best = Math.max(best, s);
+                }
+                score += best;
+            }
+            if (phrase.length() >= 4 && normalise(d.title()).contains(phrase)) {
+                score += 8;
+            }
+            if (score > 0) {
+                hits.add(new Hit(d, score, snippet(d.body(), q)));
+            }
+        }
+        hits.sort(Comparator.comparingInt(Hit::score).reversed().thenComparing(h -> h.doc().title()));
+        return hits.subList(0, Math.min(limit, hits.size()));
+    }
+
+    /**
+     * A normalised word and its common forms for the assistant's ranking: without a present-tense prefix (أ ي ت ن) and without a
+     * feminine or plural ending (ه ات ون ين), never shorter than three letters.
+     */
+    static List<String> forms(String t) {
+        List<String> out = new ArrayList<>(List.of(t));
+        if (t.length() >= 4 && "ايتن".indexOf(t.charAt(0)) >= 0) {
+            out.add(t.substring(1));
+        }
+        for (String end : List.of("ات", "ون", "ين", "ه")) {
+            if (t.endsWith(end) && t.length() - end.length() >= 3) {
+                out.add(t.substring(0, t.length() - end.length()));
+            }
+        }
+        return out;
+    }
+
     /** The first line of the body that holds one of the words, without Markdown marks. */
     private static String snippet(String body, List<String> q) {
         for (String line : body.split("\n")) {

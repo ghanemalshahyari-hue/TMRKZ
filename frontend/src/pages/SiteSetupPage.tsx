@@ -859,7 +859,7 @@ export function SiteSetupPage() {
           </div>
         )}
         <div className="rs-list" data-testid="setup-tree">
-          {roots.length === 0 && <div className="tz-muted tz-pad">لا مواقع بعد. ابدأ بـ«إضافة موقع».</div>}
+          {roots.length === 0 && <div className="tz-muted tz-pad">لا مواقع بعد. ابدأ بـ«＋ موقع جديد».</div>}
           {railQ.trim() && sites.filter((s) => s.name.includes(railQ.trim()) || s.code.toLowerCase().includes(railQ.trim().toLowerCase())).map((s) => (
             <button key={s.siteId} className={'rs-item' + (s.siteId === selected ? ' active' : '')} data-site={s.code} onClick={() => (setAdding(false), setSelected(s.siteId))}>
               <span className="rs-item-head"><b>{s.name}</b><small className="tz-code">{s.code}</small></span>

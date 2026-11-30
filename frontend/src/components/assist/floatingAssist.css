@@ -40,3 +40,5 @@
 .fa-text .kb-doc ol, .fa-text .kb-doc ul { margin: 2px 0; }
 .fa-text .kb-doc p { margin: 2px 0; }
 .fa-a > .fa-text { white-space: normal; }
+.fa-notice { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
+.fa-notice .icon { width: 15px; height: 15px; }

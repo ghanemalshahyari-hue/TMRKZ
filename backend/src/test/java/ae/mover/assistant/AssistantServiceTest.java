@@ -93,4 +93,27 @@ class AssistantServiceTest {
         AssistantService off = build(false, "http://127.0.0.1:1/v1", "m", "");
         assertThat(off.status()).containsEntry("enabled", false).containsEntry("reachable", false);
     }
+
+    @Test
+    @DisplayName("AI-3 (ADR-130): no reply is written in advance — a question no guide matches still reaches the model with the screen's guide and the overview; at most three documents")
+    void alwaysTheModelFromTheGuide() {
+        assertThat(AssistantService.SYSTEM).doesNotContain("لم أجد إجابة موثقة").contains("دليل تمركز");
+        ae.mover.security.IntegrationSettingsService integration = org.mockito.Mockito.mock(ae.mover.security.IntegrationSettingsService.class);
+        org.mockito.Mockito.when(integration.assistant()).thenReturn(new ae.mover.security.IntegrationSettingsService.Assistant(true,
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", "qwen2.5:7b", "", 10));
+        AssistantService s = new AssistantService(new KnowledgeService(), org.mockito.Mockito.mock(ae.mover.audit.AuditService.class), integration);
+        ae.mover.access.AccessContext ctx = org.mockito.Mockito.mock(ae.mover.access.AccessContext.class);
+        AssistantService.Answer a = s.ask(ctx, "مرحبا", "home", d -> true);
+        assertThat(a.mode()).as("the model answered").isEqualTo("MODEL");
+        assertThat(a.sources()).isNotEmpty().hasSizeLessThanOrEqualTo(3);
+        assertThat(a.sources().stream().map(h -> h.doc().resource())).contains("tmrkz://okf/how-to/home");
+        assertThat(a.sources().stream().map(h -> h.doc().resource())).contains(AssistantService.OVERVIEW);
+        assertThat(lastRequest.get()).contains("tmrkz://okf/concept/overview");
+        // a question close to a guide brings that guide, without most of its words having to match
+        assertThat(new KnowledgeService().rank("نسيت كيف ارسل طلب اعادة تمركز للوحدة", d -> true, 5).stream().map(h -> h.doc().resource()))
+                .contains("tmrkz://okf/how-to/restationing");
+        // the verb and plural forms meet the guide: «أحذف وحدة» finds «البدء من جديد: حذف الوحدات»
+        assertThat(new KnowledgeService().rank("كيف أحذف وحدة تجريبية", d -> true, 3).stream().map(h -> h.doc().resource()))
+                .contains("tmrkz://okf/how-to/start-fresh");
+    }
 }

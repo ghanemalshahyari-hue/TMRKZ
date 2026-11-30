@@ -149,10 +149,14 @@ function AssistantDock({ view, onClose, onReport }: { view: string; onClose: () 
   const [busy, setBusy] = useState(false);
   const [doc, setDoc] = useState<HelpDoc | null>(null);
   const [screenDocs, setScreenDocs] = useState<{ resource: string; title: string }[] | null>(null);
+  // suggestions come from «دليل تمركز» itself (ADR-130): the guides of this screen first, never questions written in the code
+  const [guides, setGuides] = useState<{ resource: string; title: string; screen: string | null; type: string }[]>([]);
   const list = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     api.assistantStatus().then(setStatus).catch(() => setStatus(null));
+    api.helpIndex().then(setGuides).catch(() => setGuides([]));
   }, []);
+  const suggested = [...guides.filter((g) => g.screen === view), ...guides.filter((g) => g.screen !== view && g.type === 'how-to')].slice(0, 3);
   useEffect(() => {
     if (tab !== 'screen') return;
     api.helpIndex().then((all) => setScreenDocs(all.filter((d) => d.screen === view))).catch(() => setScreenDocs([]));
@@ -212,8 +216,8 @@ function AssistantDock({ view, onClose, onReport }: { view: string; onClose: () 
           <div className="fa-body fa-turns" ref={list} data-testid="assistant-turns">
             {turns.length === 0 && (
               <div className="fa-chips">
-                {['كيف أضيف مستخدماً إلى وحدة؟', 'لماذا يُرفض دخولي؟', 'كيف أفعّل إشعارات سطح المكتب؟'].map((s) => (
-                  <button key={s} className="chip" onClick={() => setQ(s)}>{s}</button>
+                {suggested.map((g) => (
+                  <button key={g.resource} className="chip" data-testid="assistant-suggestion" onClick={() => setQ(g.title)}>{g.title}</button>
                 ))}
               </div>
             )}
@@ -230,20 +234,21 @@ function AssistantDock({ view, onClose, onReport }: { view: string; onClose: () 
                       // the model writes Markdown: rendered as React elements, never as HTML
                       <div className="fa-text"><Markdown source={t.a.answer} /></div>
                     ) : (
-                      // Owner, 20 Nov 2026: never a preprogrammed answer. The guide titles stay as references the person
-                      // may open; the body excerpts are no longer presented as an answer.
-                      <p className="fa-text" data-testid="assistant-no-answer">
+                      // Owner, 20 and 30 Nov 2026: never a preprogrammed answer. Without the model there is no reply at all — only
+                      // the state of the model, shown as a notice, and the guides of «دليل تمركز» the question is closest to.
+                      <p className="fa-notice" role="status" data-testid="assistant-no-answer" data-state={t.a.degraded ?? 'OFF'}>
+                        <Icon name="alert" />{' '}
                         {{
-                          OFF: 'المساعد الذكي غير مُفعَّل. يُهيَّأ من «إعدادات التكامل → المساعد الذكي».',
-                          UNREACHABLE: 'لم يستجب خادم النموذج. راجع «إعدادات التكامل → المساعد الذكي» أو حاول لاحقاً.',
-                          BUSY: 'النموذج مشغول الآن؛ حاول بعد لحظات.',
-                          NO_DOCS: 'لم أجد وثيقة في دليل تمركز تطابق سؤالك.',
-                        }[t.a.degraded ?? 'OFF'] ?? 'المساعد الذكي غير متاح الآن.'}
+                          OFF: 'لا إجابة: النموذج غير مُفعَّل («إعدادات التكامل ← المساعد الذكي»).',
+                          UNREACHABLE: 'لا إجابة: خادم النموذج لم يستجب.',
+                          BUSY: 'لا إجابة: النموذج مشغول الآن.',
+                          NO_DOCS: 'لا إجابة: «دليل تمركز» فارغ على هذا الخادم.',
+                        }[t.a.degraded ?? 'OFF'] ?? 'لا إجابة: النموذج غير متاح.'}
                       </p>
                     )}
                     {t.a.sources.length > 0 && (
                       <>
-                        {!t.a.answer && <p className="fa-text muted" style={{ marginTop: 8 }}>مراجع ذات صلة من الدليل:</p>}
+                        <p className="fa-text muted" style={{ marginTop: 8 }}>{t.a.answer ? 'من «دليل تمركز»:' : 'أقرب ما في «دليل تمركز»:'}</p>
                         <ul className="fa-sources">
                           {t.a.sources.map((s) => (
                             <li key={s.resource}>

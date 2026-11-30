@@ -47,6 +47,6 @@ class KnowledgeServiceTest {
         assertThat(k.search("ابلغ عن مشكله", d -> true, 3).get(0).doc().resource()).isEqualTo("tmrkz://okf/how-to/support-report");
         assertThat(k.search("رسم حدود موقع جديد بالاحداثيات", d -> true, 3).get(0).doc().resource()).isEqualTo("tmrkz://okf/how-to/new-site");
         assertThat(k.search("كيف", d -> true, 3)).as("a question of stop words only finds nothing").isEmpty();
-        assertThat(k.search("طائرة فضائية", d -> true, 3)).as("nothing unrelated").isEmpty();
+        assertThat(k.search("وصفة كعكة الشوكولاتة", d -> true, 3)).as("nothing unrelated").isEmpty();
     }
 }
