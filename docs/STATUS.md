@@ -1885,3 +1885,6 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **VM checks:** `ops/vm/page-check.sh`, `ops/vm/proxy-check.sh`, `ops/vm/tls-restore.sh`.
 - **Open:** the owner's confirmation that the pages show on the VM after the `sed` and the rebuild; a certificate issued for
   `joc-tamarkuz.mil.dir` itself if browsers warn on the name.
+- **USB:** `TMRKZ` (the only code folder) = signed release 20261130-063208-d102766 (commit d102766, 986 files, each checked on the USB,
+  signature verified with the VM's trusted key); guides updated (`docs/evidence/edge105-empty-20261130/usb-guides-update.py`);
+  SHA256SUMS 1,058 files OK.
