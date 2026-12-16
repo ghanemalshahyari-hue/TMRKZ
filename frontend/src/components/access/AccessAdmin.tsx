@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { askReason, askSure } from '../ask';
 import {
   api,
   type AccessRightDef,
@@ -108,10 +109,10 @@ export function AccessAdminDialog({
   };
   const withdraw = async () => {
     if (!grant) return;
-    const reason = window.prompt('سبب سحب «' + column.name + '» من ' + person.displayName + '؟ ما فُوِّض منه يُسحب معه.');
-    if (!reason || !reason.trim()) return;
+    const reason = await askReason('سحب «' + column.name + '»', { text: 'من ' + person.displayName + '. ما فُوِّض منه يُسحب معه.', ok: 'سحب' });
+    if (!reason) return;
     try {
-      await api.endMembership(grant.id, reason.trim());
+      await api.endMembership(grant.id, reason);
       app.toast('سُحبت المنحة');
       onSaved();
       onClose();
@@ -207,7 +208,7 @@ export function AvailabilityChips({
     if (why && !held) return app.toast('🔒 ' + why);
     try {
       if (held) {
-        if (!window.confirm('سحب «' + departmentName(c.name) + '» من ' + person.displayName + '؟')) return;
+        if (!(await askSure('سحب «' + departmentName(c.name) + '» من ' + person.displayName + '؟', { ok: 'سحب', danger: true }))) return;
         await api.endMembership(held.id, 'سحب من «معتمد التوفر»');
       } else {
         await api.createGrant({ personId: person.id, organizationId: unit.id, roleCode: c.code, validFrom: dubaiISO(todayDubai()), scope: { mode: 'ROLE' } });
@@ -260,10 +261,10 @@ export function PermitsTab({ unit, matrix, onChanged }: { unit: Unit; matrix: Wo
     }
   };
   const end = async (p: DutyPermit) => {
-    const reason = window.prompt('سبب إنهاء تصريح ' + p.person.displayName + '؟');
-    if (!reason || !reason.trim()) return;
+    const reason = await askReason('إنهاء تصريح ' + p.person.displayName, { ok: 'إنهاء التصريح' });
+    if (!reason) return;
     try {
-      await api.endPermit(p.id, reason.trim());
+      await api.endPermit(p.id, reason);
       void load();
       onChanged();
     } catch (e) {
@@ -382,24 +383,24 @@ export function AccountCardDialog({ personId, catalogue, onClose, onChanged }: {
   if (!card) return null;
   const run = (work: Promise<AccountCard>, done: string) =>
     work.then((c) => (setCard(c), app.toast(done), onChanged())).catch((e: Error) => app.toast(e.message));
-  const toggle = () => {
+  const toggle = async () => {
     if (card.accessDisabled) return run(api.setAccountActive(card.id, true), 'أُعيد تفعيل الحساب');
-    const reason = window.prompt('سبب إيقاف حساب ' + card.displayName + '؟ صلاحياته تبقى وتعود عند التفعيل.');
-    if (reason && reason.trim()) void run(api.setAccountActive(card.id, false, reason.trim()), 'أُوقف الحساب');
+    const reason = await askReason('إيقاف حساب ' + card.displayName, { text: 'لا يستطيع الدخول ما دام موقوفاً. صلاحياته تبقى وتعود عند التفعيل.', ok: 'إيقاف الحساب' });
+    if (reason) void run(api.setAccountActive(card.id, false, reason), 'أُوقف الحساب');
   };
-  const retire = () => {
-    const reason = window.prompt('حذف الحساب المحلي ' + card.displayName + '؟ تُنهى كل صلاحياته ووحداته وتصاريحه ويُوقف. اكتب السبب:');
-    if (reason && reason.trim()) void run(api.retireAccount(card.id, reason.trim()), 'حُذف الحساب (يبقى في سجل التدقيق)');
+  const retire = async () => {
+    const reason = await askReason('حذف الحساب المحلي ' + card.displayName, { text: 'تُنهى كل صلاحياته ووحداته وتصاريحه ويُوقف. يبقى اسمه في سجل التدقيق.', ok: 'حذف الحساب' });
+    if (reason) void run(api.retireAccount(card.id, reason), 'حُذف الحساب (يبقى في سجل التدقيق)');
   };
-  const reinstate = () => {
-    const reason = window.prompt('إعادة الحساب ' + card.displayName + '؟ يعود الحساب نشطاً بلا صلاحيات ولا وحدات؛ تُمنح من جديد. اكتب السبب:');
-    if (reason && reason.trim()) void run(api.reinstateAccount(card.id, reason.trim()), 'أُعيد الحساب بلا صلاحيات (مسجل في التدقيق)');
+  const reinstate = async () => {
+    const reason = await askReason('إعادة الحساب ' + card.displayName, { text: 'يعود نشطاً بلا صلاحيات ولا وحدات؛ تُمنح من جديد.', ok: 'إعادة الحساب', danger: false });
+    if (reason) void run(api.reinstateAccount(card.id, reason), 'أُعيد الحساب بلا صلاحيات (مسجل في التدقيق)');
   };
-  const systemRole = (code: string, held?: { id: string }) => {
+  const systemRole = async (code: string, held?: { id: string }) => {
     const unit = card.units[0];
     if (held) {
-      const reason = window.prompt('سبب سحب دور النظام؟');
-      if (reason && reason.trim()) api.endMembership(held.id, reason.trim()).then(() => api.accountCard(card.id).then(setCard)).catch((e: Error) => app.toast(e.message));
+      const reason = await askReason('سحب دور النظام من ' + card.displayName, { ok: 'سحب' });
+      if (reason) api.endMembership(held.id, reason).then(() => api.accountCard(card.id).then(setCard)).catch((e: Error) => app.toast(e.message));
       return;
     }
     if (!unit) return app.toast('أضف الشخص إلى وحدة أولاً.');

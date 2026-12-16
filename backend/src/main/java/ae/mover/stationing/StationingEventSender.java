@@ -3,15 +3,14 @@ package ae.mover.stationing;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Delivers outbound stationing events to a configured destination with the semantics of the existing outbox processor:
  * at-least-once with the event id as idempotency key, exponential back-off (2^(n+1) s, capped at 300 s), parked as
- * FAILED for an operator after 10 attempts or at once on a permanent refusal, the reason kept, replay only with
- * permission and audited. Nothing is dropped silently. Persistence ({@link Ledger}) and the destination are injected;
- * no destination is connected in production (it is built and tested against a test destination only).
+ * FAILED after 10 attempts or at once on a permanent refusal, the reason kept. Nothing is dropped silently. Putting a failed
+ * event back for delivery was deleted with its role (ADR-134): it must be decided again before a consumer is connected.
+ * Persistence ({@link Ledger}) and the destination are injected; no destination is connected in production (it is built
+ * and tested against a test destination only).
  */
 public final class StationingEventSender {
 
@@ -48,12 +47,7 @@ public final class StationingEventSender {
 
         List<Delivery> due(Instant now, int max);
 
-        Optional<Delivery> get(UUID eventId);
-
         void save(Delivery delivery);
-
-        /** Operator visibility and audit of replays. */
-        void audit(UUID eventId, String action, String by, String reason, Instant at);
     }
 
     private final Ledger ledger;
@@ -84,22 +78,6 @@ public final class StationingEventSender {
             }
         }
         return due.size();
-    }
-
-    /** Puts a FAILED event back to PENDING; only with the replay permission, with a reason, audited. */
-    public void replay(UUID eventId, boolean permitted, String by, String reason, Instant now) {
-        if (!permitted) {
-            throw new SecurityException("إعادة إرسال حدث التمركز تحتاج صلاحيتها");
-        }
-        if (reason == null || reason.isBlank()) {
-            throw new IllegalArgumentException("سبب إعادة الإرسال مطلوب");
-        }
-        Delivery d = ledger.get(eventId).orElseThrow(() -> new IllegalArgumentException("لا يوجد الحدث " + eventId));
-        if (d.state() != State.FAILED) {
-            throw new IllegalStateException("لا يُعاد إلا حدث متوقف (FAILED)");
-        }
-        ledger.save(new Delivery(d.event(), State.PENDING, d.attempts(), now, d.lastError()));
-        ledger.audit(eventId, "REPLAY", by, reason, now);
     }
 
     static Duration backoff(int attempts) {

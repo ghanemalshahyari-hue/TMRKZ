@@ -33,7 +33,7 @@ export function MainUnitCard({ orgId, revision, onSelect }: { orgId: string; rev
   if (!card || card.id !== orgId) return null;
   const facts: [string, string | number | null][] = [
     ['رقم الوحدة', card.number],
-    ['MAIN_UNIT_ID', card.mainNumber],
+    ['رقم وحدتها الرئيسية', card.mainNumber],
     ['المستوى', card.level],
     ['وحدات تتبعها', card.below],
     ['في الموارد البشرية', card.hrState],
@@ -75,7 +75,7 @@ export function MainUnitCard({ orgId, revision, onSelect }: { orgId: string; rev
           <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>الوحدة</th><th>المستوى</th><th>رقمها</th><th>MAIN_UNIT_ID</th></tr>
+                <tr><th>الوحدة</th><th>المستوى</th><th>رقمها</th><th>رقم وحدتها الرئيسية</th></tr>
               </thead>
               <tbody>
                 {card.units.map((u) => (

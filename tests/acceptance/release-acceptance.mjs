@@ -364,20 +364,21 @@ try {
 
   // ---- ADM-E1…E3 an administrator found in the directory before a first sign-in --------------------------------------------
   await page.locator('[data-testid=admin-lifecycle]').scrollIntoViewIfNeeded();
-  await page.locator('[data-testid=admin-lifecycle]').getByRole('button', { name: '＋ مدير جديد' }).click();
-  await page.getByLabel('حساب الدليل المؤسسي').check();
-  await page.locator('[data-testid=admin-lookup-options]').waitFor({ timeout: 10000 });
-  ok(await page.locator('[data-testid=admin-lookup-options]').getAttribute('data-mode') === 'SERVICE_ACCOUNT', 'ADM-E1',
-    'the screen says which directory lookup this installation can make', await page.locator('[data-testid=admin-lookup-options]').innerText());
-  await page.locator('[data-testid=admin-lookup-value]').fill(people.admin);
-  await page.getByRole('button', { name: 'عرض الهوية' }).click();
-  await page.locator('[data-testid=admin-candidate]').waitFor({ timeout: 20000 });
-  const cand = await page.locator('[data-testid=admin-candidate]').innerText();
-  ok(cand.includes('وُجد في الدليل المؤسسي الآن') && cand.includes('لم يدخل تمركز بعد') && cand.includes(`E2E-${people.admin}`), 'ADM-E2',
-    'an account that never signed in is found in the directory and shown for confirmation', cand.replace(/\s+/g, ' ').slice(0, 160));
-  await page.locator('[data-testid=admin-reason]').fill(`مدير نظام للاختبار ${stamp}`);
-  await shotOf('adm-e2-candidate.png', page.locator('[data-testid=admin-lifecycle]'));
-  await page.getByRole('button', { name: 'تأكيد منح صلاحية مدير النظام لهذا الشخص' }).click();
+  // «إضافة مستخدم» with «مدير النظام» already chosen (ADR-133)
+  await page.locator('[data-testid=admin-add]').click();
+  const add = page.getByTestId('add-user-dialog');
+  await add.waitFor({ timeout: 10000 });
+  ok(await add.locator('[data-role=SYSTEM_ADMIN] input').isChecked(), 'ADM-E1', 'the same form as for every user, with «مدير النظام» chosen');
+  await add.getByTestId('add-user-search').fill(people.admin);
+  await add.getByRole('button', { name: 'بحث', exact: true }).click();
+  await add.getByTestId('add-user-hit-login').waitFor({ timeout: 20000 });
+  const cand = await add.getByTestId('add-user-hit-login').innerText();
+  ok(cand.includes(`مستخدم اختبار ${people.admin}`), 'ADM-E2',
+    'an account that never signed in is found in the directory by its User ID, with its name', cand.replace(/\s+/g, ' ').slice(0, 160));
+  await add.getByTestId('add-user-hit-login').click();
+  await add.getByTestId('add-user-reason').fill(`مدير نظام للاختبار ${stamp}`);
+  await shotOf('adm-e2-candidate.png', add);
+  await page.getByTestId('add-user-save').click();
   await page.locator('[data-testid=admin-row]', { hasText: `مستخدم اختبار ${people.admin}` }).waitFor({ timeout: 20000 });
   const admins = await api(page, '/administrators');
   const made = (admins.body ?? []).find((a) => a.username === people.admin);

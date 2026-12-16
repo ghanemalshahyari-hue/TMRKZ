@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { ApiError, api, onUnauthorized } from './api/client';
 import type { SystemState, Me, OrgNode, Permission, RequestType, Settings, Site } from './api/types';
 import { RequestWizard } from './components/RequestWizard';
+import { AskHost } from './components/ask';
 import { TopNavigation } from './components/shell/TopNavigation';
 import { NoAccess, ScreenBoundary } from './components/ui';
 import { AppContext, NAV, flattenOrgs, type AppContextValue, type View, type WizardRequest } from './lib/app';
@@ -22,7 +23,7 @@ import { LoginPage } from './pages/LoginPage';
 import { OrgPage } from './pages/OrgPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RequestsPage } from './pages/RequestsPage';
-import { ReviewPage } from './pages/ReviewPage';
+import { ApprovalsPage } from './pages/ApprovalsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { RequestHealthPage } from './pages/RequestHealthPage';
 import { SitesPage } from './pages/SitesPage';
@@ -32,6 +33,7 @@ import { LAST_VIEW_KEY } from './lib/support';
 import { setGrantFacts, setSupportSeat } from './lib/navigation';
 import { setSiteSetupRule } from './lib/stationingHub';
 import { pageName, tabTitle } from './lib/title';
+import { waitingGroups } from './lib/waiting';
 import { SupportConsolePage } from './pages/SupportConsolePage';
 import { SupportPage } from './pages/SupportPage';
 import { FloatingAssist } from './components/assist/FloatingAssist';
@@ -155,6 +157,8 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
     toastTimer.current = window.setTimeout(() => setToastMsg(null), 4500);
   }, []);
   const bump = useCallback(() => setRevision((r) => r + 1), []);
+  const [countRevision, setCountRevision] = useState(0);
+  const recount = useCallback(() => setCountRevision((r) => r + 1), []);
   const refreshMe = useCallback(async () => {
     setMe(await api.me());
     bump();
@@ -214,10 +218,9 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
     else setRequestTypes([]);
     if (any('VIEW', 'VIEW_SUMMARY', 'MANAGE_ACCESS', 'MANAGE_FACILITIES', 'CONFIGURE')) api.orgTree().then(setOrgTree).catch(() => setOrgTree([]));
     else setOrgTree([]);
-    api
-      .policy()
-      .then((p) => setSettings(p.settings))
-      .catch(() => setSettings(null));
+    // a person with no permission yet has one page, and these answers are refused to them
+    if (me.permissions.length) api.policy().then((p) => setSettings(p.settings)).catch(() => setSettings(null));
+    else setSettings(null);
     api.systemState().then(setState).catch(() => setState(null));
   }, [revision, me.id]);
 
@@ -229,15 +232,17 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
     const load = () => {
       Promise.all([
         can('REVIEW') ? api.tasks({ silent401: true }).then((t) => t.length).catch(() => 0) : Promise.resolve(0),
-        me.summaryOnly ? Promise.resolve(0) : api.requests({ status: 'SUBMITTED', size: 1 }, { silent401: true }).then((p) => p.total).catch(() => 0),
-      ]).then(([tasks, submitted]) => live && setCounts({ tasks, submitted }));
+        me.summaryOnly || !me.permissions.length ? Promise.resolve(0) : api.requests({ status: 'SUBMITTED', size: 1 }, { silent401: true }).then((p) => p.total).catch(() => 0),
+        // what waits for this person's decision, on the bar beside «الاعتمادات»: stationing and permission requests (ADR-133)
+        can('REVIEW') ? api.requestOverview('MY_TURN', { silent401: true }).then((l) => waitingGroups(l).decide.length).catch(() => 0) : Promise.resolve(0),
+      ]).then(([tasks, submitted, waiting]) => live && setCounts({ tasks: tasks + waiting, submitted }));
     };
     const stop = startVisibilityPoll({ load, intervalMs: POLL_MS });
     return () => {
       live = false;
       stop();
     };
-  }, [revision, me, can]);
+  }, [revision, countRevision, me, can]);
 
   const orgs = useMemo(() => flattenOrgs(orgTree), [orgTree]);
 
@@ -259,6 +264,7 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
     },
     revision,
     bump,
+    recount,
     selectedSiteId,
     setSelectedSiteId,
     selectedRequestId,
@@ -307,7 +313,7 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       </Suspense>
     ),
     requests: () => <RequestsPage />,
-    review: () => <ReviewPage />,
+    review: () => <ApprovalsPage />,
     calendar: () => <CalendarPage />,
     org: () => <OrgPage />,
     workflow: () => <WorkflowStudio />,
@@ -368,6 +374,7 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       {/* TNQL's floating «الدعم» and «المساعد الذكي» on every signed-in screen (ADR-056) */}
       <FloatingAssist view={shownView} />
       <RequestWizard request={wizard} update={wizardUpdate} onUpdateHandled={() => setWizardUpdate(null)} onClose={() => (setWizard(null), setWizardUpdate(null))} />
+      <AskHost />
       <div id="toast" className="toast" role="status" hidden={!toastMsg}>
         {toastMsg}
       </div>

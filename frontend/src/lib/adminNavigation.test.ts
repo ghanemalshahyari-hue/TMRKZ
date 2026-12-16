@@ -3,7 +3,7 @@ import type { Permission } from '../api/types';
 import { newRequestHref, restriction, setGrantFacts } from './navigation';
 
 // «مدير النظام» sees neither «طلب صلاحية» nor «طلب جديد»; its «طلب إعادة التمركز» starts from «إعادة التمركز» (owner, 17 Nov 2026)
-const ADMIN = { roleCode: 'SYSTEM_ADMIN', permissions: ['CONFIGURE', 'MANAGE_ACCESS', 'MANAGE_FACILITIES', 'VIEW_SOURCE_IDENTIFIERS', 'CREATE_RESTATIONING', 'MANAGE_SITE_LINKS', 'CORRECT_STATIONING', 'REPLAY_STATIONING_EVENTS'] as Permission[] };
+const ADMIN = { roleCode: 'SYSTEM_ADMIN', permissions: ['CONFIGURE', 'MANAGE_ACCESS', 'MANAGE_FACILITIES', 'VIEW_SOURCE_IDENTIFIERS', 'CREATE_RESTATIONING', 'MANAGE_SITE_LINKS', 'CORRECT_STATIONING'] as Permission[] };
 // «إنشاء طلبات التمركز» after ADR-078: one right for re-stationing and deployment areas, and site registration
 const REQUESTER = { roleCode: 'STATIONING_REQUESTER', permissions: ['VIEW', 'CREATE_RESTATIONING', 'REQUEST_SITE_REGISTRATION'] as Permission[] };
 const can = (grants: { permissions: Permission[] }[]) => (p: Permission) => grants.some((g) => g.permissions.includes(p));

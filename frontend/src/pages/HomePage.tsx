@@ -1,15 +1,18 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import { homeEmpty } from '../lib/homeEmpty';
-import { api, type AccessInboxItem, type HomeCard, type OverviewItem } from '../api/client';
+import { api, type HomeCard, type OverviewItem } from '../api/client';
 import type { Notification, Permission, RequestHealthSummary, RestationingListItem, RestationingState, Site, StationingRecord, TaskItem } from '../api/types';
 import { BrandMark } from '../components/shell/TopNavigation';
 import { Icon } from '../components/ui';
 import { StatePill } from '../components/workspace/StatePill';
 import { useApp } from '../lib/app';
+import { since } from '../lib/ago';
+import { homeActions, type HomeAction } from '../lib/homeActions';
 import { restriction } from '../lib/navigation';
 import { rememberReturn } from '../lib/returnContext';
 import { STATIONING_V3_ENABLED } from '../lib/stationingV3';
+import { waitingGroups, waitingHref } from '../lib/waiting';
 import type { Selection } from '../components/workspace/CommandMap';
 import { MapBoundary } from '../components/map/maplibre/MapUnavailable';
 import type { BasemapMode } from '../components/map/maplibre/offlineStyle';
@@ -34,8 +37,11 @@ function Stat({ icon, value, label, tone = '', href, testid }: { icon: string; v
 
 const ar = (n: number | null | undefined) => (n == null ? '…' : n.toLocaleString('ar-AE'));
 
-/** The person's role for the dashboard: what the shell knows about them decides which panels load and which numbers show. */
-function useRoleData(can: (p: Permission) => boolean) {
+/**
+ * The person's role for the dashboard: what the shell knows about them decides which panels load and which numbers show. Its name
+ * is the role they were given, as the bar shows it (a chain approver was called «صاحب الاعتماد النهائي» here).
+ */
+function useRoleData(can: (p: Permission) => boolean, given: string | null | undefined) {
   const isConfig = can('CONFIGURE');
   const isFinal = can('FINAL_APPROVE_STATIONING') || can('APPROVE') || can('APPROVE_HIERARCHY');
   const isReviewer = can('REVIEW');
@@ -46,8 +52,9 @@ function useRoleData(can: (p: Permission) => boolean) {
   const isOperations = can('DECIDE_UNIT_OPERATIONS');
   const isSiteOps = can('MANAGE_FACILITIES') || can('MANAGE_SITE_LINKS') || can('CORRECT_STATIONING');
   const isNoAccess = !isConfig && !isFinal && !isReviewer && !isAccess && !isRequester && !isAudit && !isViewer && !isOperations && !isSiteOps;
-  const title = isConfig ? 'مدير النظام'
-    : isFinal ? 'صاحب الاعتماد النهائي'
+  const title = given ? given
+    : isConfig ? 'مدير النظام'
+    : isFinal ? 'معتمد الطلبات'
     : isOperations ? 'معتمد عمليات الوحدة'
     : isAccess ? 'مدير الصلاحيات'
     : isReviewer ? 'مراجع الطلبات'
@@ -62,19 +69,22 @@ function useRoleData(can: (p: Permission) => boolean) {
 /** The dashboard's three questions (owner brief, 20 Nov 2026): what needs me, where is it, what may I do about it. */
 export function HomePage() {
   const app = useApp();
-  const role = useRoleData(app.can);
+  const role = useRoleData(app.can, app.me.primaryRole?.name);
   const canRs = STATIONING_V3_ENABLED && !restriction('restationing', app.can, app.summaryOnly);
   const canSites = !restriction('stationing', app.can, app.summaryOnly);
   const canUnits = !restriction('org', app.can, app.summaryOnly);
-  const canMap = STATIONING_V3_ENABLED && (role.isViewer || role.isAudit || role.isOperations || role.isSiteOps || role.isConfig);
+  // the sites, and who is stationed on them, are two rights: without the first there is no map here, and without the second no
+  // count of stationed units — never a zero that means «you may not see it» (owner, 16 Dec 2026)
+  const canMap = STATIONING_V3_ENABLED && (app.can('VIEW') || app.can('MANAGE_FACILITIES'));
+  const seesStationed = STATIONING_V3_ENABLED && app.can('VIEW');
+  const actions = useMemo(() => homeActions(app.can, app.summaryOnly), [app.can, app.summaryOnly]);
 
   const [requests, setRequests] = useState<RestationingListItem[] | null>(null);
   const [current, setCurrent] = useState<StationingRecord[] | null>(null);
   const [notes, setNotes] = useState<Notification[] | null>(null);
   const [cards, setCards] = useState<HomeCard[]>([]);
   const [tasks, setTasks] = useState<TaskItem[] | null>(null);
-  const [inbox, setInbox] = useState<AccessInboxItem[] | null>(null);
-  const [mine, setMine] = useState<OverviewItem[] | null>(null);
+  const [turn, setTurn] = useState<OverviewItem[] | null>(null);
   const [healthSummary, setHealthSummary] = useState<RequestHealthSummary | null>(null); // eslint-disable-line @typescript-eslint/no-unused-vars
 
   useEffect(() => { api.homeCards().then(setCards).catch(() => setCards([])); }, [app.revision]);
@@ -85,18 +95,16 @@ export function HomePage() {
   useEffect(() => {
     if (canRs) api.restationingRequests().then(setRequests).catch(() => setRequests([]));
     else setRequests([]);
-    if (canMap) api.stationingCurrent().then(setCurrent).catch(() => setCurrent([]));
+    if (seesStationed) api.stationingCurrent().then(setCurrent).catch(() => setCurrent([]));
     else setCurrent([]);
     api.notifications().then(setNotes).catch(() => setNotes([]));
     if (role.isReviewer || role.isFinal || role.isOperations) api.tasks().then(setTasks).catch(() => setTasks([]));
     else setTasks([]);
-    // the inbox answers a decision-maker only (REVIEW, AccessRequestService.inbox): an access manager without it got a 403 on
-    // every home page (the VM's browser console, 27 Nov 2026)
-    if (role.isAccess && role.isReviewer) api.accessInbox().then(setInbox).catch(() => setInbox([]));
-    else setInbox([]);
-    if (role.isRequester && !role.isConfig) api.requestOverview('MY_TURN').then(setMine).catch(() => setMine([]));
-    else setMine([]);
-  }, [app.revision, canRs, canMap, role.isReviewer, role.isFinal, role.isAccess, role.isRequester, role.isConfig, role.isOperations]);
+    // everything that waits for this person, stationing and permission requests together: the server's one answer for every role.
+    // «tasks» above is the facility requests alone — an approver with two requests waiting read «0» here (16 Dec 2026)
+    if (!role.isNoAccess) api.requestOverview('MY_TURN').then(setTurn).catch(() => setTurn([]));
+    else setTurn([]);
+  }, [app.revision, canRs, seesStationed, role.isReviewer, role.isFinal, role.isOperations, role.isNoAccess]);
 
   // Live counts
   const countOf = (states: RestationingState[]) => requests?.filter((r) => states.includes(r.state)).length ?? 0;
@@ -107,9 +115,9 @@ export function HomePage() {
   );
   const stationedUnits = useMemo(() => new Set(current?.map((c) => c.orgId) ?? []), [current]);
   const overdueTasks = useMemo(() => tasks?.filter((t) => t.overdue).length ?? 0, [tasks]);
-  const finalWaiting = useMemo(() => tasks?.filter((t) => t.final).length ?? 0, [tasks]);
-  const accessWaiting = inbox?.length ?? 0;
-  const myReturned = useMemo(() => mine?.filter((r) => r.state === 'RETURNED' || r.state === 'RETURNED_FOR_CHANGES').length ?? 0, [mine]);
+  const waiting = useMemo(() => waitingGroups(turn ?? []), [turn]);
+  const deciding = turn == null ? null : waiting.decide.length + (tasks?.length ?? 0);
+  const toDo = waiting.returned.length + waiting.activate.length + waiting.fyi.length;
   const oldReview = useMemo(
     () => (requests ?? []).filter((r) => REVIEW.includes(r.state) && Date.now() - new Date(r.updatedAt).getTime() > DAY).length,
     [requests],
@@ -199,7 +207,9 @@ export function HomePage() {
   };
 
   // Empty installation: identity + guidance only (ADR-094).
-  const empty = homeEmpty({ orgs: app.orgs.length, sites: app.sites.length, stationed: current, requests, cards: cards.length });
+  // said only to a person who would see the data if it were there; for any other role it would be untrue
+  const seesData = app.can('VIEW') || app.can('CONFIGURE') || app.can('MANAGE_FACILITIES');
+  const empty = seesData && homeEmpty({ orgs: app.orgs.length, sites: app.sites.length, stationed: current, requests, cards: cards.length });
   if (empty) {
     return (
       <div className="tz-home tz-home-empty" data-testid="home-empty">
@@ -226,37 +236,30 @@ export function HomePage() {
 
   // The KPI strip: first the role's own urgent counts, then the shared operational state, then inventory last (owner §29).
   const stats: ReactNode[] = [];
-  if (role.isConfig) {
-    stats.push(<Stat key="review" testid="stat-review" icon="shield" tone={countOf(REVIEW) > 0 ? 'amber' : ''} value={ar(countOf(REVIEW))} label="طلبات قيد الاعتماد" href="#restationing" />);
-    stats.push(<Stat key="returned" testid="stat-returned" icon="reset" value={ar(countOf(RETURNED))} label="طلبات معادة للتعديل" href="#restationing" />);
-  } else if (role.isFinal || role.isOperations) {
-    stats.push(<Stat key="awaiting" testid="stat-awaiting-signature" icon="shield" tone={finalWaiting > 0 ? 'amber' : ''} value={ar(finalWaiting)} label="بانتظار قراري النهائي" href="#review" />);
-    stats.push(<Stat key="overdue" testid="stat-overdue" icon="clock" tone={overdueTasks > 0 ? 'red' : ''} value={ar(overdueTasks)} label="مهام فائتة الموعد" href="#review" />);
-  } else if (role.isReviewer) {
-    stats.push(<Stat key="tasks" testid="stat-tasks" icon="shield" tone={(tasks?.length ?? 0) > 0 ? 'amber' : ''} value={ar(tasks?.length ?? null)} label="مهام المراجعة" href="#review" />);
-    stats.push(<Stat key="overdue" testid="stat-overdue" icon="clock" tone={overdueTasks > 0 ? 'red' : ''} value={ar(overdueTasks)} label="فائتة الموعد" href="#review" />);
-  } else if (role.isAccess) {
-    stats.push(<Stat key="access" testid="stat-access" icon="shield" tone={accessWaiting > 0 ? 'amber' : ''} value={ar(accessWaiting)} label="طلبات صلاحية بانتظار قرارك" href="#accessInbox" />);
-    stats.push(<Stat key="returned" testid="stat-returned" icon="reset" value={ar(countOf(RETURNED))} label="طلبات معادة للتعديل" href="#restationing" />);
-  } else if (role.isRequester) {
-    stats.push(<Stat key="my-turn" testid="stat-my-turn" icon="file" tone={(mine?.length ?? 0) > 0 ? 'amber' : ''} value={ar(mine?.length ?? null)} label="طلباتي بانتظار قراري" href="#restationing?filter=mine" />);
-    stats.push(<Stat key="my-returned" testid="stat-my-returned" icon="reset" value={ar(myReturned)} label="طلبات معادة إليك" href="#restationing?filter=mine" />);
-  }
-  if (canMap) {
+  if (role.isReviewer) stats.push(<Stat key="waiting" testid="stat-waiting" icon="shield" tone={(deciding ?? 0) > 0 ? 'amber' : ''} value={ar(deciding)} label="بانتظار قرارك" href="#review" />);
+  if (overdueTasks > 0) stats.push(<Stat key="overdue" testid="stat-overdue" icon="clock" tone="red" value={ar(overdueTasks)} label="مهام فائتة الموعد" href="#review" />);
+  if (role.isRequester && !role.isConfig)
+    stats.push(<Stat key="todo" testid="stat-my-turn" icon="reset" tone={toDo > 0 ? 'amber' : ''} value={turn == null ? '…' : ar(toDo)} label="تنتظر إجراءً منك" href="#restationing?filter=mine" />);
+  if (canRs) stats.push(<Stat key="review" testid="stat-review" icon="file" value={requests == null ? '…' : ar(countOf(REVIEW))} label="طلبات قيد الاعتماد" href="#restationing?filter=all" />);
+  if (canRs && role.isConfig) stats.push(<Stat key="returned" testid="stat-returned" icon="reset" value={ar(countOf(RETURNED))} label="طلبات معادة للتعديل" href="#restationing?filter=all" />);
+  if (seesStationed) {
     stats.push(<Stat key="temporary" testid="stat-temporary" icon="clock" tone={temporary.length > 0 ? 'green' : ''} value={ar(temporary.length)} label="التمركز المؤقت النشط" />);
     stats.push(<Stat key="stationed" testid="stat-stationed" icon="layers" value={ar(stationedUnits.size)} label="الوحدات المتمركزة حالياً" />);
   }
-  if (canSites) stats.push(<Stat key="sites" testid="stat-sites" icon="building" value={ar(app.sites.length)} label="المواقع" href="#stationing" />);
+  if (canSites && (seesStationed || canMap || app.sites.length > 0)) stats.push(<Stat key="sites" testid="stat-sites" icon="building" value={ar(app.sites.length)} label="المواقع" href="#stationing" />);
   if (canUnits) stats.push(<Stat key="units" testid="stat-units" icon="units" value={ar(app.orgs.length)} label="الوحدات" href="#org" />);
 
   // Attention rows: each one lives as a clickable chip that filters the map and updates the right panel.
   const attention: { count: number; label: string; ids?: string[]; href?: string }[] = [];
-  if ((role.isFinal || role.isOperations) && finalWaiting > 0) attention.push({ count: finalWaiting, label: 'طلبات تنتظر قرارك النهائي', href: '#review' });
+  if (deciding) attention.push({ count: deciding, label: deciding === 1 ? 'طلب ينتظر قرارك' : 'طلبات تنتظر قرارك', href: role.isReviewer ? '#review' : '#restationing?filter=mine' });
   if (role.isReviewer && overdueTasks > 0) attention.push({ count: overdueTasks, label: 'مهام مراجعة فائتة الموعد', href: '#review' });
-  if (role.isAccess && accessWaiting > 0) attention.push({ count: accessWaiting, label: 'طلبات صلاحية بانتظار قرارك', href: '#accessInbox' });
-  if (role.isRequester && myReturned > 0) attention.push({ count: myReturned, label: 'طلبات أُعيدت إليك للتعديل', href: '#restationing?filter=mine' });
+  // one item opens itself; several open their list
+  const to = (l: OverviewItem[], list: string | undefined) => (l.length === 1 ? waitingHref(l[0]) : list);
+  if (waiting.returned.length) attention.push({ count: waiting.returned.length, label: waiting.returned.length === 1 ? 'طلب أُعيد إليك للتعديل' : 'طلبات أُعيدت إليك للتعديل', href: to(waiting.returned, '#restationing?filter=mine') });
+  if (waiting.activate.length) attention.push({ count: waiting.activate.length, label: waiting.activate.length === 1 ? 'طلب معتمد ينتظر التفعيل' : 'طلبات معتمدة تنتظر التفعيل', href: to(waiting.activate, canRs ? '#restationing?filter=all' : undefined) });
+  if (waiting.fyi.length) attention.push({ count: waiting.fyi.length, label: waiting.fyi.length === 1 ? 'طلب وصلك للعلم' : 'طلبات وصلتك للعلم', href: canRs ? to(waiting.fyi, '#restationing?filter=all') : '#requestAccess' });
   if ((role.isFinal || role.isOperations || role.isReviewer || role.isConfig) && oldReview > 0)
-    attention.push({ count: oldReview, label: 'طلبات قيد الاعتماد منذ أكثر من 24 ساعة', ids: [...oldReviewSites] });
+    attention.push({ count: oldReview, label: (oldReview === 1 ? 'طلب' : 'طلبات') + ' قيد الاعتماد منذ أكثر من 24 ساعة', ids: [...oldReviewSites] });
   if ((role.isOperations || role.isConfig) && nearReturnStations.length > 0)
     attention.push({ count: nearReturnStations.length, label: 'مواقع بتمركز مؤقت يقترب موعد انتهائها', ids: nearReturnStations.map((c) => c.siteId) });
 
@@ -267,9 +270,9 @@ export function HomePage() {
     <div className="tz-dash tz-dash-v2" data-testid="home-dashboard" data-role={role.title}>
       <DashHeader app={app} role={role.title} />
 
-      <section className="tz-dash-stats" aria-label="مؤشرات رئيسية">{stats}</section>
+      {stats.length > 0 && <section className={'tz-dash-stats' + (stats.length < 5 ? ' few' : '')} aria-label="مؤشرات رئيسية">{stats}</section>}
 
-      <div className="tz-dash-grid tz-dash-grid-wide">
+      <div className={'tz-dash-grid tz-dash-grid-wide' + (canMap ? '' : ' no-map')}>
         {/* ---- LEFT: what needs attention, then latest requests, then latest alerts ------------ */}
         <aside className="tz-dash-side tz-dash-attention" aria-label="ما يحتاج انتباهك">
           <div className="tz-dash-card tz-attn" data-testid="attention-panel">
@@ -309,15 +312,15 @@ export function HomePage() {
             </div>
           )}
 
-          {(canRs || role.isRequester || role.isReviewer || role.isFinal) && (
+          {canRs && (
             <div className="tz-dash-card">
-              <header className="tz-dash-card-head"><h3>آخر طلبات إعادة التمركز</h3>{canRs && <a className="tz-link" href="#restationing">عرض الكل ←</a>}</header>
+              <header className="tz-dash-card-head"><h3>آخر الطلبات</h3><a className="tz-link" href="#restationing?filter=all">عرض الكل ←</a></header>
               <ul className="tz-reqs">
                 {recent.length === 0 && <li className="muted">لا طلبات ضمن نطاقك.</li>}
                 {recent.map((r) => (
                   <li key={r.id}>
                     <button type="button" data-testid="recent-request" className={'tz-req-row' + (selection.kind === 'request' && selection.requestId === r.id ? ' is-active' : '')} onClick={() => pickRequest(r)}>
-                      <div className="tz-req-head"><StatePill state={r.state} /><small className="muted">{timeAgo(r.updatedAt)}</small></div>
+                      <div className="tz-req-head"><StatePill state={r.state} /><small className="muted">{since(r.updatedAt)}</small></div>
                       <b>{r.number}</b>
                       <small className="muted">{r.requestingUnit.name}</small>
                     </button>
@@ -328,18 +331,29 @@ export function HomePage() {
           )}
 
           <div className="tz-dash-card">
-            <header className="tz-dash-card-head"><h3>أحدث التنبيهات</h3><a className="tz-link" href="#audit">سجل التدقيق ←</a></header>
+            <header className="tz-dash-card-head"><h3>أحدث التنبيهات</h3>{!restriction('audit', app.can, app.summaryOnly) && <a className="tz-link" href="#audit">سجل الإجراءات ←</a>}</header>
             <ul className="tz-alerts">
               {alerts.length === 0 && <li className="muted">لا تنبيهات جديدة.</li>}
               {alerts.map((n) => (
-                <li key={n.id}><Icon name="bell" /><div><b>{n.title}</b><small className="muted">{timeAgo(n.createdAt)}</small></div></li>
+                <li key={n.id}><Icon name="bell" /><div><b>{n.title}</b><small className="muted">{since(n.createdAt)}</small></div></li>
               ))}
             </ul>
           </div>
         </aside>
 
+        {!canMap && (
+          <section className="tz-dash-centre tz-start" aria-label="ابدأ من هنا" data-testid="home-start">
+            <h2>ابدأ من هنا</h2>
+            <div className="tz-start-grid">
+              {actions.map((a) => (
+                <a key={a.id} href={a.href} data-action={a.id}><Icon name={a.icon} /><span><b>{a.label}</b><small>{a.hint}</small></span></a>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* ---- MAP centre (owner §7 — dominant area) -------------------------------------------------- */}
-        <section className="tz-dash-centre" aria-label="الخريطة">
+        {canMap && <section className="tz-dash-centre" aria-label="الخريطة">
           <div className="tz-dash-maptool">
             <button type="button" className={'tz-mapbtn' + (mapTool === 'layers' || basemap !== 'street' ? ' is-on' : '')} title="طبقات" aria-label="طبقات"
               aria-expanded={mapTool === 'layers'} data-testid="home-map-layers" onClick={() => setMapTool((t) => (t === 'layers' ? null : 'layers'))}><Icon name="layers" /></button>
@@ -375,8 +389,7 @@ export function HomePage() {
             )}
           </div>
           <div className="tz-dash-mapbox">
-            {canMap ? (
-              // a map that fails (its script file, WebGL2) stays inside this box; the dashboard around it keeps working
+              {/* a map that fails (its script file, WebGL2) stays inside this box; the dashboard around it keeps working */}
               <MapBoundary>
                 <Suspense fallback={<p className="muted" style={{ padding: 16 }}>جارٍ تحميل الخريطة…</p>}>
                   <CommandMap
@@ -392,9 +405,6 @@ export function HomePage() {
                   />
                 </Suspense>
               </MapBoundary>
-            ) : (
-              <p className="muted" style={{ padding: 16 }}>لا تملك عرض الخريطة.</p>
-            )}
           </div>
           <footer className="tz-dash-legend">
             <b>مفتاح الخريطة</b>
@@ -403,10 +413,10 @@ export function HomePage() {
             <span><i className="tz-swatch" style={{ background: '#d97706' }} /> يحتاج انتباه</span>
             <span><i className="tz-swatch tz-swatch-selected" /> الموقع المحدد</span>
           </footer>
-        </section>
+        </section>}
 
         {/* ---- RIGHT: contextual — summary, site, cluster or request --------------------------------- */}
-        <aside className="tz-dash-side tz-dash-details" aria-label="تفاصيل" data-selection={selection.kind}>
+        {(canMap || selection.kind !== 'none') && <aside className="tz-dash-side tz-dash-details" aria-label="تفاصيل" data-selection={selection.kind}>
           <ContextualPanel
             selection={selection}
             siteById={siteById}
@@ -418,10 +428,10 @@ export function HomePage() {
             sitesCount={app.sites.length}
             needsAttentionSites={needsAttentionSites}
             role={role}
-            finalWaiting={finalWaiting}
-            overdueTasks={overdueTasks}
-            accessWaiting={accessWaiting}
-            myOpen={mine?.length ?? 0}
+            deciding={role.isReviewer ? deciding : null}
+            toDo={role.isRequester && !role.isConfig ? toDo : null}
+            seesStationed={seesStationed}
+            actions={actions}
             onExpandCluster={expandCluster}
             onClear={clearHighlight}
             onFilter={pickAttention}
@@ -431,7 +441,7 @@ export function HomePage() {
             reviewSiteIds={reviewSiteIds}
             onShowOnMap={showSiteOnMap}
           />
-        </aside>
+        </aside>}
       </div>
     </div>
   );
@@ -455,7 +465,7 @@ function DashHeader({ app, role }: { app: ReturnType<typeof useApp>; role: strin
 type DashSel = Selection | { kind: 'request'; requestId: string };
 
 /** The right panel that answers «what is it» and «what may I do about it» (owner §17–§21). */
-function ContextualPanel({ selection, siteById, requests, current, stationedUnits, review, temporary, sitesCount, needsAttentionSites, role, finalWaiting, overdueTasks, accessWaiting, myOpen, onExpandCluster, onClear, onFilter, activeHighlight, permanentSiteIds, temporarySiteIds, reviewSiteIds, onShowOnMap }: {
+function ContextualPanel({ selection, siteById, requests, current, stationedUnits, review, temporary, sitesCount, needsAttentionSites, role, deciding, toDo, seesStationed, actions, onExpandCluster, onClear, onFilter, activeHighlight, permanentSiteIds, temporarySiteIds, reviewSiteIds, onShowOnMap }: {
   selection: DashSel;
   siteById: Map<string, Site>;
   requests: RestationingListItem[];
@@ -466,10 +476,13 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
   sitesCount: number;
   needsAttentionSites: Set<string>;
   role: ReturnType<typeof useRoleData>;
-  finalWaiting: number;
-  overdueTasks: number;
-  accessWaiting: number;
-  myOpen: number;
+  /** Waiting for this person's decision, or null for who decides nothing. */
+  deciding: number | null;
+  /** Returned, ready to activate or sent «للعلم»: the requester's own work, or null. */
+  toDo: number | null;
+  /** Without it the numbers of stationed units are not shown: the server tells this person none. */
+  seesStationed: boolean;
+  actions: HomeAction[];
   onExpandCluster: () => void;
   onClear: () => void;
   onFilter: (ids: string[]) => void;
@@ -613,21 +626,21 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
       <div className="tz-dash-card tz-site">
         <div className="tz-site-chips">
           <span><b>{ar(sitesCount)}</b><small>المواقع</small></span>
-          <span><b>{ar(stationedUnits)}</b><small>وحدات متمركزة</small></span>
-          <span><b>{ar(needsAttentionSites.size)}</b><small>تحتاج انتباه</small></span>
+          {seesStationed && <span><b>{ar(stationedUnits)}</b><small>وحدات متمركزة</small></span>}
+          {seesStationed && <span><b>{ar(needsAttentionSites.size)}</b><small>تحتاج انتباه</small></span>}
         </div>
         <section><h4>ملخص الحالة</h4>
           <ul className="tz-site-rows">
-            <li>
+            {seesStationed && <li>
               <button type="button" className={'tz-summary-row' + (filterActive(permanentSiteIds) ? ' is-active' : '')} data-testid="summary-permanent" onClick={() => onFilter(permanentSiteIds)} disabled={permanentSiteIds.length === 0} title="تصفية الخريطة على مواقع التمركز الدائم">
                 <span>وحدات بتمركز دائم</span><span className="pill">{ar(Math.max(stationedUnits - temporary, 0))}</span>
               </button>
-            </li>
-            <li>
+            </li>}
+            {seesStationed && <li>
               <button type="button" className={'tz-summary-row' + (filterActive(temporarySiteIds) ? ' is-active' : '')} data-testid="summary-temporary" onClick={() => onFilter(temporarySiteIds)} disabled={temporarySiteIds.length === 0} title="تصفية الخريطة على مواقع التمركز المؤقت">
                 <span>وحدات بتمركز مؤقت</span><span className="pill">{ar(temporary)}</span>
               </button>
-            </li>
+            </li>}
             <li>
               {review > 0 && reviewSiteIds.length > 0 ? (
                 <button type="button" className={'tz-summary-row' + (filterActive(reviewSiteIds) ? ' is-active' : '')} data-testid="summary-review" onClick={() => onFilter(reviewSiteIds)} title="تصفية الخريطة على مواقع الطلبات قيد الاعتماد (علامتها خط منقّط)">
@@ -641,34 +654,19 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
                 <span className="tz-summary-row is-plain"><span>طلبات قيد الاعتماد</span><span className="pill">لا توجد</span></span>
               )}
             </li>
-            {!role.isConfig && (role.isFinal || role.isOperations) && <li><span className="tz-summary-row is-plain"><span>بانتظار قرارك</span><span className="pill">{ar(finalWaiting)}</span></span></li>}
-            {!role.isConfig && role.isReviewer && <li><span className="tz-summary-row is-plain"><span>مهام فائتة</span><span className="pill">{ar(overdueTasks)}</span></span></li>}
-            {!role.isConfig && role.isAccess && <li><span className="tz-summary-row is-plain"><span>طلبات صلاحية</span><span className="pill">{ar(accessWaiting)}</span></span></li>}
-            {!role.isConfig && role.isRequester && <li><span className="tz-summary-row is-plain"><span>طلباتي بانتظار قراري</span><span className="pill">{ar(myOpen)}</span></span></li>}
+            {deciding != null && <li><a className="tz-summary-row" href="#review" data-testid="summary-deciding"><span>بانتظار قرارك</span><span className="pill">{ar(deciding)}</span></a></li>}
+            {toDo != null && <li><a className="tz-summary-row" href="#restationing?filter=mine"><span>تنتظر إجراءً منك</span><span className="pill">{ar(toDo)}</span></a></li>}
             {activeHighlight.length > 0 && <li><button type="button" className="tz-summary-clear" onClick={onClear}>إلغاء التصفية على الخريطة</button></li>}
           </ul>
         </section>
         <section><h4>إجراءات سريعة</h4>
           <div className="tz-site-actions">
-            {(role.isFinal || role.isReviewer || role.isOperations) && <a className="button primary" href="#review">فتح صندوق المراجعة</a>}
-            {role.isAccess && <a className="button primary" href="#accessInbox">طلبات الصلاحية</a>}
-            {role.isRequester && <a className="button" href="#newRequest">تقديم طلب جديد</a>}
-            {role.isConfig && <a className="button" href="#settings">الإعدادات</a>}
-            <a className="button" href="#stationing">عرض المواقع</a>
+            {actions.slice(0, 5).map((a, i) => <a key={a.id} className={'button' + (i === 0 ? ' primary' : '')} href={a.href} data-action={a.id}>{a.label}</a>)}
           </div>
         </section>
       </div>
     </>
   );
-}
-
-function timeAgo(when: string): string {
-  const t = Date.now() - new Date(when).getTime();
-  if (t < 60_000) return 'الآن';
-  if (t < 60 * 60_000) return `منذ ${Math.floor(t / 60_000)} دقيقة`;
-  if (t < DAY) return `منذ ${Math.floor(t / 3_600_000)} ساعة`;
-  const d = Math.floor(t / DAY);
-  return d < 2 ? 'منذ يوم' : `منذ ${d} أيام`;
 }
 
 export default HomePage;

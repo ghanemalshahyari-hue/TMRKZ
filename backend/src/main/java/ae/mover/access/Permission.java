@@ -11,9 +11,7 @@ import java.util.Set;
  * CONFIGURE does not allow reading request content (VIEW) or deciding (REVIEW/APPROVE), and VIEW_SUMMARY never
  * reveals occupant data or attachments. CLOSE (administrative completion of an approved request) is separate from
  * REVIEW and APPROVE. Stationing (ADR-031): CORRECT_STATIONING records or corrects a unit's authoritative stationing as
- * a data correction (site setup only, ADR-078), MANAGE_SITE_LINKS creates and ends site links (never stationing),
- * REPLAY_STATIONING_EVENTS puts a failed outbound stationing event back for delivery (an operator action over every
- * organisation, held by «مدير النظام» since ADR-078).
+ * a data correction (site setup only, ADR-078), MANAGE_SITE_LINKS creates and ends site links (never stationing).
  *
  * <p>Stationing requests (ADR-033, ADR-045, simplified by ADR-078, further simplified by ADR-095): CREATE_RESTATIONING
  * prepares and submits a re-stationing or a deployment-area request for a requesting unit and starts the lifecycle actions
@@ -34,7 +32,7 @@ import java.util.Set;
 public enum Permission {
     VIEW, VIEW_SUMMARY, CREATE, EDIT, REVIEW, APPROVE, EXPORT, EXECUTE,
     MANAGE_FACILITIES, MANAGE_ACCESS, CONFIGURE, AUDIT, VIEW_SOURCE_IDENTIFIERS, CLOSE,
-    CORRECT_STATIONING, MANAGE_SITE_LINKS, REPLAY_STATIONING_EVENTS,
+    CORRECT_STATIONING, MANAGE_SITE_LINKS,
     CREATE_RESTATIONING, REQUEST_SITE_REGISTRATION,
     DECIDE_UNIT_OPERATIONS, FINAL_APPROVE_STATIONING, VIEW_OPERATIONAL_POSTURE,
     APPROVE_HIERARCHY;

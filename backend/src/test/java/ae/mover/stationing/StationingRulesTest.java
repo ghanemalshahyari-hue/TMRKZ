@@ -406,16 +406,17 @@ class StationingRulesTest {
         }
 
         @Test
-        void replayNeedsPermissionAndAReasonAndIsAudited() {
+        void aFailedEventIsNeverSentAgainByItself() {
             var ledger = new MemoryLedger();
             var e = event(StationingEvent.Type.STATIONING_CORRECTED);
             ledger.save(new Delivery(e, State.FAILED, 10, T0, "x"));
-            var sender = new StationingEventSender(ledger, ev -> Destination.Result.ok());
-            assertThatThrownBy(() -> sender.replay(e.eventId(), false, "p", "سبب", T0)).isInstanceOf(SecurityException.class);
-            assertThatThrownBy(() -> sender.replay(e.eventId(), true, "p", " ", T0)).isInstanceOf(IllegalArgumentException.class);
-            sender.replay(e.eventId(), true, "operator-1", "أُصلحت الوجهة", T0);
-            assertThat(ledger.get(e.eventId()).orElseThrow().state()).isEqualTo(State.PENDING);
-            assertThat(ledger.audit).containsExactly("REPLAY|operator-1|أُصلحت الوجهة");
+            List<UUID> seen = new ArrayList<>();
+            new StationingEventSender(ledger, ev -> {
+                seen.add(ev.eventId());
+                return Destination.Result.ok();
+            }).process(T0.plus(Duration.ofDays(1)), 10);
+            assertThat(seen).isEmpty();
+            assertThat(ledger.get(e.eventId()).orElseThrow().state()).isEqualTo(State.FAILED);
         }
     }
 
@@ -604,26 +605,19 @@ class StationingRulesTest {
     static final class MemoryLedger implements StationingEventSender.Ledger {
 
         final Map<UUID, Delivery> rows = new LinkedHashMap<>();
-        final List<String> audit = new ArrayList<>();
 
         @Override
         public List<Delivery> due(Instant now, int max) {
             return rows.values().stream().filter(d -> d.state() == State.PENDING && !d.availableAt().isAfter(now)).limit(max).toList();
         }
 
-        @Override
-        public Optional<Delivery> get(UUID eventId) {
+        Optional<Delivery> get(UUID eventId) {
             return Optional.ofNullable(rows.get(eventId));
         }
 
         @Override
         public void save(Delivery d) {
             rows.put(d.event().eventId(), d);
-        }
-
-        @Override
-        public void audit(UUID eventId, String action, String by, String reason, Instant at) {
-            audit.add(action + "|" + by + "|" + reason);
         }
     }
 

@@ -1,0 +1,47 @@
+/* «إضافة مستخدم» (ADR-133): who, what, where — one form for every user. Colours come from the shared theme. */
+.large-dialog.au-dialog { width: min(720px, 94vw); max-width: none; max-height: min(92vh, 880px); }
+.au-dialog[open] { display: flex; flex-direction: column; }
+.au-dialog .au-form { flex: 1; min-height: 0; overflow: auto; gap: 18px; }
+.au-step { display: grid; gap: 10px; }
+.au-step > h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.au-step > h3 > i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--paper); font-style: normal; font-size: 12px; }
+.au-step input[type='search'], .au-step > input, .au-step select { width: 100%; }
+.au-hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 264px; overflow: auto; }
+.au-person { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); color: inherit; font: inherit; text-align: start; }
+button.au-person { cursor: pointer; }
+button.au-person:hover:not(:disabled), button.au-person:focus-visible { border-color: var(--accent); }
+button.au-person:disabled { opacity: 0.6; cursor: not-allowed; }
+.au-person.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.au-person > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.au-person b { overflow-wrap: anywhere; }
+.au-person small, .au-role small, .au-other small { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.au-tag { flex: none; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--muted); }
+.au-person .au-warn, .au-note.au-warn { color: var(--danger, #b42318); }
+:root[data-theme='dark'] .au-person .au-warn, :root[data-theme='dark'] .au-note.au-warn { color: #f0a59c; }
+.au-more { padding: 2px 4px; font-size: 12px; color: var(--muted); }
+.au-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.au-role { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; }
+.au-role > input { margin-top: 4px; }
+.au-role > span { display: grid; gap: 2px; }
+.au-role.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.au-role.off { cursor: not-allowed; }
+.au-role.off b { color: var(--muted); }
+.au-lock .icon { width: 12px; height: 12px; }
+.au-unit { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.au-unit > span { display: grid; gap: 2px; }
+.au-unit small { color: var(--muted); font-size: 12px; }
+.au-tree { max-height: 260px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.au-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.au-actions { align-items: center; }
+.au-say { flex: 1; font-size: 13px; color: var(--muted); }
+/* «طلب صلاحية» asks the same way */
+.ar-form { display: grid; gap: 20px; }
+.ar-form .au-roles { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.ar-form textarea { width: 100%; }
+.ar-form > .button { justify-self: start; }
+@media (max-width: 560px) {
+  .au-roles { grid-template-columns: 1fr; }
+  .au-actions { flex-wrap: wrap; }
+  .au-say { flex-basis: 100%; }
+}

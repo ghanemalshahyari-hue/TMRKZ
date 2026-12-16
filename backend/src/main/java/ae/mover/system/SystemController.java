@@ -132,6 +132,8 @@ public class SystemController {
         String where = "(cast(:action as text) is null or action = :action) and (cast(:etype as text) is null or entity_type = :etype)";
         long total = jdbc.sql("select count(*) from audit_event where " + where).param("action", action).param("etype", entityType)
                 .query(Long.class).single();
+        Map<String, String> roles = new java.util.HashMap<>();
+        jdbc.sql("select code, name from role_def").query((rs, n) -> roles.put(rs.getString("code"), rs.getString("name"))).list();
         List<Map<String, Object>> items = jdbc.sql("select * from audit_event where " + where + " order by id desc limit :l offset :o")
                 .param("action", action).param("etype", entityType).param("l", s).param("o", p * s)
                 .query((rs, n) -> {
@@ -150,7 +152,7 @@ public class SystemController {
                     m.put("entityId", rs.getString("entity_id"));
                     m.put("entityLabel", rs.getString("entity_label"));
                     Map<String, Object> data = json.map(rs.getString("detail"));
-                    m.put("detail", describe(rs.getString("entity_label"), data));
+                    m.put("detail", describe(rs.getString("entity_label"), data, roles));
                     m.put("data", data);
                     m.put("reason", rs.getString("reason"));
                     m.put("revision", rs.getObject("revision"));
@@ -170,15 +172,35 @@ public class SystemController {
             Map.entry("errors", "الأخطاء"), Map.entry("valid", "صالح"), Map.entry("locked", "إيقاف مؤقت"),
             Map.entry("note", "ملاحظة"), Map.entry("releasedAt", "وقت الإخلاء"));
 
+    private static final Map<String, String> DETAIL_WORDS = Map.of("PERMANENT", "دائم", "TEMPORARY", "مؤقت", "EXTENSION", "تمديد",
+            "ACCESS", "طلب صلاحية", "Polygon", "منطقة لها حدود", "MultiPolygon", "منطقة من عدة أجزاء", "Point", "نقطة واحدة",
+            "INTERNAL_ATTESTATION", "توثيق داخلي", "true", "نعم", "false", "لا");
+
+    /** A value as the page says it: a role by its name, a stage by what is decided there — never their codes (ADR-133). */
+    private static String word(String key, String value, Map<String, String> roles) {
+        if ("role".equals(key)) {
+            return roles.getOrDefault(value, value);
+        }
+        if ("stage".equals(key) && value.length() > 2 && value.charAt(1) == ':') {
+            return switch (value.charAt(0)) {
+                case 'F' -> "الاعتماد النهائي";
+                case 'O' -> "اعتماد عمليات الوحدة";
+                case 'H' -> "اعتماد الوحدة الأعلى";
+                default -> value;
+            };
+        }
+        return DETAIL_WORDS.getOrDefault(value, value);
+    }
+
     /** Human-readable Arabic summary of an audit event's structured detail (the raw data is returned separately). */
-    static String describe(String label, Map<String, Object> data) {
+    static String describe(String label, Map<String, Object> data, Map<String, String> roles) {
         StringBuilder sb = new StringBuilder(label == null ? "" : label);
         data.forEach((k, v) -> {
             String name = DETAIL_KEYS.get(k);
             if (name == null || v == null) {
                 return;
             }
-            String value = v instanceof java.util.Collection<?> c ? c.size() + " عنصر" : String.valueOf(v);
+            String value = v instanceof java.util.Collection<?> c ? c.size() + " عنصر" : word(k, String.valueOf(v), roles);
             if (value.length() > 80) {
                 value = value.substring(0, 80) + "…";
             }

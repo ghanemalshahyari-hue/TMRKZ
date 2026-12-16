@@ -29,13 +29,15 @@ export async function filter(page, text) {
   await page.waitForTimeout(900);
 }
 
-/** «إضافة مستخدم» ← «إضافة رقم المستخدم بدون ربط الموارد»: the account exists in the directory, with no HR record. */
+/** «إضافة مستخدم» by User ID, with no permission yet (ADR-133): the account exists in the directory, with no HR record. */
 export async function addUser(page, login) {
   await page.getByTestId('add-user').click();
   const d = page.getByTestId('add-user-dialog');
   await d.waitFor();
-  await d.getByText('إضافة رقم المستخدم بدون ربط الموارد').click();
-  await d.getByLabel('رقم المستخدم', { exact: true }).fill(login);
+  await d.getByTestId('add-user-search').fill(login);
+  await d.getByRole('button', { name: 'بحث', exact: true }).click();
+  await d.locator('[data-testid=add-user-hit-login], [data-testid=add-user-hit], [data-testid=add-user-hit-hr]').first().click();
+  await d.locator('[data-role=NONE] input').check();
   await page.getByTestId('add-user-save').click();
   await d.waitFor({ state: 'detached', timeout: 15000 });
   await page.waitForTimeout(1200);

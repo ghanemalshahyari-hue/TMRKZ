@@ -160,9 +160,21 @@ public class UnitMemberService {
         m.put("hrStatus", r.statusText());
         m.put("unitName", unitName);
         m.put("inUnit", false);
-        m.put("acting", unitName != null && !orgId.equals(hrUnit));
+        m.put("acting", orgId != null && unitName != null && !orgId.equals(hrUnit));
         m.put("importOnSave", true);
         return m;
+    }
+
+    /** The HR card of the one active employee with this number or User ID who is not in TMRKZ yet, or null (ADR-133); bounds as {@link #lookup}. */
+    Map<String, Object> live(AccessContext ctx, String key) {
+        try {
+            return liveCard(ctx, null, key, normalLogin(key));
+        } catch (ApiException e) {
+            if (ErrorCode.RESOURCE_NOT_FOUND.equals(e.code())) {
+                return null;
+            }
+            throw e;
+        }
     }
 
     private Map<String, Object> card(UUID person, UUID orgId) {
@@ -215,15 +227,76 @@ public class UnitMemberService {
         requireUnit(ctx, orgId);
         rights.require(ctx, ae.mover.access.AccessRights.Right.ANNEXED, orgId);
         Instant now = clock.instant();
+        Found found = find(ctx, in, orgId);
+        UUID person = found.person();
+        boolean created = found.created();
+        boolean fromHr = found.fromHr();
+        boolean posted = jdbc.sql("select count(*) from affiliation where person_id = :p and organization_id = :o and valid_to is null")
+                .param("p", person).param("o", orgId).query(Integer.class).single() > 0;
+        boolean user = jdbc.sql("""
+                select count(*) from (select person_id from unit_member where person_id = :p and organization_id = :o and ended_at is null
+                  union all select person_id from membership where person_id = :p and organization_id = :o and (valid_to is null or valid_to > now())) u""")
+                .param("p", person).param("o", orgId).query(Integer.class).single() > 0;
+        if (user) {
+            return Map.of("personId", person.toString(), "created", false, "already", true);
+        }
+        boolean acting = !posted && jdbc.sql("select count(*) from affiliation where person_id = :p and valid_to is null")
+                .param("p", person).query(Integer.class).single() > 0;
+        try {
+            jdbc.sql("""
+                    insert into unit_member(id, person_id, organization_id, acting, added_by, added_at)
+                    values (:id, :p, :o, :a, :by, :now)""")
+                    .param("id", UUID.randomUUID()).param("p", person).param("o", orgId).param("a", acting)
+                    .param("by", ctx.personId()).param("now", Db.ts(now)).update();
+        } catch (DuplicateKeyException e) {
+            return Map.of("personId", person.toString(), "created", false, "already", true);
+        }
+        audit.recordAs(ctx.actor(), "UNIT_MEMBER_ADDED", "PERSON", person.toString(), null,
+                Map.of("organizationId", orgId.toString(), "acting", acting, "withoutHr", !fromHr), null);
+        return Map.of("personId", person.toString(), "created", created, "already", false);
+    }
+
+    /**
+     * The account alone, a user of no unit, for someone given a role over the whole system (ADR-133): the same three ways of naming
+     * a person as {@link #add}, and no right. A global access manager only.
+     */
+    @Transactional
+    public Map<String, Object> account(AccessContext ctx, AddInput in) {
+        if (!ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
+            throw ApiException.forbidden("يضيف حساباً بلا وحدة مدير صلاحيات عام فقط.");
+        }
+        if (in == null) {
+            throw ApiException.validation("حدد الشخص.");
+        }
+        Found found = find(ctx, in, null);
+        return Map.of("personId", found.person().toString(), "created", found.created(), "already", false);
+    }
+
+    /** {@code fromHr}: an HR person, as opposed to a User ID without HR. */
+    private record Found(UUID person, boolean created, boolean fromHr) {
+    }
+
+    /** What decides whether an existing account may be added by a manager: how it was made and its state. */
+    private static final String ACCOUNT = """
+            select p.id, p.employee_no, p.bootstrap, p.status, p.source,
+                   exists (select 1 from identity_link il where il.person_id = p.id and il.method in ('DIRECTORY', 'LOCAL_USER')) as directory_made
+            from person p where""";
+
+    /** The person {@code in} names — a card from a search, one HR employee imported now, or a User ID found or made — with no right. */
+    private Found find(AccessContext ctx, AddInput in, UUID orgId) {
         UUID person;
         boolean created = false;
         boolean fromHr = in.personId() != null && !in.personId().isBlank() || in.employeeNo() != null && !in.employeeNo().isBlank();
         if (in.personId() != null && !in.personId().isBlank()) {
             person = UUID.fromString(in.personId());
-            boolean hrActive = jdbc.sql("select count(*) from person where id = :p and source = 'HR' and status = 'ACTIVE'")
-                    .param("p", person).query(Integer.class).single() > 0;
-            if (!hrActive || !directory.members(ctx, Set.of(person)).contains(person)) {
+            Map<String, Object> known = jdbc.sql(ACCOUNT + " p.id = :p").param("p", person).query().listOfRows().stream().findFirst().orElse(null);
+            boolean hr = known != null && "HR".equals(known.get("source"));
+            if (known == null || hr && !"ACTIVE".equals(known.get("status")) || !directory.members(ctx, Set.of(person)).contains(person)) {
                 throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, NOT_FOUND);
+            }
+            if (!hr) {
+                requireAddableAccount(ctx, person, known); // someone already in TMRKZ without HR, chosen from the search (ADR-133)
+                fromHr = false;
             }
         } else if (fromHr) {
             // ADR-065: that one person, re-read live now, is imported with no permission (or refreshed, if already in TMRKZ)
@@ -252,10 +325,7 @@ public class UnitMemberService {
             if (inHr > 0) {
                 throw ApiException.validation("لهذا المستخدم سجل في الموارد البشرية؛ ابحث عنه بالرقم العسكري أو رقم المستخدم.");
             }
-            Map<String, Object> existing = jdbc.sql("""
-                    select p.id, p.employee_no, p.bootstrap, p.status, p.source,
-                           exists (select 1 from identity_link il where il.person_id = p.id and il.method = 'DIRECTORY') as directory_made
-                    from person p where lower(p.username) = :l or lower(p.employee_no) = lower(:e)""")
+            Map<String, Object> existing = jdbc.sql(ACCOUNT + " lower(p.username) = :l or lower(p.employee_no) = lower(:e)")
                     .param("l", login).param("e", LOCAL_USER_PREFIX + login).query().listOfRows().stream().findFirst().orElse(null);
             if (existing != null) {
                 person = (UUID) existing.get("id");
@@ -272,32 +342,10 @@ public class UnitMemberService {
                         .param("id", person).param("e", LOCAL_USER_PREFIX + login).param("n", name).param("l", login).update();
                 created = true;
                 audit.recordAs(ctx.actor(), "LOCAL_USER_CREATED", "PERSON", person.toString(), name,
-                        Map.of("login", login, "organizationId", orgId.toString()), null);
+                        orgId == null ? Map.of("login", login) : Map.of("login", login, "organizationId", orgId.toString()), null);
             }
         }
-        boolean posted = jdbc.sql("select count(*) from affiliation where person_id = :p and organization_id = :o and valid_to is null")
-                .param("p", person).param("o", orgId).query(Integer.class).single() > 0;
-        boolean user = jdbc.sql("""
-                select count(*) from (select person_id from unit_member where person_id = :p and organization_id = :o and ended_at is null
-                  union all select person_id from membership where person_id = :p and organization_id = :o and (valid_to is null or valid_to > now())) u""")
-                .param("p", person).param("o", orgId).query(Integer.class).single() > 0;
-        if (user) {
-            return Map.of("personId", person.toString(), "created", false, "already", true);
-        }
-        boolean acting = !posted && jdbc.sql("select count(*) from affiliation where person_id = :p and valid_to is null")
-                .param("p", person).query(Integer.class).single() > 0;
-        try {
-            jdbc.sql("""
-                    insert into unit_member(id, person_id, organization_id, acting, added_by, added_at)
-                    values (:id, :p, :o, :a, :by, :now)""")
-                    .param("id", UUID.randomUUID()).param("p", person).param("o", orgId).param("a", acting)
-                    .param("by", ctx.personId()).param("now", Db.ts(now)).update();
-        } catch (DuplicateKeyException e) {
-            return Map.of("personId", person.toString(), "created", false, "already", true);
-        }
-        audit.recordAs(ctx.actor(), "UNIT_MEMBER_ADDED", "PERSON", person.toString(), null,
-                Map.of("organizationId", orgId.toString(), "acting", acting, "withoutHr", !fromHr), null);
-        return Map.of("personId", person.toString(), "created", created, "already", false);
+        return new Found(person, created, fromHr);
     }
 
     /**
@@ -347,9 +395,9 @@ public class UnitMemberService {
 
     /**
      * An existing account typed as a User ID (ADR-103). Two kinds of LOCAL account are user accounts: one made here
-     * («USER-login») and one made by the person's own first directory sign-in (ADR-068: linked DIRECTORY, carrying the
-     * directory's employee number or «DIR-login»). Before ADR-103 only the first kind was accepted, so even the global
-     * administrator was told that a person who had signed in was «outside your scope». Each refusal now names its real
+     * («USER-login» until the first sign-in brings the directory's number, linked LOCAL_USER from then on — ADR-133) and one made
+     * by the person's own first directory sign-in (ADR-068: linked DIRECTORY, carrying the directory's employee number or
+     * «DIR-login»). Before ADR-103 only the first kind was accepted, so even the global administrator was told that a person who had signed in was «outside your scope». Each refusal now names its real
      * cause; the scope bound itself is unchanged — a manager adds only someone already inside their reach.
      */
     private void requireAddableAccount(AccessContext ctx, UUID person, Map<String, Object> p) {

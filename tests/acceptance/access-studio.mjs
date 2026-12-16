@@ -133,6 +133,8 @@ try {
     await mgr.getByText('أُضيفت المنحة').waitFor();
     const row = mgr.locator('tr', { hasText: 'مقدم طلب — التقنية' }).filter({ hasText: 'مقدم الطلب' }).first();
     await row.getByRole('button', { name: 'إنهاء' }).click();
+    await mgr.getByTestId('ask-reason').fill('انتهاء اختبار القبول');
+    await mgr.getByTestId('ask-ok').click();
     await mgr.getByText('انتهت المنحة').waitFor();
   });
 } finally {

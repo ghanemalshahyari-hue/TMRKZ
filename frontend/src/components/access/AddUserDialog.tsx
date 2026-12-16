@@ -1,142 +1,294 @@
-import { useState } from 'react';
-import { api, type UnitMemberCard } from '../../api/client';
-import { Dialog, DialogHead } from '../ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, type NewUserAdded, type NewUserOptions, type NewUserSearch, type WorkspaceNode } from '../../api/client';
+import type { TreeSource } from '../tree/tree';
+import { UnitTree } from '../tree/UnitTree';
+import { Dialog, DialogHead, Icon } from '../ui';
+import { loginNote, missing, needsSure, personLine, sentence, whoLogin, whoName, type Who } from './newUser';
+import './addUser.css';
 
-type Way = 'HR' | 'DIRECT';
+export { normalLogin } from './newUser';
 
-/** The login as the server stores it (UnitMemberService.normalLogin): no DOMAIN\ prefix or @domain, lower case. */
-export function normalLogin(raw: string): string | null {
-  let s = raw.trim().toLowerCase();
-  const slash = s.lastIndexOf('\\');
-  if (slash >= 0) s = s.slice(slash + 1);
-  const at = s.indexOf('@');
-  if (at > 0) s = s.slice(0, at);
-  return /^[a-z0-9][a-z0-9._-]{1,63}$/.test(s) ? s : null;
-}
+type Unit = { id: string; name: string };
+/** The choice of role: one of the server's codes, or «بلا صلاحية الآن». */
+const NONE = '';
+
+/** The units of the manager's reach, as in the access workspace. */
+export const workspaceUnits: TreeSource<WorkspaceNode> = {
+  roots: () => api.workspaceTree(),
+  children: (id) => api.workspaceTree(id),
+  search: (q) =>
+    api.workspaceSearch(q, 'UNITS').then((hits) =>
+      hits.map((h) => ({ item: { id: h.id, name: h.name ?? '', code: h.code ?? null, main: false, childCount: 0, peopleCount: 0 }, path: h.path })),
+    ),
+};
 
 /**
- * «إضافة مستخدم», as in TNQL's access workspace (owner, 11 Nov 2026; ADR-049): search by military number or User ID and read the
- * HR card, or add a User ID without HR. Saving places the person in the unit with no permission; the matrix then shows their
- * empty row, highlighted, for the cells to be ticked. The server decides who may be found and added. A person not yet in TMRKZ
- * is found live in HR (card without personId) and saving imports that one person (ADR-065, as MOVER).
+ * «إضافة مستخدم», the one way to add anybody (owner, 16 Dec 2026; ADR-133): who — one search by name, military number or User ID —
+ * what they will do, and where. An ordinary user, someone who adds others («مدير صلاحيات الوحدة») and a system administrator are
+ * three answers to the same second question; only an administrator also asks for a reason. The server offers the roles this
+ * manager may give, and decides again on saving: person and role are saved together or not at all.
  */
-export function AddUserDialog({ unit, onClose, onAdded }: { unit: { id: string; name: string }; onClose: () => void; onAdded: (personId: string, key: string, already: boolean) => void }) {
-  const [way, setWay] = useState<Way>('HR');
-  const [key, setKey] = useState('');
-  const [card, setCard] = useState<UnitMemberCard | null>(null);
-  const [userId, setUserId] = useState('');
-  const [name, setName] = useState('');
+export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdded }: {
+  unit?: Unit | null;
+  /** A role chosen beforehand, e.g. «مدير النظام» from the settings. */
+  role?: string | null;
+  onClose: () => void;
+  onAdded: (added: NewUserAdded, unit: Unit | null) => void;
+}) {
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<NewUserSearch | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [who, setWho] = useState<Who | null>(null);
+  const [options, setOptions] = useState<NewUserOptions | null>(null);
+  const [code, setCode] = useState<string | null>(preset);
+  const [at, setAt] = useState<Unit | null>(unit);
+  const [path, setPath] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [below, setBelow] = useState(true);
+  const [reason, setReason] = useState('');
+  const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const asked = useRef(0);
 
-  const search = () => {
-    if (key.trim().length < 2) return setError('اكتب الرقم العسكري أو رقم المستخدم.');
-    setBusy(true);
+  useEffect(() => {
+    api.newUserOptions(at?.id).then(setOptions).catch((e: Error) => setError(e.message));
+  }, [at?.id]);
+  // many units share a name («محطة الدعم»): the chosen one is shown with its place in the structure
+  useEffect(() => {
+    setPath('');
+    if (at) api.workspaceUnit(at.id).then((u) => setPath(u.path.split(' / ').slice(0, -1).join(' ‹ '))).catch(() => undefined);
+  }, [at?.id]);
+  // a manager of one branch starts with its top unit; a global one chooses
+  useEffect(() => {
+    if (unit) return;
+    api.workspaceTree().then((r) => setAt((now) => now ?? (r.length === 1 ? { id: r[0].id, name: r[0].name } : null))).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // typing looks among the people in TMRKZ; «بحث», Enter, or nobody found asks HR and the directory too
+  const search = (deep: boolean) => {
+    const q = text.trim();
+    if (q.length < 2) return deep ? setError('اكتب حرفين على الأقل.') : setFound(null);
+    const mine = ++asked.current;
+    setSearching(true);
     setError(null);
-    setCard(null);
     api
-      .unitMemberLookup(unit.id, key.trim())
-      .then(setCard)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setBusy(false));
+      .newUserSearch(q, deep)
+      .then((r) => mine === asked.current && setFound(r))
+      .catch((e: Error) => mine === asked.current && (setFound(null), setError(e.message)))
+      .finally(() => mine === asked.current && setSearching(false));
   };
-  const login = normalLogin(userId);
-  const canSave = !busy && (way === 'HR' ? !!card : !!login);
+  useEffect(() => {
+    if (who) return;
+    const t = window.setTimeout(() => search(false), 300);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, who]);
+
+  const roles = options?.roles ?? [];
+  const role = roles.find((r) => r.code === code) ?? null;
+  const others = roles.filter((r) => !r.first);
+  const needsUnit = !role || role.needsUnit;
+  const why = missing({ who, role, chosen: code !== null, unit: at, reason, sure });
+  const pick = (w: Who) => (setWho(w), setSure(false), setError(null));
+  const choose = (c: string) => (setCode(c), setError(null));
+
   const save = () => {
-    if (!canSave) return;
+    if (!who || why || busy) return;
     setBusy(true);
     setError(null);
     api
-      .addUnitMember(
-        way === 'HR'
-          ? card!.personId
-            ? { organizationId: unit.id, personId: card!.personId }
-            : { organizationId: unit.id, employeeNo: card!.employeeNo }
-          : { organizationId: unit.id, userId: login, displayName: name.trim() || null },
-      )
-      .then((r) => onAdded(r.personId, way === 'HR' ? card!.employeeNo : login!, r.already))
+      .addNewUser({
+        personId: who.kind === 'PERSON' ? who.person.personId : who.kind === 'HR' ? who.person.personId : null,
+        employeeNo: who.kind === 'HR' && !who.person.personId ? who.person.employeeNo : null,
+        userId: who.kind === 'LOGIN' ? who.login.userId : null,
+        displayName: who.kind === 'LOGIN' ? who.name.trim() || null : null,
+        roleCode: code || null,
+        organizationId: needsUnit ? at!.id : null,
+        includeDescendants: below,
+        reason: role?.needsReason ? reason.trim() : null,
+      })
+      .then((r) => onAdded(r, needsUnit ? at : null))
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   };
+
+  const noAdd = options && !options.canAdd && needsUnit;
+  const nothing = found && !found.people.length && !found.hr && !found.login;
+  const source = useMemo(() => workspaceUnits, []);
 
   return (
-    <Dialog open onClose={onClose} className="small-dialog">
-      <DialogHead eyebrow="مستخدم جديد" title="إضافة مستخدم" small={'إضافة مستخدم إلى «' + unit.name + '»'} onClose={onClose} />
+    <Dialog open onClose={onClose} className="large-dialog au-dialog">
+      <DialogHead title="إضافة مستخدم" small="من هو، وماذا سيعمل، وأين. يدخل بعدها بحسابه المؤسسي، فلا تُنشأ له كلمة مرور هنا." onClose={onClose} />
       <div className="dialog-content au-form" data-testid="add-user-dialog">
-        <div className="au-ways" role="radiogroup" aria-label="طريقة الإضافة">
-          <label className={'au-way' + (way === 'HR' ? ' on' : '')}>
-            <input type="radio" name="au-way" checked={way === 'HR'} onChange={() => (setWay('HR'), setError(null))} />
-            بحث بالرقم العسكري أو رقم المستخدم
-          </label>
-          <label className={'au-way' + (way === 'DIRECT' ? ' on' : '')}>
-            <input type="radio" name="au-way" checked={way === 'DIRECT'} onChange={() => (setWay('DIRECT'), setError(null))} />
-            إضافة رقم المستخدم بدون ربط الموارد
-          </label>
-        </div>
+        {noAdd && <div className="note red" role="alert">لا تملك حق «إضافة المستخدمين إلى الوحدة»{at ? ' في «' + at.name + '»' : ''}؛ يمنحه لك مدير الصلاحيات العام.</div>}
 
-        {way === 'HR' ? (
-          <>
-            <label className="field">
-              <span>ابحث بالرقم العسكري أو رقم المستخدم</span>
+        <section className="au-step" aria-labelledby="au-who">
+          <h3 id="au-who"><i>1</i> من هو؟</h3>
+          {who ? (
+            <div className="au-person on" data-testid="add-user-card">
+              <span>
+                <b>{whoName(who)}</b>
+                <small>
+                  {who.kind === 'PERSON' ? personLine(who.person) : who.kind === 'HR' ? [who.person.employeeNo, who.person.unitName, who.person.positionTitle].filter(Boolean).join(' · ')
+                    : <span className="latin">{who.login.userId}</span>}
+                </small>
+                {who.kind === 'PERSON' && who.person.roles && <small>لديه الآن: {who.person.roles}</small>}
+                {who.kind === 'HR' && !who.person.personId && <small data-testid="add-user-import">يُستورد سجله من الموارد البشرية عند الإضافة.</small>}
+                {who.kind === 'LOGIN' && <small className={loginNote(who.login).warn ? 'au-warn' : undefined}>{loginNote(who.login).text}</small>}
+              </span>
+              <button type="button" className="button compact" onClick={() => (setWho(null), setError(null))}>تغيير</button>
+            </div>
+          ) : (
+            <>
               <div className="au-search">
                 <input
-                  aria-label="الرقم العسكري أو رقم المستخدم"
-                  placeholder="الرقم الوظيفي أو رقم المستخدم"
-                  value={key}
-                  onChange={(e) => (setKey(e.target.value), setCard(null))}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), search())}
+                  type="search"
+                  aria-label="الاسم أو الرقم العسكري أو رقم المستخدم"
+                  placeholder="الاسم، أو الرقم العسكري، أو رقم المستخدم مثل u1234567"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), search(true))}
+                  data-testid="add-user-search"
+                  data-focus
                   autoFocus
                 />
-                <button className="button compact" type="button" disabled={busy} onClick={search}>بحث</button>
+                <button className="button" type="button" disabled={searching} onClick={() => search(true)}>بحث</button>
               </div>
+              {found && (
+                <ul className="au-hits" aria-label="نتائج البحث">
+                  {found.people.map((p) => (
+                    <li key={p.personId}>
+                      <button type="button" className="au-person" disabled={!!p.lock} onClick={() => pick({ kind: 'PERSON', person: p })} data-testid="add-user-hit" data-person={p.personId}>
+                        <span>
+                          <b>{p.displayName}</b>
+                          <small>{personLine(p)}</small>
+                          {(p.lock || p.roles) && <small className={p.lock ? 'au-warn' : undefined}>{p.lock ?? 'لديه الآن: ' + p.roles}</small>}
+                        </span>
+                        <span className="au-tag">في تمركز</span>
+                      </button>
+                    </li>
+                  ))}
+                  {found.hr && (
+                    <li>
+                      <button type="button" className="au-person" onClick={() => pick({ kind: 'HR', person: found.hr! })} data-testid="add-user-hit-hr">
+                        <span>
+                          <b>{found.hr.displayName}</b>
+                          <small>{[found.hr.employeeNo, found.hr.unitName, found.hr.positionTitle].filter(Boolean).join(' · ')}</small>
+                        </span>
+                        <span className="au-tag">من الموارد البشرية</span>
+                      </button>
+                    </li>
+                  )}
+                  {found.login && (
+                    <li>
+                      <button type="button" className="au-person" onClick={() => pick({ kind: 'LOGIN', login: found.login!, name: '' })} data-testid="add-user-hit-login">
+                        <span>
+                          <b>{found.login.displayName ?? 'إضافة رقم المستخدم'} <span className="latin">{found.login.userId}</span></b>
+                          <small className={loginNote(found.login).warn ? 'au-warn' : undefined}>{loginNote(found.login).text}</small>
+                        </span>
+                        <span className="au-tag">جديد</span>
+                      </button>
+                    </li>
+                  )}
+                  {found.people.length > 0 && !found.login && !found.hr && (
+                    <li className="au-more">ليس في القائمة؟ اكتب رقمه العسكري أو رقم المستخدم كاملاً ثم «بحث».</li>
+                  )}
+                </ul>
+              )}
+              {found?.note && <p className="au-note au-warn">{found.note}</p>}
+              {nothing && !found?.note && !searching && (
+                <p className="au-note">لا أحد بهذا الاسم. إن لم يكن قد دخل تمركز من قبل فاكتب رقمه العسكري أو رقم المستخدم الذي يدخل به (أحرف لاتينية وأرقام).</p>
+              )}
+            </>
+          )}
+          {who?.kind === 'LOGIN' && !who.login.displayName && (
+            <label className="field">
+              <span>الاسم (اختياري)</span>
+              <input aria-label="الاسم" value={who.name} maxLength={200} onChange={(e) => setWho({ ...who, name: e.target.value })} />
             </label>
-            {card && (
-              <div className="au-card" data-testid="add-user-card">
-                <b className="au-card-head">⬅ بيانات مسحوبة من الموارد البشرية</b>
-                <dl>
-                  <div><dt>الرقم الوظيفي</dt><dd className="latin">{card.employeeNo}</dd></div>
-                  <div><dt>الاسم</dt><dd>{card.displayName}</dd></div>
-                  {card.positionTitle && <div><dt>المنصب</dt><dd>{card.positionTitle}</dd></div>}
-                  {card.jobTitle && <div><dt>الوظيفة</dt><dd>{card.jobTitle}</dd></div>}
-                  <div><dt>الوحدة</dt><dd>{card.unitName ?? '—'}</dd></div>
-                  {card.hrStatus && <div><dt>حالة الموظف</dt><dd>{card.hrStatus}</dd></div>}
-                  {card.userId && <div><dt>رقم المستخدم</dt><dd className="latin">{card.userId}</dd></div>}
-                </dl>
-                {!card.personId && (
-                  <p className="au-note" data-testid="add-user-import">
-                    غير موجود في تمركز بعد: عند الحفظ يُستورد سجله وحده من الموارد البشرية، بلا أي صلاحية.
-                  </p>
-                )}
-                {card.inUnit ? (
-                  <p className="au-note">هذا الموظف من مستخدمي «{unit.name}» بالفعل؛ الحفظ يعرض صفه في المصفوفة.</p>
-                ) : card.acting ? (
-                  <p className="au-note">يعمل في «{card.unitName}»؛ يُضاف إلى «{unit.name}» بالإنابة، ولا تتغير وحدته في الموارد البشرية.</p>
-                ) : (
-                  <p className="au-note">يُضاف إلى مستخدمي «{unit.name}» بلا أي صلاحية؛ لا يظهر موظفو الوحدة في القائمة إلا بإضافتهم أو بطلب صلاحيات معتمد.</p>
-                )}
+          )}
+        </section>
+
+        <section className="au-step" aria-labelledby="au-what">
+          <h3 id="au-what"><i>2</i> ماذا سيعمل؟</h3>
+          <div className="au-roles" role="radiogroup" aria-labelledby="au-what">
+            {roles.filter((r) => r.first).map((r) => (
+              <RoleCard key={r.code} code={r.code} on={code === r.code} name={r.name} does={r.does} lock={r.lock} onPick={choose} />
+            ))}
+            <RoleCard code={NONE} on={code === NONE} name="بلا صلاحية الآن" does="يُضاف إلى الوحدة فقط، وتُحدد صلاحياته لاحقاً." lock={null} onPick={choose} />
+          </div>
+          {others.length > 0 && (
+            <label className="field au-other">
+              <span>صلاحية أخرى</span>
+              <select aria-label="صلاحية أخرى" value={role && !role.first ? role.code : ''} data-testid="add-user-other"
+                onChange={(e) => e.target.value && choose(e.target.value)}>
+                <option value="">اختر…</option>
+                {others.map((r) => (
+                  <option key={r.code} value={r.code} disabled={!!r.lock}>{r.name}{r.lock ? ' — ' + r.lock : ''}</option>
+                ))}
+              </select>
+              {role && !role.first && role.does && <small>{role.does}</small>}
+            </label>
+          )}
+        </section>
+
+        {needsUnit ? (
+          <section className="au-step" aria-labelledby="au-where">
+            <h3 id="au-where"><i>3</i> أين؟</h3>
+            <div className="au-unit">
+              <span><b data-testid="add-user-unit">{at ? at.name : 'لم تُختر وحدة بعد'}</b>{path && <small>{path}</small>}</span>
+              <button type="button" className="button compact" onClick={() => setPicking(!picking)} aria-expanded={picking || !at} data-testid="add-user-unit-change">{picking ? 'إغلاق القائمة' : at ? 'تغيير الوحدة' : 'اختيار الوحدة'}</button>
+            </div>
+            {(picking || !at) && (
+              <div className="au-tree">
+                <UnitTree source={source} label="الوحدات" searchLabel="بحث عن وحدة" search="اسم الوحدة أو رمزها…" selected={at?.id ?? null} openSingleRoot
+                  onSelect={(u) => (setAt({ id: u.id, name: u.name }), setPicking(false))} testId="add-user-tree" />
               </div>
             )}
-          </>
+            {role && (
+              <label className="au-check">
+                <input type="checkbox" checked={below} onChange={(e) => setBelow(e.target.checked)} data-testid="add-user-below" /> تشمل الوحدات التابعة لها
+              </label>
+            )}
+          </section>
         ) : (
-          <>
-            <label className="field">
-              <span>رقم المستخدم</span>
-              <input aria-label="رقم المستخدم" className="latin" placeholder="u1234567" value={userId} onChange={(e) => setUserId(e.target.value)} autoFocus />
-            </label>
-            {userId.trim() && !login && <p className="error-text">رقم المستخدم: أحرف لاتينية وأرقام فقط، مثل u1234567.</p>}
-            <label className="field">
-              <span>الاسم (اختياري — يُجلب من الدليل عند أول دخول)</span>
-              <input aria-label="الاسم" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
-            </label>
-            <p className="au-note">يدخل بحسابه في الدليل عند أول تسجيل دخول، ولا يملك أي صلاحية حتى تحددها في المصفوفة.</p>
-          </>
+          role && <p className="au-note">هذه الصلاحية على النظام كله، ولا تحتاج إلى اختيار وحدة.</p>
         )}
-        {error && <div className="error-text" role="alert">{error}</div>}
+
+        {role?.needsReason && (
+          <section className="au-step" aria-labelledby="au-why">
+            <h3 id="au-why"><i>3</i> السبب</h3>
+            <input aria-label="سبب المنح" placeholder="لماذا تُمنح له؟ يُحفظ في سجل التدقيق" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} data-testid="add-user-reason" />
+            {needsSure(who, role) && (
+              <label className="au-check">
+                <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} data-testid="add-user-sure" />
+                <span>تأكدت من رقم المستخدم <b className="latin">{who ? whoLogin(who) : ''}</b>: من يدخل به يصبح صاحب هذه الصلاحية.</span>
+              </label>
+            )}
+          </section>
+        )}
+        {error && <div className="error-text" role="alert" data-testid="add-user-error">{error}</div>}
       </div>
-      <div className="dialog-actions">
-        <button className="button primary" disabled={!canSave} onClick={save} data-testid="add-user-save">حفظ</button>
+      <div className="dialog-actions au-actions">
+        <span className="au-say" aria-live="polite" data-testid="add-user-say">{who && !why ? sentence(who, role, at, below) : why}</span>
         <button className="button" onClick={onClose}>إلغاء</button>
+        <button className="button primary" disabled={!!why || busy || !!noAdd} onClick={save} data-testid="add-user-save">{busy ? 'جارٍ الإضافة…' : 'إضافة'}</button>
       </div>
     </Dialog>
+  );
+}
+
+function RoleCard({ code, on, name, does, lock, onPick }: { code: string; on: boolean; name: string; does: string | null; lock: string | null; onPick: (code: string) => void }) {
+  return (
+    <label className={'au-role' + (on ? ' on' : '') + (lock ? ' off' : '')} data-role={code || 'NONE'}>
+      <input type="radio" name="au-role" checked={on} disabled={!!lock} onChange={() => onPick(code)} />
+      <span>
+        <b>{name}</b>
+        <small>{does}</small>
+        {lock && <small className="au-lock"><Icon name="lock" /> {lock}</small>}
+      </span>
+    </label>
   );
 }

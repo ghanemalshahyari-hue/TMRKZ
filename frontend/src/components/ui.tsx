@@ -113,6 +113,8 @@ export function Dialog({
     if (open && !d.open) {
       if (typeof d.showModal === 'function') d.showModal();
       else d.setAttribute('open', '');
+      // showModal() puts the focus on the first button, which is «إغلاق»; the field to fill in asks for it here
+      d.querySelector<HTMLElement>('[data-focus]')?.focus();
     }
     if (!open && d.open) d.close();
   }, [open]);
@@ -139,7 +141,8 @@ export function DialogHead({ eyebrow, title, small, onClose }: { eyebrow?: strin
         <h2>{title}</h2>
         {small && <small>{small}</small>}
       </div>
-      <button className="icon-button" onClick={onClose} aria-label="إغلاق">
+      {/* never a submit button: inside a form, Enter would close the dialog instead of confirming it */}
+      <button type="button" className="icon-button" onClick={onClose} aria-label="إغلاق">
         <Icon name="close" />
       </button>
     </div>

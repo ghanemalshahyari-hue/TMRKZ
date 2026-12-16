@@ -3813,3 +3813,85 @@ decides, nothing is declared here (`MainUnitCard`, `GET /organizations/{id}/main
 `HrMappingTest`; frontend 476; `tests/acceptance/main-unit.mjs` light and dark on :8088, looking only.
 Whole backend suite: 488 of 493; the same five fail on the untouched commit dfe0368 (`MatrixColumnsIT`, `OperationalPostureScaleIT`,
 `SupportIT.knowledge`, `FyiConfigurationIT`, and two stationing tests meeting on the same test ground — cured by a larger test grid).
+
+## ADR-133 One way to add anybody; every role opened from the inside (16 Dec 2026)
+
+**Owner (16 Dec).** Go through every page, tab and option, and through every role; say what is wrong or missing. Adding a user must be much
+easier, and adding a system administrator, or a person who adds others, must be done the same way as adding an ordinary user. Make asking for
+something (a request) more suitable.
+
+**Found**, on a separate copy of the installation with fifteen accounts — each of the thirteen roles (the developer is a platform
+account), the platform administrator, and one person without any role:
+- *Adding.* Three different forms: one for a user (two ways inside it, and the role given afterwards in the matrix), one for an
+  administrator (another lookup, possibly the administrator's own directory password), and the cell of «مدير صلاحيات الوحدة» for a
+  manager. A person who never signed in could not be found by name, and an administrator could be refused for that reason.
+- *A manager who could not manage.* «مدير صلاحيات الوحدة» given with the default rights had no right to add anybody.
+- *Two sign-ins, one person.* Whoever was added by User ID and signed in with the form first was refused by the automatic sign-in afterwards.
+- *«الاعتمادات» was empty* for approvers: it opened the desk of the facility requests, while their stationing requests waited elsewhere and
+  the home page said «0».
+- *Numbers that meant «you may not see it»* were shown as zero; the home page told some roles that the system holds no units.
+- Smaller: 403 answers behind several pages (hidden from the person, but in the log), text too faint to read in ten places, English
+  codes in the audit log and in request health, buttons that stayed disabled with no reason, a whole-request decision placed below the
+  part-by-part one, tabs that did not follow their address.
+
+**Decision.**
+- *«إضافة مستخدم» is the one form* (`AddUserDialog`; `GET /access/new-user/options`, `GET /access/new-user/search`, `POST /access/new-user`):
+  who, what they will do, where. One search by name, military number or User ID: people in TMRKZ, then the one HR employee, then the User ID
+  as it will be added. «مديرو النظام» ← «إضافة مدير نظام» opens the same form with the role chosen; only an administrator also asks for a reason.
+- *It gives nothing new.* The person is found or made by `UnitMemberService`, a unit's role is given by `GrantAdminService.create`, an
+  administrator by the rule of «مديرو النظام» (a global manager who configures, with a reason). Person and role are saved in one transaction:
+  a refused role leaves nobody behind. A role this manager may not give is shown locked with its reason, from the same checks.
+- *A User ID nobody can verify.* With a read-only directory account an administrator's User ID must exist in the directory. Without one the
+  form asks for an explicit «تأكدت من رقم المستخدم», and the audit entry says `FIRST_SIGN_IN`. The account then belongs to whoever signs in to
+  the directory under exactly that User ID. The old step that asked for the administrator's own password is no longer on the screen
+  (its endpoint is unchanged).
+- *A new access manager starts able to work:* search, review, grant, add, duty permits, routing. Not delegation and not the final approval.
+  The right is now called «إضافة المستخدمين إلى الوحدة» (it was «إدارة الملحقين»).
+- *The second way in joins the same person* only when their first link is the one TMRKZ itself made for a person added by User ID; a second
+  account of the same source is still refused (`IdentityService.localUser`).
+- *«الاعتمادات» lists everything that waits for this person* (`ApprovalsPage`, `request-hub/overview?filter=MY_TURN`): to decide, returned,
+  to activate, for information. The bar's number and the home page count the same list. The facility desk stays below it when it holds anything.
+- *The home page* shows a number only for what the person may see; who has no map gets «ابدأ من هنا» with the pages that open for them.
+- *«طلب صلاحية»* asks the same three questions in the same order, with the commonest role first; *«طلب جديد»* starts at once when there is
+  one unit to choose; a new site's form no longer speaks of a site that does not exist yet.
+- *Deciding:* the whole-request buttons come right under the reason, part-by-part below; a reviewer's refusal says it closes the request.
+- *Reasons* are asked in the application's own dialog on the screens of people, units, requests and sites (`components/ask.tsx`), which says how long the
+  reason must be. The browser's box remains in certificates, updates, the policy studio, the directory test and the workflow studio.
+
+**Effects to know.** No migration. Access managers appointed before this keep the rights they were given: whoever lacks «إضافة المستخدمين إلى
+الوحدة» sees it in the form and is given it from «مدير صلاحيات الوحدة» in the matrix.
+
+**Found on the way.** «مشغّل أحداث التمركز» (STATIONING_EVENTS_OPERATOR) had no screen; the owner had it deleted the same day (ADR-134).
+
+**Evidence.** `NewUserIT` 5, `UnitMemberIdentityIT` 4, `UnitMemberIT` 4, `AccessAdminIT` 7, `AccessWorkspaceIT` 5, `AdministratorLifecycleIT` 4,
+`UnitAccessManagerScopeIT` 9. Whole backend suite: 499 of 503; the four that fail were failing before this work (`MatrixColumnsIT`,
+`OperationalPostureScaleIT`, `SupportIT.knowledge`, `FyiConfigurationIT`). Frontend 489, 2 skipped. In Edge on a separate copy: every page and tab
+with fifteen accounts (no console error, no empty page, no refused call), adding with and without a role, both ways of signing in, and the
+journeys of a permission request, a stationing request (approved, returned) and a site registration. Not run: the acceptance scripts in
+`tests/acceptance/` that were adapted to the new form.
+
+## ADR-134 «مشغّل أحداث التمركز» and its permission deleted (16 Dec 2026)
+
+**Owner (16 Dec).** Asked what the role is, was told (it puts a failed outbound stationing event back for delivery; no screen offers it, nobody
+holds it, no external system is connected), and answered: delete it completely, from the system and from the code.
+
+**Decision.**
+- *The role* STATIONING_EVENTS_OPERATOR and *the permission* REPLAY_STATIONING_EVENTS («إعادة إرسال أحداث التمركز») no longer exist: not in
+  `Permission`, the OpenFGA model, the role catalogue, the policy studio, «إضافة مستخدم», nor in «مدير النظام» and «مطور النظام», which carried
+  the permission. This reverses what ADR-078 (item 7) and V63 had kept.
+- *What it did* goes with it: `POST /stationing/outbox/{id}/replay`, the sender's `replay`, its audit action and the repair hint in «صحة
+  الطلبات». `GET /stationing/outbox` stays, to look only, for the system administrator and the auditor.
+- *V71* removes it from an installed database: live grants of the role are ended and named in one audit entry, the permission leaves every role,
+  every stored policy version is pruned so that restoring one brings neither back, and the decisions of all holders are read again.
+- *The events are still recorded* with each stationing change (O-01), and would be sent if a consumer were configured.
+
+**Effect to know.** A failed event now stays failed and holds back the later events of its unit. Nothing is sent today. Before an external system
+is connected, a way to send a failed event again has to be decided.
+
+**Where the names remain.** In migrations V49, V59 and V63, which installed databases have already run and check by fingerprint, in V71, which
+deletes them, in the test that proves they are gone, and in older entries of this record and its reports.
+
+**Evidence.** V71 run on a copy of this PC's database with a person given the role for the trial: role, grant and permission gone (18 roles → 17),
+the other 4,041 grants, the policy versions and the 11 recorded events unchanged. `NewUserIT` NU-6, `StationingFoundationIT.outboundDelivery`,
+`AuthorizationIT.modelPublished`. Whole backend suite: 500 of 504, the same
+four failing as before this work. Frontend 489, 2 skipped, types checked.

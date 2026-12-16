@@ -431,7 +431,9 @@ public class IdentityService {
      * A User ID an access manager added without HR (ADR-049, «إضافة مستخدم»): the first sign-in under exactly that directory
      * login links to it. The password was verified by the directory or the identity provider before this point, and the
      * account holds only what an access manager granted it. An HR match always comes first; a second identity claiming the
-     * same account goes to the review list.
+     * same account goes to the review list. The first sign-in replaces «USER-login» with the directory's number
+     * ({@link #numberFromDirectory}), so the account is also known by that first link: the other way in (manual form or identity
+     * provider) reaches the same person instead of being refused as a conflict (16 Dec 2026; ADR-133).
      */
     private UUID localUser(OidcClient.Identity id) {
         String login = ae.mover.authz.UnitMemberService.normalLogin(id.username());
@@ -439,8 +441,9 @@ public class IdentityService {
             return null;
         }
         Map<String, Object> p = jdbc.sql("""
-                select id, display_name from person
-                where source = 'LOCAL' and status = 'ACTIVE' and not bootstrap and lower(username) = :l and employee_no = :e""")
+                select p.id, p.display_name from person p
+                where p.source = 'LOCAL' and p.status = 'ACTIVE' and not p.bootstrap and lower(p.username) = :l
+                  and (p.employee_no = :e or exists (select 1 from identity_link il where il.person_id = p.id and il.method = 'LOCAL_USER'))""")
                 .param("l", login).param("e", "USER-" + login).query().listOfRows().stream().findFirst().orElse(null);
         if (p == null) {
             return null;

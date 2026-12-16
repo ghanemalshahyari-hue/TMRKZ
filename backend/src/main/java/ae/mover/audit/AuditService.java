@@ -134,7 +134,6 @@ public class AuditService {
             Map.entry("STATIONING_CORRECTED", "تصحيح تمركز وحدة"),
             Map.entry("SITE_LINK_CREATED", "ربط موقع بوحدة"),
             Map.entry("SITE_LINK_ENDED", "إنهاء ربط موقع بوحدة"),
-            Map.entry("STATIONING_EVENT_REPLAYED", "إعادة إرسال حدث تمركز صادر"),
             Map.entry("RESTATIONING_CREATED", "إنشاء طلب إعادة تمركز"),
             Map.entry("RESTATIONING_EDITED", "تعديل طلب إعادة تمركز"),
             Map.entry("RESTATIONING_SUBMITTED", "إرسال طلب إعادة تمركز"),

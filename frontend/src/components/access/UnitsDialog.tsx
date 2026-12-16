@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { askSure } from '../ask';
 import { api } from '../../api/client';
 import type { HierarchyLevel, OrgBranch } from '../../api/types';
 import type { TreeSource } from '../tree/tree';
@@ -128,8 +129,8 @@ export function UnitsDialog({ roleName, home, homeMain = false, value, everythin
         .catch(() => undefined);
   };
   const dirty = JSON.stringify(rows.map((r) => [r.id, r.mode, r.levels])) !== JSON.stringify(value.map((r) => [r.id, r.mode, r.levels])) || all !== everything;
-  const close = () => {
-    if (chain && dirty && !window.confirm('تغييرات غير محفوظة… إغلاق دون حفظ؟')) return;
+  const close = async () => {
+    if (chain && dirty && !(await askSure('تغييرات غير محفوظة', { text: 'إغلاق النافذة يتجاهل ما اخترته.', ok: 'إغلاق دون حفظ', danger: true }))) return;
     onClose();
   };
   // no unit chosen never ends a grant silently (bug of 29 Nov 2026): with nothing held yet there is nothing to save; with units

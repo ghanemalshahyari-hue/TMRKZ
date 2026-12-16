@@ -33,7 +33,7 @@ import ae.mover.stationing.StationingEventSender.Destination.Result;
  * the append-only versioned policy and its audit, terrain classes from a slope raster (half-open bands, no-data cells,
  * largest share, priority tie and its block, version pinning), authoritative stationing by data correction with its
  * outbound event in the same transaction, links that never become stationing, the read contract filtered by VIEW
- * scope, and the outbound sender over an HTTP test transport (sequence per unit, retry, parking, audited replay).
+ * scope, and the outbound sender over an HTTP test transport (sequence per unit, retry, parking).
  */
 class StationingFoundationIT extends IntegrationTest {
 
@@ -60,7 +60,6 @@ class StationingFoundationIT extends IntegrationTest {
         person("linkA", role("LINK", "ORGANIZATION", "MANAGE_SITE_LINKS", "VIEW"), orgA);
         person("viewB", role("VIEWB", "ORGANIZATION", "VIEW"), orgB);
         person("reqA", role("REQ", "ORGANIZATION", "CREATE"), orgA);
-        person("operator", role("OPS", "ALL", "REPLAY_STATIONING_EVENTS"), root);
         person("nobody", role("NONE", "ORGANIZATION", "EXPORT"), orgB);
         ulx = 54.0 + Math.random() * 0.5;
         uly = 24.0 + Math.random() * 0.5;
@@ -442,7 +441,7 @@ class StationingFoundationIT extends IntegrationTest {
     // ---- outbound delivery ---------------------------------------------------------------------------
 
     @Test
-    @DisplayName("Sender: HTTP test transport, idempotency key, sequence per unit, retry, parking and audited replay")
+    @DisplayName("Sender: HTTP test transport, idempotency key, sequence per unit, retry and parking; nothing sends a failed event again (ADR-134)")
     void outboundDelivery() throws Exception {
         Api corr = login("corrA");
         corr.post("/stationing/corrections", Map.of("organizationId", orgA, "siteId", s1, "effectiveFrom",
@@ -492,22 +491,19 @@ class StationingFoundationIT extends IntegrationTest {
         assertThat(((Number) head.get("attempts")).intValue()).isEqualTo(1);
         assertThat(head.get("last_error")).isEqualTo("HTTP 503");
 
-        // 3. a permanent refusal parks the event as FAILED; only an operator with a reason replays it, audited
+        // 3. a permanent refusal parks the event as FAILED, and the way to send it again is gone (ADR-134)
         StationingEventSender refusing = new StationingEventSender(outbox.ledger(), e ->
                 next.contains(e.eventId().toString()) ? Result.refuse("HTTP 422") : Result.ok());
         refusing.process(Instant.now().plus(Duration.ofMinutes(10)), 50);
         assertThat(row(next.get(0)).get("state")).isEqualTo("FAILED");
         assertThat(row(next.get(1)).get("state")).isEqualTo("PENDING"); // still behind the failed one, never skipped
 
-        String path = "/stationing/outbox/" + next.get(0) + "/replay";
-        assertThat(login("corrA").post(path, Map.of("reason", "إعادة الإرسال بعد الإصلاح")).status()).isEqualTo(403);
-        assertThat(login("operator").post(path, Map.of("reason", "")).status()).isEqualTo(400);
-        Res replay = login("operator").post(path, Map.of("reason", "إعادة الإرسال بعد إصلاح المستهلك"));
-        assertThat(replay.status()).as(replay.toString()).isEqualTo(200);
-        assertThat(replay.body().path("state").asText()).isEqualTo("PENDING");
-        assertThat(lastAudit("STATIONING_EVENT", "STATIONING_EVENT_REPLAYED").path("reason").asText())
-                .isEqualTo("إعادة الإرسال بعد إصلاح المستهلك");
-        assertThat(login("operator").get("/stationing/outbox?state=PENDING").status()).isEqualTo(200);
+        Res gone = login("sysadmin").post("/stationing/outbox/" + next.get(0) + "/replay", Map.of("reason", "إعادة الإرسال"));
+        assertThat(gone.status()).as(gone.toString()).isEqualTo(404);
+        assertThat(row(next.get(0)).get("state")).isEqualTo("FAILED");
+        Res seen = login("sysadmin").get("/stationing/outbox?state=FAILED&limit=500");
+        assertThat(seen.status()).isEqualTo(200);
+        assertThat(seen.body().toString()).as("to look only").contains(next.get(0));
         assertThat(login("reqA").get("/stationing/outbox").status()).isEqualTo(403);
     }
 

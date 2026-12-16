@@ -128,7 +128,9 @@ export function SitePickCard({ site, units, fromUnit, onStart, onClose }: { site
  * The right panel of a request being prepared: the current site, the units stationed there (who moves marked), each
  * moving unit inside its ancestry, and the unit the request comes from (derived, shown — not asked first).
  */
-export function RequestContext({ site, units, moving, requesting, fromUnit, children, first, onChoose, stack = null, sites = [], onSelect }: {
+export function RequestContext({ site, units, moving, requesting, fromUnit, children, first, onChoose, stack = null, sites = [], onSelect, register = false }: {
+  /** A site being registered: no present site, no stationed units and nobody moves, so none of these is asked about. */
+  register?: boolean;
   site: RefSite | null;
   units: UnitHere[];
   moving: string[];
@@ -148,6 +150,20 @@ export function RequestContext({ site, units, moving, requesting, fromUnit, chil
 }) {
   const app = useApp();
   const tree = useMemo(() => app.orgs.map((o) => ({ id: o.id, name: o.name, code: o.code, parentId: o.parentId })), [app.orgs]);
+  if (register)
+    return (
+      <aside className="tz-context" aria-label="سياق الطلب">
+        <div className="tz-context-body" data-testid="request-context">
+          <section className="tz-card" aria-label="ما يطلبه هذا الطلب">
+            <h4>ما يطلبه هذا الطلب</h4>
+            <p className="tz-muted">تسجيل موقع جديد في سجل المواقع مرة واحدة، وربطه بوحدتك بعد الاعتماد النهائي. لا تنتقل أي وحدة بهذا الطلب؛ لنقل وحدة استخدم «طلب إعادة تمركز».</p>
+            {requesting && <p className="tz-requesting">الوحدة الطالبة (يبدأ منها مسار الاعتماد): <b>{requesting.name}</b></p>}
+          </section>
+          {first}
+          {children}
+        </div>
+      </aside>
+    );
   if (onChoose) return <PickContext site={site} units={units} fromUnit={fromUnit} onChoose={onChoose} stack={stack} sites={sites} onSelect={onSelect} />;
   return (
     <aside className="tz-context" aria-label="سياق الطلب">

@@ -93,7 +93,7 @@ public class Bootstrap implements ApplicationRunner {
                 // anyone's (owner decision 17 Nov 2026, ADR-073; V46 adds it to an existing installation); «تهيئة المواقع» with
                 // the stationing it records — site links and stationing corrections over everything (owner, 17 Nov 2026,
                 // ADR-076; V48); and re-sending failed stationing events (ADR-078; V49).
-                {"SYSTEM_ADMIN", "مدير النظام", "CONFIGURE,MANAGE_ACCESS,MANAGE_FACILITIES,VIEW_SOURCE_IDENTIFIERS,CREATE_RESTATIONING,MANAGE_SITE_LINKS,CORRECT_STATIONING,REPLAY_STATIONING_EVENTS", "ALL", false, true, 1},
+                {"SYSTEM_ADMIN", "مدير النظام", "CONFIGURE,MANAGE_ACCESS,MANAGE_FACILITIES,VIEW_SOURCE_IDENTIFIERS,CREATE_RESTATIONING,MANAGE_SITE_LINKS,CORRECT_STATIONING", "ALL", false, true, 1},
                 {"AUDITOR", "مدقق السجلات", "VIEW,AUDIT", "ALL", false, false, 7}};
         for (Object[] r : roles) {
             insertRole(r);

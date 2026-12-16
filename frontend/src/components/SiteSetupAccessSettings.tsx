@@ -77,7 +77,8 @@ export function SiteSetupAccessSettings() {
         <fieldset className="sa-box">
           <legend>الدور</legend>
           <div className="sa-checks" data-testid="sa-roles">
-            {roles.filter((r) => !r.system || rule.roles.includes(r.code) || r.code === 'UNIT_OPERATIONS_APPROVER').map((r) => (
+            {/* a role emptied of its permissions (ADR-078) sets up nothing: offered only while the rule still names it */}
+            {roles.filter((r) => rule.roles.includes(r.code) || (r.permissions.length > 0 && (!r.system || r.code === 'UNIT_OPERATIONS_APPROVER'))).map((r) => (
               <label key={r.code} className="sa-check"><input type="checkbox" checked={rule.roles.includes(r.code)} onChange={() => toggleRole(r.code)} /> {r.name}</label>
             ))}
           </div>

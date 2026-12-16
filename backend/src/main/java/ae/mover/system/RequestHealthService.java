@@ -30,8 +30,8 @@ import ae.mover.common.ErrorCode;
  * never changes a decision and never writes the request's own state. It reads the live request, its current stage, the
  * route's seat holders, and the stationing outbox, and says — in plain words — whether the request is healthy, waiting
  * on someone, returned to its requester, or stuck for a reason we can describe. Repair actions are only names of calls
- * the administrator may make with the permissions they hold (REPLAY_STATIONING_EVENTS for a failed outbox event, the
- * access-manager task realignment for a dependent access task). The service itself never performs them.
+ * the administrator may make with the permissions they hold (such as the access-manager task realignment for a dependent
+ * access task). The service itself never performs them.
  */
 @Service
 public class RequestHealthService {
@@ -183,9 +183,6 @@ public class RequestHealthService {
             h = Health.STUCK;
             reason = new HealthReason("FAILED_EVENT", "فشل حدث تمركز بعد " + outboxFailed.get(0).get("attempts")
                     + " محاولات: " + firstLine(outboxFailed.get(0).get("last_error")));
-            hints.add(new RepairHint("REPLAY_EVENT", "إعادة إرسال الحدث الفاشل",
-                    "/api/v1/stationing/outbox/" + outboxFailed.get(0).get("event_id") + "/replay",
-                    "يحتاج صلاحية REPLAY_STATIONING_EVENTS"));
         } else if ("RETURNED_FOR_CHANGES".equals(state)) {
             h = Health.WAITING_REQUESTER;
             reason = new HealthReason("RETURNED", "الطلب مُعاد إلى مقدم الطلب بانتظار تعديله.");
@@ -214,9 +211,9 @@ public class RequestHealthService {
                     : stations.byPermission(Permission.valueOf(permission), stageUnit).appointed().size();
             if (validHolders == 0L) {
                 h = Health.STUCK;
-                reason = new HealthReason("NO_HOLDER", "لا يوجد حامل صالح للمقعد «" + permission + "» في الوحدة المعنية.");
-                hints.add(new RepairHint("ASSIGN_HOLDER", "فتح «مركز الصلاحيات» لإسناد المقعد",
-                        "/#permissions", "يحتاج صلاحية MANAGE_ACCESS. النظام لا يصلح هذا تلقائياً."));
+                reason = new HealthReason("NO_HOLDER", "لا يوجد من يعتمد مرحلة «" + firstOpen.get().get("label") + "»؛ لن يتقدم الطلب حتى تُمنح الصلاحية لأحد.");
+                hints.add(new RepairHint("ASSIGN_HOLDER", "منح الصلاحية لمن يعتمد هذه المرحلة",
+                        "/#permissions", "من «مركز الصلاحيات»؛ لا يُصلَح تلقائياً."));
             } else if (sinceLast.compareTo(STAGE_STUCK) > 0) {
                 h = Health.WARNING;
                 reason = new HealthReason("NO_PROGRESS_LONG", "لم يُتَّخذ قرار منذ " + sinceLast.toDays() + " يوماً — ممكن يحتاج تذكيراً.");

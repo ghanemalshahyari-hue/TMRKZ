@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { askReason } from '../ask';
 import { api } from '../../api/client';
 import type { GrantTargetKind, GrantView, RoleDef, Site } from '../../api/types';
 import { pickableRoles } from '../../lib/rolePicker';
@@ -141,7 +142,7 @@ export function GrantsStudio() {
   };
 
   const end = async (g: GrantView) => {
-    const reason = prompt('سبب إنهاء منحة «' + g.role.name + '» لـ ' + g.person.displayName + ':');
+    const reason = await askReason('إنهاء منحة «' + g.role.name + '»', { text: 'لـ ' + g.person.displayName + '. يتوقف عنه كل ما تتيحه فوراً.', ok: 'إنهاء المنحة' });
     if (!reason) return;
     try {
       await api.endMembership(g.id, reason);

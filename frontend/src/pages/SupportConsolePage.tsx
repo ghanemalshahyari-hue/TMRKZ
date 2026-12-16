@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { askReason } from '../components/ask';
 import { api, type SupportCase, type SupportCaseRow, type SupportPriority, type SupportSeat } from '../api/client';
 import { PersonPicker } from '../components/access/pickers';
 import { Heading } from '../components/ui';
@@ -199,11 +200,11 @@ function Seats() {
       .supportGrantSeat(person, role)
       .then(() => (app.toast('عُيّن المقعد'), setPerson(''), void load()))
       .catch((e: Error) => app.toast(e.message));
-  const end = (s: SupportSeat) => {
-    const reason = window.prompt('سبب إنهاء مقعد ' + s.displayName + '؟');
-    if (!reason?.trim()) return;
+  const end = async (s: SupportSeat) => {
+    const reason = await askReason('إنهاء مقعد ' + s.displayName, { ok: 'إنهاء المقعد' });
+    if (!reason) return;
     api
-      .supportEndSeat(s.id, reason.trim())
+      .supportEndSeat(s.id, reason)
       .then(() => (app.toast('انتهى المقعد'), void load()))
       .catch((e: Error) => app.toast(e.message));
   };

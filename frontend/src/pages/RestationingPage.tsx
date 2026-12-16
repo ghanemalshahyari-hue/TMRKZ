@@ -9,6 +9,7 @@ import { popReturn } from '../lib/returnContext';
 import { ApprovalStamps } from '../components/workspace/ApprovalStamps';
 import type { RestationingUnit } from '../api/types';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { askReason } from '../components/ask';
 import { api } from '../api/client';
 import type { RestationingChecks, RestationingListItem, RestationingRequest } from '../api/types';
 import { Icon } from '../components/ui';
@@ -198,6 +199,20 @@ export function RestationingPage() {
     }
     reload();
   };
+  // a link or a saved address to a new request this person may not make: said at once, never an editor with no unit to choose
+  if (editing && !editing.id && !(editing.purpose === 'SITE_REGISTRATION' ? app.can('REQUEST_SITE_REGISTRATION') : editing.purpose ? app.can('CREATE_RESTATIONING') : canCreate)) {
+    return (
+      <StationingShell mode={null} onExit={null}>
+        <section className="tz-mapframe tz-empty" data-testid="new-request-refused">
+          <p>تقديم هذا الطلب يحتاج صلاحية «مقدم الطلب»، وهي ليست لديك.</p>
+          <p className="flex" style={{ gap: 8, justifyContent: 'center' }}>
+            {!restriction('requestAccess', app.can, app.summaryOnly) && <a className="button primary" href="#requestAccess">طلب هذه الصلاحية</a>}
+            <button type="button" className="button" onClick={() => (setEditing(null), history.replaceState(null, '', '#restationing'))}>متابعة الطلبات</button>
+          </p>
+        </section>
+      </StationingShell>
+    );
+  }
   if (editing && !editing.id && (editing.purpose === 'DEPLOYMENT_AREAS' || editing.purpose === 'RESTATIONING')) {
     const mode: ShellMode = editing.purpose === 'DEPLOYMENT_AREAS' ? 'deployment' : 'restationing';
     return (
@@ -221,7 +236,7 @@ export function RestationingPage() {
   }
   if (editing) {
     return (
-      // Owner UX §9 (20 Nov 2026): the shell banner states «طلب اعتماد موقع قديم», never «إعادة تمركز».
+      // Owner UX §9 (20 Nov 2026): the shell banner states «طلب اعتماد موقع», never «إعادة تمركز».
       <StationingShell mode="legacy" onExit={() => (setEditing(null), history.replaceState(null, '', '#restationing'), reload())}>
         <RestationingEditor
           key={editing.id ?? 'new:' + (editing.purpose ?? '') + ':' + (editing.unit ?? '') + ':' + (editing.site ?? '')}
@@ -248,6 +263,17 @@ export function RestationingPage() {
     // and its exit button behaviour unchanged.
     // «متابعة الطلبات» (bug of 29 Nov 2026): the request list is on this view too — an approver without unit rights had only an
     // empty units list here and no way to his requests; choosing one opens it in the request workspace
+    // without «متابعة الموقف العملياتي» there are no units and no figures to show around the list: the list takes the page, instead
+    // of a blank map, a strip of zeros and a call the server refuses (16 Dec 2026)
+    if (!app.can('VIEW_OPERATIONAL_POSTURE'))
+      return (
+        <StationingShell mode={null} onExit={null}>
+          <div className="tz-requests-only" data-testid="requests-only">
+            <RequestDrawer items={items} selected={null} onSelect={select} open setOpen={() => undefined} fixed canCreate={canCreate}
+              onCreate={() => setEditing({ id: null })} accessHref={app.can('REVIEW') ? '#accessInbox' : '#requestAccess'} />
+          </div>
+        </StationingShell>
+      );
     return (
       <StationingShell mode={null} onExit={null}>
         <StationingPosture
@@ -377,6 +403,7 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
       api.restationingChecks(id).then(setChecks).catch(() => undefined);
       app.toast(done);
       onChanged();
+      app.recount();
     } catch (e) {
       app.toast((e as Error).message);
     } finally {
@@ -544,6 +571,7 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
             <Icon name="file" /> {r.state === 'RETURNED_FOR_CHANGES' ? 'فتح الطلب للتعديل' : 'تعديل الطلب'}
           </button>
         )}
+        {r.can.decide && r.can.decideAs && <p className="micro" data-testid="decide-stage">قرارك في مرحلة «{r.can.decideAs}»</p>}
         {(r.can.submit || r.can.decide) && (
           <textarea
             className="rs-reason"
@@ -587,27 +615,9 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
         {r.can.decide && decidesExcess(r) && (
           <p className="micro" data-testid="final-decides-excess">قرارك يشمل ما يتجاوز المسموح أعلاه: الاعتماد يقبله، والإرجاع أو الرفض يردّه.</p>
         )}
-        {r.can.decide && !!r.parts?.length && (
-          <PartReviewPanel key={r.id + ':' + r.routeNo + ':' + r.route.findIndex((x) => x.current)} parts={r.parts} busy={busy}
-            finalStage={!!r.route.find((x) => x.current)?.final}
-            onDecide={(parts, notes) => act(() => api.decideRestationing(r.id, 'PARTS', reason, parts, notes),
-              Object.values(parts).includes('CHANGES') ? 'أُعيد الطلب لتعديل الأجزاء المطلوبة'
-                : Object.values(parts).every((x) => x === 'REJECT') ? 'رُفض الطلب'
-                : Object.values(parts).includes('REJECT') ? 'اعتُمد المعتمد وفُعِّل، ورُفض الباقي — يطلبه مقدم الطلب وحده'
-                : 'اعتُمدت الأجزاء')} />
-        )}
         {r.can.decide && (
           <>
             {/* the button says what it does — «اعتماد الطلب» — for every stage; the stage is named once above it (owner, 29 Nov 2026) */}
-            {r.can.decideAs && <p className="micro" data-testid="decide-stage">قرارك في مرحلة «{r.can.decideAs}»</p>}
-            {/* «تعديل بنفسي» (ADR-117): correct an area here instead of returning the whole request */}
-            {/* inside the unit only: the final approver returns the request instead (owner, 29 Nov 2026) */}
-            {r.can.editAreas && (c.primary || c.alternative) && (
-              <div className="flex" style={{ gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }} data-testid="approver-edit-buttons">
-                {c.primary && <button className="button compact" disabled={busy} onClick={() => setEditPart('primary')}>✎ تعديل منطقة الانتشار الرئيسية بنفسي</button>}
-                {c.alternative && <button className="button compact" disabled={busy} onClick={() => setEditPart('alternative')}>✎ تعديل منطقة الانتشار الفرعية بنفسي</button>}
-              </div>
-            )}
             {editPart && <ApproverEditDialog request={r} part={editPart} onClose={() => setEditPart(null)} onDone={(x) => { setEditPart(null); onEdited(x); }} />}
             <button className="button primary" data-testid="approve-request" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'APPROVE', reason), 'اعتُمد الطلب في مرحلتك')}>
               اعتماد الطلب
@@ -618,7 +628,25 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
             <button className="button danger" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'REJECT', reason), 'رُفض الطلب')}>
               رفض
             </button>
+            {/* «تعديل بنفسي» (ADR-117): correct an area here instead of returning the whole request */}
+            {/* inside the unit only: the final approver returns the request instead (owner, 29 Nov 2026) */}
+            {r.can.editAreas && (c.primary || c.alternative) && (
+              <div className="flex" style={{ gap: 8, flexWrap: 'wrap', margin: '4px 0 8px' }} data-testid="approver-edit-buttons">
+                {c.primary && <button className="button compact" disabled={busy} onClick={() => setEditPart('primary')}>✎ تعديل منطقة الانتشار الرئيسية بنفسي</button>}
+                {c.alternative && <button className="button compact" disabled={busy} onClick={() => setEditPart('alternative')}>✎ تعديل منطقة الانتشار الفرعية بنفسي</button>}
+              </div>
+            )}
           </>
+        )}
+        {/* the parts one by one come after the decision on the whole request: the everyday answer needs no scrolling (ADR-133) */}
+        {r.can.decide && !!r.parts?.length && (
+          <PartReviewPanel key={r.id + ':' + r.routeNo + ':' + r.route.findIndex((x) => x.current)} parts={r.parts} busy={busy}
+            finalStage={!!r.route.find((x) => x.current)?.final}
+            onDecide={(parts, notes) => act(() => api.decideRestationing(r.id, 'PARTS', reason, parts, notes),
+              Object.values(parts).includes('CHANGES') ? 'أُعيد الطلب لتعديل الأجزاء المطلوبة'
+                : Object.values(parts).every((x) => x === 'REJECT') ? 'رُفض الطلب'
+                : Object.values(parts).includes('REJECT') ? 'اعتُمد المعتمد وفُعِّل، ورُفض الباقي — يطلبه مقدم الطلب وحده'
+                : 'اعتُمدت الأجزاء')} />
         )}
         {/* ADR-095: activation is part of final approval — no separate activate button in the UI. */}
         {!r.can.edit && !r.can.submit && !r.can.decide && !hasLifecycle(r) && (
@@ -638,7 +666,7 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
           <h4>توزيع للعلم</h4>
           <p className="micro">{r.fyi.units.length ? r.fyi.units.join('، ') : 'لا وحدات'} · {r.fyi.doneBy} · {fullDate(r.fyi.doneAt)}</p>
           {r.can.fyi && r.fyi.active?.map((u) => (
-            <button key={u.id} className="button compact" data-end-fyi={u.id} disabled={busy} onClick={() => { const why = window.prompt('سبب إنهاء الاطلاع'); if (why && why.trim().length >= 5) act(() => api.endFyi(r.id, u.id, why), 'أُنهي الاطلاع'); }}>إنهاء اطلاع {u.name}</button>
+            <button key={u.id} className="button compact" data-end-fyi={u.id} disabled={busy} onClick={async () => { const why = await askReason('إنهاء اطلاع ' + u.name, { ok: 'إنهاء الاطلاع' }); if (why) act(() => api.endFyi(r.id, u.id, why), 'أُنهي الاطلاع'); }}>إنهاء اطلاع {u.name}</button>
           ))}
         </section>
       )}

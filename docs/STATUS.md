@@ -1916,3 +1916,45 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   signature verified with the VM's trusted key); START_HERE and TMRKZ_COPY_TO_VM name it; SHA256SUMS 1,061 files OK. The release
   before it is kept on this PC (`backups/usb-previous-20261130-065619-f532480`).
 - **Open:** the VM still runs its earlier release until the owner applies this one.
+
+## One way to add anybody; every role opened from the inside (16 Dec 2026; owner; ADR-133)
+- **Looked at** on a separate copy of the installation: every page, tab and option of the menu, opened with fifteen accounts: each of the
+  thirteen roles there were, the platform administrator and one person without any role; then the journeys «طلب صلاحية», «طلب جديد», approve, return,
+  register a site, add a user, end a grant. People and units there are invented.
+- **Done — adding:** «إضافة مستخدم» is one form for an ordinary user, an access manager and a system administrator: who, what they will do,
+  where. One search by name, military number or User ID. «إضافة مدير نظام» opens the same form. A role this manager may not give is
+  shown locked with its reason; person and role are saved together or not at all. A new access manager starts able to add and grant.
+- **Done — signing in:** a person added by User ID reaches the same record by the form and by the automatic sign-in (the second was refused).
+- **Done — requests:** «الاعتمادات» lists everything that waits for the person (it was empty for approvers while requests waited), and its number,
+  the bar's and the home page's are the same; «طلب صلاحية» asks three questions in one order; «طلب جديد» starts at once when there is one
+  unit; the decision buttons stand right under the reason.
+- **Done — the rest:** the home page shows no zero for what the person may not see and offers only pages that open; 403 answers behind pages
+  gone; texts too faint to read corrected; no English codes in the audit log and request health; reasons asked in the application's own
+  dialog; «دليل تمركز» (nine guides) says what the screens now do.
+- **Limits and open decisions:**
+  - Access managers appointed before this lack «إضافة المستخدمين إلى الوحدة» until they are given it from the matrix.
+  - The browser's own box still asks in certificates, updates, the policy studio, the directory test and the workflow studio.
+  - On the 3D ground view of a site being registered, the labels still say «موقع إعادة التمركز».
+  - The browser acceptance scripts (`access-studio.mjs`, `release-acceptance.mjs`, `full26-access-ui.mjs`) follow the new form but were only
+    checked for syntax, not run.
+- **On this PC:** :8088 runs it (backend and web rebuilt and healthy; home, «طلب صلاحية» and «طلب جديد» opened as a requester, looking only).
+- **USB:** `TMRKZ` (the only code folder; drive G: here) = release 20261216-170252-3ce44c2-local-unsigned (3ce44c2 + this work, 1001 files): 12
+  added and 63 changed since the signed 345cd32, none removed. **Not signed:** the signing key is not on this PC. Every file read back from the USB;
+  SHA256SUMS 1,072 files OK; START_HERE, TMRKZ_COPY_TO_VM and 0_HOW_IT_WORKS say how to apply it
+  (`docs/evidence/new-user-20261216/usb-refresh.py`). The signed folder before it is on this PC
+  (`backups/usb-previous-20261216-080629-345cd32`). Images unchanged.
+- **The update itself tried** on the separate copy, from 345cd32 to this folder through «مركز التحديث»: nothing applied before «أعتمد هذا الإصدار غير
+  الموقّع» is ticked, then applied, rebuilt without internet and answering in under a minute.
+- **Open:** not on the VM yet. A VM on a release before 30 Nov refuses an unsigned folder in the browser: UPDATE_DRAG_HERE.cmd or VM_TOOL there.
+
+## «مشغّل أحداث التمركز» deleted (16 Dec 2026; owner; ADR-134)
+- **Done:** the role, its permission «إعادة إرسال أحداث التمركز», the re-send call and its traces in the screens, the guides, the OpenFGA model and the
+  database (V71). The names remain only in migrations V49, V59, V63 (already run on installed databases, never edited), V71, the test that
+  proves the deletion, and older records.
+- **Checks:** backend 500 of 504 (the same four as before this work), frontend 489 (2 skipped); V71 tried on a copy of this PC's database with a holder of
+  the role; on :8088 V71 applied at the start, 17 roles, 4,041 grants and 11 recorded events as before, pages opened as a requester.
+- **Backup before V71:** `backups/before-v71-20261216/tmrkz.dump` (this PC, not in Git).
+- **Limit:** a failed outbound event would now stay failed and hold back its unit's later events. No external system is connected; decide this before
+  connecting one.
+- **USB:** `TMRKZ` = release 20261216-173500-3ce44c2-local-unsigned (1002 files; replaces the release named in the section above); every file read back
+  from the USB, SHA256SUMS 1,073 files OK; guides updated (`docs/evidence/events-operator-20261216/usb-refresh.py`). Not on the VM yet.

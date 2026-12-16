@@ -19,17 +19,19 @@ import ae.mover.common.Db;
 /**
  * The separate rights of «مسؤول إدارة الوصول والصلاحيات», as TNQL's access administration (owner, 11 Nov 2026; ADR-059).
  * They are kept on a grant of a role that manages access ({@code membership.access_rights}); a grant without a list — every
- * grant made before V37, a position seat, a role given to a unit, a global manager's — has them all. A right is held at a
+ * grant made before V37, a position seat, a role given to a unit, a global manager's — has them all. A new grant starts with
+ * what the job needs: finding people, adding them, giving their roles, reviewing their requests, duty and routing (ADR-133;
+ * before it only the last two were ticked, so a new access manager could add nobody). A right is held at a
  * unit when one grant that manages access there carries it; rights from different grants are never combined to widen one.
  */
 @Component
 public class AccessRights {
 
     public enum Right {
-        LOOKUP("البحث عن الموظفين", false),
-        REVIEW("مراجعة طلبات الصلاحية", false),
-        GRANT("منح الصلاحيات", false),
-        ANNEXED("إدارة الملحقين", false),
+        LOOKUP("البحث عن الموظفين", true),
+        REVIEW("مراجعة طلبات الصلاحية", true),
+        GRANT("منح الصلاحيات", true),
+        ANNEXED("إضافة المستخدمين إلى الوحدة", true),
         DELEGATE("تفويض إدارة الصلاحيات", false),
         FINALIZE("اعتماد نهائي لطلبات الصلاحيات", false),
         DUTY("إدارة صلاحية المناوبة", true),

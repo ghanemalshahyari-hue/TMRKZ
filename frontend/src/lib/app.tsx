@@ -79,6 +79,8 @@ export type AppContextValue = {
   /** Incremented after every mutation so pages reload server state. */
   revision: number;
   bump: () => void;
+  /** Read the waiting counts on the bar again, after this person decided something; the reference lists are left alone. */
+  recount: () => void;
   selectedSiteId: string | null;
   setSelectedSiteId: (id: string | null) => void;
   selectedRequestId: string | null;

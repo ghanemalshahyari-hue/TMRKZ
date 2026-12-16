@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { useApp } from '../lib/app';
 import { Heading, KeyValue, Icon } from '../components/ui';
+import { StatePill } from '../components/workspace/StatePill';
 import { fullTime } from '../lib/dates';
+import { permissionName } from '../lib/labels';
 
 type Summary = {
   scannedAt: string | null;
@@ -110,8 +112,8 @@ export function RequestHealthPage() {
     { l: 'بانتظار المقدم', v: summary.waitingRequester, tone: '' },
     { l: 'تحذير', v: summary.warning, tone: 'orange' },
     { l: 'متوقف', v: summary.stuck, tone: 'red' },
-    { l: 'إخراج قيد الانتظار', v: summary.outboxPending, tone: '' },
-    { l: 'إخراج فاشل', v: summary.outboxFailed, tone: summary.outboxFailed ? 'red' : '' },
+    { l: 'أحداث تمركز تنتظر الإرسال', v: summary.outboxPending, tone: '' },
+    { l: 'أحداث تمركز فشل إرسالها', v: summary.outboxFailed, tone: summary.outboxFailed ? 'red' : '' },
     { l: 'أشخاص بلا وحدة محلية', v: summary.peopleWithoutLocalUnit, tone: summary.peopleWithoutLocalUnit ? 'orange' : '' },
   ] : [], [summary]);
 
@@ -154,7 +156,7 @@ export function RequestHealthPage() {
               <tr key={r.id} data-testid="rh-row" data-health={r.health}>
                 <td><b>{r.number}</b></td>
                 <td>{r.requestingUnit}</td>
-                <td>{r.state}</td>
+                <td><StatePill state={r.state as never} /></td>
                 <td><span className={'pill ' + HEALTH_LABEL[r.health][1]}>{HEALTH_LABEL[r.health][0]}</span></td>
                 <td className="micro">{r.reasonText}</td>
                 <td className="micro">{fullTime(r.updatedAt)}</td>
@@ -173,11 +175,11 @@ export function RequestHealthPage() {
           </div>
           <KeyValue k="الوحدة الطالبة" v={picked.requestingUnit ?? '—'} />
           <KeyValue k="النوع" v={picked.kind === 'TEMPORARY' ? 'مؤقت' : 'دائم'} />
-          <KeyValue k="الحالة" v={picked.state} />
+          <KeyValue k="الحالة" v={<StatePill state={picked.state as never} />} />
           <KeyValue k="منذ آخر قرار" v={picked.sinceLastHours + ' ساعة'} />
           <KeyValue k="آخر تحديث" v={fullTime(picked.updatedAt)} />
           <div className={'note ' + (picked.health === 'STUCK' ? 'red' : picked.health === 'WARNING' ? 'orange' : '')} style={{ marginTop: 8 }}>
-            <b>{picked.reason.code}:</b> {picked.reason.message}
+            <span data-code={picked.reason.code}>{picked.reason.message}</span>
           </div>
 
           <h3 style={{ marginTop: 14 }}>مراحل المسار</h3>
@@ -187,7 +189,7 @@ export function RequestHealthPage() {
                 <span className="rh-stage-icon">{s.decided ? <Icon name="check" /> : <Icon name="clock" />}</span>
                 <span className="rh-stage-text">
                   <b>{s.position}. {s.label}</b>
-                  <small className="muted">{s.permission}{s.decided && s.decidedAt ? ' · قرر في ' + fullTime(s.decidedAt) : ''}</small>
+                  <small className="muted">{permissionName(s.permission)}{s.decided && s.decidedAt ? ' · قرر في ' + fullTime(s.decidedAt) : ''}</small>
                 </span>
               </li>
             ))}
@@ -200,12 +202,12 @@ export function RequestHealthPage() {
                 {picked.repairs.map((r) => (
                   <li key={r.code}>
                     <div><b>{r.label}</b><small className="muted"> — {r.why}</small></div>
-                    <code className="latin tiny">{r.endpoint}</code>
+                    {r.endpoint.startsWith('/#') && <a className="button small" href={r.endpoint.slice(1)}>فتح</a>}
                   </li>
                 ))}
               </ul>
               <p className="micro muted">
-                يُنفَّذ الإصلاح من واجهته الأصلية (مثل «مركز الصلاحيات» أو واجهة «إخراج التمركز»)، ولا يُغيّر النظام هنا شيئاً على محتوى الطلب.
+                يُنفَّذ الإصلاح من صفحته (مثل «مركز الصلاحيات»)، ولا تغيّر هذه الصفحة شيئاً في الطلب.
               </p>
             </>
           )}

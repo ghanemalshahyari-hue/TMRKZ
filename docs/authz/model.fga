@@ -42,8 +42,6 @@ type system
     define correct_stationing_any: [grant#holder]
     define manage_site_links: [grant#holder]
     define manage_site_links_any: [grant#holder]
-    define replay_stationing_events: [grant#holder]
-    define replay_stationing_events_any: [grant#holder]
     define create_restationing: [grant#holder]
     define create_restationing_any: [grant#holder]
     define request_site_registration: [grant#holder]
@@ -126,10 +124,6 @@ type organization
     define manage_site_links_tree: [grant#holder]
     define manage_site_links_inh: manage_site_links_tree or manage_site_links_inh from parent
     define manage_site_links: manage_site_links_here or manage_site_links_inh or manage_site_links from system
-    define replay_stationing_events_here: [grant#holder]
-    define replay_stationing_events_tree: [grant#holder]
-    define replay_stationing_events_inh: replay_stationing_events_tree or replay_stationing_events_inh from parent
-    define replay_stationing_events: replay_stationing_events_here or replay_stationing_events_inh or replay_stationing_events from system
     define create_restationing_here: [grant#holder]
     define create_restationing_tree: [grant#holder]
     define create_restationing_inh: create_restationing_tree or create_restationing_inh from parent
@@ -272,13 +266,6 @@ type site
     define manage_site_links_direct: manage_site_links_here or manage_site_links_inh
     define manage_site_links_req: manage_site_links_direct or manage_site_links from responsible
     define manage_site_links: manage_site_links_req or manage_site_links_contains or manage_site_links from system
-    define replay_stationing_events_here: [grant#holder]
-    define replay_stationing_events_tree: [grant#holder]
-    define replay_stationing_events_contains: [grant#holder]
-    define replay_stationing_events_inh: replay_stationing_events_tree or replay_stationing_events_inh from parent
-    define replay_stationing_events_direct: replay_stationing_events_here or replay_stationing_events_inh
-    define replay_stationing_events_req: replay_stationing_events_direct or replay_stationing_events from responsible
-    define replay_stationing_events: replay_stationing_events_req or replay_stationing_events_contains or replay_stationing_events from system
     define create_restationing_here: [grant#holder]
     define create_restationing_tree: [grant#holder]
     define create_restationing_contains: [grant#holder]
@@ -357,8 +344,6 @@ type resource
     define correct_stationing: correct_stationing_here or correct_stationing from system
     define manage_site_links_here: [grant#holder]
     define manage_site_links: manage_site_links_here or manage_site_links from system
-    define replay_stationing_events_here: [grant#holder]
-    define replay_stationing_events: replay_stationing_events_here or replay_stationing_events from system
     define create_restationing_here: [grant#holder]
     define create_restationing: create_restationing_here or create_restationing from system
     define request_site_registration_here: [grant#holder]
@@ -412,8 +397,6 @@ type request
     define correct_stationing_task: correct_stationing from related_org or correct_stationing_direct from site or correct_stationing from resource or correct_stationing from system
     define manage_site_links: manage_site_links from related_org or manage_site_links_req from site or manage_site_links from resource or manage_site_links from system
     define manage_site_links_task: manage_site_links from related_org or manage_site_links_direct from site or manage_site_links from resource or manage_site_links from system
-    define replay_stationing_events: replay_stationing_events from related_org or replay_stationing_events_req from site or replay_stationing_events from resource or replay_stationing_events from system
-    define replay_stationing_events_task: replay_stationing_events from related_org or replay_stationing_events_direct from site or replay_stationing_events from resource or replay_stationing_events from system
     define create_restationing: create_restationing from related_org or create_restationing_req from site or create_restationing from resource or create_restationing from system
     define create_restationing_task: create_restationing from related_org or create_restationing_direct from site or create_restationing from resource or create_restationing from system
     define request_site_registration: request_site_registration from related_org or request_site_registration_req from site or request_site_registration from resource or request_site_registration from system

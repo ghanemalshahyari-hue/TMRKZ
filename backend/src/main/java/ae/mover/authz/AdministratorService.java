@@ -435,31 +435,43 @@ public class AdministratorService {
                 already, fingerprint);
     }
 
-    @Transactional
-    public AdminView add(AccessContext ctx, AddInput in) {
+    /** The two roles over everything, given here and from «إضافة مستخدم» (ADR-133) by the same rule. */
+    static boolean administratorRole(String code) {
+        return ROLE.equals(code) || DEVELOPER_ROLE.equals(code);
+    }
+
+    /** Why this person may not give {@code role}, or null when they may: what the screens show before anything is asked. */
+    String mayNotGive(AccessContext ctx, String role) {
+        if (!ctx.has(Permission.CONFIGURE) || !ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
+            return DEVELOPER_ROLE.equals(role) ? "يمنحها مطوّر نظام فقط" : "يمنحها مدير نظام فقط";
+        }
+        return DEVELOPER_ROLE.equals(role) && !isDeveloper(ctx) ? "يمنحها مطوّر نظام فقط" : null;
+    }
+
+    /** The rule of every administrator grant: who gives it, and a reason. Returns the reason, trimmed. */
+    String requireMayGive(AccessContext ctx, List<String> roles, String why) {
         requireGlobal(ctx);
-        List<String> roles = rolesOf(in);
         boolean dev = roles.contains(DEVELOPER_ROLE);
         if (dev && !isDeveloper(ctx)) {
             throw ApiException.forbidden("يمنح صلاحية مطوّر النظام مطوّرٌ فقط (من يملك كل الصلاحيات في كل الوحدات)؛ لا يمنحها مدير النظام.");
         }
-        String reason = in == null || in.reason() == null ? "" : in.reason().trim();
+        String reason = why == null ? "" : why.trim();
         if (reason.length() < 3) {
             throw ApiException.validation(dev ? "اذكر سبب منح الصلاحية (مطوّر النظام)." : "اذكر سبب منح صلاحية مدير النظام.");
         }
-        lock();
-        Resolved r = resolved(ctx, in.method(), in.value(), null, in.confirmation());
-        if (in.confirmation() == null || !in.confirmation().equals(r.candidate().confirmation())) {
-            throw new ApiException(ErrorCode.STALE_REVISION, "لم تُؤكد هذه الهوية كما عُرضت أو تغيرت بياناتها منذ العرض؛ اعرضها وأكدها من جديد.");
-        }
-        UUID person = r.person() != null ? r.person() : r.entry() != null ? fromDirectory(r.entry()) : hrPeople.importOne(r.hr(), ctx.actor(),
-                "ADMINISTRATOR", null);
+        return reason;
+    }
+
+    /**
+     * Gives the roles the person does not hold yet, each written in the audit with its reason and how the person was found. The
+     * caller checked {@link #requireMayGive} and holds {@link #lock}.
+     */
+    void give(AccessContext ctx, UUID person, String name, List<String> roles, Map<String, Object> how, String reason) {
         List<String> toGrant = roles.stream().filter(role -> !holdsRole(person, role)).toList();
         if (toGrant.isEmpty()) {
             throw ApiException.validation(roles.size() > 1 ? "هذا الشخص يملك هاتين الصلاحيتين بالفعل."
-                    : dev ? "هذا الشخص مطوّر نظام بالفعل." : "هذا الشخص مدير نظام بالفعل.");
+                    : roles.contains(DEVELOPER_ROLE) ? "هذا الشخص مطوّر نظام بالفعل." : "هذا الشخص مدير نظام بالفعل.");
         }
-        pending.remove(in.confirmation());
         UUID anchor = anchor();
         for (String role : toGrant) {
             boolean roleDev = DEVELOPER_ROLE.equals(role);
@@ -467,15 +479,32 @@ public class AdministratorService {
                     roleDev ? "مطوّر نظام" : "مدير نظام", null, null, null, null));
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("role", role);
-            detail.put("method", r.candidate().method());
-            detail.put("verifiedBy", r.candidate().verifiedBy());
-            detail.put("key", r.candidate().value());
+            detail.putAll(how);
             detail.put("membershipId", made.get("id"));
-            detail.put("importedFromHr", r.person() == null && r.hr() != null);
-            detail.put("createdFromDirectory", r.entry() != null);
-            audit.recordAs(ctx.actor(), roleDev ? "DEVELOPER_GRANTED" : "ADMIN_GRANTED", "PERSON", person.toString(),
-                    r.candidate().displayName(), detail, reason);
+            audit.recordAs(ctx.actor(), roleDev ? "DEVELOPER_GRANTED" : "ADMIN_GRANTED", "PERSON", person.toString(), name, detail, reason);
         }
+    }
+
+    @Transactional
+    public AdminView add(AccessContext ctx, AddInput in) {
+        requireGlobal(ctx);
+        List<String> roles = rolesOf(in);
+        String reason = requireMayGive(ctx, roles, in == null ? null : in.reason());
+        lock();
+        Resolved r = resolved(ctx, in.method(), in.value(), null, in.confirmation());
+        if (in.confirmation() == null || !in.confirmation().equals(r.candidate().confirmation())) {
+            throw new ApiException(ErrorCode.STALE_REVISION, "لم تُؤكد هذه الهوية كما عُرضت أو تغيرت بياناتها منذ العرض؛ اعرضها وأكدها من جديد.");
+        }
+        UUID person = r.person() != null ? r.person() : r.entry() != null ? fromDirectory(r.entry()) : hrPeople.importOne(r.hr(), ctx.actor(),
+                "ADMINISTRATOR", null);
+        Map<String, Object> how = new LinkedHashMap<>();
+        how.put("method", r.candidate().method());
+        how.put("verifiedBy", r.candidate().verifiedBy());
+        how.put("key", r.candidate().value());
+        how.put("importedFromHr", r.person() == null && r.hr() != null);
+        how.put("createdFromDirectory", r.entry() != null);
+        give(ctx, person, r.candidate().displayName(), roles, how, reason);
+        pending.remove(in.confirmation());
         return list(ctx).stream().filter(a -> a.personId().equals(person.toString())).findFirst()
                 .orElseThrow(() -> new IllegalStateException("administrator just granted is not listed"));
     }
@@ -530,14 +559,14 @@ public class AdministratorService {
     }
 
     /** Where the grant is held: a LOCAL root first — an HR unit may be retired by a sync, and a grant on a retired unit counts for nothing. */
-    private UUID anchor() {
+    UUID anchor() {
         return jdbc.sql("""
                 select id from organization where status = 'ACTIVE'
                 order by (source = 'LOCAL') desc, (parent_id is null) desc, created_at limit 1""")
                 .query(UUID.class).optional().orElseThrow(() -> ApiException.validation("لا توجد وحدة نشطة يُربط بها المنح."));
     }
 
-    private void lock() {
+    void lock() {
         jdbc.sql("select pg_advisory_xact_lock(:k)").param("k", LOCK_KEY).query().listOfRows();
     }
 

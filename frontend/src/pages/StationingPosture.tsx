@@ -172,7 +172,7 @@ export function StationingPosture({ requests = null }: {
                 <div><dt>طلب جارٍ</dt><dd data-testid="posture-request">{(isPurpose(unit.request.purpose) ? PURPOSE_TITLE[unit.request.purpose] : unit.request.purpose) + ' · ' + unit.request.state}</dd></div>
               )}
             </dl>
-            <p className="muted micro" style={{ marginTop: 6 }}>عرض فقط — لا يتغيّر من هنا شيء. الطلبات من «＋ إنشاء» ومتابعتها في «الطلبات».</p>
+            <p className="muted micro" style={{ marginTop: 6 }}>عرض فقط — لا يتغيّر من هنا شيء. الطلبات ومراحلها في القائمة بجانب الخريطة.</p>
           </section>
         )}
       </div>

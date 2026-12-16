@@ -689,7 +689,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
     if (!requester) return;
     if (send && reason.trim().length < 5) return setSendErr('اكتب سبب الطلب (5 أحرف على الأقل).');
     if (send && resending && changeNote.trim().length < 5) return setSendErr('اكتب ما الذي عدّلته (5 أحرف على الأقل).');
-    if (draft && draft.requester !== requester.id) return setSendErr('تغيّرت الوحدة الطالبة بعد حفظ المسودة: افتح المسودة من «الطلبات» أو ابدأ طلباً جديداً.');
+    if (draft && draft.requester !== requester.id) return setSendErr('تغيّرت الوحدة الطالبة بعد حفظ المسودة: افتح المسودة من «متابعة الطلبات» أو ابدأ طلباً جديداً.');
     setSendErr('');
     setBusy(true);
     try {
@@ -1027,7 +1027,7 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
         <>
           <button type="button" className="sw-go" data-testid="send-areas" disabled={busy || drawing} onClick={() => void save(true)}>{busy ? 'جارٍ الإرسال…' : 'إرسال للاعتماد'}</button>
           <button type="button" className="button da-draft" data-testid="save-draft" disabled={busy || drawing} onClick={() => void save(false)}>حفظ كمسودة</button>
-          {draft && !draft.sent && savedHere && <p className="sw-hint" role="status" data-testid="draft-saved">✓ حُفظت المسودة <bdi>{draft.number}</bdi>. تُرسل من هنا أو من «الطلبات».</p>}
+          {draft && !draft.sent && savedHere && <p className="sw-hint" role="status" data-testid="draft-saved">✓ حُفظت المسودة <bdi>{draft.number}</bdi>. تُرسل من هنا أو من «متابعة الطلبات».</p>}
           {/* «حذف المسودة» (owner, 29 Nov 2026; ADR-125): only a draft never sent, after a confirming click */}
           {draft && !draft.sent && (!loaded || loaded.state === 'DRAFT') && (
             dropAsk ? (

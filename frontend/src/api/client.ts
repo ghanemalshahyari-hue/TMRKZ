@@ -557,6 +557,24 @@ export type UnitMemberCard = {
   acting: boolean;
 };
 
+/** «إضافة مستخدم» in one step (ADR-133): the roles this manager may give, and who the search found. */
+export type NewUserRole = { code: string; name: string; does: string | null; first: boolean; needsUnit: boolean; needsReason: boolean; lock: string | null };
+export type NewUserOptions = { global: boolean; canAdd: boolean; canSearch: boolean; roles: NewUserRole[] };
+export type NewUserPerson = {
+  personId: string; displayName: string; employeeNo: string | null; userId: string | null; unitName: string | null; userOf: string | null;
+  roles: string | null; signedIn: boolean; lock: string | null;
+};
+export type NewUserHr = UnitMemberCard;
+export type NewUserLogin = { userId: string; directory: 'FOUND' | 'NOT_FOUND' | 'UNKNOWN'; displayName?: string | null; employeeNo?: string | null; unitName?: string | null };
+export type NewUserSearch = { people: NewUserPerson[]; hr: NewUserHr | null; login: NewUserLogin | null; note: string | null };
+export type NewUserBody = {
+  personId?: string | null; employeeNo?: string | null; userId?: string | null; displayName?: string | null; roleCode?: string | null;
+  organizationId?: string | null; includeDescendants?: boolean; reason?: string | null;
+};
+export type NewUserAdded = {
+  personId: string; displayName: string; key: string; already: boolean; created: boolean; roleCode: string | null; roleName: string | null; organizationId: string | null;
+};
+
 export type WorkspaceSummary = { units: number; people: number; active: number; pageSize: number; global: boolean };
 export type WorkspaceNode = { id: string; name: string; code: string | null; main: boolean; childCount: number; peopleCount: number };
 export type WorkspaceHit = { id: string; name?: string; code?: string | null; displayName?: string; employeeNo?: string; active?: boolean; unit?: { id: string; name: string }; path: string };
@@ -869,6 +887,10 @@ export const api = {
   unitMemberLookup: (organizationId: string, key: string) => get<UnitMemberCard>('/access/unit-members/lookup' + query({ organizationId, key })),
   addUnitMember: (body: { organizationId: string; personId?: string | null; employeeNo?: string | null; userId?: string | null; displayName?: string | null }) =>
     post<{ personId: string; created: boolean; already: boolean }>('/access/unit-members', body),
+  /** «إضافة مستخدم» in one step (ADR-133). */
+  newUserOptions: (organizationId?: string) => get<NewUserOptions>('/access/new-user/options' + query({ organizationId })),
+  newUserSearch: (q: string, deep: boolean) => get<NewUserSearch>('/access/new-user/search' + query({ q, deep: deep || undefined })),
+  addNewUser: (body: NewUserBody) => post<NewUserAdded>('/access/new-user', body),
   endUnitMember: (personId: string, organizationId: string, reason: string) => post<void>(`/access/unit-members/${personId}/end`, { organizationId, reason }),
   replaceGrant: (id: string, grant: GrantBody, reason?: string) =>
     post<{ id: string; scopeText: string }>(`/access/grants/${id}/replace`, { grant, reason }),
@@ -968,7 +990,7 @@ export const api = {
   tryStationingRoute: (purpose: string, body: { routing: unknown; stages: unknown; orgId: string }) => post<StationingRouteTry>(`/stationing/routes/${purpose}/simulate`, body),
   requestHub: () => get<RequestHub>('/request-hub'),
   hubUnit: (id: string) => get<HubUnit>(`/request-hub/units/${id}`),
-  requestOverview: (filter: string) => get<OverviewItem[]>('/request-hub/overview' + query({ filter })),
+  requestOverview: (filter: string, opts?: { silent401?: boolean }) => get<OverviewItem[]>('/request-hub/overview' + query({ filter }), opts),
   homeCards: () => get<HomeCard[]>('/request-hub/home-cards'),
   // Legacy per-unit shape, kept available only as an escape hatch for tests; PosturePage no longer calls this
   // path (ADR-094 Gate 2.5 — the posture UI is migrated to the Site-Hub summary + lazy detail endpoints below).

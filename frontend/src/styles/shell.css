@@ -579,6 +579,11 @@ a.tz-tile:hover { border-color: rgba(43, 196, 168, 0.6); }
 /* list rows and facts on every console page (restationing.css loads only with «إعادة التمركز») */
 .tz-app.is-console .rs-item { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: start; padding: 10px 12px; border: 1px solid var(--tz-line); border-radius: 12px; cursor: pointer; font: inherit; }
 .tz-app.is-console .rs-item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* «متابعة الطلبات» for who has no posture to follow: the list is the page, its cards side by side */
+.tz-requests-only { height: 100%; min-height: 0; padding: 12px; display: flex; flex-direction: column; }
+.tz-requests-only .tz-drawer { flex: 1; min-height: 0; }
+.tz-requests-only .tz-drawer.open .tz-filters, .tz-requests-only .tz-drawer.open .rs-list { position: static; width: auto; box-shadow: none; border: 0; background: none; max-height: none; }
+.tz-app.is-console .tz-requests-only .rs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-content: start; gap: 10px; padding: 8px; }
 .tz-app.is-console .rs-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 8px 0 0; }
 .tz-app.is-console .rs-facts > div { min-width: 0; }
 .tz-app.is-console .rs-error { color: var(--tz-red); }

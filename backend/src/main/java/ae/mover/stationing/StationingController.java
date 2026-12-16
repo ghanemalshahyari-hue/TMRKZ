@@ -207,19 +207,11 @@ public class StationingController {
         return register.endLink(access.context(actor), id, in, clock.instant());
     }
 
-    // ---- outbound events (operators) -----------------------------------------------------------------
+    // ---- outbound events (read only) -----------------------------------------------------------------
 
     @GetMapping("/stationing/outbox")
     public List<StationingOutbox.OutboxRow> outbox(Actor actor, @RequestParam(required = false) String state,
                                                    @RequestParam(defaultValue = "100") int limit) {
         return outbox.list(access.context(actor), state, Math.max(1, Math.min(limit, 500)));
-    }
-
-    public record ReplayInput(String reason) {
-    }
-
-    @PostMapping("/stationing/outbox/{eventId}/replay")
-    public StationingOutbox.OutboxRow replay(Actor actor, @PathVariable UUID eventId, @RequestBody ReplayInput in) {
-        return outbox.replay(access.context(actor), eventId, in == null ? null : in.reason(), clock.instant());
     }
 }

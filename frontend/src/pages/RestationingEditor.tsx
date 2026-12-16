@@ -127,7 +127,15 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
   const pickOne = (sid: string | null) => (setPicked(sid), setStack(null), sid && setFocus({ siteId: sid, key: Date.now() }));
   const [focus, setFocus] = useState<{ siteId: string; key: number } | null>(preselectSite ? { siteId: preselectSite, key: 1 } : null);
   const [placing, setPlacing] = useState<Placing>(null);
-  const [checks, setChecks] = useState<RestationingChecks | null>(null);
+  const [checks, setChecksFor] = useState<RestationingChecks | null>(null);
+  // what the checks were read for: once the request is changed they say nothing about it any more
+  const [checked, setChecked] = useState<RestationingContent | null>(null);
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const stale = checks != null && checked !== content;
+  // the reason is asked for right here, below: until it is written it is not a failed check
+  const failed = (checks?.problems ?? []).filter((p) => content.reason.trim().length >= 5 || !p.startsWith('سبب الطلب مطلوب'));
+  const setChecks = (c: RestationingChecks | null) => (setChecksFor(c), setChecked(contentRef.current));
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<BasemapMode>('street');
   // «2D | 3D» (owner brief «TRUE OFFLINE 3D TERRAIN», 6 Nov 2026): presentation only — the request, the edited geometry,
@@ -154,8 +162,6 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
   const [occupiedHits, setOccupiedHits] = useState<string[]>([]);
   const stepRef = useRef(step);
   stepRef.current = step;
-  const contentRef = useRef(content);
-  contentRef.current = content;
   const checksRef = useRef(checks);
   checksRef.current = checks;
   // the deployment step edits one area at a time, with the same editor and the same gestures as the site
@@ -801,7 +807,8 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
       demAvailable={!!sampler}
     />
   );
-  const PLACING: Record<Exclude<Placing, null>, string> = { point: 'الموقع', site: 'موقع إعادة التمركز', primary: 'منطقة الانتشار الرئيسية', alternative: 'منطقة الانتشار الفرعية' };
+  const regMissing = [!content.site ? 'مكان الموقع على الخريطة' : drawingNow ? 'إكمال الرسم' : null, !content.siteInfo?.name ? 'اسم الموقع' : null, !content.siteInfo?.code ? 'رمز الموقع' : null].filter((x): x is string => !!x);
+  const PLACING: Record<Exclude<Placing, null>, string> = { point: 'الموقع', site: purpose === 'SITE_REGISTRATION' ? 'الموقع' : 'موقع إعادة التمركز', primary: 'منطقة الانتشار الرئيسية', alternative: 'منطقة الانتشار الفرعية' };
   const KIND = content.kind === 'TEMPORARY' ? 'مؤقت' : 'دائم';
 
   /** What the earlier steps settled, one line each, with a way back to change it. */
@@ -865,7 +872,8 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
               listeners={liveListeners}
               setMode={(m) => editorRef.current?.setMode(m)}
               maxAreaM2={null}
-              occupiedHits={[]}
+              fresh
+              occupiedHits={occupiedHits}
               shape={isShape(content.site?.geometry) ? 'DRAWN' : null}
               markerOnly={false}
               canCopy={false}
@@ -886,7 +894,7 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
             {point && !isShape(content.site?.geometry) && <p className="tz-muted micro">نقطة: {point.lat.toFixed(5)}، {point.lng.toFixed(5)}</p>}
             {!!occupiedHits.length && <p className="rs-bad" data-testid="reg-overlap">يتداخل مع: {occupiedHits.join('، ')} — استخدم الموقع المسجل بدل تسجيله مرة أخرى.</p>}
             <label className="field"><span>اسم الموقع</span><input aria-label="اسم الموقع" value={content.siteInfo?.name ?? ''} onChange={(e) => set({ siteInfo: { name: e.target.value, code: content.siteInfo?.code ?? '', kind: content.siteInfo?.kind ?? 'موقع', parentId: content.siteInfo?.parentId ?? null, notes: content.siteInfo?.notes ?? null } })} /></label>
-            <label className="field"><span>رمز الموقع</span><input aria-label="رمز الموقع" value={content.siteInfo?.code ?? ''} onChange={(e) => set({ siteInfo: { name: content.siteInfo?.name ?? '', code: e.target.value, kind: content.siteInfo?.kind ?? 'موقع', parentId: content.siteInfo?.parentId ?? null, notes: content.siteInfo?.notes ?? null } })} /></label>
+            <label className="field"><span>رمز الموقع (قصير ولا يتكرر)</span><input aria-label="رمز الموقع" value={content.siteInfo?.code ?? ''} onChange={(e) => set({ siteInfo: { name: content.siteInfo?.name ?? '', code: e.target.value, kind: content.siteInfo?.kind ?? 'موقع', parentId: content.siteInfo?.parentId ?? null, notes: content.siteInfo?.notes ?? null } })} /></label>
             <label className="field"><span>الموقع الرئيسي (إن كان فرعياً)</span>
               <select aria-label="الموقع الرئيسي" value={content.siteInfo?.parentId ?? ''} onChange={(e) => set({ siteInfo: { name: content.siteInfo?.name ?? '', code: content.siteInfo?.code ?? '', kind: content.siteInfo?.kind ?? 'موقع', parentId: e.target.value || null, notes: content.siteInfo?.notes ?? null } })}>
                 <option value="">— موقع رئيسي —</option>
@@ -894,7 +902,8 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
               </select>
             </label>
             <div className="rs-tools">
-              <button className="button primary" data-testid="reg-next" disabled={busy || !content.site || drawingNow || !content.siteInfo?.name || !content.siteInfo?.code} onClick={() => saveAndGo(6)}>التالي: الفحص والمراجعة</button>
+              <button className="button primary" data-testid="reg-next" disabled={busy || !!regMissing.length} onClick={() => saveAndGo(6)}>التالي: الفحص والمراجعة</button>
+              {!!regMissing.length && <small className="tz-muted" data-testid="reg-missing">ينقص: {regMissing.join('، ')}.</small>}
             </div>
           </div>
         )}
@@ -1049,17 +1058,19 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
 
         {step === 6 && (
           <div className="tz-flow-review">
-            {checks && <div className={'rs-verdict ' + (checks.ok ? 'ok' : 'no')}>{checks.ok ? 'الفحوص مستوفاة — يمكن الإرسال' : 'فحوص غير مستوفاة — راجع اللوحة'}</div>}
+            {checks && !stale && (checks.ok || failed.length > 0) && <div className={'rs-verdict ' + (checks.ok ? 'ok' : 'no')}>{checks.ok ? 'الفحوص مستوفاة — يمكن الإرسال' : 'فحوص غير مستوفاة — راجع اللوحة'}</div>}
             {!plain && <p className="tz-muted micro">{PURPOSE_WRITES[purpose]}</p>}
             {retired && <p className="micro">الموقع: <b>{loaded?.targetSite?.name ?? '—'}</b> · الوحدات: <b>{content.scope.length}</b></p>}
-            {checks && !checks.ok && !plain && <ul className="rs-bad" data-testid="review-problems">{checks.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+            {checks && !stale && failed.length > 0 && !plain && <ul className="rs-bad" data-testid="review-problems">{failed.map((p) => <li key={p}>{p}</li>)}</ul>}
             <label>
               سبب الطلب
               <textarea value={content.reason} onChange={(e) => set({ reason: e.target.value })} />
             </label>
             <div className="rs-tools">
               <button className="button" disabled={busy || retired} onClick={save}>حفظ المسودة والفحص</button>
-              <button className="button primary" disabled={busy || retired || !siteOk || (checks != null && !checks.ok)} onClick={submit}>إرسال للاعتماد</button>
+              {/* sending saves and checks first, so a correction typed after the last check does not hold the button (16 Dec 2026) */}
+              <button className="button primary" data-testid="editor-send" disabled={busy || retired || !siteOk || content.reason.trim().length < 5 || (checks != null && !stale && !checks.ok)} onClick={submit}>إرسال للاعتماد</button>
+              {!retired && content.reason.trim().length < 5 && <small className="tz-muted">اكتب سبب الطلب (5 أحرف على الأقل) ليُتاح الإرسال.</small>}
             </div>
           </div>
         )}
@@ -1080,7 +1091,7 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
     <RequestContext site={pickedSite ?? null} units={pickedSite ? unitsAtSite(registered.current, pickedSite.siteId, units) : []} moving={[]} requesting={null} fromUnit={preselectUnit} onChoose={() => pickedSite && chooseSite(pickedSite.siteId)}
       stack={stack ? stack.map(siteOf).filter((s): s is NonNullable<typeof s> => !!s) : null} sites={registered.all} onSelect={pickOne} />
   ) : (
-    <RequestContext first={terrainPanel} site={current ?? (currentSite && loaded ? { siteId: currentSite, code: '', name: loaded.currentSites[0]?.site.name ?? '', kind: '', geometry: null, lat: null, lng: null, parentId: null, onMap: false } : null)} units={here} moving={content.scope} requesting={requesting} fromUnit={preselectUnit}>
+    <RequestContext register={purpose === 'SITE_REGISTRATION'} first={terrainPanel} site={current ?? (currentSite && loaded ? { siteId: currentSite, code: '', name: loaded.currentSites[0]?.site.name ?? '', kind: '', geometry: null, lat: null, lng: null, parentId: null, onMap: false } : null)} units={here} moving={content.scope} requesting={requesting} fromUnit={preselectUnit}>
       {step >= 5 && <DeploymentCheckCard request={preview} checks={checks} />}
     </RequestContext>
   );
@@ -1164,7 +1175,9 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
  * ground, the vertex coordinates (optional), and ↶ تراجع · ↷ إعادة · إعادة الضبط · تعديل الرؤوس · ◎ المقترح ·
  * ⇆ مقارنة الموقعين. Updated on every frame of a drag from the editor, without re-rendering the map. Nothing is saved.
  */
-function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, shape, markerOnly, canCopy, currentArea, origin, target, setTarget, onMoveTab, onDrawTab, picking, onPick, shaping, onShape }: {
+function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, shape, markerOnly, canCopy, currentArea, origin, target, setTarget, onMoveTab, onDrawTab, picking, onPick, shaping, onShape, fresh = false }: {
+  /** A site being registered: there is no present site to copy, to measure from or to compare with (ADR-133). */
+  fresh?: boolean;
   shaping: ShapeKind | null;
   onShape: (k: ShapeKind) => void;
   editor: React.RefObject<SiteEditor | null>;
@@ -1207,6 +1220,8 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
   const ok = open ? !!d && d.count >= 3 && d.ok : !!live?.ok;
   const problems = open ? d?.problems ?? [] : live?.problems ?? [];
   const vertexMode = live?.mode === 'vertices';
+  // an empty map is neither an invalid shape nor free ground: nothing is there to judge yet
+  const nothing = !open && !live?.geometry;
   const ring = !open && live?.geometry && live.activePart != null ? partsOf(live.geometry)[live.activePart]?.[0] ?? null : null;
   // «تحديد» shows the Word-like frame and its handles, «تحريك» drags the whole shape, «الرؤوس» edits its vertices
   const [tool, setTool] = useState<'select' | 'move' | 'vertices'>('select');
@@ -1226,7 +1241,7 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
           <button type="button" className={'da-tool' + (picking ? ' on' : '')} data-tool="pick" disabled={!live?.geometry || open} title="انقر على المكان المطلوب: ينتقل الشكل نفسه ويقع مركزه عليه" onClick={onPick}><ToolGlyph k="pick" /><span>نقل بنقرة</span></button>
         </div>
         <div className="da-tgroup">
-          <button type="button" className={'da-tool' + (!drawing && !shaping ? ' on' : '')} data-tool="copy-current" disabled={!canCopy} title={canCopy ? 'نسخة من حدود الموقع الحالي، ثم اسحبها إلى الموقع الجديد' : 'الموقع الحالي علامة فقط بلا حدود مسجلة'} onClick={onMoveTab}><ToolGlyph k="COPY" /><span>نسخة الحالي</span></button>
+          {!fresh && <button type="button" className={'da-tool' + (!drawing && !shaping ? ' on' : '')} data-tool="copy-current" disabled={!canCopy} title={canCopy ? 'نسخة من حدود الموقع الحالي، ثم اسحبها إلى الموقع الجديد' : 'الموقع الحالي علامة فقط بلا حدود مسجلة'} onClick={onMoveTab}><ToolGlyph k="COPY" /><span>نسخة الحالي</span></button>}
           {([['CIRCLE', 'دائرة'], ['ELLIPSE', 'بيضاوي'], ['SQUARE', 'مربع'], ['RECTANGLE', 'مستطيل']] as const).map(([k, label]) => (
             <button key={k} type="button" className={'da-tool' + (shaping === k ? ' on' : '')} data-tool={k} disabled={open} title={`${label}${currentArea ? ' بمساحة الموقع الحالي' : ''}، بنقرة على الخريطة`} onClick={() => onShape(k)}><ToolGlyph k={k} /><span>{label}</span></button>
           ))}
@@ -1240,7 +1255,7 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
         </div>
       </div>
       {picking && <p className="stw-hint" data-testid="pick-hint">انقر على المكان المطلوب: ينتقل الشكل نفسه ويقع مركزه على النقطة — المسافة للعلم فقط.</p>}
-      {shaping && <p className="stw-hint" data-testid="shape-hint">انقر على الخريطة في مكان الموقع الجديد: يوضع الشكل بمساحة الموقع الحالي (ضمن الحد الأقصى)، ثم اسحب مقابضه.</p>}
+      {shaping && <p className="stw-hint" data-testid="shape-hint">{fresh ? 'انقر على الخريطة في مكان الموقع: يوضع الشكل هناك، ثم اسحب مقابضه لتغيير حجمه.' : 'انقر على الخريطة في مكان الموقع الجديد: يوضع الشكل بمساحة الموقع الحالي (ضمن الحد الأقصى)، ثم اسحب مقابضه.'}</p>}
       <p className="stw-hint" data-testid={!drawing ? 'drag-instruction' : markerOnly ? 'marker-only' : undefined}>
         {open
           ? markerOnly
@@ -1248,6 +1263,8 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
             : 'انقر على الخريطة لوضع الرؤوس بالترتيب، أو أدخل إحداثيات كل رأس أدناه.'
           : drawing
             ? 'اسحب المساحة أو رمزها لنقل الحدود كاملة، أو اسحب رأساً لتعديله.'
+            : fresh
+              ? 'اختر شكلاً (دائرة، مربع…) ثم انقر على الخريطة في مكان الموقع، أو ارسم حدوده بـ«رسم حر»، أو اكتفِ بـ«نقطة».'
             : 'اسحب الموقع إلى موقع إعادة التمركز الجديد: اسحب المساحة الخضراء أو رمزها — يبقى الشكل والمساحة كما هما.'}
       </p>
 
@@ -1292,19 +1309,33 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
         </details>
       )}
 
-      <div className="stw-live">
-        <span>المسافة من الموقع الحالي <em>(للعلم فقط)</em></span>
-        <b>{dist != null ? formatMeters(dist) : '—'}</b>
-      </div>
+      {!fresh && (
+        <div className="stw-live">
+          <span>المسافة من الموقع الحالي <em>(للعلم فقط)</em></span>
+          <b>{dist != null ? formatMeters(dist) : '—'}</b>
+        </div>
+      )}
       <dl className="stw-read" data-testid="site-readout" data-shape={shape ?? ''}>
-        <dt>المساحة الحالية</dt>
-        <dd>{currentArea != null ? formatArea(currentArea) : 'علامة فقط'}</dd>
-        <dt>المساحة المقترحة</dt>
+        {!fresh && (
+          <>
+            <dt>المساحة الحالية</dt>
+            <dd>{currentArea != null ? formatArea(currentArea) : 'علامة فقط'}</dd>
+          </>
+        )}
+        <dt>{fresh ? 'مساحة الموقع' : 'المساحة المقترحة'}</dt>
         <dd>{area != null ? formatArea(area) : '—'}</dd>
-        <dt>الحد الأقصى</dt>
-        <dd>{maxAreaM2 != null ? formatArea(maxAreaM2) : '—'}</dd>
-        <dt>الفرق في المساحة</dt>
-        <dd>{area != null && currentArea ? pct((area - currentArea) / currentArea) : '—'}</dd>
+        {!(fresh && maxAreaM2 == null) && (
+          <>
+            <dt>الحد الأقصى</dt>
+            <dd>{maxAreaM2 != null ? formatArea(maxAreaM2) : '—'}</dd>
+          </>
+        )}
+        {!fresh && (
+          <>
+            <dt>الفرق في المساحة</dt>
+            <dd>{area != null && currentArea ? pct((area - currentArea) / currentArea) : '—'}</dd>
+          </>
+        )}
         {many && (
           <>
             <dt>الأجزاء</dt>
@@ -1312,12 +1343,12 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
           </>
         )}
         <dt>صحة الشكل</dt>
-        <dd className={ok ? 'y' : open && (d?.count ?? 0) < 3 ? '' : 'n'} data-testid={open ? 'draw-validity' : 'site-validity'}>
-          {open && (d?.count ?? 0) < 3 ? 'لم يكتمل الرسم' : ok ? '✓ صالح' : '✕ ' + (problems.join('، ') || 'غير صالح')}
+        <dd className={ok ? 'y' : nothing || (open && (d?.count ?? 0) < 3) ? '' : 'n'} data-testid={open ? 'draw-validity' : 'site-validity'}>
+          {nothing ? 'لم يُرسم بعد' : open && (d?.count ?? 0) < 3 ? 'لم يكتمل الرسم' : ok ? '✓ صالح' : '✕ ' + (problems.join('، ') || 'غير صالح')}
         </dd>
         <dt>الإشغال</dt>
-        <dd className={occupiedHits.length ? 'n' : 'y'} data-testid={occupiedHits.length ? 'occupied-warning' : undefined}>
-          {occupiedHits.length ? '✕ يتداخل مع أرض مشغولة: ' + occupiedHits.join('، ') : '✓ لا تداخل'}
+        <dd className={occupiedHits.length ? 'n' : nothing ? '' : 'y'} data-testid={occupiedHits.length ? 'occupied-warning' : undefined}>
+          {nothing && !occupiedHits.length ? '—' : occupiedHits.length ? '✕ يتداخل مع أرض مشغولة: ' + occupiedHits.join('، ') : '✓ لا تداخل'}
         </dd>
       </dl>
       {/* the area over the maximum: one click brings the shape within it (owner, 17 Nov 2026) */}
@@ -1353,9 +1384,11 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
         <button className="button" disabled={!live?.geometry && !d?.count} onClick={() => ed?.focus()}>
           ◎ المقترح
         </button>
-        <button className="button" disabled={!live?.geometry || !origin} onClick={() => ed?.compare()}>
-          ⇆ مقارنة الموقعين
-        </button>
+        {!fresh && (
+          <button className="button" disabled={!live?.geometry || !origin} onClick={() => ed?.compare()}>
+            ⇆ مقارنة الموقعين
+          </button>
+        )}
       </div>
       {many && vertexMode && (
         <div className="rs-tools rs-parts">

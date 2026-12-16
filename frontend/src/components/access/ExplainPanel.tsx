@@ -35,6 +35,7 @@ export function ExplainPanel() {
   const [resourceId, setResourceId] = useState('');
   const [result, setResult] = useState<AccessExplain | null>(null);
   const [busy, setBusy] = useState(false);
+  const seesSites = app.can('VIEW') || app.can('VIEW_SUMMARY') || app.can('MANAGE_FACILITIES');
 
   const explain = async () => {
     if (!personId) return app.toast('اختر الشخص أولاً');
@@ -65,8 +66,9 @@ export function ExplainPanel() {
         </label>
         <h4>الجهة — اختياري</h4>
         <OrgPick selected={org} withBranches={false} onPick={setOrg} onWithBranches={() => undefined} revision={app.revision} branchOption={false} />
-        <h4>الموقع أو المورد — اختياري</h4>
-        <SitePick selectedId={site?.id ?? null} onPick={(s) => (setSite(s), setResourceId(''))} revision={app.revision} />
+        {/* a manager of permissions may see no sites at all: the question is then about the person and the unit */}
+        {seesSites && <h4>الموقع أو المورد — اختياري</h4>}
+        {seesSites && <SitePick selectedId={site?.id ?? null} onPick={(s) => (setSite(s), setResourceId(''))} revision={app.revision} />}
         {site && site.resources.length > 0 && (
           <label className="field">
             <span>المورد</span>

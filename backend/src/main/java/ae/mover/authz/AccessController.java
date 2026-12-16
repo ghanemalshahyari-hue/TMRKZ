@@ -30,9 +30,11 @@ public class AccessController {
     private final GrantAdminService grants;
     private final AuthzSync sync;
     private final UnitMemberService members;
+    private final NewUserService newUsers;
 
     public AccessController(AccessService access, AccessPolicyService policies, GrantAdminService grants, AuthzSync sync,
-                            UnitMemberService members) {
+                            UnitMemberService members, NewUserService newUsers) {
+        this.newUsers = newUsers;
         this.access = access;
         this.policies = policies;
         this.grants = grants;
@@ -57,6 +59,24 @@ public class AccessController {
     public ResponseEntity<Void> endUnitMember(Actor actor, @PathVariable UUID personId, @RequestBody UnitMemberService.EndInput in) {
         members.end(access.context(actor), personId, in);
         return ResponseEntity.noContent().build();
+    }
+
+    /** «إضافة مستخدم» in one step (ADR-133): the roles this manager may give at the unit, each with what it does. */
+    @GetMapping("/new-user/options")
+    public Map<String, Object> newUserOptions(Actor actor, @RequestParam(required = false) UUID organizationId) {
+        return newUsers.options(access.context(actor), organizationId);
+    }
+
+    /** One search by name, number or User ID: people in TMRKZ, then HR, then the User ID itself. Changes nothing. */
+    @GetMapping("/new-user/search")
+    public Map<String, Object> newUserSearch(Actor actor, @RequestParam String q, @RequestParam(required = false) Boolean deep) {
+        return newUsers.search(access.context(actor), q, Boolean.TRUE.equals(deep));
+    }
+
+    /** Adds the person with the role chosen — an ordinary user, an access manager or a system administrator — or with none. */
+    @PostMapping("/new-user")
+    public Map<String, Object> addNewUser(Actor actor, @RequestBody NewUserService.Input in) {
+        return newUsers.add(access.context(actor), in);
     }
 
     public record NoteInput(String note) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthzStatusPanel } from '../components/access/AuthzStatusPanel';
 import { ExplainPanel } from '../components/access/ExplainPanel';
 import { GrantsStudio } from '../components/access/GrantsStudio';
@@ -21,6 +21,12 @@ const TABS: [Tab, string][] = [
   ['tasks', 'مهام بانتظار الإسناد'],
 ];
 
+/** The studio tab named in the address, or null for the workspace. */
+function tabOfAddress(): Tab | null {
+  const t = location.hash.split('/')[1] as Tab | undefined;
+  return TABS.some(([id]) => id === t) ? (t as Tab) : null;
+}
+
 /**
  * «إدارة الصلاحيات والوحدات» first, as TNQL opens it (ADR-058): search, one unit, its matrix with pending changes. Its
  * «مركز الإدارة الحالي» opens the permissions studio (ADR-018): versioned role policy, scoped grants with their wording,
@@ -31,10 +37,13 @@ export function PermissionsPage() {
   const app = useApp();
   const [offerOpen, setOfferOpen] = useState(false);
   // null: the workspace; a tab: the studio (#permissions/<tab>)
-  const [tab, setTab] = useState<Tab | null>(() => {
-    const t = location.hash.split('/')[1] as Tab | undefined;
-    return TABS.some(([id]) => id === t) ? (t as Tab) : null;
-  });
+  const [tab, setTab] = useState<Tab | null>(tabOfAddress);
+  // a link to another tab while the page is already open (and the browser's back button) must change the tab too
+  useEffect(() => {
+    const follow = () => location.hash.startsWith('#permissions') && setTab(tabOfAddress());
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
   const global = app.me.grants.some((g) => g.permissions.includes('MANAGE_ACCESS') && (g.all || g.scope === 'ALL'));
 
   const select = (t: Tab | null) => {

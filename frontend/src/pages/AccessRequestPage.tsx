@@ -10,10 +10,11 @@ import { MyPermits } from '../components/access/AccessAdmin';
 import { KeyValue, Heading } from '../components/ui';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
+import '../components/access/addUser.css';
 
 /** What each current role means, in plain words. */
 export const ROLE_MEANING: Record<string, string> = {
-  STATIONING_REQUESTER: 'مقدم الطلب: يقدّم طلبات التمركز لوحدته — إعادة التمركز ومناطق الانتشار واعتماد المواقع — ويتابعها.',
+  STATIONING_REQUESTER: 'يقدّم طلبات التمركز لوحدته — إعادة التمركز ومناطق الانتشار واعتماد المواقع — ويتابعها.',
   CHAIN_APPROVER: 'يوافق على طلبات وحدته عندما تصل إليها وهي تصعد في المستويات.',
   UNIT_OPERATIONS_APPROVER: 'يعتمد طلبات الوحدات المعيّنة له بعد انتهاء المستويات، ويدير مرافقها وروابط وحداتها بالمواقع.',
   FINAL_APPROVER: 'يعطي الموافقة النهائية على الطلبات في نطاقه، ويقرر فيها ما يتجاوز المسموح وإلغاءها وعودتها المبكرة.',
@@ -23,6 +24,10 @@ export const ROLE_MEANING: Record<string, string> = {
   POSTURE_VIEWER: 'يتابع على الخريطة تمركز وحدته وما يتبعها ومناطق انتشارها، عرضاً فقط.',
   SITE_ADMINISTRATOR: 'يدير سجل المواقع وحدودها.',
 };
+
+/** The order of the choices: what most people ask for first. */
+const ROLE_ORDER = ['STATIONING_REQUESTER', 'POSTURE_VIEWER', 'CHAIN_APPROVER', 'UNIT_OPERATIONS_APPROVER', 'FINAL_APPROVER', 'FYI_RECEIVER'];
+const rank = (code: string) => (ROLE_ORDER.includes(code) ? ROLE_ORDER.indexOf(code) : ROLE_ORDER.length);
 
 const STATUS: Record<string, string> = { SUBMITTED: 'قيد المراجعة', APPROVED: 'فُعّلت', REJECTED: 'رُفض', RETURNED: 'أُعيد' };
 
@@ -40,6 +45,7 @@ export function ScopeChoice({ scope, setScope, units, sites, allowed, current, o
       {(ofPerson ? SCOPE_MODES_OF_PERSON : SCOPE_MODES).filter(([m]) => !allowed || allowed.includes(m)).map(([m, label]) => (
         <label key={m} className="check-label" style={{ marginInlineEnd: 12 }}>
           <input type="radio" name="scope" data-scope={m} checked={scope.mode === m} disabled={m === 'SITES' && !sites.length} onChange={() => setScope({ mode: m, ids: [] })} /> {label}
+          {m === 'SITES' && !sites.length && <small className="muted"> — لا مواقع مسجلة للاختيار منها</small>}
         </label>
       ))}
       {scope.mode === 'UNITS' && (
@@ -58,10 +64,11 @@ export function ScopeChoice({ scope, setScope, units, sites, allowed, current, o
  * Who signed in and where their asking stands (owner, 16 Nov 2026: LDAP first login, zero access), from the one employment
  * context (ADR-068): Oracle while it is in force, the directory before. A unit TMRKZ does not hold is shown as received.
  */
-function IdentityCard({ who, overall }: { who: NonNullable<AccessMine['identity']>; overall?: AccessMine['overall'] }) {
+function IdentityCard({ who, overall, title }: { who: NonNullable<AccessMine['identity']>; overall?: AccessMine['overall']; title?: string }) {
   const { rows, notice } = identityCard(who);
   return (
     <div className="card padding" data-testid="access-identity" data-source={who.sourceCode} style={{ marginBottom: 12 }}>
+      {title && <h2 style={{ marginTop: 0 }}>{title}</h2>}
       {overall && <p data-testid="access-overall" data-code={overall.code} style={{ margin: '0 0 8px', fontWeight: 700 }}>{overall.text}</p>}
       {notice && <p className="error-text" data-testid="access-unit-not-configured" style={{ margin: '0 0 8px' }}>{notice}</p>}
       <dl className="access-identity">
@@ -105,7 +112,7 @@ export function AccessRequestPage() {
   const pendingHr = app.me.hrMatch === 'PENDING';
   const open = mine?.requests.some((r) => r.status === 'SUBMITTED');
   const returned = mine?.requests.find((r) => r.status === 'RETURNED') ?? null;
-  const offered = mine?.requestable.filter((r) => !mine.held.includes(r.code)) ?? [];
+  const offered = (mine?.requestable.filter((r) => !mine.held.includes(r.code)) ?? []).sort((a, b) => rank(a.code) - rank(b.code));
   // the scopes the chosen roles allow (set by the system administrator); a choice they no longer allow moves to their default
   const allowedScopes = useMemo(() => scopesFor(offered.filter((r) => roles.includes(r.code))), [offered, roles]);
   useEffect(() => {
@@ -128,18 +135,15 @@ export function AccessRequestPage() {
   };
   return (
     <section data-testid="access-request">
-      {none && (
+      <Heading title="طلب صلاحية" description={none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />
+      {none && mine && !mine.identity && (
         <section className="card padding" data-testid="my-details" style={{ marginBottom: 12 }}>
           <h2>بياناتي</h2>
-          {/* the owner's order (29 Nov 2026): number, rank, name, position; main unit, sub-unit; username. No HR record row:
-              HR is for looking up and adding people only (ADR-114). A directory person's login lives on the identity. */}
+          {/* the sign-in is known but no employment record stands behind it yet: what the account itself says */}
           <KeyValue k="الرقم" v={app.me.employeeNo ?? '—'} />
-          <KeyValue k="الرتبة" v={mine?.identity?.rank ?? '—'} />
           <KeyValue k="الاسم" v={app.me.displayName} />
-          <KeyValue k="المنصب" v={mine?.identity?.position ?? '—'} />
-          {mine?.identity?.mainUnit && <KeyValue k="الوحدة الرئيسية" v={mine.identity.mainUnit} />}
-          <KeyValue k={mine?.identity?.mainUnit ? 'الوحدة الفرعية' : 'الوحدة'} v={mine?.unit ?? '—'} />
-          <KeyValue k="اسم المستخدم" v={mine?.identity?.userId ?? app.me.username ?? '—'} />
+          <KeyValue k="الوحدة" v={mine.unit ?? '—'} />
+          <KeyValue k="اسم المستخدم" v={app.me.username ?? '—'} />
           {/* no «تحديث بياناتي من الموارد البشرية»: HR is for looking up and adding people only (owner, 29 Nov 2026; ADR-114) */}
         </section>
       )}
@@ -148,13 +152,13 @@ export function AccessRequestPage() {
           تحقق الدليل المؤسسي من هويتك ودخلت بلا صلاحيات؛ بياناتك بانتظار مطابقة الموارد البشرية وتُحدَّث عند توفرها. يمكنك طلب الصلاحية الآن.
         </div>
       )}
-      <Heading title="طلب صلاحية" description={none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />
-      {mine?.identity && <IdentityCard who={mine.identity} overall={mine.overall} />}
+      {/* one card says who they are, in the owner's order (29 Nov 2026); it used to be said twice on this page */}
+      {mine?.identity && <IdentityCard who={mine.identity} overall={mine.overall} title={none ? 'بياناتي' : undefined} />}
       <MyPermits />
       {mine && !mine.available && <div className="empty" data-testid="access-unavailable">لم يُفعَّل بعد مسار طلب الصلاحيات؛ راجع مدير النظام.</div>}
       {mine?.available && (
-        <div className="card padding">
-          <p><b>وحدتك:</b> {mine.unit ?? (mine.identity?.unitConfigured === false ? UNIT_NOT_CONFIGURED + '؛ لا يُقدَّم طلب الصلاحية حتى تُهيأ.' : 'لا توجد لك وحدة في سجل الموارد البشرية؛ راجع مدير النظام.')}</p>
+        <div className="card padding ar-form">
+          <p style={{ margin: 0 }}><b>وحدتك:</b> {mine.unit ?? (mine.identity?.unitConfigured === false ? UNIT_NOT_CONFIGURED + '؛ لا يُقدَّم طلب الصلاحية حتى تُهيأ.' : 'لا توجد لك وحدة في سجل الموارد البشرية؛ راجع مدير النظام.')}</p>
           {open ? (
             <p className="muted" data-testid="access-open">لديك طلب قيد المراجعة. يمكنك تقديم طلب جديد بعد القرار فيه.</p>
           ) : offered.length === 0 ? (
@@ -162,18 +166,26 @@ export function AccessRequestPage() {
           ) : (
             <>
               {returned && <p className="error-text" data-testid="access-returned">أُعيد طلبك {returned.number} للتعديل{returned.note ? ': ' + returned.note : ''}. عدّله وأرسله مرة أخرى.</p>}
-              <h3 style={{ marginTop: 12 }}>الصلاحيات المتاحة للطلب</h3>
-              {offered.map((r) => (
-                <label key={r.code} className="check-label" style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '6px 0' }}>
-                  <input type="checkbox" data-role={r.code} checked={roles.includes(r.code)} onChange={(e) => setRoles(e.target.checked ? [...roles, r.code] : roles.filter((x) => x !== r.code))} />
-                  <span><b>{r.name}</b><br /><small className="muted">{r.description || ROLE_MEANING[r.code]}</small></span>
-                </label>
-              ))}
-              <label className="field" style={{ marginTop: 10 }}>
-                <span>لماذا تحتاجها؟</span>
-                <textarea aria-label="سبب الطلب" value={reason} onChange={(e) => setReason(e.target.value)} />
-              </label>
+              {/* the same three questions, in the same order, as «إضافة مستخدم» (ADR-133) */}
+              <section className="au-step" aria-labelledby="ar-what">
+                <h3 id="ar-what"><i>1</i> ماذا تحتاج أن تعمل؟</h3>
+                <div className="au-roles">
+                  {offered.map((r) => (
+                    <label key={r.code} className={'au-role' + (roles.includes(r.code) ? ' on' : '')}>
+                      <input type="checkbox" data-role={r.code} checked={roles.includes(r.code)} onChange={(e) => setRoles(e.target.checked ? [...roles, r.code] : roles.filter((x) => x !== r.code))} />
+                      <span><b>{r.name}</b><small>{r.description || ROLE_MEANING[r.code]}</small></span>
+                    </label>
+                  ))}
+                </div>
+              </section>
+              <section className="au-step" aria-labelledby="ar-where">
+              <h3 id="ar-where"><i>2</i> أين؟</h3>
               <ScopeChoice scope={scope} setScope={setScope} units={mine.scopeUnits ?? []} sites={mine.scopeSites ?? []} allowed={allowedScopes.modes} current={mine.identity?.unitId ?? null} />
+              </section>
+              <section className="au-step" aria-labelledby="ar-why">
+                <h3 id="ar-why"><i>3</i> لماذا تحتاجها؟</h3>
+                <textarea aria-label="سبب الطلب" rows={3} placeholder="جملة واحدة تكفي: عملك وما تحتاجه." value={reason} onChange={(e) => setReason(e.target.value)} />
+              </section>
               {/* say what still holds the button (owner, 29 Nov 2026: a disabled button with no reason looked broken) */}
               {(() => {
                 const missing = [

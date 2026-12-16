@@ -85,6 +85,11 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
 
   const navRef = useRef<HTMLElement>(null);
   const [overflowStart, setOverflowStart] = useState(links.length);
+  const overflowLinks = links.slice(overflowStart);
+  const allMore = [...overflowLinks, ...more];
+  // the page open now when it lives in «المزيد»: its name stands on the button, so the bar always says where one is (owner,
+  // 29 Nov 2026: «if I click on the more, I don't know which page I opened»)
+  const openInMore = overflowLinks.find((ol) => active === (ol.id ?? ol.view)) ?? (active === 'more' ? more.find((l) => l.view === view) : undefined);
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
@@ -116,12 +121,8 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
     const ro = new ResizeObserver(compute);
     ro.observe(nav);
     return () => ro.disconnect();
-  }, [links.length, more.length]);
-  const overflowLinks = links.slice(overflowStart);
-  const allMore = [...overflowLinks, ...more];
-  // the page open now when it lives in «المزيد»: its name stands on the button, so the bar always says where one is (owner,
-  // 29 Nov 2026: «if I click on the more, I don't know which page I opened»)
-  const openInMore = overflowLinks.find((ol) => active === (ol.id ?? ol.view)) ?? (active === 'more' ? more.find((l) => l.view === view) : undefined);
+    // the button of «المزيد» widens to the name of the page open in it, and a tab widens with its count: what fits is counted again
+  }, [links.length, more.length, openInMore?.label, app.counts.tasks]);
 
   return (
     <header className="tz-top" role="banner">
@@ -144,6 +145,7 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
           <a key={l.id ?? l.view} data-nav={l.id ?? l.view} title={l.title ?? l.label} className={'nav-item tz-nav-item' + (active === (l.id ?? l.view) ? ' active' : '')} href={l.href ?? '#' + l.view} aria-current={active === (l.id ?? l.view) ? 'page' : undefined} style={!navOpen && i >= overflowStart ? { display: 'none' } : undefined}>
             <Icon name={l.icon} />
             <span>{l.label}</span>
+            {(l.view === 'review' || l.view === 'accessInbox') && app.counts.tasks > 0 && <span className="tz-count" data-testid="nav-waiting" aria-label={app.counts.tasks + ' بانتظار قرارك'}>{app.counts.tasks}</span>}
           </a>
         ))}
         <div className="tz-more" ref={moreRef} style={allMore.length === 0 ? { display: 'none' } : undefined}>
@@ -161,6 +163,7 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
                 <a key={l.id ?? l.view} role="menuitem" className={'tz-menu-item' + (active === (l.id ?? l.view) ? ' active' : '')} href={l.href ?? '#' + l.view}>
                   <Icon name={l.icon} />
                   <span>{l.label}</span>
+                  {l.view === 'review' && app.counts.tasks > 0 && <span className="tz-count">{app.counts.tasks}</span>}
                 </a>
               ))}
               {overflowLinks.length > 0 && more.length > 0 && <hr className="tz-menu-sep" />}

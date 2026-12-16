@@ -1,6 +1,7 @@
 import { PURPOSE_TITLE, isPurpose } from '../../lib/requestPurpose';
 import { useMemo, useState } from 'react';
 import type { RestationingListItem, RestationingState } from '../../api/types';
+import { counted } from '../../lib/ago';
 import { fullDate } from '../../lib/dates';
 import { newRequestHref } from '../../lib/navigation';
 import { EXCEEDS_CHIP } from '../../lib/workspace';
@@ -15,7 +16,7 @@ const ACTIVE: RestationingState[] = ['ACTIVATED_PERMANENT', 'ACTIVE_TEMPORARY', 
  */
 const GROUPS: { key: string; label: string; test: (r: RestationingListItem) => boolean }[] = [
   { key: 'all', label: 'الكل', test: () => true },
-  { key: 'mine', label: 'بانتظار قراري', test: (r) => !!r.myTurn },
+  { key: 'mine', label: 'بانتظاري', test: (r) => !!r.myTurn },
   { key: 'review', label: 'قيد الاعتماد', test: (r) => REVIEW.includes(r.state) },
   { key: 'ops', label: 'بانتظار عمليات الوحدة', test: (r) => r.state === 'UNDER_REVIEW' && r.currentStageKind === 'UNIT_OPERATIONS' },
   { key: 'final', label: 'بانتظار الاعتماد النهائي', test: (r) => r.state === 'UNDER_REVIEW' && r.currentStageKind === 'FINAL' },
@@ -35,7 +36,7 @@ const TYPES: { key: string; label: string; purposes: string[] | null }[] = [
  * The request list as a collapsible drawer (§16): number, state, requesting unit, permanent/temporary and the current
  * approval stage, and «يتجاوز المسموح» on a request beyond the policy (ADR-078). Choosing a request updates the same workspace.
  */
-export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCreate, onCreate, accessHref = null }: {
+export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCreate, onCreate, accessHref = null, fixed = false }: {
   items: RestationingListItem[] | null;
   selected: string | null;
   onSelect: (id: string) => void;
@@ -45,8 +46,10 @@ export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCre
   onCreate: () => void;
   /** Where this person's permission requests are followed (they have pages of their own). */
   accessHref?: string | null;
+  /** The list is the page itself: always open, nothing to fold. */
+  fixed?: boolean;
 }) {
-  // a home tile or a notice may open the page on «بانتظار قراري» (#restationing?filter=mine)
+  // a home tile or a notice may open the page on «بانتظاري» — a decision to take, or a returned request to correct (#restationing?filter=mine)
   const [group, setGroup] = useState(() => (typeof location !== 'undefined' && /[?&]filter=mine\b/.test(location.hash) ? 'mine' : 'all'));
   const [type, setType] = useState('any');
   const shown = useMemo(() => {
@@ -58,12 +61,16 @@ export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCre
   return (
     <section className={'tz-drawer' + (open ? ' open' : '')} aria-label="طلبات إعادة التمركز">
       <div className="tz-drawer-head">
-        <button className="tz-drawer-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name="file" />
-          <span>الطلبات</span>
-          <span className="tz-chip">{items?.length ?? '…'}</span>
-          <Icon name="chevron" />
-        </button>
+        {fixed ? (
+          <span className="tz-drawer-toggle"><Icon name="file" /><span>الطلبات ضمن نطاقك</span><span className="tz-chip">{items?.length ?? '…'}</span></span>
+        ) : (
+          <button className="tz-drawer-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon name="file" />
+            <span>الطلبات</span>
+            <span className="tz-chip">{items?.length ?? '…'}</span>
+            <Icon name="chevron" />
+          </button>
+        )}
         {canCreate && <a className="button primary compact tz-new" href={newRequestHref()} data-create={!!onCreate}>＋ طلب جديد</a>}
       </div>
       {open && (
@@ -86,7 +93,7 @@ export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCre
           <div className="rs-list">
             {items == null && <div className="tz-muted tz-pad">جارٍ التحميل…</div>}
             {items?.length === 0 && <div className="tz-muted tz-pad">لا توجد طلبات ضمن نطاقك.</div>}
-            {!!items?.length && shown.length === 0 && <div className="tz-muted tz-pad">لا توجد طلبات بهذا التصفية.</div>}
+            {!!items?.length && shown.length === 0 && <div className="tz-muted tz-pad">لا توجد طلبات بهذه التصفية.</div>}
             {shown.map((r) => (
               <button key={r.id} className={'rs-item' + (r.id === selected ? ' active' : '')} aria-current={r.id === selected} onClick={() => onSelect(r.id)}>
                 <span className="rs-item-head">
@@ -96,7 +103,7 @@ export function RequestDrawer({ items, selected, onSelect, open, setOpen, canCre
                   {r.exceedsPolicy && <span className="pill orange" data-exceeds>{EXCEEDS_CHIP}</span>}
                 </span>
                 <span>
-                  {r.requestingUnit.name} · {r.kind === 'TEMPORARY' ? 'مؤقت' : r.kind === 'EXTENSION' ? 'تمديد' : 'دائم'} · {r.units} وحدة
+                  {r.requestingUnit.name} · {r.kind === 'TEMPORARY' ? 'مؤقت' : r.kind === 'EXTENSION' ? 'تمديد' : 'دائم'} · {counted(r.units, 'وحدة واحدة', 'وحدتان', 'وحدات', 'وحدة')}
                 </span>
                 {r.currentStage && (
                   <small>

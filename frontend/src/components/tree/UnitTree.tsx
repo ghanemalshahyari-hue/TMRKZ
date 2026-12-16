@@ -138,16 +138,22 @@ export function UnitTree<T extends TreeItem>(p: Props<T>) {
 
   // the unit to show: its ancestors opened, then it is brought into view once
   const target = p.reveal ?? p.selected ?? null;
-  const trailKey = p.trail?.join() ?? '';
+  // a scoped manager's tree starts below the top of the organisation: the ancestors above it are not theirs to read
+  const inTree = (ids: string[] | undefined) => {
+    const from = ids?.findIndex((id) => roots?.some((r) => r.id === id)) ?? -1;
+    return from < 0 ? [] : ids!.slice(from);
+  };
+  const trail = inTree(p.trail);
+  const trailKey = trail.join();
   useEffect(() => {
-    if (!target || !p.trail?.length) return;
+    if (!target || !trail.length) return;
     let live = true;
     (async () => {
-      for (const id of p.trail!) {
+      for (const id of trail) {
         if (!live) return;
         await load(id);
       }
-      if (live) setOpen((o) => new Set([...o, ...p.trail!]));
+      if (live) setOpen((o) => new Set([...o, ...trail]));
     })();
     return () => {
       live = false;
@@ -181,7 +187,7 @@ export function UnitTree<T extends TreeItem>(p: Props<T>) {
   useEffect(() => setWhole(new Set()), [hits]);
   const pickHit = async (h: TreeHit<T>) => {
     if (p.onCheck) return p.onCheck(h.item);
-    if (h.trail?.length) await openAll(h.trail);
+    if (h.trail?.length) await openAll(inTree(h.trail));
     setQ('');
     shown.current = null;
     p.onSelect?.(h.item);

@@ -51,12 +51,12 @@ public class AccessWorkspaceService {
             "FYI_RECEIVER", "POSTURE_VIEWER", "UNIT_ACCESS_MANAGER", "ACCESS_FINAL_APPROVER");
 
     /**
-     * Actions that are only ever exercised over the whole system — configuration, audit, source identifiers, stationing
-     * corrections and event replay: a role holding one over everything («مدقق السجلات», «تهيئة المواقع والتمركز») is a whole-system
+     * Actions that are only ever exercised over the whole system — configuration, audit, source identifiers and stationing
+     * corrections: a role holding one over everything («مدقق السجلات», «تهيئة المواقع والتمركز») is a whole-system
      * role, never a column of a unit's matrix (owner, 17 Nov 2026; ADR-078). Derived from the role's actions, never its name.
      */
     private static final Set<Permission> WHOLE_SYSTEM = EnumSet.of(Permission.CONFIGURE, Permission.AUDIT, Permission.VIEW_SOURCE_IDENTIFIERS,
-            Permission.CORRECT_STATIONING, Permission.REPLAY_STATIONING_EVENTS);
+            Permission.CORRECT_STATIONING);
 
     /**
      * What a role given to a whole unit may contain: requesting, reading and the requester's own steps on a request (EXECUTE:

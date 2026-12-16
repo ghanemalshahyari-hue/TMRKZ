@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { askReason, askSure } from '../ask';
 import {
   ApiError,
   api,
@@ -20,6 +21,7 @@ import { Dialog, DialogHead, Icon } from '../ui';
 import { AccessAdminDialog, AccountCardDialog, AvailabilityChips, PermitsTab, useRightsCatalogue } from './AccessAdmin';
 import { AddUserDialog } from './AddUserDialog';
 import { rightsText } from './adminText';
+import { addedText, shownName } from './newUser';
 import { cellText, existingUnits } from './assign';
 import { bulk, cellKey, changes, counts, lockOf, ticked, toggle, type Pending } from './stage';
 import { loadWidths, resize, saveWidths, widthAt, DEFAULT_WIDTHS, type Panel, type PanelWidths } from './panelWidths';
@@ -63,7 +65,7 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   const [pending, setPending] = useState<Pending>({});
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'ANY' | 'UNIT' | null>(null);
   const [viewing, setViewing] = useState<WorkspacePerson | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [account, setAccount] = useState<string | null>(null);
@@ -102,8 +104,8 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   }, [unit?.id, q, page, roleFilter, app.revision, reloadKey]);
 
   const pendingCount = counts(pending).total;
-  const choose = (u: Unit, opts?: { q?: string; tab?: Tab }) => {
-    if (unit?.id !== u.id && pendingCount && !window.confirm('لديك ' + changes(pendingCount) + ' لم يُحفظ. الانتقال إلى وحدة أخرى يتجاهلها؟')) return;
+  const choose = async (u: Unit, opts?: { q?: string; tab?: Tab }) => {
+    if (unit?.id !== u.id && pendingCount && !(await askSure('تعديلات لم تُحفظ', { text: 'لديك ' + changes(pendingCount) + ' لم يُحفظ في هذه الوحدة. الانتقال إلى وحدة أخرى يتجاهله.', ok: 'الانتقال دون حفظ', danger: true }))) return;
     if (unit?.id !== u.id) setPending({});
     setUnit(u);
     setPage(0);
@@ -122,9 +124,14 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
           <h1>ابحث أولاً، ثم اعمل داخل نطاق صغير</h1>
           <p>واجهة واحدة تجمع البحث، مساحة الوحدة، دليل التغيير ومصفوفة التدقيق — دون تحميل المؤسسة كاملة.</p>
         </div>
-        <button className="button aw-studio" onClick={onStudio} data-testid="aw-studio">
-          <Icon name="external" /> مركز الإدارة الحالي
-        </button>
+        <div className="aw-hero-acts">
+          <button className="button primary" onClick={() => setAdding('ANY')} data-testid="add-user-top">
+            <Icon name="user-plus" /> إضافة مستخدم
+          </button>
+          <button className="button aw-studio" onClick={onStudio} data-testid="aw-studio">
+            <Icon name="external" /> مركز الإدارة الحالي
+          </button>
+        </div>
       </section>
 
       <div className="aw-stats">
@@ -180,9 +187,13 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
           ) : (
             <>
               <div className="aw-add-row">
-                <button className="button compact aw-add-user" data-testid="add-user" onClick={() => setAdding(true)}>
-                  <Icon name="user-plus" /> إضافة مستخدم
+                <button className="button compact aw-add-user" data-testid="add-user" onClick={() => setAdding('UNIT')}
+                  disabled={file?.id === unit.id && !file.myRights.includes('ANNEXED')}>
+                  <Icon name="user-plus" /> إضافة مستخدم إلى هذه الوحدة
                 </button>
+                {file?.id === unit.id && !file.myRights.includes('ANNEXED') && (
+                  <small className="aw-muted">لا تملك حق «إضافة المستخدمين إلى الوحدة» هنا؛ يمنحه لك مدير الصلاحيات العام.</small>
+                )}
               </div>
               <div className="aw-tools">
                 <label className="aw-search-in">
@@ -247,18 +258,18 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
         </div>
       </section>
 
-      {adding && unit && (
+      {adding && (
         <AddUserDialog
-          unit={unit}
-          onClose={() => setAdding(false)}
-          onAdded={(personId, key, already) => {
-            setAdding(false);
-            setFresh(personId);
-            setTab('manage');
-            setPage(0);
-            setQ(key);
+          unit={adding === 'UNIT' ? unit : null}
+          onClose={() => setAdding(null)}
+          onAdded={(added, at) => {
+            setAdding(null);
+            if (at) {
+              choose(at, { q: added.key, tab: 'manage' });
+              setFresh(added.personId);
+            }
             reload();
-            app.toast(already ? 'المستخدم ضمن هذه الوحدة بالفعل' : 'تمت إضافة المستخدم ✓ حدد صلاحياته في صفه');
+            app.toast(addedText(added));
           }}
         />
       )}
@@ -411,7 +422,7 @@ function Cards({ matrix, filtered, onView, onAccount }: { matrix: WorkspaceMatri
         const direct = held.filter(({ cell }) => cell.direct).slice(0, 3);
         const other = held.filter(({ cell }) => !cell.direct).slice(0, 2);
         const more = held.length - direct.length - other.length;
-        // added by user ID only: no number and no name until the first sign-in brings them (owner, 29 Nov 2026)
+        // added by user ID only: no number until the first sign-in brings it (owner, 29 Nov 2026), and only the name typed for them
         const ident = [p.withoutHr ? null : p.employeeNo, p.position].filter(Boolean).join(' · ');
         return (
           <li key={p.id} className="aw-person" data-person={p.id}>
@@ -419,7 +430,7 @@ function Cards({ matrix, filtered, onView, onAccount }: { matrix: WorkspaceMatri
             <div className="aw-who">
               <b>
                 <i className={'aw-dot' + (p.active && !p.accessDisabled ? ' on' : '')} title={p.active ? 'نشط' : 'غير نشط'} />
-                {p.withoutHr ? '' : p.displayName}
+                {shownName(p)}
               </b>
               {ident && <small className="aw-ident">{ident}</small>}
               <small>
@@ -729,13 +740,13 @@ function Manage({
                     })}
                   />
                 </td>
-                {/* added by user ID only: number and name stay empty until the first sign-in (owner, 29 Nov 2026) */}
+                {/* added by user ID only: the number stays empty until the first sign-in (owner, 29 Nov 2026), and so does a name nobody typed */}
                 <td className="aw-c-mil"><span className="latin">{p.withoutHr ? '' : p.employeeNo || '—'}</span></td>
                 <td className="aw-c-rank" title={p.rank ? undefined : 'غير متوفر من مصدر الموارد البشرية'}>{p.rank || '—'}</td>
                 <td className="aw-user">
                   <button className="aw-name" onClick={() => onAccount(p)} title="بطاقة الحساب">
                     <i className={'aw-dot' + (p.active && !p.accessDisabled ? ' on' : '')} title={p.active ? 'نشط' : 'غير نشط'} />
-                    {p.withoutHr ? '' : p.displayName}
+                    {shownName(p)}
                   </button>
                   {p.acting && <span className="um-tag">بالإنابة</span>}
                   {p.withoutHr && <span className="um-tag">بدون موارد</span>}
@@ -867,11 +878,11 @@ function Manage({
 
 function RemoveMember({ unit, person, onDone }: { unit: Unit; person: WorkspacePerson; onDone: () => void }) {
   const app = useApp();
-  const remove = () => {
-    const reason = window.prompt('سبب إزالة «' + person.displayName + '» من «' + unit.name + '»؟ صلاحياته الممنوحة تبقى حتى تسحبها.');
-    if (!reason || !reason.trim()) return;
+  const remove = async () => {
+    const reason = await askReason('إزالة «' + person.displayName + '» من الوحدة', { text: 'من «' + unit.name + '». صلاحياته الممنوحة تبقى حتى تسحبها.', ok: 'إزالة' });
+    if (!reason) return;
     api
-      .endUnitMember(person.id, unit.id, reason.trim())
+      .endUnitMember(person.id, unit.id, reason)
       .then(() => (app.toast('أُزيل «' + person.displayName + '» من الوحدة'), onDone()))
       .catch((e: Error) => app.toast(e.message));
   };

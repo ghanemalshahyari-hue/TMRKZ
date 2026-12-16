@@ -21,6 +21,14 @@ export function NewRequestPage() {
   }, [app.revision]);
   const title = (a: string) => (a === ACCESS ? 'طلب صلاحية' : isPurpose(a) ? PURPOSE_TITLE[a] : a);
   const hint = (a: string) => (a === ACCESS ? 'لطلب ما يلزم عملك، بنطاق محدد.' : isPurpose(a) ? PURPOSE_HINT[a] : '');
+  // a person with one unit starts at once: there is nothing to choose (16 Dec 2026)
+  const ready = (a: string) => (hub?.units ?? []).filter((u) => u.actions.some((x) => x.action === a && x.allowed));
+  const direct = (c: HubAction) => {
+    const r = ready(c.action);
+    return hub && hub.unitsTotal <= hub.units.length && r.length === 1 && isPurpose(c.action) ? newRequestHashFor(c.action, r[0].id, r[0].site?.id) : null;
+  };
+  // the requests of the unit's work first, the person's own permission last
+  const cards = [...(hub?.actions ?? [])].sort((a, b) => Number(a.action === ACCESS) - Number(b.action === ACCESS));
   const open = (c: HubAction) => {
     if (c.action === ACCESS) location.hash = '#requestAccess';
     else document.getElementById('hub-units')?.scrollIntoView({ behavior: 'smooth' });
@@ -28,9 +36,9 @@ export function NewRequestPage() {
   const units = (hub?.units ?? []).filter((u) => !q.trim() || u.name.includes(q.trim()));
   return (
     <section data-testid="new-request">
-      <Heading title="طلب جديد" description="تظهر هنا الطلبات التي تملكها فقط. يقرر الخادم ما هو متاح لكل وحدة الآن." />
+      <Heading title="طلب جديد" description="اختر نوع الطلب. تظهر لك الأنواع التي تملك تقديمها، وسبب التعذر إن كان نوع منها غير متاح الآن." />
       <div className="hub-cards">
-        {hub?.actions.map((c) => (
+        {hub && cards.map((c) => (
           <article key={c.action} className={'card padding hub-card' + (c.allowed ? '' : ' off')} data-action={c.action} data-allowed={c.allowed}>
             <h3>{title(c.action)}</h3>
             <p className="micro muted">{hint(c.action)}</p>
@@ -41,6 +49,8 @@ export function NewRequestPage() {
                 // the list below holds the first units only (e.g. a system administrator reaches every unit, ADR-073): the
                 // editor starts from the current site on the map and reaches them all
                 <a className="button primary" href={newRequestHashFor('RESTATIONING')}>بدء الطلب</a>
+              ) : direct(c) ? (
+                <a className="button primary" href={direct(c)!}>بدء الطلب</a>
               ) : (
                 <button className="button primary" onClick={() => open(c)}>{c.action === ACCESS ? 'فتح الطلب' : 'اختر الوحدة'}</button>
               )

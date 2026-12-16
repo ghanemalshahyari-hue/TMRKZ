@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { askReason, askSure } from '../components/ask';
 import { api } from '../api/client';
 import type { Delegation, Member, OrgDetail, RoleDef } from '../api/types';
 import { pickableRoles } from '../lib/rolePicker';
@@ -77,7 +78,7 @@ export function OrgPage() {
   };
 
   const endMembership = async (m: Member) => {
-    const reason = window.prompt('سبب إنهاء العضوية (يسجل في سجل التدقيق):', 'نقل إلى جهة أخرى');
+    const reason = await askReason('إنهاء العضوية', { text: 'تُسحب صلاحيات الجهة فوراً، وتبقى قراراته السابقة كما هي.', initial: 'نقل إلى جهة أخرى', ok: 'إنهاء العضوية' });
     if (!reason) return;
     await run(() => api.endMembership(m.membershipId, reason), 'انتهت العضوية؛ تُسحب صلاحيات الجهة فوراً وتبقى القرارات السابقة بصفتها التاريخية');
   };
@@ -120,7 +121,7 @@ export function OrgPage() {
   };
 
   const revoke = async (d: Delegation) => {
-    const reason = window.prompt('سبب إلغاء التفويض:', 'انتهاء الحاجة');
+    const reason = await askReason('إلغاء التفويض', { text: 'تتوقف الإجراءات المفوضة فوراً.', initial: 'انتهاء الحاجة', ok: 'إلغاء التفويض' });
     if (!reason) return;
     await run(() => api.revokeDelegation(d.id, reason), 'أُلغي التفويض؛ تتوقف الإجراءات المفوضة فوراً');
   };
@@ -142,13 +143,13 @@ export function OrgPage() {
 
   const retireUnit = async () => {
     if (!current) return;
-    const reason = window.prompt('سبب إيقاف الوحدة (يسجل في سجل التدقيق):', '');
+    const reason = await askReason('إيقاف الوحدة', { ok: 'إيقاف الوحدة' });
     if (!reason) return;
     await run(() => api.retireUnit(current, reason), 'أُوقفت الوحدة');
   };
 
   const setEmployeeNo = async (personId: string, displayName: string) => {
-    const newNo = window.prompt('الرقم الوظيفي الجديد لـ ' + displayName + ':', '');
+    const newNo = await askReason('تعديل الرقم الوظيفي', { text: displayName, field: 'الرقم الوظيفي الجديد', min: 1, ok: 'حفظ', danger: false });
     if (!newNo) return;
     await run(() => api.setEmployeeNo(personId, newNo.trim()), 'حُدث الرقم الوظيفي');
   };
@@ -160,7 +161,7 @@ export function OrgPage() {
   };
 
   const removeLevel = async (l: LevelItem) => {
-    if (!window.confirm('حذف المستوى ' + l.level + ' (' + l.name + ')؟')) return;
+    if (!(await askSure('حذف المستوى ' + l.level + ' (' + l.name + ')؟', { ok: 'حذف', danger: true }))) return;
     await run(() => api.deleteLevel(l.level), 'حُذف المستوى');
   };
 

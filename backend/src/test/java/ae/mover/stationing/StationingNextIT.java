@@ -574,8 +574,8 @@ class StationingNextIT extends RestationingTestBase {
         UUID adminId = person("platformAdmin", "SYSTEM_ADMIN", top);
         Api admin = login("platformAdmin");
         String perms = admin.get("/me").body().path("permissions").toString();
-        assertThat(perms).as("one request right, no reading or deciding; re-sending failed events")
-                .contains("CREATE_RESTATIONING", "CONFIGURE", "MANAGE_ACCESS", "REPLAY_STATIONING_EVENTS")
+        assertThat(perms).as("one request right, no reading or deciding")
+                .contains("CREATE_RESTATIONING", "CONFIGURE", "MANAGE_ACCESS")
                 .doesNotContain("\"VIEW\"", "APPROVE", "REQUEST_SITE_REGISTRATION");
         Res units = admin.get("/restationing-requests/units");
         assertThat(units.status()).as(units.toString()).isEqualTo(200);

@@ -21,6 +21,7 @@ import { LABEL_FONT } from '../components/map/maplibre/offlineStyle';
 import { occupiedFeatures, occupiedFor, overlapsOccupied, pointOnOccupied, useOccupiedGround, type OccupiedSite } from '../lib/occupied';
 import { useAreaInsight } from '../components/workspace/TerrainPanel';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
+import { askReason } from '../components/ask';
 import { useApp } from '../lib/app';
 import { formatIn, type FormatKey } from '../lib/coordFormats';
 import { initialArea, resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
@@ -1274,7 +1275,7 @@ export function SiteSetupPage() {
               <h4>ربط وحدة بالموقع <small>(الربط ليس تمركزاً)</small></h4>
               <ul className="tz-sites">
                 {occ?.linked.map((l) => (
-                  <li key={l.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><b>{l.orgName}</b><button className="button compact" style={{ width: 'auto', flex: 'none' }} onClick={() => { const why = window.prompt('سبب إنهاء الربط'); if (why && why.trim().length >= 5) void act(() => api.endSiteLink(l.id, why), 'أُنهي الربط'); }}> إنهاء</button></li>
+                  <li key={l.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><b>{l.orgName}</b><button className="button compact" style={{ width: 'auto', flex: 'none' }} onClick={async () => { const why = await askReason('إنهاء ربط ' + l.orgName, { ok: 'إنهاء الربط' }); if (why) void act(() => api.endSiteLink(l.id, why), 'أُنهي الربط'); }}> إنهاء</button></li>
                 ))}
               </ul>
               <OrgSelect q={q} setQ={setQ} orgs={orgs} value={linkOrg} onChange={setLinkOrg} label="وحدة الربط" />

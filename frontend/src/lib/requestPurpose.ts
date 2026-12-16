@@ -13,7 +13,8 @@ export const PURPOSE_TITLE: Record<Purpose, string> = {
   // Owner UX consolidation §9 (20 Nov 2026): legacy records never read «إعادة تمركز» inside the editor.
   INITIAL_STATIONING: 'طلب اعتماد موقع قديم',
   DEPLOYMENT_AREAS: 'طلب منطقة انتشار',
-  SITE_REGISTRATION: 'طلب اعتماد موقع قديم',
+  // a new request of today, not a legacy record (ADR-078 kept it): «قديم» is for INITIAL_STATIONING alone
+  SITE_REGISTRATION: 'طلب اعتماد موقع',
 };
 
 export const PURPOSE_HINT: Record<Purpose, string> = {

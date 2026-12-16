@@ -47,7 +47,8 @@ export function ApprovalRouteStrip({ request, checks, open, setOpen }: { request
               <ul className="rs-places">{n.places.map((p) => <li key={p}><b>{p}</b></li>)}</ul>
             ) : n.places.length === 1 ? (
               <b>{n.places[0]}</b>
-            ) : n.role ? (
+            ) : n.role && !expected ? (
+              // before sending, the place is not worked out yet: that is not «nobody holds it»
               <b className="rs-noholder">{NO_HOLDER}</b>
             ) : (
               <b>{n.label}</b>

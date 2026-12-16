@@ -320,7 +320,8 @@ export function deploymentRows(checks: RestationingChecks | null): DeploymentRow
 export type MovementInfo = { from: string; km: string };
 export function movementInfo(r: RestationingRequest): MovementInfo[] {
   const to = r.content.site?.geometry;
-  if (!to) return [];
+  // registering a site moves nobody
+  if (!to || r.purpose === 'SITE_REGISTRATION') return [];
   const b = centre(to);
   return r.currentSites
     .filter((s) => s.geometry?.type === 'Polygon' || s.geometry?.type === 'MultiPolygon')

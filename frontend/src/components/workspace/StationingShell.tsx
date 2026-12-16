@@ -5,14 +5,14 @@ import { Icon } from '../ui';
  * «مساحة التمركز» shell (owner UX consolidation, 20 Nov 2026 §1): one persistent header strip above every state of the
  * stationing workspace — idle list, request detail, new-request editor, saved draft, read-only view, legacy record, site
  * setup. The user always sees ONE workspace, never a separate app. Mode names below name the operational context in the
- * strip; legacy records say «طلب اعتماد موقع قديم», never «إعادة تمركز».
+ * strip; a site registration says «طلب اعتماد موقع», never «إعادة تمركز».
  */
 export type ShellMode = 'deployment' | 'restationing' | 'view-or-edit' | 'legacy' | 'site-setup' | null;
 const SHELL_LABEL: Record<Exclude<ShellMode, null>, string> = {
   deployment: 'طلب مناطق انتشار',
   restationing: 'طلب إعادة تمركز',
   'view-or-edit': 'طلب محفوظ',
-  legacy: 'طلب اعتماد موقع قديم',
+  legacy: 'طلب اعتماد موقع',
   'site-setup': 'تهيئة مواقع التمركز',
 };
 
