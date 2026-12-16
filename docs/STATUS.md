@@ -1958,3 +1958,5 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   connecting one.
 - **USB:** `TMRKZ` = release 20261216-173500-3ce44c2-local-unsigned (1002 files; replaces the release named in the section above); every file read back
   from the USB, SHA256SUMS 1,073 files OK; guides updated (`docs/evidence/events-operator-20261216/usb-refresh.py`). Not on the VM yet.
+- **USB (pushed):** `TMRKZ` = release 20261216-175136-4fa354c-unsigned (commit 4fa354c, 1002 files, every file read back from the USB); guides name
+  it; SHA256SUMS 1,073 files OK. To have it signed: `sh ops/update/make-release.sh` at 4fa354c on the PC that holds the signing key.
