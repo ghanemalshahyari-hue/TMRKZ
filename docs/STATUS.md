@@ -1912,4 +1912,7 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   wide enough for a deep hierarchy; the card «الوحدة الرئيسية» on «الوحدات» (approved by the owner with its pictures). No migration.
 - **Open tests, there before this work:** `MatrixColumnsIT`, `OperationalPostureScaleIT`, `SupportIT.knowledge`, `FyiConfigurationIT`.
 - **Pictures** of the screens stay on the PC (`docs/evidence/main-unit-20261216/`, not in Git: they show the installation's unit names).
-- **Open:** the USB and the VM.
+- **USB:** `TMRKZ` (the only code folder) = signed release 20261216-080629-345cd32 (commit 345cd32, 989 files, each checked on the USB,
+  signature verified with the VM's trusted key); START_HERE and TMRKZ_COPY_TO_VM name it; SHA256SUMS 1,061 files OK. The release
+  before it is kept on this PC (`backups/usb-previous-20261130-065619-f532480`).
+- **Open:** the VM still runs its earlier release until the owner applies this one.
