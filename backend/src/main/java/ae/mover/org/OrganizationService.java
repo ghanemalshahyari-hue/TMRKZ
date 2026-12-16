@@ -181,7 +181,7 @@ public class OrganizationService {
 
     /** One node of the lazily loaded organisation tree: no members, no people, only counts and the path. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-    public record OrgBranch(String id, String code, String name, String parentId, int childCount, int siteCount, List<Ref> path) {
+    public record OrgBranch(String id, String code, String name, String parentId, int childCount, int siteCount, List<Ref> path, boolean main) {
     }
 
     /** The given organisations that the actor may see, in the given order (unknown ids are dropped). */
@@ -339,6 +339,11 @@ public class OrganizationService {
                     }
                     return null;
                 }).list();
+        // the main units among them, as HR says (MAIN_UNIT_ID = ID): the units dialog treats them apart (ADR-132)
+        Set<UUID> mains = new java.util.HashSet<>(jdbc.sql("""
+                select o.id from organization o join hr_unit h on h.external_id = o.source_external_id and h.is_main
+                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
+                where o.id = any(string_to_array(:ids, ',')::uuid[])""").param("ids", csv).query(UUID.class).list());
         Map<UUID, Integer> sitesBy = new HashMap<>();
         jdbc.sql("""
                 select organization_id, count(*) as n from site_responsibility
@@ -365,7 +370,7 @@ public class OrganizationService {
             }
             out.add(new OrgBranch(id.toString(), (String) r.get("code"), (String) r.get("name"),
                     r.get("parent_id") == null ? null : r.get("parent_id").toString(), kids.getOrDefault(id, 0),
-                    sitesBy.getOrDefault(id, 0), path));
+                    sitesBy.getOrDefault(id, 0), path, mains.contains(id)));
         }
         return out;
     }

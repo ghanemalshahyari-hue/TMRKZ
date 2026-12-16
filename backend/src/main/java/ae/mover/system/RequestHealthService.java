@@ -203,21 +203,15 @@ public class RequestHealthService {
             h = Health.HEALTHY;
             reason = new HealthReason("OK", "كل المراحل مقررة؛ الطلب في حالة نهائية.");
         } else {
-            // There is an open stage. Check whether the seat has a valid current holder: anyone in that unit who holds the
-            // right permission and is still active.
+            // There is an open stage. Check whether the seat has a valid current holder, as the decision itself finds them: the
+            // level's own approver, or the one above who covers it (Stations, ADR-058 and ADR-132).
             String permission = (String) firstOpen.get().get("permission");
             UUID stageUnit = (UUID) firstOpen.get().get("unit_id");
             // unit operations and the final approval have no unit of their own: the nearest scope covering the requesting unit
             // decides them (owner, 16 Nov 2026), so those holders are counted — as the route simulator counts them. Before
             // 28 Nov 2026 such a stage was always taken as held, and a request no one could decide showed «HEALTHY».
-            long validHolders = stageUnit == null ? stations.nearestPeople(Permission.valueOf(permission), requestingUnit).size() : jdbc.sql("""
-                    select count(distinct m.person_id) from membership m
-                      join role_def r on r.code = m.role_code
-                      join person p on p.id = m.person_id and p.status = 'ACTIVE'
-                    where :perm = any(r.permissions)
-                      and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())
-                      and (r.scope = 'ALL' or m.scope_all = true or m.organization_id = :unit)
-                    """).param("perm", permission).param("unit", stageUnit).query(Long.class).optional().orElse(0L);
+            long validHolders = stageUnit == null ? stations.nearestPeople(Permission.valueOf(permission), requestingUnit).size()
+                    : stations.byPermission(Permission.valueOf(permission), stageUnit).appointed().size();
             if (validHolders == 0L) {
                 h = Health.STUCK;
                 reason = new HealthReason("NO_HOLDER", "لا يوجد حامل صالح للمقعد «" + permission + "» في الوحدة المعنية.");

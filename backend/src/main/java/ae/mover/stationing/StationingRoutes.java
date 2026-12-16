@@ -211,8 +211,9 @@ public class StationingRoutes {
         boolean complete = false;
         if (problems.isEmpty()) {
             List<OrgUnit> path = hierarchy.path(in.orgId());
-            List<RouteStage> route = RouteDerivation.withConfiguredStages(
-                    RouteDerivation.derive(path, in.routing(), new StationingPolicy.CrossBranch(false, List.of(), false), List.of()), in.stages());
+            List<RouteStage> route = RouteDerivation.route(path, in.routing(), new StationingPolicy.CrossBranch(false, List.of(), false), List.of(), in.stages());
+            // the main unit of the branch, below which the hierarchy ends (ADR-132)
+            out.put("mainUnit", path.stream().filter(OrgUnit::main).map(OrgUnit::name).findFirst().orElse(null));
             complete = RouteDerivation.complete(route);
             if (!complete) {
                 problems.add("لا يصل المسار من هذه الوحدة إلى آخر مستوى محدد؛ لن يُقبل إرسال طلبها.");

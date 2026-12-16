@@ -102,7 +102,7 @@ export function Dialog({
 }: {
   open: boolean;
   onClose: () => void;
-  className: 'large-dialog' | 'detail-dialog' | 'small-dialog';
+  className: 'large-dialog' | 'detail-dialog' | 'small-dialog' | `large-dialog ${string}`;
   children: ReactNode;
   labelledBy?: string;
 }) {

@@ -55,7 +55,7 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
         <span className="rt-num">2</span>
         <div className="rt-step-body">
           <b>المستويات التي تعتمد</b>
-          <small className="muted">مستويات الهيكل كما يرسلها Oracle، بالترتيب الذي يصعد به الطلب. شغّل «يعتمد» للمستوى الذي يوقّع، واجعل مستوى واحداً «المرحلة النهائية»: عنده يقف المسار.</small>
+          <small className="muted">مستويات الهيكل كما يرسلها Oracle، بالترتيب الذي يصعد به الطلب. شغّل «يعتمد» للمستوى الذي يوقّع، واجعل مستوى واحداً «المرحلة النهائية»: عنده يقف المسار{stages?.finalByPermission ? '، أو تحت الوحدة الرئيسية إن جاءت قبله: لا توقّع، أياً كان مستواها' : ''}.</small>
           {final == null && levels.length > 0 && <div className="rt-alert" role="alert">لم تُحدَّد المرحلة النهائية بعد — لا تُنشر السياسة بدونها.</div>}
           {repeated.length > 0 && (
             <div className="rt-alert">

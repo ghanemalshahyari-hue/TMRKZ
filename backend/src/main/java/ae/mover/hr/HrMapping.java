@@ -88,11 +88,14 @@ public final class HrMapping {
     static final String MAIN_IS_NOT_PARENT = "MAIN_UNIT_ID يدل على الوحدة الرئيسية وليس على الجهة الأم (الوحدة الرئيسية تشير فيه إلى نفسها)"
             + " — خذ الجهة الأم من مسار المعرفات UNIT_PATH بالتحويل path_parent";
 
-    /** True when the unit row says it is a main unit: its main-unit reference is its own ID. */
+    /**
+     * True when the unit row says it is a main unit: its main-unit reference is its own ID, and the unit is open. HR keeps the
+     * closed copies of a restructured command beside the live one with the same self-reference (ADR-132, as TNQL).
+     */
     public static boolean isMain(Map<String, String> unit) {
         String id = unit.get("external_unit_id");
         String main = unit.get(MAIN_FIELD);
-        return id != null && main != null && id.trim().equals(main.trim());
+        return id != null && main != null && id.trim().equals(main.trim()) && Boolean.parseBoolean(unit.get("active"));
     }
 
     private static Field unitField(Definition def, String name) {

@@ -296,7 +296,26 @@ export type MapContext = {
   canExport: boolean;
   timezone: string;
 };
-export type OrgBranch = { id: string; code: string; name: string; parentId: string | null; childCount: number; siteCount: number; path?: Ref[] };
+/** `main`: a main unit, as HR says (MAIN_UNIT_ID = ID), at whatever level it stands. */
+export type OrgBranch = { id: string; code: string; name: string; parentId: string | null; childCount: number; siteCount: number; path?: Ref[]; main?: boolean };
+/** «الوحدة الرئيسية» on «الوحدات» (ADR-132): what HR says of one unit, from the last synchronisation. */
+export type MainUnitCardView = {
+  id: string;
+  name: string;
+  kind: 'MAIN' | 'SUB' | 'WARN';
+  title: string;
+  text: string;
+  /** The main unit it belongs to; null on a main unit and where none is known. */
+  main: Ref | null;
+  number: string | null;
+  mainNumber: string | null;
+  level: number | null;
+  below: number;
+  hrState: string;
+  syncedAt: string | null;
+  levels: { level: number | null; units: number }[];
+  units: { id: string; name: string; level: number | null; depth: number; number: string | null; mainNumber: string | null }[];
+};
 export type SiteNode = {
   id: string;
   code: string;

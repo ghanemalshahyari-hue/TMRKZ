@@ -38,13 +38,15 @@ export function chainCoveredText(u: UnitChoice, units: number | undefined): stri
  * chosen units, each with its own reach. A newly ticked unit starts as «الوحدة فقط», so nothing widens without being chosen; a
  * final approver is given a whole unit with its levels, or every unit. The server still refuses what the granter may not give.
  */
-export function UnitsDialog({ roleName, home, value, everything, finalApprover, chain = false, person, emptyMeans, requireUnit = false, onSave, onClose }: {
+export function UnitsDialog({ roleName, home, homeMain = false, value, everything, finalApprover, chain = false, person, emptyMeans, requireUnit = false, onSave, onClose }: {
   roleName: string;
   home: { id: string; name: string };
+  /** The unit being worked on is a main unit: a chain approver there covers what lies below it, never the main unit alone. */
+  homeMain?: boolean;
   value: UnitChoice[];
   everything: boolean;
   finalApprover: boolean;
-  /** «معتمد السلسلة الهرمية» (ADR-061, TNQL's dialog): «هذا المستوى فقط» (the default) or with every unit below it; no main unit. */
+  /** «معتمد السلسلة الهرمية» (ADR-061, TNQL's dialog): «هذا المستوى فقط» (the default) or with every unit below it; a main unit only with every unit below it (ADR-132). */
   chain?: boolean;
   person?: string;
   /** What saving no unit means where it does not withdraw the role (a form's default reach); omitted: it withdraws the role. */
@@ -57,10 +59,11 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
   // nothing granted yet: start from the unit being worked on, as «مدير صلاحيات الوحدة» does — the unit and every unit under it
   // (a chain approver: this level only, ADR-061); the granter removes or changes it (owner, 29 Nov 2026)
   const [rows, setRows] = useState<UnitChoice[]>(
-    value.length || everything ? value : [{ id: home.id, name: home.name, mode: chain ? 'ONE' : 'BRANCH', levels: [] }],
+    value.length || everything ? value : [{ id: home.id, name: home.name, mode: chain && !homeMain ? 'ONE' : 'BRANCH', levels: [] }],
   );
   const [all, setAll] = useState(everything);
-  const [mainIds, setMainIds] = useState<Set<string>>(new Set());
+  // the main units met so far, as the server marks them on every unit it lists (MAIN_UNIT_ID = ID in HR)
+  const [mainIds, setMainIds] = useState<Set<string>>(new Set(homeMain ? [home.id] : []));
   const [levels, setLevels] = useState<HierarchyLevel[]>([]);
   const [covered, setCovered] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
@@ -72,21 +75,24 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
 
   // the one units tree (owner, 16 Nov 2026): from the main units the granter may reach, and a search inside them only
   const mainRef = useRef<Set<string>>(new Set());
+  const noteMains = <T extends OrgBranch[]>(list: T): T => {
+    const found = list.filter((o) => o.main).map((o) => o.id);
+    if (found.length) setMainIds((s) => (found.every((id) => s.has(id)) ? s : new Set([...s, ...found])));
+    return list;
+  };
   const source = useMemo<TreeSource<OrgBranch>>(
     () => ({
       roots: async () => {
         const mains = await api.grantRoots();
-        // the roots bound the search; only those that are main units are refused as a chain level (a granter over everything
-        // starts at the top of the hierarchy, which is not a main unit — owner, 29 Nov 2026)
+        // the roots bound the search (a granter over everything starts at the top of the hierarchy — owner, 29 Nov 2026)
         mainRef.current = new Set(mains.map((m) => m.id));
-        setMainIds(new Set(mains.filter((m) => m.main !== false).map((m) => m.id)));
-        return mains.length ? mains : api.orgRoots(); // a hierarchy with no main units starts at its top
+        return noteMains(mains.length ? mains : await api.orgRoots()); // a hierarchy with no main units starts at its top
       },
-      children: (id) => api.orgChildren(id),
+      children: (id) => api.orgChildren(id).then(noteMains),
       // inside the granter's units on the server, up to SEARCH_CAP results (bug of 29 Nov 2026: 30 of the whole hierarchy)
       search: (q, signal) =>
         api.orgSearch(q, signal, { under: [...mainRef.current], limit: SEARCH_CAP }).then((r) =>
-          r
+          noteMains(r)
             .filter((h) => !mainRef.current.size || mainRef.current.has(h.id) || h.path?.some((x) => mainRef.current.has(x.id)))
             .map((h) => ({ item: h, path: (h.path ?? []).map((x) => x.name).join(' ‹ '), trail: (h.path ?? []).map((x) => x.id) })),
         ),
@@ -108,10 +114,19 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
 
   const chosen = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
   const isMain = (id: string) => chain && mainIds.has(id);
-  const toggleRow = (o: { id: string; name: string }) =>
-    isMain(o.id) && !chosen.has(o.id)
-      ? setError('الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها')
-      : setRows((rs) => (rs.some((r) => r.id === o.id) ? rs.filter((r) => r.id !== o.id) : [...rs, { id: o.id, name: o.name, mode: finalApprover && !chain ? 'BRANCH' : 'ONE', levels: [] }]));
+  const toggleRow = (o: { id: string; name: string; main?: boolean }) => {
+    // a main unit is never a level of the chain itself: for a chain approver it is taken with every unit below it (ADR-132)
+    setRows((rs) => (rs.some((r) => r.id === o.id) ? rs.filter((r) => r.id !== o.id) : [...rs, { id: o.id, name: o.name, mode: (finalApprover && !chain) || isMain(o.id) ? 'BRANCH' : 'ONE', levels: [] }]));
+    // a search draws the units above a result from its path alone, which does not say whether they are main units: ask
+    if (chain && o.main === undefined && !chosen.has(o.id) && !isMain(o.id))
+      api.workspaceUnit(o.id)
+        .then((u) => {
+          if (!u.main) return;
+          setMainIds((s) => new Set([...s, o.id]));
+          patch(o.id, { mode: 'BRANCH' });
+        })
+        .catch(() => undefined);
+  };
   const dirty = JSON.stringify(rows.map((r) => [r.id, r.mode, r.levels])) !== JSON.stringify(value.map((r) => [r.id, r.mode, r.levels])) || all !== everything;
   const close = () => {
     if (chain && dirty && !window.confirm('تغييرات غير محفوظة… إغلاق دون حفظ؟')) return;
@@ -130,7 +145,7 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
   const patch = (id: string, p: Partial<UnitChoice>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
   const incomplete = rows.some((r) => r.mode === 'LEVELS' && !r.levels.length);
   return (
-    <Dialog open onClose={close} className="large-dialog">
+    <Dialog open onClose={close} className="large-dialog ud-dialog">
       <DialogHead eyebrow="الوحدات" title={'تعيين ' + roleName} small={person ? person + ' — ' + home.name : home.name} onClose={close} />
       <div className="dialog-content ud-body" data-testid="units-dialog" data-chain={chain || undefined}>
         {chain && (
@@ -138,6 +153,9 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
             يعتمد هذا الشخص مستوى السلسلة الهرمية في كل وحدة تختارها. الافتراضي «هذا المستوى فقط»: لا يشمل التعيين أي وحدة تابعة.
             {rows.some((r) => r.mode === 'BRANCH') && (
               <span> نطاق «هذا المستوى ومع جميع الوحدات التابعة» يمدّ الاعتماد إلى كل وحدة تابعة ليس لها معتمد مباشر: المعتمد المعيَّن على الوحدة نفسها يعتمد أولاً، ولا يُرجع إلى هذا التعيين إلا حيث لا يوجد معتمد مباشر.</span>
+            )}
+            {rows.some((r) => isMain(r.id)) && (
+              <span data-testid="chain-main-info"> الوحدة الرئيسية لا توقّع مستوى خاصاً بها: معتمدها يوقّع المستويات الخالية تحتها، كل مستوى بقرار مستقل.</span>
             )}
           </div>
         )}
@@ -159,7 +177,7 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
                 searchCap={SEARCH_CAP}
                 checked={chosen}
                 onCheck={toggleRow}
-                disabled={(o) => (isMain(o.id) ? 'الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها' : null)}
+                tags={chain ? (o) => (o.main ? <i className="ut-tag">رئيسية</i> : null) : undefined}
                 empty="لا توجد وحدة ضمن ما يمكنك منحه."
               />
             </section>
@@ -186,7 +204,7 @@ export function UnitsDialog({ roleName, home, value, everything, finalApprover, 
                         <td>
                           {chain ? (
                             <select aria-label={'نطاق الاعتماد ' + r.name} value={r.mode} onChange={(e) => patch(r.id, { mode: e.target.value as UnitChoice['mode'] })}>
-                              <option value="ONE">هذا المستوى فقط</option>
+                              <option value="ONE" disabled={isMain(r.id)}>هذا المستوى فقط</option>
                               <option value="BRANCH">هذا المستوى ومع جميع الوحدات التابعة</option>
                               {r.mode === 'LEVELS' && <option value="LEVELS" disabled>النطاق المحفوظ: مستويات محددة</option>}
                             </select>

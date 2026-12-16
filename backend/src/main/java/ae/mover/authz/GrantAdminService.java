@@ -180,7 +180,8 @@ public class GrantAdminService {
         }
         if (CHAIN_APPROVER.equals(in.roleCode())) {
             // «معتمد السلسلة الهرمية» as TNQL's (ADR-061): one level — «هذا المستوى فقط» — or a level with every unit below it
-            // that has no direct approver; no scope means the home unit only, never every unit, levels or sites; never a main unit
+            // that has no direct approver; no scope means the home unit only, never every unit, levels or sites; on a main unit only
+            // with every unit below it, as it is never a station itself (ADR-132)
             if (!"CUSTOM".equals(mode)) {
                 mode = "CUSTOM";
                 targets.clear();
@@ -190,8 +191,8 @@ public class GrantAdminService {
                 throw ApiException.validation("معتمد السلسلة الهرمية يُعيَّن على مستوى بعينه: «هذا المستوى فقط» أو «هذا المستوى ومع جميع الوحدات التابعة».");
             }
             for (GrantTarget t : targets) {
-                if (mainUnit(t.id())) {
-                    throw ApiException.validation("الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها");
+                if (!t.includeDescendants() && mainUnit(t.id())) {
+                    throw ApiException.validation(MAIN_IS_NO_LEVEL);
                 }
             }
         }
@@ -721,7 +722,7 @@ public class GrantAdminService {
      * فعالة») and written by it, so the preview cannot differ from the result. Bounds: only roles in {@code allowed}; the whole
      * system and the final-approval roles only from a global access manager (as every grant, ADR-058); a scoped decider —
      * e.g. an access manager's «اعتماد نهائي لطلبات الصلاحية» companion — only within the units their own grant of the task's
-     * role covers; «معتمد السلسلة الهرمية» as TNQL's (one level, alone or with what lies below it, never a main unit); levels
+     * role covers; «معتمد السلسلة الهرمية» as TNQL's (one level, alone or with what lies below it; a main unit only with it); levels
      * that find no unit are refused. Unknown roles or targets are refused at once; everything else is listed as a problem.
      */
     public List<PlannedGrant> planAccessGrants(AccessContext ctx, String taskRole, UUID person, UUID unit, List<AccessGrantSpec> specs,
@@ -805,8 +806,8 @@ public class GrantAdminService {
                     problems.add("معتمد السلسلة الهرمية يُعيَّن على مستوى بعينه: «هذا المستوى فقط» أو «هذا المستوى ومع جميع الوحدات التابعة».");
                 }
                 for (GrantTarget t : targets) {
-                    if (mainUnit(t.id())) {
-                        problems.add("الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها");
+                    if (!t.includeDescendants() && mainUnit(t.id())) {
+                        problems.add(MAIN_IS_NO_LEVEL);
                     }
                 }
             }
@@ -1017,6 +1018,8 @@ public class GrantAdminService {
     }
 
     static final String CHAIN_APPROVER = "CHAIN_APPROVER";
+    /** «هذا المستوى فقط» on a main unit would sign nothing: it is never a station (as the movement programme, 10 Dec 2026). */
+    static final String MAIN_IS_NO_LEVEL = "الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها، أو اختر «هذا المستوى ومع جميع الوحدات التابعة» ليغطي المستويات الخالية تحتها";
 
     /** A main unit of the published HR snapshot: the top of a chain, never a level in it (TNQL's rule). */
     private boolean mainUnit(UUID org) {

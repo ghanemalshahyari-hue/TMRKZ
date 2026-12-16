@@ -370,7 +370,10 @@ class WorkflowGraphIT extends IntegrationTest {
     @DisplayName("Climbing: a level with nobody is refused before sending; the requester alone on a level is passed; skipping is the flow's choice")
     void gapsInTheClimb() {
         hierarchy();
-        jdbc.sql("update membership set valid_to = now() where person_id = (select id from person where username = 'mSec-" + sfx + "')").update();
+        // neither the section nor the main unit above it has anyone: the main unit's holder would cover it (ADR-132)
+        for (String who : List.of("mSec", "mMain")) {
+            jdbc.sql("update membership set valid_to = now() where person_id = (select id from person where username = :u)").param("u", who + "-" + sfx).update();
+        }
         Map<String, Object> strict = climbing("chain", "ORG_MANAGER", "stop", "MAIN_UNIT");
         ((Map<String, Object>) strict.get("chain")).put("skipEmpty", false);
         String type = withClimb(strict);
@@ -414,6 +417,21 @@ class WorkflowGraphIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Climbing (ADR-132): a level with nobody is signed by the main unit's holder with all its units; the main unit is still no station of its own")
+    void theMainUnitCovers() {
+        hierarchy();
+        jdbc.sql("update membership set valid_to = now() where person_id = (select id from person where username = 'mSec-" + sfx + "')").update();
+        UUID id = submittedBy("rSquad", squad, withClimb(climbing("chain", "ORG_MANAGER", "stop", "MAIN_UNIT")));
+        Api mTeam = login("mTeam");
+        assertThat(mTeam.approve(mTeam.taskFor(id), 1).status()).isEqualTo(200);
+        assertThat(openTarget(id)).as("the section's level is not passed").isEqualTo(section);
+        assertThat(login("mTop").taskFor(id)).as("nothing above the main unit covers").isNull();
+        Api mMain = login("mMain");
+        assertThat(mMain.approve(mMain.taskFor(id), 1).status()).isEqualTo(200);
+        assertThat(openStages(id)).containsExactly("fin");
+    }
+
+    @Test
     @DisplayName("Climbing: the main unit itself has nothing to climb and goes on; a level above it does not climb past its stop")
     void mainUnitGoesOn() {
         hierarchy();
@@ -425,7 +443,10 @@ class WorkflowGraphIT extends IntegrationTest {
     @DisplayName("Climbing: nobody holding the role in a unit skips it; nobody at all skips the whole climb and the flow goes on (ADR-062), never open to the role")
     void skipsEmptyUnits() {
         hierarchy();
-        jdbc.sql("update membership set valid_to = now() where person_id = (select id from person where username = 'mSec-" + sfx + "')").update();
+        // neither the section nor the main unit above it has anyone: the main unit's holder would cover it (ADR-132)
+        for (String who : List.of("mSec", "mMain")) {
+            jdbc.sql("update membership set valid_to = now() where person_id = (select id from person where username = :u)").param("u", who + "-" + sfx).update();
+        }
         // a fresh sign-in reads the grants: the section has nobody now
         String type = withClimb(climbing("chain", "ORG_MANAGER", "stop", "MAIN_UNIT"));
         UUID id = submittedBy("rSquad", squad, type);

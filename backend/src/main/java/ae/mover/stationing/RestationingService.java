@@ -493,13 +493,17 @@ public class RestationingService {
             // ADR-062: every hierarchy stage is looked at again for this submission; nobody there, own or inherited → skipped
             List<StageRow> resolved = new ArrayList<>();
             List<StageRow> skippedNow = new ArrayList<>();
+            Set<UUID> asker = requesters(r);
+            asker.addAll(humans(ctx.personId()));
             // a level already passed on this route is not recorded again when the request is sent back to it (owner, 29 Nov 2026)
             Set<String> passedBefore = first || wasPaused ? Set.of()
                     : old.stream().filter(o -> SKIPPED.equals(o.mark())).map(StageRow::key).collect(java.util.stream.Collectors.toSet());
             for (StageRow st : next) {
                 StageRow x = st;
                 if ("HIERARCHY".equals(st.kind()) && (st.mark() == null || SKIPPED.equals(st.mark()))) {
-                    boolean nobody = stations.byPermission(Permission.parse(st.permission()).orElse(Permission.APPROVE_HIERARCHY), st.unit()).empty();
+                    var at = stations.byPermission(Permission.parse(st.permission()).orElse(Permission.APPROVE_HIERARCHY), st.unit());
+                    // covered from above only by the requester, who never decides his own request: nobody covers it (ADR-132)
+                    boolean nobody = at.empty() || (at.via() == ae.mover.access.Stations.Via.INHERITED && asker.containsAll(at.appointed()));
                     x = st.withMark(nobody ? SKIPPED : null);
                     if (nobody && !passedBefore.contains(st.key())) {
                         skippedNow.add(x);
@@ -810,7 +814,8 @@ public class RestationingService {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, "مقدم الطلب لا يقرر مراحل طلبه.", Map.of());
         }
         Set<UUID> others = new HashSet<>();
-        // the approver who signed a lower station because it had nobody of its own still signs his own (ADR-058, as in TNQL)
+        // the approver who signed a lower station because it had nobody of its own still signs the next one he covers, and his
+        // own, each one its own decision (ADR-058 and ADR-132, as in TNQL)
         route.stream().filter(x -> x.decided() && !x.key().equals(stage.key()) && !inheritedBy(x, stage))
                 .forEach(x -> others.addAll(humans(x.decidedBy())));
         if (intersects(actor, others)) {
@@ -858,13 +863,24 @@ public class RestationingService {
         return g.actsFor(r.unit());
     }
 
-    /** Whether {@code earlier} is a lower hierarchy station that had no approver of its own and was inherited from {@code stage}'s unit. */
+    /**
+     * Whether {@code earlier} is a lower hierarchy station that had no approver of its own and was covered from the unit that
+     * decides {@code stage}: {@code stage}'s own unit, or the same unit above covering both. Without the second, an approver
+     * covering two empty levels in a row was refused at the second and the request stopped there (ADR-132).
+     */
     private boolean inheritedBy(StageRow earlier, StageRow stage) {
         if (!"HIERARCHY".equals(earlier.kind()) || !"HIERARCHY".equals(stage.kind()) || earlier.unit() == null || stage.unit() == null) {
             return false;
         }
         var st = stations.byPermission(Permission.parse(earlier.permission()).orElse(Permission.APPROVE_HIERARCHY), earlier.unit());
-        return st.via() == ae.mover.access.Stations.Via.INHERITED && stage.unit().equals(st.from());
+        if (st.via() != ae.mover.access.Stations.Via.INHERITED) {
+            return false;
+        }
+        if (stage.unit().equals(st.from())) {
+            return true;
+        }
+        var next = stations.byPermission(Permission.parse(stage.permission()).orElse(Permission.APPROVE_HIERARCHY), stage.unit());
+        return next.via() == ae.mover.access.Stations.Via.INHERITED && st.from().equals(next.from());
     }
 
     private void settle(AccessContext ctx, UUID id, String number, int routeNo, Instant now) {
@@ -1737,13 +1753,8 @@ public class RestationingService {
         out.put("number", r.number());
         out.put("state", r.state());
         out.put("requestingUnit", jdbc.sql("select name from organization where id = :o").param("o", r.unit()).query(String.class).optional().orElse(null));
-        // the main unit: the requesting unit's ancestor right under the root (itself when it is one)
-        out.put("mainUnit", jdbc.sql("""
-                with recursive up(id, parent_id, name, depth) as (
-                  select id, parent_id, name, 0 from organization where id = :o
-                  union all select o.id, o.parent_id, o.name, up.depth + 1 from organization o join up on o.id = up.parent_id)
-                select name from up where parent_id is null or parent_id in (select id from organization where parent_id is null)
-                order by depth limit 1""").param("o", r.unit()).query(String.class).optional().orElse(null));
+        // the main unit HR names (MAIN_UNIT_ID = ID), or nothing — never a unit taken for it because of its place (ADR-132)
+        out.put("mainUnit", hierarchy.path(r.unit()).stream().filter(OrgUnit::main).map(OrgUnit::name).findFirst().orElse(null));
         for (String kind : List.of("UNIT_OPERATIONS", "FINAL")) {
             Map<String, Object> s = jdbc.sql("""
                     select st.stage_key, st.decided_by, st.decided_at, st.via_delegation, p.display_name,

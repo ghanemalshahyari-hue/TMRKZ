@@ -47,6 +47,7 @@ docs/tutorials/studio/
 docs/reports/
 docs/evidence/flow-studio/climb/
 docs/evidence/theme/
+docs/evidence/main-unit-20261216/
 # Acceptance fixtures on the one application: manifests, passwords, evidence with real unit names (ops/acceptance-main)
 ops/acceptance-main/.generated/
 # https: key, request and issued certificate (ops/tls/make-csr.sh, install-cert.sh); never committed

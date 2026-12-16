@@ -13,6 +13,7 @@ import type {
   StartFreshUnitsResult,
   StartFreshRequestsResult,
   HierarchyLevel,
+  MainUnitCardView,
   SiteLinkRecord,
   StationingRecord,
   PolicyChange,
@@ -399,7 +400,7 @@ export type SiteSetupResult = { site: Site; units: { organizationId: string; nam
 export type OverviewItem = { id: string; number: string; type: string; state: string; stateLabel?: string; updatedAt?: string; requestingUnit?: { name: string }; person?: string; mine?: boolean; myTurn?: boolean; currentStage?: string; currentStageKind?: string; fyi?: boolean; fyiPending?: boolean; activatable?: boolean; exceedsPolicy?: boolean };
 export type StationingRouteVersion = { id: string; version: number; routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[] }; stages: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean }; reason: string | null; publishedAt: string | null; publishedBy: string | null };
 export type StationingRouteRow = { purpose: string; published: StationingRouteVersion | null; draft: StationingRouteVersion | null };
-export type StationingRouteTry = { stages: { key: string; kind: string; label: string; unit: string | null; holders: number; inheritedFrom?: string | null; skipped?: boolean }[]; complete: boolean; problems: string[]; activators?: number; fyiHolders?: number };
+export type StationingRouteTry = { stages: { key: string; kind: string; label: string; unit: string | null; holders: number; inheritedFrom?: string | null; skipped?: boolean }[]; complete: boolean; problems: string[]; mainUnit?: string | null; activators?: number; fyiHolders?: number };
 export type HomeCard = { key: string; label: string; value: number; href: string };
 export type PostureUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site?: { id: string; name: string; geometry: { type: string; coordinates: unknown } | null } | null; kind?: string; plannedEnd?: string | null; primary?: unknown; alternative?: unknown; otherUnitsAtSite?: number; request?: { purpose: string; state: string } | null };
 
@@ -768,6 +769,8 @@ export const api = {
   orgSearch: (q: string, signal?: AbortSignal, opts?: { under?: string[]; limit?: number }) =>
     get<OrgBranch[]>('/organizations/search' + query({ q, under: opts?.under?.length ? opts.under.join(',') : undefined, limit: opts?.limit }), { signal }),
   org: (id: string) => get<OrgDetail>(`/organizations/${id}`),
+  /** «الوحدة الرئيسية» (ADR-132): reads only; {@code all} lists every sub-unit instead of the first 50. */
+  mainUnit: (id: string, all: boolean, signal?: AbortSignal) => get<MainUnitCardView>(`/organizations/${id}/main-unit` + query({ all: all || undefined }), { signal }),
   people: (q: string) => get<Page<Person>>('/people' + query({ q, size: 50 })),
   identityIssues: () => get<IdentityIssue[]>('/identity-issues'),
   resolveIdentityIssue: (id: string, personId: string | null, reason: string) => post<void>(`/identity-issues/${id}/resolve`, { personId, reason }),
@@ -857,7 +860,7 @@ export const api = {
     post<{ status: string }>(`/access-requests/${id}/decision`, body),
   scopePreview: (organizationId: string, descendants: boolean, levels?: number[]) =>
     get<{ units: number }>('/access/scope-preview' + query({ organizationId, descendants, levels: levels?.length ? levels.join(',') : undefined })),
-  grantRoots: () => get<(OrgBranch & { main?: boolean })[]>('/access/grant-roots'),
+  grantRoots: () => get<OrgBranch[]>('/access/grant-roots'),
   unitMatrix: (organizationId: string, q?: string, page?: number) =>
     get<{ total: number; people: { id: string; displayName: string; employeeNo: string; added?: boolean; acting?: boolean; withoutHr?: boolean; grants: GrantView[] }[] }>(
       '/access/unit-matrix' + query({ organizationId, q, page }),

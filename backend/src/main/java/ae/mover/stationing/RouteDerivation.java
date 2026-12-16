@@ -64,6 +64,45 @@ public final class RouteDerivation {
      */
     public static List<RouteStage> derive(List<OrgUnit> path, Routing routing, CrossBranch crossBranch,
                                           List<CrossBranchInclusion> inclusions) {
+        return withInclusions(climb(path, routing), crossBranch, inclusions);
+    }
+
+    /**
+     * The whole route of a request, the one entry of every check, submission and trial: the hierarchy, the units added from
+     * another branch, then the configured stages.
+     *
+     * <p>The MAIN unit of the branch (MAIN_UNIT_ID = ID in HR, at whatever level it stands) only groups its units, as in the
+     * movement programme (owner, 16 Dec 2026; ADR-132): the climb ends below it, so it is never a station of a lower unit's
+     * request and nothing above it is asked. The policy's last level still ends the climb where it comes first; where none of
+     * the levels below the main unit is marked as approving, the highest of them signs, so no request passes without a
+     * hierarchy level. A unit with nothing above it in its own chain — the main unit itself, or the unit just below it when
+     * the route starts at the parent — is its own first level.
+     *
+     * <p>Only where «الاعتماد النهائي» is a stage of its own ({@link StationingPolicy.ApprovalStages#finalByPermission}): in an
+     * older policy the last level itself gives the final approval, and it stays where the administrator put it.
+     */
+    public static List<RouteStage> route(List<OrgUnit> path, Routing routing, CrossBranch crossBranch,
+                                         List<CrossBranchInclusion> inclusions, StationingPolicy.ApprovalStages stages) {
+        int main = 0;
+        while (main < path.size() && !path.get(main).main()) {
+            main++;
+        }
+        if (stages == null || !stages.finalByPermission() || main == path.size()) {
+            return withConfiguredStages(derive(path, routing, crossBranch, inclusions), stages);
+        }
+        List<OrgUnit> below = path.subList(0, Math.max(main, 1));
+        List<RouteStage> levels = climb(below, below.size() == 1 ? new Routing(StartAt.SELF, routing.levels()) : routing);
+        if (levels.isEmpty()) {
+            OrgUnit last = below.get(below.size() - 1);
+            levels.add(new RouteStage("H:" + last.id(), last.id(), Kind.HIERARCHY,
+                    last.level() == null ? "اعتماد " + last.name() : "اعتماد المستوى " + last.level(),
+                    new ArrayList<>(List.of(new Requirement("HIERARCHY", "اعتماد هرمي"))), false, EnumSet.allOf(Fact.class), null));
+        }
+        return closed(withInclusions(levels, crossBranch, inclusions), stages);
+    }
+
+    /** The hierarchy's own stages: each approving level from the requesting unit (or its parent) up to the configured last one. */
+    private static List<RouteStage> climb(List<OrgUnit> path, Routing routing) {
         List<OrgUnit> walk = routing.startAt() == StartAt.PARENT && !path.isEmpty() ? path.subList(1, path.size()) : path;
         List<RouteStage> stages = new ArrayList<>();
         for (OrgUnit u : walk) {
@@ -78,6 +117,10 @@ public final class RouteDerivation {
                 break;
             }
         }
+        return stages;
+    }
+
+    private static List<RouteStage> withInclusions(List<RouteStage> stages, CrossBranch crossBranch, List<CrossBranchInclusion> inclusions) {
         List<RouteStage> extra = new ArrayList<>();
         for (CrossBranchInclusion inc : inclusions) {
             for (CrossAuthority a : crossBranch.authorities()) {
@@ -108,13 +151,15 @@ public final class RouteDerivation {
      * hierarchy did not complete stays incomplete, so the request cannot be submitted.
      */
     public static List<RouteStage> withConfiguredStages(List<RouteStage> route, StationingPolicy.ApprovalStages a) {
-        if (a == null || !complete(route)) {
-            return route;
-        }
+        return a == null || !complete(route) ? route : closed(route, a);
+    }
+
+    /** The configured stages after a hierarchy that has ended; its last level no longer closes the route once the final approval does. */
+    private static List<RouteStage> closed(List<RouteStage> route, StationingPolicy.ApprovalStages a) {
         List<RouteStage> out = new ArrayList<>(route);
         if (a.finalByPermission()) {
-            RouteStage last = out.remove(out.size() - 1);
-            out.add(new RouteStage(last.key(), last.unit(), last.kind(), last.label(), last.satisfies(), false, last.dependsOn(), last.independentOf()));
+            out.replaceAll(s -> !s.finalStage() ? s
+                    : new RouteStage(s.key(), s.unit(), s.kind(), s.label(), s.satisfies(), false, s.dependsOn(), s.independentOf()));
             out.add(new RouteStage("F:final", null, Kind.FINAL, "الاعتماد النهائي",
                     new ArrayList<>(List.of(new Requirement("FINAL", "الاعتماد النهائي"))), true, EnumSet.allOf(Fact.class), null));
         }

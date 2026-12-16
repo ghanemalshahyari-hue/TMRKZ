@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { Delegation, Member, OrgDetail, RoleDef } from '../api/types';
 import { pickableRoles } from '../lib/rolePicker';
 import { PersonPicker } from '../components/access/pickers';
+import { MainUnitCard } from '../components/MainUnitCard';
 import { OrgSymbol, SymbolAssignment, SymbolLegend } from '../components/UnitSymbol';
 import { Icon } from '../components/ui';
 import { rememberReturn } from '../lib/returnContext';
@@ -215,6 +216,7 @@ export function OrgPage() {
                 </a>
               </div>
             )}
+            {canAdmin && current && <MainUnitCard orgId={current} revision={revision} onSelect={setSelected} />}
             <SymbolLegend />
             {app.can('CONFIGURE') && current && <SymbolAssignment key={current} orgId={current} orgName={name} />}
             {canAdmin && detail && (

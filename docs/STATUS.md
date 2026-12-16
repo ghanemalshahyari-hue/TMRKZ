@@ -1904,3 +1904,12 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   between the words was a camp's red marker under the label, which the occupied-ground zoom rule now hides at that zoom.
 - **USB (pushed):** `TMRKZ` = signed release 20261130-065619-f532480 (commit f532480, 986 files checked on the USB); guides name it;
   SHA256SUMS 1,058 files OK.
+
+## The main unit as the movement programme reads it now (16 Dec 2026; owner; ADR-132)
+- **Done:** the approval route of a stationing request ends below the main unit at whatever level it stands; «معتمد السلسلة الهرمية» with
+  all its units on the main unit signs each empty level below it; one approver signs several empty levels in a row (he was refused at
+  the second and the request stopped); the stamps name the main unit HR names or nothing; a closed unit is not a main unit; «تعيين» is
+  wide enough for a deep hierarchy; the card «الوحدة الرئيسية» on «الوحدات» (approved by the owner with its pictures). No migration.
+- **Open tests, there before this work:** `MatrixColumnsIT`, `OperationalPostureScaleIT`, `SupportIT.knowledge`, `FyiConfigurationIT`.
+- **Pictures** of the screens stay on the PC (`docs/evidence/main-unit-20261216/`, not in Git: they show the installation's unit names).
+- **Open:** the USB and the VM.

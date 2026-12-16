@@ -208,6 +208,7 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
               {matrix && tab === 'manage' && (
                 <Manage
                   unit={unit}
+                  unitMain={file?.id === unit.id && file.main}
                   matrix={matrix}
                   roles={roles}
                   catalogue={catalogue}
@@ -497,6 +498,7 @@ function PersonView({ person, columns, unit, onClose }: { person: WorkspacePerso
 
 function Manage({
   unit,
+  unitMain = false,
   matrix,
   roles,
   pending,
@@ -507,6 +509,7 @@ function Manage({
   onAccount,
 }: {
   unit: Unit;
+  unitMain?: boolean;
   matrix: WorkspaceMatrix;
   roles: RoleDef[];
   catalogue: import('../../api/client').AccessRightDef[];
@@ -848,6 +851,7 @@ function Manage({
         <UnitsDialog
           roleName={editing.column.name}
           home={unit}
+          homeMain={unitMain}
           chain={editing.column.code === 'CHAIN_APPROVER'}
           person={editing.person.displayName}
           finalApprover={editing.column.code !== 'CHAIN_APPROVER' && !!roles.find((r) => r.code === editing.column.code)?.permissions.includes('APPROVE')}

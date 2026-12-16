@@ -284,6 +284,7 @@ export function UnitTree<T extends TreeItem>(p: Props<T>) {
               <span>{n.name}</span>
             </button>
           )}
+          {n.item && p.tags?.(item)}
           {n.item && <span className="ut-matchtag">مطابق</span>}
         </div>
         {n.kids.length > 0 && <ul role="group">{n.kids.map((k) => foundRow(k, depth + 1))}</ul>}

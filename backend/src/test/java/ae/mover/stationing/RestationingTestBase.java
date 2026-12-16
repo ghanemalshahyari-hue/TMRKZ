@@ -27,7 +27,9 @@ import ae.mover.IntegrationTest;
  */
 abstract class RestationingTestBase extends IntegrationTest {
 
-    private static final int CELL_START = (int) (Math.random() * 48);
+    /** More cells than tests, or two tests meet on the same ground (ADR-132: the 48 of before had been used up). */
+    private static final int CELL_COUNT = 96;
+    private static final int CELL_START = (int) (Math.random() * CELL_COUNT);
     private static final AtomicInteger CELLS = new AtomicInteger();
 
     @Autowired
@@ -47,7 +49,7 @@ abstract class RestationingTestBase extends IntegrationTest {
         otherSec = hrOrg("OSEC", other, 8, snapshot);
         // far from every other test's fixtures (they sit near 25.2 N, 55.3 E), and each test in a cell of its own: the
         // shared test database keeps earlier tests' sites and deployment areas, and a layout reaches 12 km east
-        int cell = Math.floorMod(CELL_START + CELLS.getAndIncrement(), 48);
+        int cell = Math.floorMod(CELL_START + CELLS.getAndIncrement(), CELL_COUNT);
         lat0 = 21.0 + (cell / 8) * 0.15;
         lng0 = 52.0 + (cell % 8) * 0.3;
         sSec = siteWithBoundary("SSEC", lat0, lng0, sec);

@@ -1,0 +1,22 @@
+/* «الوحدة الرئيسية» on «الوحدات» (ADR-132). Theme variables only, so both themes follow. */
+.mu-card { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.mu-card h4 { margin: 0 0 8px; font-size: 13px; }
+.mu-said { display: flex; gap: 10px; align-items: flex-start; color: var(--green); }
+.mu-card[data-kind='SUB'] .mu-said { color: var(--accent); }
+.mu-card[data-kind='WARN'] .mu-said { color: var(--orange); }
+.mu-said i { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font: 700 14px/1 Arial, sans-serif;
+  background: color-mix(in srgb, currentColor 16%, transparent); }
+.mu-said b { font-size: 15px; color: var(--ink); }
+.mu-said p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.mu-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; margin: 12px 0 0; }
+.mu-card dl > div { min-width: 0; }
+.mu-card dt { font-size: 11px; color: var(--muted); }
+.mu-card dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.mu-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mu-acts:empty { display: none; }
+.mu-levels { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+.mu-levels span { padding: 2px 10px; border: 1px solid var(--line); border-radius: 99px; font-size: 11.5px; }
+.mu-below .table-scroll { max-height: 420px; overflow: auto; }
+.mu-more { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.mu-card .text-link { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.mu-card .text-link:hover, .mu-card .text-link:focus-visible { text-decoration: underline; }

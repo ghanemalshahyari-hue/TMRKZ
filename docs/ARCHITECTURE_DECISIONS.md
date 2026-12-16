@@ -3762,3 +3762,54 @@ model from tmrkz://okf documents only, none with a sentence from the code); `doc
 **Evidence.** Edge on :8088: forcing the Edge 105 height reproduces 2.png (content 0 px, text 830 characters, no panel); after the fix
 the normal home is unchanged (889 px) and the forced collapse opens the panel; `screenWatch.test.ts` (visible part); the worker compiled;
 the `sed` patches compared byte for byte with the repository.
+
+## ADR-132 The main unit as the movement programme reads it now: the route ends below it, its approver covers the empty levels (16 Dec 2026)
+
+**Owner (16 Dec).** «update the TMRKZ app also the same way we updated our app regarding the roles and so on and how it knows the main
+units». The rules below are the movement programme's, by its owner's rulings of 31 Oct, 16 Nov, 10, 12 and 16 Dec 2026; only the rules
+were read, none of its data. Replaces, where they differ: ADR-058 («below the main unit» for an inherited approver) and ADR-061 («never a main unit»).
+
+**Found.** The main unit was already told by `MAIN_UNIT_ID = ID` (ADR-064). What was built on it differed:
+- A stationing request's hierarchy ended at a level NUMBER of the policy, so a main unit standing at another level was asked to sign, or
+  the climb went past it. Main units stand at any level.
+- An approver given «هذا المستوى ومع جميع الوحدات التابعة» on the main unit could not be appointed, and covered nothing.
+- An approver covering two empty levels in a row signed the first and was refused at the second (`SEPARATION_OF_DUTIES`): the request
+  stopped there. Reproduced before the fix (`MainUnitRouteIT.twoEmptyLevelsInARow`, 403).
+- The approval stamps named the unit just under the root as the main unit, whatever HR said.
+- A closed unit that still points to itself counted as a main unit.
+
+**Decision.**
+- *One entry for a route* (`RouteDerivation.route`; checks, submission, extension and trial). The climb ends below the main unit, at
+  whatever level it stands; the policy's last level still ends it where it comes first. Where no level below the main unit is marked as
+  approving, the highest of them signs. A unit with nothing above it in its own chain (the main unit's own request, or the unit just below it when
+  the route starts at the parent) is its own first level. Only where «الاعتماد النهائي» is a stage of its own: in an older policy the
+  last level itself gives the final approval and stays where the administrator put it.
+- *The cover reaches the main unit* (`Stations.resolve`), and nothing above it or beside it. The level's own approver still comes
+  first. One person signs each empty level he covers, each its own decision, and then his own; nobody who signed the hierarchy decides
+  unit operations or the final approval. A level covered only by the requester is passed and recorded, as before.
+- *«معتمد السلسلة الهرمية» on a main unit* is accepted with every unit below it only; «هذا المستوى فقط» there is refused and says what
+  to choose (`GrantAdminService.MAIN_IS_NO_LEVEL`). «تعيين» marks main units «رئيسية» and starts them that way.
+- *The stamps* name the main unit HR names, or nothing.
+- *A closed unit is not a main unit* (`HrMapping.isMain`, `OracleUnitPayload`); stored rows follow at the next synchronisation.
+- *Request health* asks the same rule as the decision, so a covered level is no longer shown as «لا يوجد حامل صالح».
+
+**Effects to know.** No migration. A request already sent keeps the stages it was sent with; corrected and sent again, its route is
+built by these rules. Whoever covers the levels from the main unit cannot also be the one who approves unit operations on the same request.
+The generic chart's climb (ADR-041) is unchanged apart from the cover.
+
+**Fixed on the way.** In «تعيين» a unit found deep in the hierarchy had its name and box squeezed out of view, and «إزالة» was cut off:
+the dialog is wider and the tree scrolls.
+
+**The card «الوحدة الرئيسية» on «الوحدات»** (shown to the owner with pictures and approved the same day). Under the chosen unit's name, for
+whoever holds CONFIGURE: «هذه وحدة رئيسية — المعرّف صحيح», or «هذه وحدة فرعية» with its main unit and «فتح», or what is unusual (above the main
+units, closed, tied by HR to another main unit, local without a number); its number, MAIN_UNIT_ID, level, sub-units, HR state and the
+date of the last synchronisation; «عرض الوحدات التابعة» lists the branch by level, 50 rows then all. Sub-units are counted by the tree at any
+depth, another main unit inside the branch is the limit, and a MAIN_UNIT_ID naming the unit just above is followed to its end. Read only: HR
+decides, nothing is declared here (`MainUnitCard`, `GET /organizations/{id}/main-unit`).
+
+**Not changed.** The requester never decides his own request; the movement programme's three proposed exceptions are still before its owner.
+
+**Evidence.** `MainUnitRouteIT` 10 (9 of them failing on the code before), `MainUnitCardIT` 5, `ChainApproverScopeIT` 8, `WorkflowGraphIT` 41,
+`HrMappingTest`; frontend 476; `tests/acceptance/main-unit.mjs` light and dark on :8088, looking only.
+Whole backend suite: 488 of 493; the same five fail on the untouched commit dfe0368 (`MatrixColumnsIT`, `OperationalPostureScaleIT`,
+`SupportIT.knowledge`, `FyiConfigurationIT`, and two stationing tests meeting on the same test ground — cured by a larger test grid).

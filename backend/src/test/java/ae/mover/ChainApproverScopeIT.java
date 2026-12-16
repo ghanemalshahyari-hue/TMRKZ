@@ -14,7 +14,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * «معتمد السلسلة الهرمية» as TNQL's (owner, 16 Nov 2026; ADR-061): a «تعيين» cell; a level — «هذا المستوى فقط», the default when
- * no unit is chosen — or a level with every unit below it; never every unit, chosen levels or sites; never a main unit.
+ * no unit is chosen — or a level with every unit below it; never every unit, chosen levels or sites. A main unit is never a level
+ * itself: it is given only with every unit below it, to cover the levels that have nobody (owner, 16 Dec 2026; ADR-132).
  */
 class ChainApproverScopeIT extends IntegrationTest {
 
@@ -112,12 +113,48 @@ class ChainApproverScopeIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("CH-4 a main unit is not a level in the chain")
-    void mainUnitRefused() {
+    @DisplayName("CH-4 a main unit is not a level in the chain: «هذا المستوى فقط» there is refused, and says what to choose")
+    void mainUnitAloneRefused() {
         Res r = grant(custom(main, false, List.of()));
         assertThat(r.status()).isEqualTo(400);
-        assertThat(r.body().path("message").asText()).isEqualTo("الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها");
+        assertThat(r.body().path("message").asText()).startsWith("الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها")
+                .contains("هذا المستوى ومع جميع الوحدات التابعة");
         assertThat(targets()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CH-6 a main unit with every unit below it is kept as chosen")
+    void mainUnitWithItsUnits() {
+        Res r = grant(custom(main, true, List.of()));
+        assertThat(r.status()).as(r.toString()).isEqualTo(200);
+        assertThat(targets()).singleElement().satisfies(t -> {
+            assertThat(t.get("target_id")).isEqualTo(main);
+            assertThat(t.get("include_descendants")).isEqualTo(true);
+        });
+    }
+
+    @Test
+    @DisplayName("CH-7 the people placed on a main unit are listed there and given permissions like on any unit")
+    void peopleOnAMainUnit() {
+        UUID waiting = person("cwaiting", role("CVIEW2", "ORGANIZATION", "VIEW"), main);
+        JsonNode unit = login("cadmin").get("/access/workspace/units/" + main).body();
+        assertThat(unit.path("main").asBoolean()).isTrue();
+        JsonNode m = login("cadmin").get("/access/workspace/units/" + main + "/matrix?q=cwaiting").body();
+        assertThat(m.toString()).contains(waiting.toString());
+        Res r = login("cadmin").post("/memberships", Map.of("personId", waiting.toString(), "organizationId", main.toString(), "roleCode", "CHAIN_APPROVER",
+                "scope", custom(level1, false, List.of())));
+        assertThat(r.status()).as(r.toString()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("CH-8 the tree and the search say which units are main units, at any level; a closed one is not")
+    void treeSaysWhichAreMain() {
+        JsonNode under = login("cadmin").get("/organizations/" + main + "/children").body();
+        assertThat(under.toString()).contains(level1.toString());
+        under.forEach(o -> assertThat(o.path("main").asBoolean()).as(o.toString()).isFalse());
+        JsonNode found = login("cadmin").get("/organizations/search?q=C-MAIN-" + sfx).body();
+        assertThat(found.get(0).path("id").asText()).isEqualTo(main.toString());
+        assertThat(found.get(0).path("main").asBoolean()).isTrue();
     }
 
     @Test

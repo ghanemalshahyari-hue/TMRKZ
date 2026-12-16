@@ -1,7 +1,13 @@
 /* «تعيين» dialog of an approving role (ADR-042). Colours and controls come from the shared stylesheet. */
 .units-assign { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
 .ud-body { display: flex; flex-direction: column; gap: 12px; }
-.ud-grid { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+/* room for a deep hierarchy: a main unit may stand six levels down, and a found unit's box and name must be reachable */
+.large-dialog.ud-dialog { width: min(1180px, 94vw); max-width: none; }
+.ud-grid { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.35fr); gap: 16px; align-items: start; }
+.ud-tree { min-width: 0; }
+.ud-tree .ut-nodes { overflow-x: auto; }
+.ud-tree .ut-row { width: max-content; min-width: 100%; }
+.ud-tree .ut-check, .ud-tree .ut-check > .ut-name.tree-label { flex: none; overflow: visible; }
 .ud-tree input[type='search'] { width: 100%; margin-bottom: 8px; }
 .ud-tree ul { list-style: none; margin: 0; padding-inline-start: 14px; }
 .ud-tree > ul { padding: 0; max-height: 46vh; overflow: auto; }
@@ -13,6 +19,10 @@
 .ud-note { padding: 4px 8px; font-size: 13px; opacity: 0.75; }
 .ud-levels { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
 .ud-levels label { display: flex; gap: 3px; align-items: center; }
+/* the chosen units' table stays inside the dialog: the reach list gives way, so «إزالة» is never cut off */
+.ud-chosen { min-width: 0; }
+.ud-chosen .data-table { width: 100%; }
+.ud-chosen .data-table select { width: 100%; min-width: 14em; }
 .ud-chosen h4 { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
 @media (max-width: 720px) { .ud-grid { grid-template-columns: 1fr; } }
 .unit-matrix th { white-space: normal; min-width: 92px; font-size: 12px; }

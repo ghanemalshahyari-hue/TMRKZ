@@ -27,7 +27,10 @@ public class OrgController {
     private final GrantAdminService grants;
     private final UnitSymbolService symbols;
 
-    public OrgController(AccessService access, OrganizationService orgs, GrantAdminService grants, UnitSymbolService symbols) {
+    private final MainUnitCard mainUnit;
+
+    public OrgController(AccessService access, OrganizationService orgs, GrantAdminService grants, UnitSymbolService symbols, MainUnitCard mainUnit) {
+        this.mainUnit = mainUnit;
         this.access = access;
         this.symbols = symbols;
         this.orgs = orgs;
@@ -66,6 +69,12 @@ public class OrgController {
     @GetMapping("/organizations/{id}/children")
     public List<OrganizationService.OrgBranch> children(Actor actor, @PathVariable UUID id) {
         return orgs.branchChildren(access.context(actor), id);
+    }
+
+    /** «الوحدة الرئيسية»: is it a main unit, or which one it belongs to, as HR says; reads only (ADR-132). */
+    @GetMapping("/organizations/{id}/main-unit")
+    public MainUnitCard.Card mainUnit(Actor actor, @PathVariable UUID id, @RequestParam(required = false) Boolean all) {
+        return mainUnit.of(access.context(actor), id, Boolean.TRUE.equals(all));
     }
 
     @GetMapping("/people")

@@ -92,6 +92,9 @@ class HrMappingTest {
                 "STATUS", 1, "MAIN_UNIT_ID", 100005, "MAIN_UNIT_FLAG", 0));
         assertThat(HrMapping.isMain(main)).isTrue();
         assertThat(main.get("parent_external_unit_id")).isEqualTo("100004");
+        // HR keeps the closed copy of a restructured command beside the live one, with the same self-reference: not a main unit
+        assertThat(HrMapping.isMain(c.convert(Entity.UNIT, Map.of("ID", 100009, "NAME", "مديرية", "UNIT_PATH", "\\100000\\100004\\100009",
+                "STATUS", 2, "MAIN_UNIT_ID", 100009)))).isFalse();
         // a unit under it points up to it: not a main unit, whatever its name or the flag says
         Map<String, String> below = c.convert(Entity.UNIT, Map.of("ID", 100007, "NAME", "قيادة الإسناد", "UNIT_PATH",
                 "\\100000\\100004\\100005\\100006\\100007", "STATUS", 1, "MAIN_UNIT_ID", 100005, "MAIN_UNIT_FLAG", 1));

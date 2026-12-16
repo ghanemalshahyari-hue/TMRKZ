@@ -80,7 +80,7 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
     <div className="fs-body fs-route-body" data-testid="stationing-route" data-purpose={purpose}>
       <aside className="fs-palette fs-route-levels" aria-label="مستويات المسار">
         <h3>من يعتمد في التسلسل</h3>
-        <small className="muted">المستويات كما يرسلها Oracle. يصعد الطلب من الوحدة الطالبة إلى آخر مستوى تحدده.</small>
+        <small className="muted">المستويات كما يرسلها Oracle. يصعد الطلب من الوحدة الطالبة إلى آخر مستوى تحدده{route.stages.finalByPermission ? '، ولا يبلغ الوحدة الرئيسية: لا توقّع، وينتهي التسلسل تحتها أياً كان مستواها' : ''}.</small>
         {levels?.length === 0 && <p className="muted">لا توجد مستويات في بيانات الموارد البشرية.</p>}
         {route.routing.levels.map((l) => (
           <div key={l.level} className="fs-route-level" data-level={l.level}>
@@ -129,6 +129,7 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
                 النتيجة: {!tried.complete ? 'لا يُقبل إرسال الطلب من هذه الوحدة' : tried.stages.every((s) => s.holders > 0 || s.skipped) ? 'يصل الطلب إلى كل المراحل' + (tried.stages.some((s) => s.skipped) ? '، وتُتجاوز المستويات التي لا معتمد لها' : '') : 'يتوقف الطلب عند مرحلة لا يحملها أحد'}
               </div>
               {tried.problems.map((p) => <p key={p} className="micro error-text">{p}</p>)}
+              {tried.mainUnit && route.stages.finalByPermission && <p className="micro muted" data-testid="route-main">الوحدة الرئيسية «{tried.mainUnit}» ينتهي التسلسل تحتها.</p>}
               <ol className="fs-route">
                 {tried.stages.map((s) => (
                   <li key={s.key} data-skipped={s.skipped || undefined}>

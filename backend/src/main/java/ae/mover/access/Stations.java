@@ -21,10 +21,11 @@ import ae.mover.stationing.OrgUnit;
  * <ol>
  * <li>the station's own approvers first: a grant of the role at the unit itself, a unit it names, or a level it names
  * that reaches the unit, a position seat there, and their delegates;</li>
- * <li>only when the station has none, the nearest unit above it, below the main unit, whose approver's grant covers its
- * branch («هذا المستوى ومع أبنائه») signs it — so an approver can approve down to the lowest level that has nobody of its
- * own. Own and inherited approvers are never mixed, so a higher approver cannot sign early where a lower station has its
- * own;</li>
+ * <li>only when the station has none, the nearest unit above it, up to and including the main unit, whose approver's grant
+ * covers its branch («هذا المستوى ومع جميع الوحدات التابعة») signs it — so an approver can approve down to the lowest level
+ * that has nobody of its own. The main unit is still never a station: it covers, and nothing above it does (the movement
+ * programme's rule of 10 Dec 2026; ADR-132). Own and inherited approvers are never mixed, so a higher approver cannot sign
+ * early where a lower station has its own;</li>
  * </ol>
  * Who HR marks away (leave, absence; ADR-059, as TNQL) still counts as appointed — nothing is inherited past them — but the
  * station goes only to its available people, and only they may act on it; a station whose appointed approvers are all away
@@ -170,13 +171,11 @@ public class Stations {
             return new Station(unit, available(explicit), explicit, Via.EXPLICIT, unit, null);
         }
         List<OrgUnit> path = hierarchy.path(unit);
-        // a main unit only groups its units and is never a station; nothing above it is inherited (TNQL's capped chain)
+        // a main unit only groups its units and is never a station, but its approver with all its units covers the levels below
+        // that have nobody; nothing above it is inherited, so a grant on one main unit never reaches another's (ADR-132)
         if (!path.isEmpty() && !path.get(0).main()) {
             for (int i = 1; i < path.size(); i++) {
                 OrgUnit above = path.get(i);
-                if (above.main()) {
-                    break;
-                }
                 Set<UUID> people = new LinkedHashSet<>();
                 for (RawGrant g : usable) {
                     if (branchFrom(g, above.id())) {
@@ -185,6 +184,9 @@ public class Stations {
                 }
                 if (!people.isEmpty()) {
                     return new Station(unit, available(people), people, Via.INHERITED, above.id(), above.name());
+                }
+                if (above.main()) {
+                    break;
                 }
             }
         }

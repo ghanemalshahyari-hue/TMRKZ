@@ -227,7 +227,7 @@ public class OracleUnitPayload {
                 throw invalid("UNIT_FILE_MAIN", "مرجع الجهة الرئيسية غير صالح.");
             }
             out.add(new Unit(id, "HR-" + id, name, parts.length == 1 ? null : parts[parts.length - 2], status,
-                    "1".equals(status), parts.length, id.equals(main), main));
+                    "1".equals(status), parts.length, "1".equals(status) && id.equals(main), main)); // a closed copy is no main unit (ADR-132)
             if (out.size() > MAX_UNITS) {
                 throw invalid("UNIT_FILE_SIZE", "عدد الجهات يتجاوز الحد المسموح.");
             }

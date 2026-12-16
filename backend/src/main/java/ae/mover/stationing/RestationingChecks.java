@@ -110,7 +110,7 @@ public class RestationingChecks {
     public static final String SITE_REGISTRATION = "SITE_REGISTRATION";
 
     private List<RouteStage> routeOf(List<OrgUnit> path, StationingPolicy policy, StationingRoutes.RouteRule rule) {
-        return RouteDerivation.withConfiguredStages(RouteDerivation.derive(path, rule.routing(), policy.crossBranch(), List.of()), rule.stages());
+        return RouteDerivation.route(path, rule.routing(), policy.crossBranch(), List.of(), rule.stages());
     }
 
     private void routeAndReason(List<RouteStage> route, RestationingContent c, List<String> problems) {
@@ -437,7 +437,7 @@ public class RestationingChecks {
         }
         // the route from the requesting unit (O-07, O-09) must reach the configured final stage
         List<CrossBranchInclusion> inclusions = included.stream().map(u -> inclusion(u, names.get(u), current.get(u), now)).toList();
-        List<RouteStage> route = RouteDerivation.withConfiguredStages(RouteDerivation.derive(path, rule.routing(), policy.crossBranch(), inclusions), rule.stages());
+        List<RouteStage> route = RouteDerivation.route(path, rule.routing(), policy.crossBranch(), inclusions, rule.stages());
         if (!RouteDerivation.complete(route)) {
             problems.add("لم يُشتق مسار اعتماد كامل من هيكل الوحدة الطالبة والإعداد (لا مرحلة نهائية).");
         }
@@ -469,7 +469,7 @@ public class RestationingChecks {
         if (c.reason().trim().length() < 5) {
             problems.add("سبب التمديد مطلوب (5 أحرف على الأقل).");
         }
-        List<RouteStage> route = RouteDerivation.withConfiguredStages(RouteDerivation.derive(path, rule.routing(), policy.crossBranch(), List.of()), rule.stages());
+        List<RouteStage> route = routeOf(path, policy, rule);
         if (!RouteDerivation.complete(route)) {
             problems.add("لم يُشتق مسار اعتماد كامل من هيكل الوحدة الطالبة والإعداد (لا مرحلة نهائية).");
         }
