@@ -3951,7 +3951,7 @@ do not show. (5) Where is a main unit defined: the units are here, HR is not con
 - *Main units* (V73): the view `main_unit` is the one answer, read everywhere; `unit_main_local` holds what the system administrator declares.
   HR wins as soon as its copy names a MAIN_UNIT_ID for the unit. «الوحدات الرئيسية» searches the units in the database by name, code or number. This
   replaces «nothing is declared here» of ADR-132.
-- *Colours* (`src/build/oldBrowserColors.ts`): at build time each mix is worked out for both themes and written first as a plain colour; the
+- *Colours* (`src/oldbrowser/oldBrowserColors.ts`): at build time each mix is worked out for both themes and written first as a plain colour; the
   original follows inside `@supports`. A colour known only on the page falls back to the stronger of the two. Build target: Chromium 105.
 
 **Effects to know.** A deletion of units of a real HR source is possible too: it takes the tick, the reason and the typed words. Switched on again

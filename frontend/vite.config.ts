@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { readdirSync, readFileSync } from 'node:fs';
 import postcss from 'postcss';
-import { oldBrowserColors, themeVars, type ThemeVars } from './src/build/oldBrowserColors';
+import { oldBrowserColors, themeVars, type ThemeVars } from './src/oldbrowser/oldBrowserColors';
 
 // the theme's colours, read once from the stylesheets that set them
 let theme: ThemeVars | null = null;
