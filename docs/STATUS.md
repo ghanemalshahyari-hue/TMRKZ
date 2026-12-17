@@ -1983,3 +1983,10 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **Done — the cards that did not show on the server:** colours the VM's Edge 105 does not know; all 150 uses, every page, both themes.
 - **Checks:** see ADR-136. On this PC V72 and V73 are applied; NOTHING was deleted here: the owner presses it.
 - **Limits:** the lasting roles of `admin` and `developer` are not editable. Not on the VM yet.
+- **USB:** `TMRKZ` (the only code folder) = signed release 20261217-060849-27a062e (commit 27a062e, 1012 files; 50 changed or added since the morning's,
+  none removed); every file read back, SHA256SUMS 1,084 files OK (`docs/evidence/adr136-20261217/usb-refresh.py`). START_HERE names VM_TOOL first.
+- **VM tools tried with the USB's own files** (a throw-away container without network; not the VM): VM_TOOL option 2 packs all 1012 files, its VM helper
+  finds the signature right and writes them over the release of this morning and over the one of 30 Nov; `.env`, data and the certificate key
+  untouched. UPDATE_DRAG_HERE.cmd does not send folders named `build`, `dist` or `target`: no source folder may carry those names (one did,
+  renamed before the release). Not tried: the PAM connection, and start.sh on the VM.
+- **Open:** Windows reports the USB's file system as «Full Repair Needed»; every file on it still reads correctly.
