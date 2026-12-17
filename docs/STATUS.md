@@ -1969,3 +1969,6 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **Checks:** `tests/acceptance/embedding-restart.sh` 8 checks (5 failed before). Response headers only, no browser.
 - **Open:** not on the VM. That the VM's allowed list names the portal has not been seen; if it does not, this fix changes nothing there.
 - **This PC:** pulled 8f9903f (ADR-132…134); V71 applied after a backup (`backups/before-v71-20261217/`, three databases, not in Git).
+- **USB:** `TMRKZ` (the only code folder) = signed release 20261217-025428-af3da1b (commit af3da1b, 1002 files; 6 changed since 4fa354c, none
+  removed); every file read back from the USB, SHA256SUMS 1,074 files OK; START_HERE gives the steps, with the one restart the browser way needs
+  (`docs/evidence/portal-embedding-20261217/usb-refresh.py`). The unsigned folder before it: `backups/usb-previous-20261216-175136-4fa354c`.
