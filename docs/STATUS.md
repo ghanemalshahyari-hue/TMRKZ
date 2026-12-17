@@ -1880,11 +1880,11 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   `@supports`; the empty-screen panel now also opens for a squeezed content area. Given to the owner as a `sed` for the VM
   (`frontend/src/styles/shell.css`, same bytes as the repository); this release carries it too.
 - **Certificate:** the 27 Nov browser update had deleted `ops/tls/private` (not protected); the proxy served from memory and would not have
-  started again. Restored on the VM (same certificate, CN webapps.mil.dir, to 2029; proxy healthy) and now protected from updates (also on
+  started again. Restored on the VM (the same certificate; proxy healthy) and now protected from updates (also on
   the VM's `managed-paths.conf`). The USB drag tool only overwrites files; it did not remove it.
 - **VM checks:** `ops/vm/page-check.sh`, `ops/vm/proxy-check.sh`, `ops/vm/tls-restore.sh`.
 - **Open:** the owner's confirmation that the pages show on the VM after the `sed` and the rebuild; a certificate issued for
-  `joc-tamarkuz.mil.dir` itself if browsers warn on the name.
+  TMRKZ's own host name if browsers warn on the name.
 - **USB:** `TMRKZ` (the only code folder) = signed release 20261130-063208-d102766 (commit d102766, 986 files, each checked on the USB,
   signature verified with the VM's trusted key); guides updated (`docs/evidence/edge105-empty-20261130/usb-guides-update.py`);
   SHA256SUMS 1,058 files OK.
@@ -1960,3 +1960,12 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   from the USB, SHA256SUMS 1,073 files OK; guides updated (`docs/evidence/events-operator-20261216/usb-refresh.py`). Not on the VM yet.
 - **USB (pushed):** `TMRKZ` = release 20261216-175136-4fa354c-unsigned (commit 4fa354c, 1002 files, every file read back from the USB); guides name
   it; SHA256SUMS 1,073 files OK. To have it signed: `sh ops/update/make-release.sh` at 4fa354c on the PC that holds the signing key.
+
+## TMRKZ in the portal's frame after a restart (17 Dec 2026; owner; ADR-135)
+- **Reported:** inside the portal the Keycloak sign-in cannot be used, or the page is blank after signing in (`frame-ancestors 'none'`).
+- **Cause and fix:** every restart of the web container forgot the allowed sites until the backend was up and the next 30-second poll had
+  run. The list is now kept across a restart and asked for every 2 s at the start (`ops/local/map-worker.sh`); `start.sh` restarts the web
+  container once when that script changed.
+- **Checks:** `tests/acceptance/embedding-restart.sh` 8 checks (5 failed before). Response headers only, no browser.
+- **Open:** not on the VM. That the VM's allowed list names the portal has not been seen; if it does not, this fix changes nothing there.
+- **This PC:** pulled 8f9903f (ADR-132…134); V71 applied after a backup (`backups/before-v71-20261217/`, three databases, not in Git).

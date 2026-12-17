@@ -194,6 +194,12 @@ docker compose -p tmrkz logs web --tail=50
 
 1. In Settings → System Management → Embedding, add the origin (`https://host[:port]`).
 2. Save and verify the browser console no longer shows `frame-ancestors` violations.
+3. The list the server sends, and the list saved in the settings (they must name the same site):
+   ```bash
+   docker compose exec -T web cat /etc/nginx/conf.d/embedding.conf
+   docker compose exec -T web wget -qO- http://backend:8080/api/v1/system/embedding/csp
+   ```
+   Saved but not sent: the backend has not answered yet. Reload the portal's page a minute after it is up (ADR-135).
 
 ---
 

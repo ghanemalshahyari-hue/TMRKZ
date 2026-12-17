@@ -3755,8 +3755,8 @@ model from tmrkz://okf documents only, none with a sentence from the code); `doc
   map), `ops/vm/proxy-check.sh` (why the proxy is unhealthy, the page through https), `ops/vm/tls-restore.sh` (restores a saved
   certificate only when unexpired, for this name and matching its key; missing generated files only; proxy restarted only then).
 
-**On the VM (30 Nov, by the owner with these commands).** The certificate was put back — the same certificate the proxy served
-(fingerprint EB:8A:36…4F:44, CN webapps.mil.dir, to 7 Dec 2029); the proxy restarted healthy; the protection line was added to the VM's
+**On the VM (30 Nov, by the owner with these commands).** The certificate was put back — the same certificate the proxy
+served; the proxy restarted healthy; the protection line was added to the VM's
 `managed-paths.conf`; the `shell.css` change was given as a `sed` that yields the repository's bytes.
 
 **Evidence.** Edge on :8088: forcing the Edge 105 height reproduces 2.png (content 0 px, text 830 characters, no panel); after the fix
@@ -3895,3 +3895,27 @@ deletes them, in the test that proves they are gone, and in older entries of thi
 the other 4,041 grants, the policy versions and the 11 recorded events unchanged. `NewUserIT` NU-6, `StationingFoundationIT.outboundDelivery`,
 `AuthorizationIT.modelPublished`. Whole backend suite: 500 of 504, the same
 four failing as before this work. Frontend 489, 2 skipped, types checked.
+
+## ADR-135 An allowed site may frame TMRKZ from the first second after a restart (17 Dec 2026)
+
+**Owner (17 Dec).** TMRKZ inside the organisation's portal: the sign-in through Keycloak cannot be used, or the page is blank after signing
+in. The browser's log: three 502 answers of `/api/v1/me`, then 401, then «Refused to frame … `frame-ancestors 'none'`».
+
+**Cause.** `ops/local/map-worker.sh` wrote `'none'` at every start of the web container and asked the backend for the list only 30 s later,
+then every 30 s. After a restart every frame was therefore refused until the backend had been built and started and the next poll had run; a
+page already open in the portal met that refusal at its next navigation, which is the sign-in. ADR-108 had covered a backend that
+stops while the web container keeps running, not a restart of the web container. Reproduced in containers of its own: refused for 23 s
+with a backend that answers, and for as long as the backend is silent.
+
+**Decision.**
+- The list this container already had (`embedding.conf`) is kept at a restart; the backend's first answer replaces it.
+- Until that first answer the backend is asked every 2 s, then every 30 s.
+- Only `'none'`, or `'self'` with `https://host[:port]` sites, is written into the nginx configuration; anything else leaves the running list.
+- `start.sh` restarts the web container once when the folder holds another version of this script than the one running.
+
+**Effects to know.** A site removed while the web container is stopped stays allowed until the backend's first answer. A container that
+is created anew (not restarted) has no list: it refuses every frame until the backend answers, at most about 2 s after that.
+An update through «مركز التحديث» replaces the file but cannot restart the container: `docker compose restart web` once, for this version only.
+
+**Evidence.** `tests/acceptance/embedding-restart.sh`: 5 of its 8 checks fail on the script before, all 8 pass now. Read from the response
+headers; not repeated in a browser, and not yet on the VM.

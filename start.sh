@@ -266,6 +266,13 @@ while :; do
   sleep 5
 done
 docker compose up -d || stop_here "Compose could not start the remaining services (above)" web keycloak-setup maintenance
+# the web container reads ops/local/map-worker.sh only when it starts: one that still runs an older version is restarted once (ADR-135)
+w_new="$(md5sum 2>/dev/null < ops/local/map-worker.sh | cut -c1-32)"
+w_run="$(docker compose exec -T web cat /run/tmrkz-map-worker.md5 2>/dev/null </dev/null | cut -c1-32)"
+if [ -n "$w_new" ] && [ "$w_new" != "$w_run" ]; then
+  echo "  the web entry script changed: restarting the web container once"
+  docker compose restart web >/dev/null 2>&1 || echo "  note: run «docker compose restart web» once"
+fi
 URL="${HTTPS:-http://$IP:$PORT}"; LOCAL="http://127.0.0.1:$PORT"
 echo "  waiting for TMRKZ at $LOCAL …"
 n=0

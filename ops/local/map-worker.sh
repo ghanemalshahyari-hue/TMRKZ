@@ -15,18 +15,36 @@ if [ "$GID" -gt 0 ]; then
   fi
   id -Gn nginx | tr ' ' '\n' | grep -qx tmrkzmap || addgroup nginx tmrkzmap
 fi
-# Default embedding CSP — the background poller overwrites it when the backend reports allowed origins
-cat > /etc/nginx/conf.d/embedding.conf <<'NGINX'
-map $uri $tmrkz_frame_ancestors {
-    default "'none'";
+# which version of this script runs: start.sh restarts this container once when the folder holds another one (ADR-135)
+md5sum < "$0" | cut -c1-32 > /run/tmrkz-map-worker.md5 2>/dev/null || true
+# The sites that may frame TMRKZ (ADR-102, ADR-108, ADR-135). A restart keeps the list this container already had: writing
+# «'none'» at every start made the browser refuse the page and the sign-in inside an allowed site until the backend had
+# started again and the next poll had run. The backend's first answer replaces it.
+EMBED_CONF=/etc/nginx/conf.d/embedding.conf
+# prints the list in its one written form; fails for anything that is not «'none'» or «'self'» with https sites
+_embedding_clean() {
+  _v="$(printf '%s' "$1" | tr '\n' '#' | tr -s ' ' | sed "s/^ //; s/ \$//; s/^\('self' \)*//")"
+  [ "$_v" = "'none'" ] && { echo "'none'"; return 0; }
+  printf '%s\n' "$_v" | grep -qxE 'https://[A-Za-z0-9._-]+(:[0-9]+)?( https://[A-Za-z0-9._-]+(:[0-9]+)?)*' || return 1
+  echo "'self' $_v"
 }
-NGINX
+_embedding_write() {
+  cat > "$EMBED_CONF" <<CONF
+map \$uri \$tmrkz_frame_ancestors {
+    default "$1";
+}
+CONF
+}
+_kept="$(sed -n 's/^ *default "\(.*\)";$/\1/p' "$EMBED_CONF" 2>/dev/null | head -n 1)"
+_kept="$(_embedding_clean "$_kept")" || _kept="'none'"
+_embedding_write "$_kept"
 
-# Poll the backend every 30 s for embedding-origin changes; reload nginx when they differ
+# Ask the backend for the list: every 2 s until its first answer, then every 30 s; reload nginx when it differs
 _embedding_poll() {
-  _prev="'none'"
+  _prev="$_kept"
+  _wait=2
   _conf="$(md5sum /etc/nginx/conf.d/default.conf 2>/dev/null)"
-  while sleep 30; do
+  while sleep "$_wait"; do
     # ADR-104: a changed frontend/nginx.conf (an update) is loaded when it passes nginx -t; a broken one is not
     _now="$(md5sum /etc/nginx/conf.d/default.conf 2>/dev/null)"
     if [ "$_now" != "$_conf" ]; then
@@ -34,19 +52,11 @@ _embedding_poll() {
       else echo "[map-worker] nginx configuration changed but does not pass nginx -t: the running one is kept"; _conf="$_now"; fi
     fi
     # a backend that does not answer (restarting, still building) keeps the sites already allowed, it does not turn them off
-    _fa="$(wget -qO- --timeout=3 http://backend:8080/api/v1/system/embedding/csp 2>/dev/null)" || continue
-    if [ -n "$_fa" ] && [ "$_fa" != "'none'" ]; then
-      _new="'self' $_fa"
-    else
-      _new="'none'"
-    fi
-    [ "$_new" = "$_prev" ] && continue
-    cat > /etc/nginx/conf.d/embedding.conf <<CONF
-map \$uri \$tmrkz_frame_ancestors {
-    default "$_new";
-}
-CONF
-    nginx -s reload 2>/dev/null && _prev="$_new"
+    _fa="$(wget -qO- -T 3 http://backend:8080/api/v1/system/embedding/csp 2>/dev/null)" || continue
+    _new="$(_embedding_clean "$_fa")" || { echo "[map-worker] the embedding list is not a list of https sites: the running one is kept"; _wait=30; continue; }
+    [ "$_new" = "$_prev" ] && { _wait=30; continue; }
+    _embedding_write "$_new"
+    nginx -s reload 2>/dev/null && _prev="$_new" && _wait=30 && echo "[map-worker] sites allowed to frame TMRKZ: $_new"
   done
 }
 _embedding_poll &

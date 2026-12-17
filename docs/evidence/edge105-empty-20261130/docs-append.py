@@ -33,8 +33,8 @@ append('docs/ARCHITECTURE_DECISIONS.md', '''
   map), `ops/vm/proxy-check.sh` (why the proxy is unhealthy, the page through https), `ops/vm/tls-restore.sh` (restores a saved
   certificate only when unexpired, for this name and matching its key; missing generated files only; proxy restarted only then).
 
-**On the VM (30 Nov, by the owner with these commands).** The certificate was put back — the same certificate the proxy served
-(fingerprint EB:8A:36…4F:44, CN webapps.mil.dir, to 7 Dec 2029); the proxy restarted healthy; the protection line was added to the VM's
+**On the VM (30 Nov, by the owner with these commands).** The certificate was put back — the same certificate the proxy
+served; the proxy restarted healthy; the protection line was added to the VM's
 `managed-paths.conf`; the `shell.css` change was given as a `sed` that yields the repository's bytes.
 
 **Evidence.** Edge on :8088: forcing the Edge 105 height reproduces 2.png (content 0 px, text 830 characters, no panel); after the fix
@@ -55,10 +55,10 @@ append('docs/STATUS.md', '''
   `@supports`; the empty-screen panel now also opens for a squeezed content area. Given to the owner as a `sed` for the VM
   (`frontend/src/styles/shell.css`, same bytes as the repository); this release carries it too.
 - **Certificate:** the 27 Nov browser update had deleted `ops/tls/private` (not protected); the proxy served from memory and would not have
-  started again. Restored on the VM (same certificate, CN webapps.mil.dir, to 2029; proxy healthy) and now protected from updates (also on
+  started again. Restored on the VM (the same certificate; proxy healthy) and now protected from updates (also on
   the VM's `managed-paths.conf`). The USB drag tool only overwrites files; it did not remove it.
 - **VM checks:** `ops/vm/page-check.sh`, `ops/vm/proxy-check.sh`, `ops/vm/tls-restore.sh`.
 - **Open:** the owner's confirmation that the pages show on the VM after the `sed` and the rebuild; a certificate issued for
-  `joc-tamarkuz.mil.dir` itself if browsers warn on the name.
+  TMRKZ's own host name if browsers warn on the name.
 ''')
 print('docs appended')
