@@ -194,24 +194,31 @@ public class IntegrationSettingsController {
         return settings.clearOidc(access.context(actor));
     }
 
+    /** «اختبار الاتصال»: a half-filled form is an answer too — which fields are empty or wrong — never a refused call (as MOVER). */
     @PostMapping("/oidc/test")
     public Map<String, Object> testOidc(Actor actor, @RequestBody IntegrationSettingsService.Oidc in) {
         AccessContext ctx = access.context(actor);
         ctx.require(Permission.CONFIGURE);
-        OidcProperties props = settings.toOidc(in, settings.storedClientSecret());
-        OidcProperties.Provider p = props.automatic();
         long started = System.nanoTime();
-        OidcClient.Probe r = oidc.probe(p, settings.sslFor(in == null ? null : in.caCertificatesPem()), Math.min(8000, props.httpTimeoutMs()));
+        OidcProperties.Provider p = null;
+        OidcClient.Probe r;
+        try {
+            OidcProperties props = settings.toOidc(in, settings.storedClientSecret());
+            p = props.automatic();
+            r = oidc.check(p, props.scope(), settings.sslFor(in.caCertificatesPem()), Math.min(8000, props.httpTimeoutMs()));
+        } catch (ae.mover.common.ApiException e) {
+            r = new OidcClient.Probe(false, "FORM", e.getMessage(), null, null);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", r.ok());
         out.put("step", r.step());
         out.put("message", r.message());
-        out.put("issuer", p.issuer());
+        out.put("issuer", p == null ? null : p.issuer());
         out.put("statedIssuer", r.issuer());
         out.put("keys", r.keys());
-        out.put("redirectUri", p.redirectUri());
+        out.put("redirectUri", p == null ? null : p.redirectUri());
         out.put("elapsedMs", (System.nanoTime() - started) / 1_000_000);
-        settings.audited(ctx, "INTEGRATION_OIDC_TESTED", Map.of("issuer", p.issuer(), "ok", r.ok(), "step", r.step()));
+        settings.audited(ctx, "INTEGRATION_OIDC_TESTED", Map.of("issuer", p == null ? "" : p.issuer(), "ok", r.ok(), "step", r.step()));
         return out;
     }
 

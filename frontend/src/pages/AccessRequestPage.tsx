@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { api, type AccessMine, type AccessScope, type OverviewItem, type ScopeMode } from '../api/client';
 import { SCOPE_MODES, SCOPE_MODES_OF_PERSON, scopesFor } from '../lib/accessScopes';
 import { identityCard, UNIT_NOT_CONFIGURED } from '../lib/identityCard';
-import { AccessRoute } from '../components/access/AccessRoute';
+import { AccessTrail } from '../components/access/AccessTrail';
+import { askSure } from '../components/ask';
 import { unitTrail } from '../lib/hrState';
 import { flatSource, withParents } from '../components/tree/tree';
 import { UnitTree } from '../components/tree/UnitTree';
@@ -29,10 +30,12 @@ export const ROLE_MEANING: Record<string, string> = {
 const ROLE_ORDER = ['STATIONING_REQUESTER', 'POSTURE_VIEWER', 'CHAIN_APPROVER', 'UNIT_OPERATIONS_APPROVER', 'FINAL_APPROVER', 'FYI_RECEIVER'];
 const rank = (code: string) => (ROLE_ORDER.includes(code) ? ROLE_ORDER.indexOf(code) : ROLE_ORDER.length);
 
-const STATUS: Record<string, string> = { SUBMITTED: 'قيد المراجعة', APPROVED: 'فُعّلت', REJECTED: 'رُفض', RETURNED: 'أُعيد' };
+const STATUS: Record<string, string> = { SUBMITTED: 'قيد المراجعة', APPROVED: 'فُعّلت', REJECTED: 'رُفض', RETURNED: 'أُعيد', CANCELLED: 'ملغى' };
 
 /** The scope choices (ADR-045). The whole system is never offered here: it is not a default, and it cannot be asked for. */
 export function ScopeChoice({ scope, setScope, units, sites, allowed, current, ofPerson = false }: { scope: AccessScope; setScope: (s: AccessScope) => void; units: { id: string; name: string; depth?: number }[]; sites: { id: string; name: string }[]; allowed?: ScopeMode[]; current?: string | null; ofPerson?: boolean }) {
+  // a page may hold several requests: one shared name made their choices one group, and all but the last looked unchosen
+  const group = useId();
   const toggle = (id: string) => setScope({ ...scope, ids: scope.ids.includes(id) ? scope.ids.filter((x) => x !== id) : [...scope.ids, id] });
   // the one units tree of the application (owner, 16 Nov 2026)
   const tree = useMemo(() => flatSource(withParents(units)), [units]);
@@ -44,7 +47,7 @@ export function ScopeChoice({ scope, setScope, units, sites, allowed, current, o
       <legend>النطاق</legend>
       {(ofPerson ? SCOPE_MODES_OF_PERSON : SCOPE_MODES).filter(([m]) => !allowed || allowed.includes(m)).map(([m, label]) => (
         <label key={m} className="check-label" style={{ marginInlineEnd: 12 }}>
-          <input type="radio" name="scope" data-scope={m} checked={scope.mode === m} disabled={m === 'SITES' && !sites.length} onChange={() => setScope({ mode: m, ids: [] })} /> {label}
+          <input type="radio" name={group} data-scope={m} checked={scope.mode === m} disabled={m === 'SITES' && !sites.length} onChange={() => setScope({ mode: m, ids: [] })} /> {label}
           {m === 'SITES' && !sites.length && <small className="muted"> — لا مواقع مسجلة للاختيار منها</small>}
         </label>
       ))}
@@ -133,6 +136,17 @@ export function AccessRequestPage() {
       setBusy(false);
     }
   };
+  // «إلغاء الطلب» (owner, 17 Dec 2026, as the movement programme): whoever sent it takes it back while nobody has decided it
+  const withdraw = async (id: string, number: string) => {
+    if (!(await askSure('إلغاء الطلب ' + number, { text: 'يُسحب الطلب ممن ينتظر قراره. يمكنك بعدها تقديم طلب جديد.', ok: 'إلغاء الطلب', danger: true }))) return;
+    try {
+      await api.withdrawAccessRequest(id);
+      app.toast('أُلغي الطلب');
+      await load();
+    } catch (e) {
+      app.toast((e as Error).message);
+    }
+  };
   return (
     <section data-testid="access-request">
       <Heading title="طلب صلاحية" description={none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />
@@ -183,14 +197,13 @@ export function AccessRequestPage() {
               <ScopeChoice scope={scope} setScope={setScope} units={mine.scopeUnits ?? []} sites={mine.scopeSites ?? []} allowed={allowedScopes.modes} current={mine.identity?.unitId ?? null} />
               </section>
               <section className="au-step" aria-labelledby="ar-why">
-                <h3 id="ar-why"><i>3</i> لماذا تحتاجها؟</h3>
+                <h3 id="ar-why"><i>3</i> لماذا تحتاجها؟ <small className="muted">(اختياري)</small></h3>
                 <textarea aria-label="سبب الطلب" rows={3} placeholder="جملة واحدة تكفي: عملك وما تحتاجه." value={reason} onChange={(e) => setReason(e.target.value)} />
               </section>
               {/* say what still holds the button (owner, 29 Nov 2026: a disabled button with no reason looked broken) */}
               {(() => {
                 const missing = [
                   !roles.length && 'اختر صلاحية واحدة على الأقل',
-                  reason.trim().length < 5 && 'اكتب لماذا تحتاجها (5 أحرف على الأقل)',
                   !mine.unit && 'لا توجد لك وحدة بعد',
                   scope.mode === 'UNITS' && !scope.ids.length && 'اختر وحدة واحدة على الأقل من الشجرة',
                   scope.mode === 'SITES' && !scope.ids.length && 'اختر موقعاً واحداً على الأقل',
@@ -218,14 +231,18 @@ export function AccessRequestPage() {
       {!!mine?.requests.length && (
         <div className="card padding" style={{ marginTop: 14 }}>
           <h3>طلباتي</h3>
-          <ul className="test-list" data-testid="access-mine">
-            {mine.requests.map((r) => (
-              <li key={r.id} style={{ flexWrap: 'wrap' }}>
-                <b data-testid="access-status">{r.statusLabel ?? STATUS[r.status] ?? r.status}</b> · {fullDate(r.submittedAt)} · {r.requested.map((x) => x.name).join('، ')}
-                {r.waiting && <div className="micro muted">عند: {r.waiting}</div>}
-                {r.status === 'APPROVED' && <div className="micro">فُعّل: {r.granted.map((x) => x.name).join('، ') || 'لا شيء جديد'}</div>}
-                {r.status === 'REJECTED' && r.note && <div className="micro">السبب: {r.note}</div>}
-                <AccessRoute steps={r.route} />
+          <ul className="ad-mine" data-testid="access-mine">
+            {mine.requests.map((r, i) => (
+              <li key={r.id}>
+                <div className="flex spread">
+                  <span><b className="latin">{r.number}</b> · <b data-testid="access-status">{r.statusLabel ?? STATUS[r.status] ?? r.status}</b> · {fullDate(r.submittedAt)}</span>
+                  {['SUBMITTED', 'RETURNED'].includes(r.status) && <button className="button compact danger" data-testid="access-withdraw" onClick={() => withdraw(r.id, r.number)}>إلغاء الطلب</button>}
+                </div>
+                <div className="micro"><b>طلبت:</b> {r.requested.map((x) => x.name).join('، ')} — {r.scope ? SCOPE_MODES.find(([m]) => m === r.scope!.mode)?.[1] : 'النطاق الافتراضي للصلاحية'}{r.scopeNames?.length ? ': ' + r.scopeNames.join('، ') : ''}</div>
+                {r.reason && <div className="micro"><b>السبب:</b> {r.reason}</div>}
+                {r.status === 'APPROVED' && <div className="micro"><b>فُعّل:</b> {r.granted.map((x) => x.name).join('، ') || 'لا شيء جديد'}</div>}
+                {r.status === 'REJECTED' && r.note && <div className="micro"><b>سبب الرفض:</b> {r.note}</div>}
+                <AccessTrail trail={r.trail} open={i === 0} />
               </li>
             ))}
           </ul>

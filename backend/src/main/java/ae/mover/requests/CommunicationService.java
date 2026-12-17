@@ -103,7 +103,8 @@ public class CommunicationService {
                 .param("id", requestId).query().listOfRows().stream().findFirst().orElseThrow(ApiException::notFound);
         RequestScope scope = fullView(ctx, requestId);
         Permission right = List.of(Permission.APPROVE, Permission.REVIEW, Permission.CLOSE).stream()
-                .filter(p -> ctx.grants().stream().anyMatch(g -> g.has(p) && g.coversRequest(scope))).findFirst()
+                // from a grant that reads the request itself: deciding permission requests gives nothing here (17 Dec 2026)
+                .filter(p -> ctx.grants().stream().anyMatch(g -> g.has(p) && g.fullViewer() && g.coversRequest(scope))).findFirst()
                 .orElseThrow(() -> ApiException.forbidden("تسجيل إبلاغ القرار لمن يملك المراجعة أو الاعتماد أو الإغلاق على نطاق الطلب."));
         ctx.confirmTask("", null, scope, right);
         String status = (String) r.get("status");

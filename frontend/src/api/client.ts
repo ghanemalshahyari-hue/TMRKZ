@@ -288,7 +288,14 @@ export function isAbort(e: unknown): boolean {
   return e instanceof DOMException && e.name === 'AbortError';
 }
 
-type RoleName = { code: string; name: string };
+export type RoleName = { code: string; name: string };
+/** Who is asking, on the reviewer's card: only what the employment source states. */
+export type AccessCard = { rank: string | null; position: string | null; employeeNo: string | null; userId: string | null; mainUnit: string | null; unit: string | null; away: string | null };
+/** A permission request followed, not decided now (owner, 17 Dec 2026). */
+export type AccessFollowing = {
+  requestId: string; number: string; person: string; card: AccessCard; unit: string; reason: string; submittedAt: string; requested: RoleName[];
+  recommended: RoleName[] | null; recommendReject: boolean; stage: string; with: string[]; trail: import('../components/access/AccessTrail').AccessTrailData;
+};
 /**
  * Who the person is, from the one employment context (ADR-068): Oracle while it is in force, the directory before.
  * `unitConfigured` false: the source names a Unit ID TMRKZ does not hold; `statedUnitId`/`statedUnitName` are then as received.
@@ -323,11 +330,13 @@ export type AccessMine = {
   identity?: AccessIdentity;
   /** one line for the whole page: NONE | PENDING | RETURNED | PARTLY_APPROVED | APPROVED | REJECTED */
   overall?: { code: string; text: string };
-  requests: { statusLabel?: string; scope?: AccessScope | null; id: string; number: string; status: string; note: string | null; submittedAt: string; reason: string; unit: string; requested: RoleName[]; granted: RoleName[]; waiting: string | null; route?: import('../components/access/AccessRoute').AccessRouteStep[] }[];
+  requests: { statusLabel?: string; scope?: AccessScope | null; id: string; number: string; status: string; note: string | null; submittedAt: string; reason: string; unit: string; requested: RoleName[]; granted: RoleName[]; waiting: string | null; scopeNames?: string[]; trail?: import('../components/access/AccessTrail').AccessTrailData }[];
 };
 export type AccessInboxItem = {
-  /** «مسار الاعتماد» (owner, 29 Nov 2026) */
-  route?: import('../components/access/AccessRoute').AccessRouteStep[];
+  /** «متابعة الطلب»: the steps and the log */
+  trail: import('../components/access/AccessTrail').AccessTrailData;
+  card: AccessCard;
+  unitId: string;
   /** recorded when the review step was passed because the unit has no access manager (owner, 16 Nov 2026) */
   reviewSkipped?: string | null;
   taskId: string;
@@ -882,8 +891,11 @@ export const api = {
   accessOffer: () => get<AccessOfferRow[]>('/access-requests/offer'),
   saveAccessOffer: (offer: Record<string, { audience: string; description?: string | null; scopeModes?: ScopeMode[] | null; defaultScope?: ScopeMode | null }>) =>
     put<AccessOfferRow[]>('/access-requests/offer', offer),
-  decideAccessRequest: (id: string, body: { taskId: string; decision: string; roles: string[]; note?: string; scope?: AccessScope; recommendReject?: boolean }) =>
-    post<{ status: string }>(`/access-requests/${id}/decision`, body),
+  decideAccessRequest: (id: string, body: { taskId: string; decision: string; roles?: string[]; note?: string; scope?: AccessScope; recommendReject?: boolean; grants?: import('../lib/accessGrants').AccessGrantSpec[] }) =>
+    post<{ status: string; rerouted?: boolean; message?: string }>(`/access-requests/${id}/decision`, body),
+  accessFollowing: () => get<{ advised: AccessFollowing[]; underReview: AccessFollowing[] }>('/access-requests/following'),
+  bypassAccessReview: (id: string, reason?: string) => post<{ status: string }>(`/access-requests/${id}/bypass`, { reason }),
+  withdrawAccessRequest: (id: string) => post<{ status: string }>(`/access-requests/${id}/withdraw`, {}),
   scopePreview: (organizationId: string, descendants: boolean, levels?: number[]) =>
     get<{ units: number }>('/access/scope-preview' + query({ organizationId, descendants, levels: levels?.length ? levels.join(',') : undefined })),
   grantRoots: () => get<OrgBranch[]>('/access/grant-roots'),

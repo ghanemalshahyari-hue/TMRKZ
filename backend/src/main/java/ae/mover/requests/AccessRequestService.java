@@ -65,9 +65,9 @@ public class AccessRequestService {
 
     /**
      * A decision. {@code REROUTE}: the person's unit changed since they asked — the same request starts over at their current
-     * unit (owner, LDAP first login §24). At the final step {@code grants} sets each role's own scope and validity (§14) and
-     * {@code fingerprint} is the one the preview of exactly those grants returned (§15); without {@code grants}, one scope for
-     * all the roles, as before.
+     * unit (owner, LDAP first login §24). At the final step {@code grants} sets each role's own scope and validity (§14); a
+     * {@code fingerprint}, when sent, is the one the preview of exactly those grants returned (§15) and anything changed since is
+     * refused. Without {@code grants}, one scope for all the roles: the same plan, checked and written the same way.
      */
     public record Decide(String taskId, String decision, List<String> roles, String note, Scope scope, Boolean recommendReject,
                          List<GrantAdminService.AccessGrantSpec> grants, String fingerprint) {
@@ -95,11 +95,18 @@ public class AccessRequestService {
     private final org.springframework.transaction.support.TransactionTemplate apart;
     private final EmploymentContextResolver employment;
     private final GrantAdminService grants;
+    private final ae.mover.hr.HrPeopleService hrPeople;
+    private final ae.mover.workflow.PlaceResolver places;
+    private final ae.mover.access.SeparationOfDuties separation;
 
     public AccessRequestService(JdbcClient jdbc, Json json, Clock clock, FormService forms, WorkflowService workflows, PolicyService policies,
                                 RuntimeService runtime, TaskSync taskSync, AuditService audit, OutboxService outbox, DecisionService decisions,
                                 org.springframework.transaction.PlatformTransactionManager transactions, EmploymentContextResolver employment,
-                                GrantAdminService grants, AccessPathDefault accessPath) {
+                                GrantAdminService grants, AccessPathDefault accessPath, ae.mover.hr.HrPeopleService hrPeople,
+                                ae.mover.workflow.PlaceResolver places, ae.mover.access.SeparationOfDuties separation) {
+        this.hrPeople = hrPeople;
+        this.places = places;
+        this.separation = separation;
         this.accessPath = accessPath;
         this.employment = employment;
         this.grants = grants;
@@ -319,6 +326,8 @@ public class AccessRequestService {
             m.put("statusLabel", statusLabel(r, ctx.personId()));
             m.put("atFinal", Boolean.TRUE.equals(r.get("at_final")));
             m.put("route", route((UUID) r.get("id")));
+            m.put("trail", trail((UUID) r.get("id")));
+            m.put("scopeNames", scopeNames(r.get("requested_scope")));
             requests.add(m);
         }
         out.put("requests", requests);
@@ -366,6 +375,7 @@ public class AccessRequestService {
                     ? Map.of("code", "PARTLY_APPROVED", "text", "تم اعتماد بعض الصلاحيات")
                     : Map.of("code", "APPROVED", "text", "تم اعتماد الصلاحيات وتفعيلها");
             case "REJECTED" -> Map.of("code", "REJECTED", "text", "تم الرفض");
+            case "CANCELLED" -> Map.of("code", "CANCELLED", "text", "ألغيت طلبك");
             case "RETURNED" -> Map.of("code", "RETURNED", "text", "أعيد طلبك للتعديل");
             // the owner's words (§7): with the access manager, then at the final approval
             default -> Boolean.TRUE.equals(last.get("atFinal")) ? Map.of("code", "AT_FINAL", "text", "بانتظار الاعتماد النهائي")
@@ -378,6 +388,7 @@ public class AccessRequestService {
         return switch (String.valueOf(r.get("status"))) {
             case "APPROVED" -> "معتمد ومفعّل";
             case "REJECTED" -> "مرفوض";
+            case "CANCELLED" -> "ملغى";
             case "RETURNED" -> "أعيد للتعديل";
             default -> {
                 UUID now = unitOf(person);
@@ -484,27 +495,23 @@ public class AccessRequestService {
             }
             if ("CURRENT".equals(state)) {
                 st.put("since", Db.toInstant(task.get("created_at")).toString());
-                st.put("holders", holders((String) task.get("role_code"), (UUID) task.get("target_org_id")));
+                st.put("holders", holders(requestId, n[0], (String) task.get("role_code"), (UUID) task.get("target_org_id")));
             }
             steps.add(st);
         }
         return steps;
     }
 
-    /** Who may decide an open step now: the holders of its role whose scope covers its unit (a user added by ID shows that ID). */
-    private List<String> holders(String role, UUID org) {
-        if (role == null) {
+    /** Who may decide an open step now, by the engine's own rule: never the applicant, nor whoever decided an earlier step. */
+    private List<String> holders(UUID requestId, String stage, String role, UUID org) {
+        if (role == null || org == null) {
             return List.of();
         }
-        return jdbc.sql("""
-                with recursive up(id) as (select cast(:o as uuid) union all select o.parent_id from organization o join up on o.id = up.id where o.parent_id is not null)
-                select distinct case when p.employee_no like 'USER-%' then p.username else p.display_name end as name
-                  from membership m join person p on p.id = m.person_id and p.status = 'ACTIVE'
-                  left join membership_scope_target t on t.membership_id = m.id
-                 where m.role_code = :role and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())
-                   and (m.scope_all or cast(:o as uuid) is null
-                        or (t.kind = 'ORGANIZATION' and (t.target_id = cast(:o as uuid) or (t.include_descendants and t.target_id in (select id from up)))))
-                 order by 1 limit 6""").param("role", role).param("o", org).query(String.class).list();
+        Set<UUID> requesters = separation.requester(requestId);
+        Set<UUID> people = new HashSet<>(places.scope(role, org, requesters).people());
+        people.removeAll(requesters);
+        people.removeAll(separation.earlierApprovers(requestId, stage));
+        return names(people);
     }
 
     private List<Map<String, Object>> orgTree(UUID unit) {
@@ -602,8 +609,8 @@ public class AccessRequestService {
             throw ApiException.validation("اختر صلاحية واحدة على الأقل من القائمة.");
         }
         String reason = in.reason() == null ? "" : in.reason().trim();
-        if (reason.length() < 5) {
-            throw ApiException.validation("اكتب سبب الطلب.");
+        if (reason.length() > 1000) {
+            throw ApiException.validation("سبب الطلب أطول من المسموح.");
         }
         if (jdbc.sql("select count(*) from access_request where person_id = :p and open").param("p", ctx.personId()).query(Long.class).single() > 0) {
             throw ApiException.validation("لديك طلب صلاحية قيد المراجعة؛ انتظر القرار فيه.");
@@ -688,8 +695,8 @@ public class AccessRequestService {
             throw ApiException.validation("اختر صلاحية واحدة على الأقل من القائمة.");
         }
         String reason = in.reason() == null ? "" : in.reason().trim();
-        if (reason.length() < 5) {
-            throw ApiException.validation("اكتب سبب الطلب.");
+        if (reason.length() > 1000) {
+            throw ApiException.validation("سبب الطلب أطول من المسموح.");
         }
         Scope scope = checkScope(in.scope(), unit, ctx, false);
         requireAllowedScope(roles, in.scope());
@@ -773,6 +780,8 @@ public class AccessRequestService {
             m.put("employeeNo", r.get("employee_no"));
             m.put("unit", r.get("unit"));
             m.put("unitId", r.get("unit_org_id").toString());
+            m.put("card", card((UUID) r.get("person_id")));
+            m.put("trail", trail(requestId));
             m.put("movedTo", now != null && !now.equals(r.get("unit_org_id")) ? orgName(now) : null);
             m.put("reason", r.get("reason"));
             m.put("submittedAt", Db.toInstant(r.get("submitted_at")).toString());
@@ -788,7 +797,7 @@ public class AccessRequestService {
             m.put("scope", r.get("requested_scope") == null ? null : json.map(r.get("requested_scope").toString()));
             m.put("proposedScope", r.get("recommended_scope") == null ? null : json.map(r.get("recommended_scope").toString()));
             // the review step passed because the unit has no access manager, as recorded when the request reached it
-            m.put("reviewSkipped", jdbc.sql("select reason_text from request_route_skip where request_id = :r and reason_code = 'NO_ACCESS_MANAGER' limit 1")
+            m.put("reviewSkipped", jdbc.sql("select reason_text from request_route_skip where request_id = :r and reason_code in ('NO_ACCESS_MANAGER', 'REVIEW_BYPASSED') order by revision desc limit 1")
                     .param("r", requestId).query(String.class).optional().orElse(null));
             // the reviewer may give any unit of the person's MAIN unit tree, as the person may ask and the server checks
             // (owner, 29 Nov 2026: the access manager saw only the person's own unit)
@@ -803,6 +812,226 @@ public class AccessRequestService {
             out.add(m);
         }
         return out;
+    }
+
+    /** Who is asking, on the reviewer's card, as in the movement programme: from the one employment context; only what is known. */
+    private Map<String, Object> card(UUID person) {
+        EmploymentContextResolver.Context c = employment.of(person);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("rank", c.rank());
+        m.put("position", c.position());
+        m.put("employeeNo", c.employeeNo());
+        m.put("userId", c.username());
+        m.put("mainUnit", c.mainUnitName());
+        m.put("unit", c.unitName());
+        m.put("away", jdbc.sql("select coalesce(hr_unavailable, '') from person where id = :p").param("p", person).query(String.class).optional()
+                .filter(x -> !x.isEmpty()).orElse(null));
+        return m;
+    }
+
+    /**
+     * What this person follows but does not decide now, as in the movement programme: the requests they advised on, which another
+     * approver decides («أوصيت بها — بانتظار معتمد آخر»), and — for whoever gives the final approval — those still with their
+     * unit's reviewer («قيد مراجعة الوحدة»), which may be moved on ({@link #bypass}).
+     */
+    public Map<String, Object> following(AccessContext ctx) {
+        ctx.require(Permission.REVIEW);
+        List<Map<String, Object>> advised = new ArrayList<>();
+        List<Map<String, Object>> underReview = new ArrayList<>();
+        Set<String> mine = decisions.accessTasks(ctx).stream().map(DecisionService.TaskItem::requestId).collect(java.util.stream.Collectors.toSet());
+        for (Map<String, Object> r : jdbc.sql("""
+                select a.request_id, a.person_id, a.unit_org_id, array_to_string(a.requested, ',') as requested, array_to_string(a.recommended, ',') as recommended,
+                       a.recommend_reject, a.reason, p.display_name, o.name as unit, q.number, q.submitted_at, t.final, t.stage_name, t.stage_key, t.role_code, t.target_org_id,
+                       exists (select 1 from decision d where d.request_id = q.id and d.revision = q.current_revision and d.actor_person_id = :me) as advised
+                from access_request a join request q on q.id = a.request_id and q.status = 'SUBMITTED' join person p on p.id = a.person_id
+                join organization o on o.id = a.unit_org_id
+                join lateral (select * from task_assignment x where x.request_id = q.id and x.status = 'OPEN' order by x.created_at limit 1) t on true
+                where a.open order by q.submitted_at limit 500""").param("me", ctx.personId()).query().listOfRows()) {
+            UUID requestId = (UUID) r.get("request_id");
+            if (mine.contains(requestId.toString())) {
+                continue;
+            }
+            boolean didAdvise = Boolean.TRUE.equals(r.get("final")) && Boolean.TRUE.equals(r.get("advised"));
+            Set<UUID> requesters = separation.requester(requestId);
+            boolean watches = !Boolean.TRUE.equals(r.get("final")) && !requesters.contains(ctx.personId())
+                    && places.scope("ACCESS_FINAL_APPROVER", (UUID) r.get("unit_org_id")).people().contains(ctx.personId());
+            if (!didAdvise && !watches) {
+                continue;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("requestId", requestId.toString());
+            m.put("number", r.get("number"));
+            m.put("person", r.get("display_name"));
+            m.put("card", card((UUID) r.get("person_id")));
+            m.put("unit", r.get("unit"));
+            m.put("reason", r.get("reason"));
+            m.put("submittedAt", Db.toInstant(r.get("submitted_at")).toString());
+            m.put("requested", labelled(list(r.get("requested"))));
+            m.put("recommended", r.get("recommended") == null ? null : labelled(list(r.get("recommended"))));
+            m.put("recommendReject", r.get("recommend_reject"));
+            m.put("stage", r.get("stage_name"));
+            m.put("with", r.get("target_org_id") == null ? List.of()
+                    : names(places.scope((String) r.get("role_code"), (UUID) r.get("target_org_id"), requesters).people()));
+            m.put("trail", trail(requestId));
+            (didAdvise ? advised : underReview).add(m);
+        }
+        return Map.of("advised", advised, "underReview", underReview);
+    }
+
+    /** People by name (a user added by ID and never named is named by that ID). At most six. */
+    private List<String> names(Set<UUID> people) {
+        return jdbc.sql("""
+                select display_name from person
+                where id = any(string_to_array(:ids, ',')::uuid[]) and status = 'ACTIVE' order by 1 limit 6""")
+                .param("ids", Db.ids(people)).query(String.class).list();
+    }
+
+    /** «تجاوز المراجعة المحلية»: the request goes on to the final approval without waiting for its unit's reviewer. */
+    @Transactional
+    public Map<String, Object> bypass(AccessContext ctx, UUID requestId, String reason) {
+        decisions.skipAccessReview(ctx, requestId, reason);
+        outbox.enqueue("REQUEST", requestId.toString(), "ACCESS_REVIEW_BYPASSED", Map.of("requestId", requestId.toString(),
+                "why", "تجاوز " + ctx.actor().displayName() + " مراجعة الوحدة"));
+        return Map.of("status", "SUBMITTED");
+    }
+
+    /** «إلغاء الطلب»: whoever sent it takes it back while nobody has decided it; a new request may then be sent. */
+    @Transactional
+    public Map<String, Object> withdraw(AccessContext ctx, UUID requestId) {
+        Map<String, Object> r = jdbc.sql("""
+                select q.number, q.status, q.process_instance_id, q.current_revision, a.person_id from request q join access_request a on a.request_id = q.id
+                where q.id = :r for update of q, a""").param("r", requestId).query().listOfRows().stream().findFirst().orElseThrow(ApiException::notFound);
+        if (!ctx.personId().equals(r.get("person_id"))) {
+            throw ApiException.notFound();
+        }
+        if (!List.of("SUBMITTED", "RETURNED").contains(String.valueOf(r.get("status")))) {
+            throw ApiException.validation("صدر القرار في هذا الطلب؛ لا يمكن إلغاؤه.");
+        }
+        Instant now = clock.instant();
+        jdbc.sql("update task_assignment set status = 'CANCELLED', closed_at = :now where request_id = :r and status = 'OPEN'")
+                .param("now", Db.ts(now)).param("r", requestId).update();
+        if (r.get("process_instance_id") != null) {
+            runtime.deleteProcessInstance((String) r.get("process_instance_id"), "WITHDRAWN");
+        }
+        jdbc.sql("""
+                update request set status = 'CANCELLED', decided_at = :now, updated_at = :now, version = version + 1, process_instance_id = null where id = :r""")
+                .param("now", Db.ts(now)).param("r", requestId).update();
+        jdbc.sql("update access_request set open = false where request_id = :r").param("r", requestId).update();
+        audit.record(ctx.actor(), AuditService.Capacity.NONE, "ACCESS_REQUEST_WITHDRAWN", "REQUEST", requestId.toString(), (String) r.get("number"),
+                Map.of(), null, ((Number) r.get("current_revision")).intValue());
+        return Map.of("status", "CANCELLED");
+    }
+
+    private static Map<String, Object> entry(String action, Object where, Object who, String result, String state, Object at, Object notes) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("action", action);
+        m.put("where", where);
+        m.put("who", who);
+        m.put("result", result);
+        m.put("state", state);
+        m.put("at", at == null ? null : Db.toInstant(at).toString());
+        m.put("notes", notes);
+        return m;
+    }
+
+    private static String joined(Object... parts) {
+        return java.util.stream.Stream.of(parts).filter(java.util.Objects::nonNull).map(String::valueOf).collect(java.util.stream.Collectors.joining(" — "));
+    }
+
+    /**
+     * «متابعة الطلب», as the movement programme shows it to the applicant and to everyone who decides: the steps in order — sent,
+     * each approval, the permissions activated — and the log, one line for everything done since it was sent and, after it, what is
+     * still to come. Derived from what the request, its decisions and its route already record, over every time it was sent.
+     */
+    Map<String, Object> trail(UUID requestId) {
+        Map<String, Object> r = jdbc.sql("""
+                select q.status, q.current_revision, q.decided_at, array_to_string(a.recommended, ',') as recommended, a.recommend_reject,
+                       array_to_string(a.granted, ',') as granted, p.display_name as person,
+                       (select min(submitted_at) from request_revision v where v.request_id = q.id) as sent
+                from request q join access_request a on a.request_id = q.id join person p on p.id = a.person_id where q.id = :r""")
+                .param("r", requestId).query().singleRow();
+        String status = String.valueOf(r.get("status"));
+        int revision = ((Number) r.get("current_revision")).intValue();
+        String granted = String.join("، ", labelled(list(r.get("granted"))).stream().map(x -> x.get("name")).toList());
+        String advised = String.join("، ", labelled(list(r.get("recommended"))).stream().map(x -> x.get("name")).toList());
+        boolean closed = !List.of("SUBMITTED", "RETURNED").contains(status);
+
+        List<Map<String, Object>> steps = new ArrayList<>();
+        steps.add(step("تم إرسال الطلب", "DONE", null, r.get("sent")));
+        List<Map<String, Object>> route = route(requestId);
+        for (Map<String, Object> s : route) {
+            String state = String.valueOf(s.get("state"));
+            boolean never = closed && List.of("CURRENT", "UPCOMING").contains(state);
+            Object detail = never ? null : switch (state) {
+                case "DONE" -> "اعتمدها: " + s.get("by");
+                case "REJECTED" -> "رفضها: " + s.get("by");
+                case "RETURNED" -> "أعادها للتعديل: " + s.get("by");
+                case "SKIPPED" -> s.get("skipReason");
+                case "CURRENT" -> "بانتظار: " + String.join("، ", holdersOf(s));
+                default -> null;
+            };
+            steps.add(step(joined(s.get("name"), s.get("unit")), never ? "CANCELLED" : state, detail, s.get("at")));
+        }
+        boolean approved = "APPROVED".equals(status);
+        steps.add(step("تفعيل الصلاحيات", approved ? "DONE" : closed ? "CANCELLED" : "UPCOMING",
+                approved ? granted : closed ? "لم تُفعَّل أي صلاحية" : null, null));
+
+        List<Map<String, Object>> log = new ArrayList<>();
+        for (Map<String, Object> v : jdbc.sql("select revision, submitted_at, data -> 'values' ->> 'reason' as why from request_revision where request_id = :r")
+                .param("r", requestId).query().listOfRows()) {
+            boolean first = ((Number) v.get("revision")).intValue() == 1;
+            log.add(entry(first ? "إرسال طلب الصلاحية" : "إعادة إرسال الطلب", "مقدم الطلب", r.get("person"), "أُرسل", "DONE", v.get("submitted_at"), v.get("why")));
+        }
+        for (Map<String, Object> k : jdbc.sql("select reason_code, reason_text, organization_name, created_at from request_route_skip where request_id = :r")
+                .param("r", requestId).query().listOfRows()) {
+            log.add(entry("مراجعة الوحدة", k.get("organization_name"), "REVIEW_BYPASSED".equals(k.get("reason_code")) ? "المعتمد النهائي" : "النظام",
+                    "تم التجاوز", "SKIPPED", k.get("created_at"), k.get("reason_text")));
+        }
+        for (Map<String, Object> d : jdbc.sql("""
+                select d.revision, d.stage_name, d.actor_name, d.actor_role_name, d.actor_org_name, d.decision, d.note, d.decided_at, t.final
+                from decision d left join task_assignment t on t.id = d.task_id where d.request_id = :r""").param("r", requestId).query().listOfRows()) {
+            boolean now = ((Number) d.get("revision")).intValue() == revision;
+            String what = String.valueOf(d.get("decision"));
+            String state = what.startsWith("REJECT") ? "REJECTED" : what.startsWith("RETURN") ? "RETURNED" : "DONE";
+            String result = switch (state) {
+                case "REJECTED" -> "رُفض الطلب";
+                case "RETURNED" -> "أُعيد للتعديل";
+                default -> Boolean.TRUE.equals(d.get("final")) ? "اعتُمد وفُعِّل" + (granted.isEmpty() ? "" : ": " + granted)
+                        : now && Boolean.TRUE.equals(r.get("recommend_reject")) ? "أوصى بالرفض"
+                        : now && !advised.isEmpty() ? "أوصى بـ: " + advised : "أوصى بالموافقة";
+            };
+            log.add(entry(String.valueOf(d.get("stage_name")), joined(d.get("actor_role_name"), d.get("actor_org_name")), d.get("actor_name"), result, state,
+                    d.get("decided_at"), d.get("note")));
+        }
+        if ("CANCELLED".equals(status)) {
+            log.add(entry("إلغاء الطلب", "مقدم الطلب", r.get("person"), "أُلغي", "CANCELLED", r.get("decided_at"), null));
+        }
+        log.sort(java.util.Comparator.comparing(m -> Instant.parse(String.valueOf(m.get("at")))));
+        for (Map<String, Object> s : closed ? List.<Map<String, Object>>of() : route) {
+            String state = String.valueOf(s.get("state"));
+            if (List.of("CURRENT", "UPCOMING").contains(state)) {
+                boolean open = "CURRENT".equals(state);
+                log.add(entry(String.valueOf(s.get("name")), joined(s.get("role"), s.get("unit")), open ? String.join("، ", holdersOf(s)) : null,
+                        open ? "بانتظار القرار" : "بعد المرحلة السابقة", state, null, null));
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("steps", steps);
+        out.put("log", log);
+        return out;
+    }
+
+    private static List<String> holdersOf(Map<String, Object> step) {
+        return step.get("holders") instanceof List<?> l && !l.isEmpty() ? l.stream().map(String::valueOf).toList() : List.of("لا يوجد من يعتمدها الآن");
+    }
+
+    private static Map<String, Object> step(String title, String state, Object detail, Object at) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("title", title);
+        m.put("state", state);
+        m.put("detail", detail);
+        m.put("at", at == null ? null : at instanceof String t ? t : Db.toInstant(at).toString());
+        return m;
     }
 
     private List<String> scopeNames(Object text) {
@@ -827,6 +1056,14 @@ public class AccessRequestService {
         boolean isFinal = (Boolean) task.get("final");
         Instant now = clock.instant();
         boolean rejectAdvice = !isFinal && Boolean.TRUE.equals(in.recommendReject());
+        if (isFinal && "APPROVE".equals(in.decision())) {
+            // HR is asked again when what it said is a day old: who left the service is stopped there, who moved is rerouted below
+            try {
+                hrPeople.refreshIfStale((UUID) a.get("person_id"));
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(AccessRequestService.class).info("HR refresh skipped at a final approval: {}", e.getClass().getSimpleName());
+            }
+        }
         if ("APPROVE".equals(in.decision()) || "REROUTE".equals(in.decision())) {
             UUID current = unitOf((UUID) a.get("person_id"));
             if (current != null && !current.equals(a.get("unit_org_id"))) {
@@ -857,60 +1094,85 @@ public class AccessRequestService {
                 throw ApiException.validation("لم يعد لمقدم الطلب وحدة؛ ارفض الطلب ليقدّم طلباً جديداً حين تكون له وحدة.");
             }
             UUID unit = (UUID) a.get("unit_org_id");
-            if (isFinal && in.grants() != null) {
-                // role by role, exactly as previewed (§14-15)
+            List<String> allowed = allowedRoles(a);
+            if (isFinal) {
+                requireHolder(ctx, requestId, in.taskId()); // before anything about the plan is answered
+                List<GrantAdminService.AccessGrantSpec> specs = in.grants();
+                Scope one = null;
+                if (specs == null) {
+                    List<String> chosen = in.roles() == null ? List.of() : in.roles().stream().distinct().toList();
+                    if (chosen.isEmpty() || !allowed.containsAll(chosen)) {
+                        throw ApiException.validation("اختر صلاحية واحدة على الأقل من القائمة.");
+                    }
+                    one = in.scope() != null ? checkScope(in.scope(), unit, ctx, true)
+                            : checkScope(storedScope(a.get(a.get("advised_scope") != null ? "advised_scope" : "asked_scope")), unit, ctx, true);
+                    GrantAdminService.ScopeInput each = scopeInput(one, unit);
+                    specs = chosen.stream().map(role -> new GrantAdminService.AccessGrantSpec(role, each, null, null)).toList();
+                }
+                // one plan for every final approval: what it may give, how far, and what it replaces are checked here and written by it
                 List<GrantAdminService.PlannedGrant> plan = grants.planAccessGrants(ctx, (String) task.get("role_code"), (UUID) a.get("person_id"), unit,
-                        in.grants(), new HashSet<>(allowedRoles(a)));
-                List<String> refused = plan.stream().flatMap(p -> p.problems().stream()).toList();
+                        specs, new HashSet<>(allowed));
+                List<String> refused = plan.stream().flatMap(p -> p.problems().stream()).distinct().toList();
                 if (!refused.isEmpty()) {
                     throw ApiException.validation(String.join(" ", refused));
                 }
-                if (in.fingerprint() == null || !in.fingerprint().equals(fingerprint((UUID) a.get("person_id"), unit, plan))) {
+                if (in.fingerprint() != null && !in.fingerprint().equals(fingerprint((UUID) a.get("person_id"), unit, plan))) {
                     throw new ApiException(ErrorCode.STALE_REVISION, "تغيرت الصلاحيات أو نطاقاتها بعد المعاينة؛ راجع «الصلاحيات التي ستصبح فعالة» مرة أخرى ثم اعتمد.");
                 }
-                List<String> roles = plan.stream().map(p -> p.grant().roleCode()).toList();
-                jdbc.sql("update access_request set granted = string_to_array(:roles, ','), granted_scope = null, granted_detail = cast(:d as jsonb) where request_id = :r")
-                        .param("roles", String.join(",", roles)).param("d", json.write(plan.stream().map(GrantAdminService.PlannedGrant::spec).toList()))
-                        .param("r", requestId).update();
-                Map<String, Object> detail = new LinkedHashMap<>();
-                detail.put("roles", roles);
-                detail.put("grants", plan.stream().map(p -> {
+                List<String> given = plan.stream().map(p -> p.grant().roleCode()).toList();
+                jdbc.sql("update access_request set granted = string_to_array(:roles, ','), granted_scope = cast(:scope as jsonb), granted_detail = cast(:d as jsonb) where request_id = :r")
+                        .param("roles", String.join(",", given)).param("scope", scopeJson(one))
+                        .param("d", json.write(plan.stream().map(GrantAdminService.PlannedGrant::spec).toList())).param("r", requestId).update();
+                Map<String, Object> what = new LinkedHashMap<>();
+                what.put("roles", given);
+                what.put("grants", plan.stream().map(p -> {
                     Map<String, Object> g = new LinkedHashMap<>();
                     g.put("role", p.grant().roleCode());
                     g.put("scope", p.scopeText());
                     g.put("seat", p.seat());
                     g.put("validTo", p.grant().validTo() == null ? null : p.grant().validTo().toString());
                     g.put("held", p.held());
+                    g.put("replaced", p.replaces().size());
                     return g;
                 }).toList());
-                detail.put("fingerprint", in.fingerprint());
-                audit.recordAs(ctx.actor(), "ACCESS_REQUEST_FINAL_APPROVED", "REQUEST", requestId.toString(), null, detail, in.note());
+                audit.recordAs(ctx.actor(), "ACCESS_REQUEST_FINAL_APPROVED", "REQUEST", requestId.toString(), null, what, in.note());
                 return close(ctx, requestId, in);
             }
             List<String> roles = in.roles() == null ? List.of() : in.roles().stream().distinct().toList();
-            List<String> allowed = allowedRoles(a);
             if (!rejectAdvice && (roles.isEmpty() || !allowed.containsAll(roles))) {
                 throw ApiException.validation("اختر صلاحية واحدة على الأقل من القائمة.");
             }
-            Scope scope = in.scope() != null ? checkScope(in.scope(), unit, ctx, isFinal)
-                    : checkScope(storedScope(a.get(a.get("advised_scope") != null ? "advised_scope" : "asked_scope")), unit, ctx, isFinal);
-            if (isFinal) {
-                jdbc.sql("update access_request set granted = string_to_array(:roles, ','), granted_scope = cast(:scope as jsonb) where request_id = :r")
-                        .param("roles", String.join(",", roles)).param("scope", scopeJson(scope)).param("r", requestId).update();
-            } else {
-                jdbc.sql("""
-                        update access_request set recommended = string_to_array(:roles, ','), reviewed_name = :by, reviewed_at = :now, recommend_reject = :rej,
-                               review_note = :note, recommended_scope = cast(:scope as jsonb) where request_id = :r""")
-                        .param("roles", rejectAdvice ? "" : String.join(",", roles)).param("by", ctx.actor().displayName()).param("now", Db.ts(now))
-                        .param("rej", rejectAdvice).param("note", in.note()).param("scope", scopeJson(scope)).param("r", requestId).update();
-            }
+            Scope scope = in.scope() != null ? checkScope(in.scope(), unit, ctx, false)
+                    : checkScope(storedScope(a.get(a.get("advised_scope") != null ? "advised_scope" : "asked_scope")), unit, ctx, false);
+            jdbc.sql("""
+                    update access_request set recommended = string_to_array(:roles, ','), reviewed_name = :by, reviewed_at = :now, recommend_reject = :rej,
+                           review_note = :note, recommended_scope = cast(:scope as jsonb) where request_id = :r""")
+                    .param("roles", rejectAdvice ? "" : String.join(",", roles)).param("by", ctx.actor().displayName()).param("now", Db.ts(now))
+                    .param("rej", rejectAdvice).param("note", in.note()).param("scope", scopeJson(scope)).param("r", requestId).update();
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("roles", roles);
             detail.put("scope", scope == null ? "ROLE" : scope.mode());
             detail.put("recommendReject", rejectAdvice);
-            audit.recordAs(ctx.actor(), isFinal ? "ACCESS_REQUEST_FINAL_APPROVED" : "ACCESS_REQUEST_RECOMMENDED", "REQUEST", requestId.toString(), null, detail, in.note());
+            audit.recordAs(ctx.actor(), "ACCESS_REQUEST_RECOMMENDED", "REQUEST", requestId.toString(), null, detail, in.note());
+            Map<String, Object> passed = close(ctx, requestId, in);
+            outbox.enqueue("REQUEST", requestId.toString(), "ACCESS_RECOMMENDED", Map.of("requestId", requestId.toString()));
+            return passed;
         }
         return close(ctx, requestId, in);
+    }
+
+    /** One scope for all the roles as each grant states it; none: each role's own default reach. */
+    private static GrantAdminService.ScopeInput scopeInput(Scope s, UUID unit) {
+        if (s == null) {
+            return null;
+        }
+        return switch (s.mode()) {
+            case "ALL" -> new GrantAdminService.ScopeInput("CUSTOM", true, "AND", List.of());
+            case "UNIT", "UNIT_TREE" -> new GrantAdminService.ScopeInput("CUSTOM", false, "AND",
+                    List.of(new GrantAdminService.TargetInput("ORGANIZATION", unit.toString(), "UNIT_TREE".equals(s.mode()), null)));
+            default -> new GrantAdminService.ScopeInput("CUSTOM", false, "AND", s.ids().stream().map(id -> new GrantAdminService.TargetInput(
+                    "SITES".equals(s.mode()) ? "SITE" : "ORGANIZATION", id.toString(), false, null)).toList());
+        };
     }
 
     /** The engine's decision on the task (who may decide it is checked there, and everything rolls back with it). */
@@ -1035,7 +1297,7 @@ public class AccessRequestService {
         detail.put("rerouted", true);
         detail.put("atFinal", atFinal);
         audit.recordAs(ctx.actor(), "ACCESS_REQUEST_UNIT_CHANGED", "REQUEST", requestId.toString(), (String) r.get("number"), detail, UNIT_CHANGED);
-        outbox.enqueue("REQUEST", requestId.toString(), "REQUEST_SUBMITTED", Map.of("requestId", requestId.toString(), "revision", revision));
+        outbox.enqueue("REQUEST", requestId.toString(), "ACCESS_REROUTED", Map.of("requestId", requestId.toString(), "revision", revision));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", "SUBMITTED");
         out.put("rerouted", true);
@@ -1134,7 +1396,7 @@ public class AccessRequestService {
                 with recursive t(id, name, parent_id, depth) as (
                   select id, name, parent_id, 0 from organization where id = :root
                   union all select o.id, o.name, o.parent_id, t.depth + 1 from organization o join t on o.parent_id = t.id where o.status = 'ACTIVE')
-                select t.id, t.name, t.parent_id, t.depth, h.level, exists (select 1 from main_unit mu where mu.organization_id = t.id) as main from t join organization o on o.id = t.id
+                select t.id, t.name, t.parent_id, t.depth, coalesce(h.level, o.level) as level, exists (select 1 from main_unit mu where mu.organization_id = t.id) as main from t join organization o on o.id = t.id
                   left join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED')
                 order by t.depth, t.name limit 3000""").param("root", root).query().listOfRows().stream().map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();

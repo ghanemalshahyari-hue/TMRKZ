@@ -4,6 +4,7 @@ import { useApp } from '../lib/app';
 import { fullTime } from '../lib/dates';
 import { sha256File } from '../lib/sha256';
 import { buildRelease, rootOf, underRoot } from '../lib/releaseList';
+import { leftOut, wholeRelease, type LocalCopy } from '../lib/updateSelection';
 import { StepUpNotice, takeResume } from './StepUpNotice';
 
 const STATE: Record<string, string> = {
@@ -28,7 +29,7 @@ const CHANGE: Record<string, string> = { ADDED: 'مضاف', MODIFIED: 'معدّ�
 const FLAG: Record<string, string> = {
   CONFIG: 'إعداد الحاويات (اختيار صريح)',
   NEEDS_RESTART: 'يحتاج إعادة تشغيل الحاويات',
-  LOCALLY_MODIFIED: 'معدّل على هذا الجهاز بعد آخر تحديث',
+  LOCALLY_MODIFIED: 'تغيّر على هذا الجهاز بعد آخر تحديث من المتصفح؛ يُستبدل وتُحفظ نسخته',
   TOO_LARGE: 'أكبر من حد الرفع',
   NEW_DEPENDENCY: 'مكتبة جديدة',
   BUILD_CHECK: 'يُتحقق ببناء الخادم',
@@ -37,7 +38,7 @@ const FLAG: Record<string, string> = {
 };
 
 type Local = { files: Map<string, File>; folder: string };
-type Check = Record<string, 'ok' | 'missing' | 'changed'>;
+type Check = LocalCopy;
 
 /** Files of the chosen folder by path relative to it (the browser gives «TMRKZ/backend/…»). */
 function folderFiles(list: FileList): Local {
@@ -108,12 +109,7 @@ export function UpdateCenter() {
       setCheck(out);
       if (defaultsFor.current === session.id) return;
       defaultsFor.current = session.id;
-      const pick = new Set<string>();
-      for (const c of changes) {
-        const flagged = c.flags.includes('CONFIG') || c.flags.includes('LOCALLY_MODIFIED') || c.flags.includes('MASS_DELETION');
-        if (!c.blocked && !flagged && (c.change === 'DELETED' || out[c.path] === 'ok')) pick.add(c.path);
-      }
-      setSelected(pick);
+      setSelected(wholeRelease(changes, out));
     })();
     return () => { stop = true; };
   }, [local, session?.compare]);
@@ -200,6 +196,7 @@ export function UpdateCenter() {
   });
 
   const missingUploads = needed.filter((c) => selected.has(c.path) && !c.uploaded);
+  const missing = leftOut(changes, selected);
   const badLocal = needed.filter((c) => selected.has(c.path) && check[c.path] && check[c.path] !== 'ok');
   const w = overview?.worker;
   return (
@@ -271,6 +268,13 @@ export function UpdateCenter() {
                   ))}
                 </tbody>
               </table>
+              {missing.length > 0 && Object.keys(check).length > 0 && (
+                <div className="note red" data-testid="update-incomplete">
+                  لم تختر {missing.length} من ملفات هذا الإصدار، فقد لا يعمل ناقصاً: {missing.slice(0, 3).map((c) => c.path.split('/').pop()).join('، ')}{missing.length > 3 ? '…' : ''}{' '}
+                  <button type="button" className="button compact" data-testid="update-select-all"
+                    onClick={() => setSelected((s) => new Set([...s, ...wholeRelease(changes, check)]))}>اختيار الإصدار كاملاً</button>
+                </div>
+              )}
               {badLocal.length > 0 && <p className="micro">ملفات تختلف عن قائمة الإصدار أو مفقودة: اختر المجلد من جديد.</p>}
               {session.signed === false && (
                 <label className="check-label" data-testid="update-accept-unsigned" style={{ margin: '8px 0' }}>

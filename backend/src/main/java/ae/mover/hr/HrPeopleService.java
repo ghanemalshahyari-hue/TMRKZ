@@ -213,14 +213,27 @@ public class HrPeopleService {
             return true;
         }
         String reason = found.isEmpty() ? "NO_MATCH" : found.size() > 1 ? "AMBIGUOUS" : "INACTIVE";
-        if ("INACTIVE".equals(reason)) {
-            jdbc.sql("update person set hr_unavailable = coalesce(nullif(btrim(:s), ''), 'غير نشط في الموارد البشرية'), hr_fetched_at = :now where id = :p")
-                    .param("s", found.get(0).statusText()).param("now", Db.ts(now)).param("p", person).update();
-        } else {
-            jdbc.sql("update person set hr_fetched_at = :now where id = :p").param("now", Db.ts(now)).param("p", person).update();
+        if ("INACTIVE".equals(reason) && !depart(found.get(0))) {
+            return false; // a synchronisation is running: it, or the next need, says the same
         }
+        jdbc.sql("update person set hr_fetched_at = :now where id = :p").param("now", Db.ts(now)).param("p", person).update();
         audit.system("HR_PERSON_REFRESH_NOT_ACTIVE", "PERSON", person.toString(), null, Map.of("reason", reason));
         return false;
+    }
+
+    /**
+     * HR says this person left the service: stopped here and now by the synchronisation's own rules — the account disabled, its
+     * grants, delegations and sessions ended, audited {@code HR_PERSON_DEPARTED} — as the movement programme does (owner, 17 Dec
+     * 2026). It used to be noted only, and the account and its permissions stayed in force. False while a synchronisation runs.
+     */
+    private boolean depart(HrRecord r) {
+        UUID snapshot = jdbc.sql("select id from hr_snapshot where status = 'PUBLISHED'").query(UUID.class).optional().orElse(null);
+        if (snapshot == null || !Boolean.TRUE.equals(jdbc.sql("select pg_try_advisory_xact_lock(" + HrSyncService.LOCK_KEY + ")").query(Boolean.class).single())) {
+            return false;
+        }
+        store(snapshot, r);
+        projection.applyPerson(snapshot, r.externalId());
+        return true;
     }
 
     public UUID existing(String externalId) {
@@ -264,21 +277,7 @@ public class HrPeopleService {
                         + " يحتاج معالجة مخولة.");
             }
         }
-        jdbc.sql("""
-                insert into hr_person(snapshot_id, external_id, employee_number, legacy_employee_number, domain_account, full_name,
-                                      unit_external_id, position_id, position_title, job_title, status_text, active, leave_status, rank_name)
-                values (:s, :x, :n, :ln, :da, :fn, :u, :pid, :pt, :jt, :st, :ac, :lv, :rk)
-                on conflict (snapshot_id, external_id) do update set employee_number = excluded.employee_number,
-                  legacy_employee_number = excluded.legacy_employee_number, domain_account = excluded.domain_account,
-                  full_name = excluded.full_name, unit_external_id = excluded.unit_external_id, position_id = excluded.position_id,
-                  position_title = excluded.position_title, job_title = excluded.job_title, status_text = excluded.status_text,
-                  active = excluded.active, leave_status = excluded.leave_status, rank_name = excluded.rank_name""")
-                .param("s", snapshot).param("x", r.externalId()).param("n", r.employeeNumber()).param("ln", r.legacyNumber())
-                .param("da", r.domainAccount()).param("fn", r.fullName()).param("u", r.unitExternalId()).param("pid", r.positionId())
-                .param("pt", r.positionTitle()).param("jt", r.jobTitle()).param("st", r.statusText()).param("ac", r.active())
-                .param("lv", r.leaveStatus()).param("rk", r.rank()).update();
-        jdbc.sql("insert into hr_snapshot_scope(snapshot_id, external_id) values (:s, :x) on conflict do nothing")
-                .param("s", snapshot).param("x", r.externalId()).update();
+        store(snapshot, r);
         HrProjection.Result result = projection.applyPerson(snapshot, r.externalId());
         UUID person = existing(r.externalId());
         if (person == null) {
@@ -300,6 +299,25 @@ public class HrPeopleService {
             audit.system("HR_PERSON_IMPORTED", "PERSON", person.toString(), r.fullName(), detail);
         }
         return person;
+    }
+
+    /** One person's record as HR states it now, in the published snapshot and its scope. */
+    private void store(UUID snapshot, HrRecord r) {
+        jdbc.sql("""
+                insert into hr_person(snapshot_id, external_id, employee_number, legacy_employee_number, domain_account, full_name,
+                                      unit_external_id, position_id, position_title, job_title, status_text, active, leave_status, rank_name)
+                values (:s, :x, :n, :ln, :da, :fn, :u, :pid, :pt, :jt, :st, :ac, :lv, :rk)
+                on conflict (snapshot_id, external_id) do update set employee_number = excluded.employee_number,
+                  legacy_employee_number = excluded.legacy_employee_number, domain_account = excluded.domain_account,
+                  full_name = excluded.full_name, unit_external_id = excluded.unit_external_id, position_id = excluded.position_id,
+                  position_title = excluded.position_title, job_title = excluded.job_title, status_text = excluded.status_text,
+                  active = excluded.active, leave_status = excluded.leave_status, rank_name = excluded.rank_name""")
+                .param("s", snapshot).param("x", r.externalId()).param("n", r.employeeNumber()).param("ln", r.legacyNumber())
+                .param("da", r.domainAccount()).param("fn", r.fullName()).param("u", r.unitExternalId()).param("pid", r.positionId())
+                .param("pt", r.positionTitle()).param("jt", r.jobTitle()).param("st", r.statusText()).param("ac", r.active())
+                .param("lv", r.leaveStatus()).param("rk", r.rank()).update();
+        jdbc.sql("insert into hr_snapshot_scope(snapshot_id, external_id) values (:s, :x) on conflict do nothing")
+                .param("s", snapshot).param("x", r.externalId()).update();
     }
 
     private static String blankToNull(String s) {

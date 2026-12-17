@@ -128,6 +128,21 @@ public class GrantSource {
                 where (cast(:pid as uuid) is null or dp.person_id = :pid) and dp.activated_at is not null and dp.ended_at is null
                   and dp.valid_to > :at"""
                 + started.formatted("dp") + "\n" + """
+                union all
+                -- a system administrator always gives the final approval of permission requests, as in the movement programme (owner,
+                -- 17 Dec 2026): read from the administrator's own grant, so it starts and ends with it; every check, separation of
+                -- duties included, applies as to any holder of the role. Nothing else of the approval roles comes with it.
+                select null::uuid, m.person_id, null::uuid, null::uuid, null,
+                       r.code, r.name, r.permissions, r.scope, r.summary_only,
+                       o.id, o.name, null::uuid, null,
+                       'ROLE', 'AND', false, m.valid_from, m.valid_to, null::uuid, m.id
+                from membership m
+                join role_def r on r.code = 'ACCESS_FINAL_APPROVER'
+                join organization o on o.id = m.organization_id and o.status = 'ACTIVE'
+                join person p on p.id = m.person_id and p.status = 'ACTIVE' and not p.access_disabled
+                where m.role_code = 'SYSTEM_ADMIN' and (cast(:pid as uuid) is null or m.person_id = :pid)
+                  and (m.valid_to is null or m.valid_to > :at)"""
+                + started.formatted("m") + "\n" + """
                 order by 2, 4 nulls first, 6""")
                 .param("pid", personId).param("at", Db.ts(at)).param("role", roleCode)
                 .query().listOfRows();

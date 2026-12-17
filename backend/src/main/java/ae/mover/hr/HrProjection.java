@@ -197,6 +197,30 @@ public class HrProjection {
         return new Organizations(orgCreated, orgAdopted, orgUpdated, changed.size(), orgRetired, localRetired);
     }
 
+    /**
+     * A system administrator HR no longer has active is reported and never stopped by HR alone, as in the movement programme (owner,
+     * 17 Dec 2026): a wrong record in the source must not lock everybody out. The other administrators are told, and decide.
+     */
+    private static final String ADMINISTRATOR = """
+            exists (select 1 from membership ma where ma.person_id = p.id and ma.role_code = 'SYSTEM_ADMIN' and ma.valid_from <= :now
+                    and (ma.valid_to is null or ma.valid_to > :now))""";
+
+    /** Tells the other administrators once a week at most while it stays so. */
+    private void administratorDeparted(UUID person, Instant now) {
+        if (jdbc.sql("select count(*) from audit_event where action = 'HR_ADMIN_DEPARTED' and entity_id = :p and occurred_at > :since")
+                .param("p", person.toString()).param("since", Db.ts(now.minus(java.time.Duration.ofDays(7)))).query(Long.class).single() > 0) {
+            return;
+        }
+        audit.system("HR_ADMIN_DEPARTED", "PERSON", person.toString(), null, Map.of("stopped", false));
+        jdbc.sql("""
+                insert into notification(id, person_id, kind, title, body, created_at, link)
+                select gen_random_uuid(), x.person_id, 'HR_ADMIN_DEPARTED', 'مدير نظام لم يعد نشطاً في الموارد البشرية',
+                       (select display_name from person where id = :p) || ': لم يُوقف حسابه تلقائياً؛ راجع «مديرو النظام» وقرر.', :now, '#settings'
+                from (select distinct m.person_id from membership m join person q on q.id = m.person_id and q.status = 'ACTIVE'
+                       where m.role_code = 'SYSTEM_ADMIN' and m.person_id <> :p and m.valid_from <= :now and (m.valid_to is null or m.valid_to > :now)) x""")
+                .param("p", person).param("now", Db.ts(now)).update();
+    }
+
     private Result people(UUID snapshot, String one, Instant now) {
         Map<String, Object> s = new HashMap<>();
         s.put("s", snapshot);
@@ -240,7 +264,7 @@ public class HrProjection {
                   and not exists (select 1 from person x where x.employee_no = h.employee_number)"""
                 .formatted(UNIQUE_NUMBER, SCOPE)).params(s).update();
         int updated = jdbc.sql("""
-                update person p set display_name = h.full_name, status = case when h.active then 'ACTIVE' else 'DISABLED' end,
+                update person p set display_name = h.full_name, status = case when h.active or (p.status = 'ACTIVE' and %s) then 'ACTIVE' else 'DISABLED' end,
                        employee_no = case when exists (select 1 from person x where x.employee_no = h.employee_number and x.id <> p.id)
                                           then p.employee_no else h.employee_number end
                 from %s
@@ -248,7 +272,7 @@ public class HrProjection {
                   and p.source = 'HR' and p.source_external_id = h.external_id
                   and (p.display_name <> h.full_name or p.employee_no <> h.employee_number
                        or p.status <> case when h.active then 'ACTIVE' else 'DISABLED' end)"""
-                .formatted(UNIQUE_NUMBER, SCOPE)).params(s).update();
+                .formatted(ADMINISTRATOR, UNIQUE_NUMBER, SCOPE)).params(s).update();
         // away per HR (leave, absence): left out of who a step goes to, still appointed (ADR-059)
         jdbc.sql("""
                 update person p set hr_unavailable = nullif(btrim(h.leave_status), '')
@@ -256,9 +280,9 @@ public class HrProjection {
                   and p.hr_unavailable is distinct from nullif(btrim(h.leave_status), '')""".formatted(SCOPE)).params(s).update();
         int disabled = jdbc.sql("""
                 update person p set status = 'DISABLED'
-                where p.source = 'HR' and p.status = 'ACTIVE' and p.source_external_id in %s
+                where p.source = 'HR' and p.status = 'ACTIVE' and p.source_external_id in %s and not %s
                   and not exists (select 1 from hr_person h where h.snapshot_id = :s and h.external_id = p.source_external_id)"""
-                .formatted(SCOPE)).params(s).update();
+                .formatted(SCOPE, ADMINISTRATOR)).params(s).update();
 
         // ---- affiliations ------------------------------------------------------------------------------------------
         jdbc.sql("""
@@ -288,6 +312,11 @@ public class HrProjection {
         for (Map<String, Object> c : changes) {
             UUID pid = (UUID) c.get("person_id");
             boolean gone = !(Boolean) c.get("present") || !(Boolean) c.get("active");
+            if (gone && jdbc.sql("select count(*) from person p where p.id = :p and p.status = 'ACTIVE' and " + ADMINISTRATOR)
+                    .param("p", pid).param("now", Db.ts(now)).query(Long.class).single() > 0) {
+                administratorDeparted(pid, now);
+                continue;
+            }
             if (gone) {
                 grantsEnded += jdbc.sql("""
                         update membership set valid_to = greatest(:now, valid_from + interval '1 second'), ended_reason = 'HR_DEACTIVATED'

@@ -139,7 +139,7 @@ export type StartFreshUnitsResult = {
 
 export type StartFreshRequestsResult = StartFreshRequests & { preview?: boolean; confirm?: string; number?: string };
 
-export type AuthStatus = { provider: 'OIDC'; configured: boolean; reachable: boolean; manual: boolean };
+export type AuthStatus = { provider: 'OIDC'; configured: boolean; reachable: boolean; manual: boolean; /** the words on the automatic button, when the settings name them */ label?: string | null };
 
 // ---------- organizations ----------
 export type OrgNode = {
@@ -1098,7 +1098,7 @@ export type DirectoryTestResult = { ok: boolean; step: string; message: string; 
 export type DirectoryInspectAttr = { name: string; values: string[]; binary: boolean };
 export type DirectoryInspectResult = { ok: boolean; step: string; message: string; dn?: string | null; displayName?: string | null; attributes: DirectoryInspectAttr[]; url: string; elapsedMs: number };
 export type DirectoryConnectResult = { ok: boolean; message: string; personId?: string | null; displayName?: string | null; employeeNumber?: string | null; username?: string | null; unitName?: string | null; matchedBy: 'ID' | 'NAME' | 'AMBIGUOUS' | 'NONE' };
-export type OidcTestResult = { ok: boolean; step: string; message: string; issuer: string; statedIssuer?: string | null; keys?: number | null; redirectUri: string; elapsedMs: number };
+export type OidcTestResult = { ok: boolean; step: string; message: string; issuer: string | null; statedIssuer?: string | null; keys?: number | null; redirectUri: string | null; elapsedMs: number };
 /** ADR-056 + ADR-092 (owner, 20 Nov 2026): the AI model of «المساعد الذكي» as it comes from the settings endpoint. */
 export type AssistantView = {
   keyConfigured: boolean;

@@ -1,0 +1,57 @@
+/* «متابعة الطلب» and the desk of «طلبات الصلاحية». Colours come from the shared theme. */
+.at { display: grid; gap: 10px; width: 100%; flex-basis: 100%; }
+.at-flow { list-style: none; display: flex; margin: 0; padding: 8px 0 2px; overflow-x: auto; }
+.at-node { position: relative; flex: 1 1 0; min-width: 140px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.at-node:not(:last-child)::after { content: ''; position: absolute; top: 16px; inset-inline-start: calc(50% + 20px); width: calc(100% - 40px); height: 2px; background: var(--line); }
+.at-node[data-state='DONE']:not(:last-child)::after { background: #2f8f4e; }
+.at-node[data-state='SKIPPED']:not(:last-child)::after { background: #6d96d6; }
+.at-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--muted); font-weight: 700; }
+.at-node[data-state='DONE'] .at-dot { background: #2f8f4e; border-color: #2f8f4e; color: #fff; }
+.at-node[data-state='CURRENT'] .at-dot { border-color: #c88a1e; color: #c88a1e; }
+.at-node[data-state='SKIPPED'] .at-dot { border-color: #6d96d6; color: #6d96d6; }
+.at-node[data-state='REJECTED'] .at-dot { background: #c0392b; border-color: #c0392b; color: #fff; }
+.at-node[data-state='RETURNED'] .at-dot { border-color: #c98a1b; color: #c98a1b; }
+.at-text { display: grid; gap: 2px; padding: 0 6px; }
+.at-text b { font-size: 13px; }
+.at-text small { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.at-log > summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.at-log[open] > summary { margin-bottom: 8px; }
+.at-badge { display: inline-block; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
+.at-badge[data-state='DONE'] { border-color: #2f8f4e; }
+.at-badge[data-state='CURRENT'], .at-badge[data-state='RETURNED'] { border-color: #c88a1e; }
+.at-badge[data-state='SKIPPED'] { border-color: #6d96d6; }
+.at-badge[data-state='REJECTED'] { border-color: #c0392b; }
+.at-wait td { color: var(--muted); font-size: 12px; font-weight: 700; }
+
+.ad-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ad-counts button { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: inherit; font: inherit; cursor: pointer; }
+.ad-counts b { font-size: 18px; }
+.ad-section { display: grid; gap: 12px; margin-bottom: 22px; }
+.ad-section > header h2 { margin: 0; font-size: 16px; }
+.ad-section > header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.ad-card { display: grid; gap: 14px; }
+.ad-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 14px; margin: 0; }
+.ad-who div { display: grid; gap: 1px; }
+.ad-who dt { color: var(--muted); font-size: 12px; }
+.ad-who dd { margin: 0; font-weight: 600; }
+.ad-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ad-roles { display: grid; gap: 8px; }
+.ad-role { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.ad-role.on { border-color: var(--accent); }
+.ad-role > label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.ad-role > label > input { margin-top: 4px; }
+.ad-role > label > span { display: grid; gap: 2px; }
+.ad-role small { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.ad-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-inline-start: 26px; }
+.ad-reach > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ad-reach i { color: var(--muted); font-size: 12px; font-style: normal; }
+.ad-tree { max-height: 300px; overflow: auto; margin-inline-start: 26px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.ad-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ad-mine { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.ad-mine > li { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+@media (max-width: 700px) {
+  .at-flow { flex-direction: column; gap: 12px; }
+  .at-node { grid-template-columns: 34px 1fr; justify-items: start; text-align: start; min-width: 0; }
+  .at-node::after { display: none; }
+  .ad-reach, .ad-tree { padding-inline-start: 0; margin-inline-start: 0; }
+}

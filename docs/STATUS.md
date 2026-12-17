@@ -1990,3 +1990,23 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   untouched. UPDATE_DRAG_HERE.cmd does not send folders named `build`, `dist` or `target`: no source folder may carry those names (one did,
   renamed before the release). Not tried: the PAM connection, and start.sh on the VM.
 - **Open:** Windows reports the USB's file system as «Full Repair Needed»; every file on it still reads correctly.
+
+## The release of ADR-136 could not be applied on the server (17 Dec 2026; owner; ADR-137)
+- **Cause:** the Update Center left unticked every file the other tools had written since its own last update, and sent part of the release. The build
+  check refused it; nothing was changed on the server. VM_TOOL: no login for TMRKZ is saved on the USB.
+- **Fixed:** the whole release is ticked, a missing part is said, and the failure message says so first.
+- **For the server now (old page):** rename `backups/updates/installed-MANIFEST.tsv`, choose the folder again; tried here with the same release.
+- **Open:** the server is still on its earlier version; the correction is not on the USB yet.
+
+## Permission requests and Keycloak as the movement programme (17 Dec 2026; owner; ADR-138)
+- **Done, on this PC and GitHub (not on the server yet):** Keycloak judged by its own clock, the full «اختبار الاتصال», its missing fields, causes on the
+  sign-in page; permission requests with a level and unit for each permission, notices, withdrawal, bypass, follow-up, card and log; administrators approve
+  them; who left the service is stopped; units made by hand have a level; the assistant's switch; the import of the AI server.
+- **The trial copy:** `sh ops/local/trial-copy.sh up <dump>` opens a database dump on :8099, apart from the installation; `down` removes it.
+- **Next, by the comparison of 17 Dec:** direct granting (what each access manager may give, their own table, a filter in each column, «مراجعة الصلاحيات», «فحص
+  مسارات الاعتماد», duty rosters), units (which units enter from Oracle and a review before applying, moving a person, merging duplicates, the unit's
+  manager), settings (text messages and phone numbers, backups, audit filters, reference documents, labels). New screens are shown to the owner first.
+- **Decided by the owner (17 Dec):** «تحديث الأشخاص المرتبطين في كل مزامنة» is on, on this PC: who leaves the service is stopped at the next
+  synchronisation, as the movement programme does. Set in the local database and audited (`HR_SOURCE_CHANGED`). It has no effect here yet: the trial
+  HR source has not answered since 24 Nov 2026. The server has its own setting, not changed.
+- **Seen:** while the source does not answer, the automatic synchronisation tries again every minute (11,230 failed runs since 11 Nov).

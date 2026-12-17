@@ -466,7 +466,11 @@ public class UpdateWorker {
             List<String> lines = List.of(text.split("\n"));
             String tail = String.join("\n", lines.subList(Math.max(0, lines.size() - 25), lines.size()));
             write(s.resolve("build.log"), text);
-            fail(s, (finished ? "لا يُبنى الخادم بهذا الإصدار بالمكتبات الموجودة؛ لم يُطبق شيء.\n" : "تجاوز بناء الخادم المهلة؛ لم يُطبق شيء.\n") + tail);
+            // ADR-137: the usual reason is a release applied in part — say so first, before the compiler's lines
+            long out = changes.entrySet().stream().filter(e -> e.getKey().startsWith("backend/src/main/") && !"true".equals(e.getValue().get("blocked"))
+                    && !approved.contains(e.getKey())).count();
+            String part = out == 0 ? "" : "لم تُختر " + out + " من ملفات الخادم في هذا الإصدار، فهو ناقص: اختر المجلد من جديد واختر الإصدار كاملاً.\n";
+            fail(s, part + (finished ? "لا يُبنى الخادم بهذا الإصدار بالمكتبات الموجودة؛ لم يُطبق شيء.\n" : "تجاوز بناء الخادم المهلة؛ لم يُطبق شيء.\n") + tail);
             return false;
         }
         progress(s, "بُني الخادم بنجاح بالمكتبات الموجودة");

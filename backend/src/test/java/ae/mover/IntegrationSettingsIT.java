@@ -23,6 +23,12 @@ class IntegrationSettingsIT extends IntegrationTest {
 
     private static final String PASSWORD = "Settings#Directory-Pass-1";
 
+    /** The environment switches the assistant on: only then does «switched off on the screen» prove anything (INT-03). */
+    @org.springframework.test.context.DynamicPropertySource
+    static void assistantOnInTheEnvironment(org.springframework.test.context.DynamicPropertyRegistry r) {
+        r.add("TMRKZ_AI_ENABLED", () -> "true");
+    }
+
     private static Map<String, Object> directory(String pem, String bindPassword) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("enabled", true);
@@ -147,6 +153,32 @@ class IntegrationSettingsIT extends IntegrationTest {
             x.getResponseBody().write(b);
             x.close();
         });
+        // how Keycloak answers a client it would refuse: a 400 page that names the cause, and 401 for a wrong secret
+        kc.createContext("/realms/enterprise/protocol/openid-connect/auth", x -> {
+            String q = java.net.URLDecoder.decode(x.getRequestURI().getRawQuery(), StandardCharsets.UTF_8);
+            String page = !q.contains("client_id=tmrkz-enterprise&") ? "<p>Client not found.</p>"
+                    : !q.contains("redirect_uri=http://localhost:" + port + "/api/v1/auth/oidc/callback&") ? "<p>Invalid parameter: redirect_uri</p>" : "login";
+            byte[] b = page.getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders("login".equals(page) ? 200 : 400, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        kc.createContext("/realms/enterprise/protocol/openid-connect/token", x -> {
+            x.getRequestBody().readAllBytes();
+            boolean known = ("Basic " + java.util.Base64.getEncoder().encodeToString("tmrkz-enterprise:enterprise-client-secret".getBytes(StandardCharsets.UTF_8)))
+                    .equals(x.getRequestHeaders().getFirst("Authorization"));
+            byte[] b = (known ? "{\"error\":\"invalid_grant\"}" : "{\"error\":\"unauthorized_client\"}").getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(known ? 400 : 401, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
+        // an old Keycloak's layout: a realm that exists only under /auth
+        kc.createContext("/auth/realms/old/.well-known/openid-configuration", x -> {
+            byte[] b = ("{\"issuer\":\"" + base + "/auth/realms/old\"}").getBytes(StandardCharsets.UTF_8);
+            x.sendResponseHeaders(200, b.length);
+            x.getResponseBody().write(b);
+            x.close();
+        });
         kc.start();
         try {
             Res before = cfg.get("/settings/integration/oidc");
@@ -173,10 +205,42 @@ class IntegrationSettingsIT extends IntegrationTest {
             assertThat(mismatch.body().path("ok").asBoolean()).isFalse();
             assertThat(mismatch.body().path("step").asText()).isEqualTo("ISSUER");
 
+            // each cause has its own sentence that names the field to correct, as the movement programme's test
+            Map<String, String[]> causes = new LinkedHashMap<>();
+            causes.put("serverUrl= ", new String[] {"FORM", "«عنوان خادم Keycloak»"});
+            causes.put("realm=missing", new String[] {"REALM", "لا يوجد فيه مجال باسم «missing»"});
+            causes.put("realm=old", new String[] {"REALM", "اكتب في «عنوان خادم Keycloak»: " + base + "/auth"});
+            causes.put("clientId=nobody", new String[] {"CLIENT", "عميل باسم «nobody»"});
+            causes.put("redirectUri=http://localhost:1/elsewhere", new String[] {"REDIRECT", "http://localhost:1/elsewhere"});
+            causes.put("clientSecret=wrong", new String[] {"SECRET", "رفض «سر العميل (Client Secret)»"});
+            causes.put("serverUrl=http://127.0.0.1:1", new String[] {"UNREACHABLE", "تعذر الوصول"});
+            for (Map.Entry<String, String[]> c : causes.entrySet()) {
+                Map<String, Object> wrong = new LinkedHashMap<>(form);
+                wrong.put(c.getKey().substring(0, c.getKey().indexOf('=')), c.getKey().substring(c.getKey().indexOf('=') + 1));
+                Res r = cfg.post("/settings/integration/oidc/test", wrong);
+                assertThat(r.status()).as(c.getKey() + r).isEqualTo(200);
+                assertThat(r.body().path("ok").asBoolean()).as(c.getKey()).isFalse();
+                assertThat(r.body().path("step").asText()).as(c.getKey()).isEqualTo(c.getValue()[0]);
+                assertThat(r.body().path("message").asText()).as(c.getKey()).contains(c.getValue()[1]);
+                assertThat(r.body().toString()).doesNotContain("enterprise-client-secret");
+            }
+            // plain http only by the switch; the realm's address or its discovery link pasted as the server's is reduced to it
+            Map<String, Object> noHttp = new LinkedHashMap<>(form);
+            noHttp.put("allowHttp", false);
+            assertThat(cfg.post("/settings/integration/oidc/test", noHttp).body().path("message").asText()).contains("السماح بـ http");
+            assertThat(cfg.put("/settings/integration/oidc", noHttp).status()).isEqualTo(400);
+            for (String pasted : new String[] {issuer + "/", issuer + "/.well-known/openid-configuration"}) {
+                Map<String, Object> link = new LinkedHashMap<>(form);
+                link.put("serverUrl", pasted);
+                assertThat(cfg.post("/settings/integration/oidc/test", link).body().path("ok").asBoolean()).as(pasted).isTrue();
+            }
+
             Map<String, Object> noRealm = new LinkedHashMap<>(form);
             noRealm.put("realm", "");
             assertThat(cfg.put("/settings/integration/oidc", noRealm).status()).isEqualTo(400);
 
+            form.put("label", "دخول الموظفين");
+            form.put("scope", "openid profile email");
             Res saved = cfg.put("/settings/integration/oidc", form);
             assertThat(saved.status()).as(saved.toString()).isEqualTo(200);
             assertThat(saved.body().path("source").asText()).isEqualTo("SAVED");
@@ -191,6 +255,7 @@ class IntegrationSettingsIT extends IntegrationTest {
             }
             Res status = new Api().get("/auth/status");
             assertThat(status.body().path("configured").asBoolean()).isTrue();
+            assertThat(status.body().path("label").asText()).isEqualTo("دخول الموظفين");
             assertThat(status.body().path("reachable").asBoolean()).as("the key set over the back channel").isTrue();
             // the automatic button now goes to the saved Keycloak
             java.net.http.HttpResponse<Void> start = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.NEVER)
@@ -198,7 +263,7 @@ class IntegrationSettingsIT extends IntegrationTest {
                             .GET().build(), java.net.http.HttpResponse.BodyHandlers.discarding());
             assertThat(start.statusCode()).isIn(302, 303);
             assertThat(start.headers().firstValue("Location").orElse("")).startsWith(issuer + "/protocol/openid-connect/auth")
-                    .contains("client_id=tmrkz-enterprise");
+                    .contains("client_id=tmrkz-enterprise").contains("scope=openid+profile+email");
         } finally {
             kc.stop(0);
             cfg.delete("/settings/integration/oidc");
@@ -206,5 +271,28 @@ class IntegrationSettingsIT extends IntegrationTest {
         Res after = cfg.get("/settings/integration/oidc");
         assertThat(after.body().path("saved").isNull()).isTrue();
         assertThat(after.body().path("source").asText()).isNotEqualTo("SAVED");
+    }
+
+    @Test
+    @DisplayName("INT-03 the assistant switched off on the screen is off, whatever the environment says; cleared, the environment's again")
+    void assistantOffIsOff() {
+        UUID top = org("IA", null);
+        person("cfg", role("IACFG", "ALL", "VIEW", "CONFIGURE"), top);
+        Api cfg = login("cfg");
+        assertThat(cfg.get("/settings/integration/assistant").body().path("effective").path("enabled").asBoolean()).isTrue();
+        try {
+            Map<String, Object> form = new LinkedHashMap<>();
+            form.put("enabled", true);
+            form.put("baseUrl", "http://model.example.local:8000/v1");
+            form.put("model", "m");
+            assertThat(cfg.put("/settings/integration/assistant", form).body().path("effective").path("enabled").asBoolean()).isTrue();
+            form.put("enabled", false);
+            Res off = cfg.put("/settings/integration/assistant", form);
+            assertThat(off.body().path("effective").path("enabled").asBoolean()).isFalse();
+            assertThat(off.body().path("source").asText()).isEqualTo("SAVED");
+        } finally {
+            cfg.delete("/settings/integration/assistant");
+        }
+        assertThat(cfg.get("/settings/integration/assistant").body().path("effective").path("enabled").asBoolean()).isTrue();
     }
 }

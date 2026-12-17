@@ -574,9 +574,10 @@ class StationingNextIT extends RestationingTestBase {
         UUID adminId = person("platformAdmin", "SYSTEM_ADMIN", top);
         Api admin = login("platformAdmin");
         String perms = admin.get("/me").body().path("permissions").toString();
-        assertThat(perms).as("one request right, no reading or deciding")
+        // REVIEW and APPROVE are there for permission requests only (owner, 17 Dec 2026): no stage of a stationing request asks for them
+        assertThat(perms).as("one request right, no reading, and no stage of a stationing request to decide")
                 .contains("CREATE_RESTATIONING", "CONFIGURE", "MANAGE_ACCESS")
-                .doesNotContain("\"VIEW\"", "APPROVE", "REQUEST_SITE_REGISTRATION");
+                .doesNotContain("\"VIEW\"", "FINAL_APPROVE_STATIONING", "DECIDE_UNIT_OPERATIONS", "APPROVE_HIERARCHY", "REQUEST_SITE_REGISTRATION");
         Res units = admin.get("/restationing-requests/units");
         assertThat(units.status()).as(units.toString()).isEqualTo(200);
         assertThat(units.body().toString()).as("every unit, in every branch").contains(sec.toString(), team.toString(), otherSec.toString());

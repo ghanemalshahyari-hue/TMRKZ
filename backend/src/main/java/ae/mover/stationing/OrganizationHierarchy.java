@@ -33,7 +33,7 @@ public class OrganizationHierarchy implements OrgHierarchy {
 
     @Override
     public List<OrgUnit> path(UUID id) {
-        return jdbc.sql("""
+        List<OrgUnit> path = jdbc.sql("""
                 with recursive up as (
                   select o.id, o.parent_id, o.code, o.name, o.source_external_id, 0 as depth
                     from organization o where o.id = :id
@@ -41,7 +41,8 @@ public class OrganizationHierarchy implements OrgHierarchy {
                   select p.id, p.parent_id, p.code, p.name, p.source_external_id, up.depth + 1
                     from organization p join up on p.id = up.parent_id
                    where up.depth < :max)
-                select up.id, up.parent_id, up.code, up.name, up.source_external_id, h.level,
+                select up.id, up.parent_id, up.code, up.name, up.source_external_id,
+                       coalesce(h.level, (select own.level from organization own where own.id = up.id)) as level,
                        exists (select 1 from main_unit mu where mu.organization_id = up.id) as is_main
                   from up
                   left join hr_unit h on h.external_id = up.source_external_id
@@ -51,5 +52,25 @@ public class OrganizationHierarchy implements OrgHierarchy {
                 .query((rs, n) -> new OrgUnit(Db.uuid(rs, "id"), rs.getString("source_external_id"), Db.uuid(rs, "parent_id"),
                         (Integer) rs.getObject("level"), rs.getString("code"), rs.getString("name"), rs.getBoolean("is_main")))
                 .list();
+        return withLevels(path);
+    }
+
+    /**
+     * A unit made by hand has no level in HR, and an approval route is built from levels: such a unit stood in the hierarchy but was
+     * never a station of it. Its level is then its place in the tree — one below its parent, the top being the first — unless the
+     * administrator gave it one. Levels HR states are never changed.
+     */
+    static List<OrgUnit> withLevels(List<OrgUnit> path) {
+        List<OrgUnit> out = new java.util.ArrayList<>(path);
+        Integer above = null;
+        for (int i = out.size() - 1; i >= 0; i--) {
+            OrgUnit u = out.get(i);
+            if (u.level() == null) {
+                u = new OrgUnit(u.id(), u.externalId(), u.parentId(), above == null ? 1 : above + 1, u.code(), u.name(), u.main());
+                out.set(i, u);
+            }
+            above = u.level();
+        }
+        return out;
     }
 }

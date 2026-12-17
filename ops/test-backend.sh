@@ -57,4 +57,4 @@ HOST_DIR="$(pwd -W 2>/dev/null || pwd)"
 docker run --rm --pull never --network "$NET" -v "$CACHE:/root/.m2" -v "$HOST_DIR:/repo" -w /repo/backend \
   -e MOVER_TEST_DB_URL="jdbc:postgresql://$PG:5432/mover_test" \
   -e MOVER_TEST_FGA_URL="http://$FGA:8080" -e MOVER_TEST_FGA_KEY="$FGA_KEY" \
-  --entrypoint mvn "$IMAGE" -B -o test ${1:+-Dtest="$1" -Dsurefire.failIfNoSpecifiedTests=false}
+  --entrypoint mvn "$IMAGE" -B -o ${TMRKZ_TEST_GOALS:-test} ${1:+-Dtest="$1" -Dsurefire.failIfNoSpecifiedTests=false}

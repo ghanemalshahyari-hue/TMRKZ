@@ -1377,7 +1377,7 @@ class WorkflowGraphIT extends IntegrationTest {
         approve.put("taskId", task);
         approve.put("decision", "APPROVE");
         approve.put("grants", grants);
-        assertThat(fin.post("/access-requests/" + id + "/decision", approve).status()).as("no preview, no approval").isEqualTo(409);
+        // a preview is offered, not demanded (owner, 17 Dec 2026, as the movement programme): when one was taken, nothing else is approved by it
         approve.put("fingerprint", fingerprint);
         approve.put("grants", List.of(grants.get(0)));
         assertThat(fin.post("/access-requests/" + id + "/decision", approve).status()).as("changed after the preview").isEqualTo(409);
@@ -1483,6 +1483,197 @@ class WorkflowGraphIT extends IntegrationTest {
             jdbc.sql("delete from access_request_offer").update();
             before.forEach(r -> jdbc.sql("insert into access_request_offer(role_code, audience) values (:c, :a)").param("c", r.get("role_code")).param("a", r.get("audience")).update());
         }
+    }
+
+    private List<Map<String, Object>> notices(UUID person, UUID request) {
+        return jdbc.sql("select kind, title, body, link from notification where person_id = :p and request_id = :r order by created_at, kind")
+                .param("p", person).param("r", request).query().listOfRows();
+    }
+
+    private static JsonNode named(JsonNode list, UUID request) {
+        for (JsonNode n : list) {
+            if (n.path("requestId").asText().equals(request.toString())) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("PAR-01 a permission request tells its people at every turn: the reviewer, then every final approver — the administrators too — and the applicant, with what was granted or who refused and why")
+    void accessNotices() {
+        opsHierarchy();
+        accessRoles();
+        UUID asker = zeroAccess("par1", squad);
+        UUID reviewer = person("mgrPar1", "UNIT_ACCESS_MANAGER", section);
+        UUID approver = person("finPar1", "ACCESS_FINAL_APPROVER", root);
+        UUID administrator = person("admPar1", "SYSTEM_ADMIN", root);
+        UUID id = UUID.fromString(login("par1").post("/access-requests", Map.of("roles", List.of("REQUESTER", "FYI_RECEIVER"))).body().path("id").asText());
+        outbox.processBatch(500);
+        assertThat(notices(reviewer, id)).singleElement().satisfies(n -> {
+            assertThat(n.get("kind")).isEqualTo("ACCESS_WAITING");
+            assertThat(String.valueOf(n.get("title"))).contains("شخص par1");
+            assertThat(String.valueOf(n.get("body"))).contains("بانتظار مراجعتك");
+            assertThat(n.get("link")).isEqualTo("#accessInbox");
+        });
+        assertThat(notices(approver, id)).as("not yet theirs").isEmpty();
+
+        Api mgr = login("mgrPar1");
+        JsonNode item = inboxItem(mgr.get("/access-requests/inbox").body(), id);
+        assertThat(item.path("card").path("unit").asText()).as("who is asking").isEqualTo("وحدة SQUADC");
+        assertThat(item.path("card").path("mainUnit").asText()).isEqualTo("وحدة MAINC");
+        assertThat(mgr.post("/access-requests/" + id + "/decision", Map.of("taskId", item.path("taskId").asText(), "decision", "APPROVE", "roles", List.of("REQUESTER"))).status()).isEqualTo(200);
+        outbox.processBatch(500);
+        for (UUID last : List.of(approver, administrator)) {
+            assertThat(notices(last, id)).singleElement().satisfies(n -> assertThat(String.valueOf(n.get("body"))).contains("اعتمادك النهائي").contains("شخص mgrPar1"));
+        }
+        assertThat(notices(asker, id)).singleElement().satisfies(n -> {
+            assertThat(String.valueOf(n.get("body"))).contains("شخص mgrPar1").contains("الاعتماد النهائي");
+            assertThat(n.get("link")).isEqualTo("#requestAccess");
+        });
+        JsonNode following = mgr.get("/access-requests/following").body();
+        assertThat(named(following.path("advised"), id)).as("«أوصيت بها — بانتظار معتمد آخر»").isNotNull();
+
+        // the administrator gives the final approval without holding the role by hand
+        Api adm = login("admPar1");
+        JsonNode last = inboxItem(adm.get("/access-requests/inbox").body(), id);
+        assertThat(last.path("final").asBoolean()).isTrue();
+        Res done = adm.post("/access-requests/" + id + "/decision", Map.of("taskId", last.path("taskId").asText(), "decision", "APPROVE", "roles", List.of("REQUESTER")));
+        assertThat(done.status()).as(done.toString()).isEqualTo(200);
+        outbox.processBatch(500);
+        assertThat(notices(asker, id)).anySatisfy(n -> {
+            assertThat(n.get("kind")).isEqualTo("REQUEST_APPROVED");
+            assertThat(String.valueOf(n.get("body"))).contains("مقدم الطلب");
+        });
+        JsonNode trail = login("par1").get("/access-requests/mine").body().path("requests").get(0).path("trail");
+        assertThat(trail.path("steps").size()).as("sent, two approvals, activated").isEqualTo(4);
+        assertThat(trail.path("steps").get(3).path("state").asText()).isEqualTo("DONE");
+        assertThat(trail.path("log").toString()).contains("أوصى بـ: ").contains("اعتُمد وفُعِّل: ");
+
+        // a refusal says at which step, by whom and why
+        UUID second = zeroAccess("par1b", squad);
+        UUID no = UUID.fromString(login("par1b").post("/access-requests", Map.of("roles", List.of("REQUESTER"), "reason", "")).body().path("id").asText());
+        JsonNode again = inboxItem(mgr.get("/access-requests/inbox").body(), no);
+        assertThat(mgr.post("/access-requests/" + no + "/decision", Map.of("taskId", again.path("taskId").asText(), "decision", "REJECT", "note", "ليس من عمله")).status()).isEqualTo(200);
+        outbox.processBatch(500);
+        assertThat(notices(second, no)).singleElement().satisfies(n -> assertThat(String.valueOf(n.get("body"))).contains("شخص mgrPar1").contains("ليس من عمله"));
+    }
+
+    @Test
+    @DisplayName("PAR-02 whoever sent a permission request takes it back while it waits, with no permission at all; nobody else does, and not after the decision")
+    void accessWithdrawn() {
+        opsHierarchy();
+        accessRoles();
+        zeroAccess("par2", squad);
+        person("mgrPar2", "UNIT_ACCESS_MANAGER", section);
+        Api me = login("par2");
+        UUID id = UUID.fromString(me.post("/access-requests", Map.of("roles", List.of("REQUESTER"))).body().path("id").asText());
+        assertThat(login("mgrPar2").post("/access-requests/" + id + "/withdraw", Map.of()).status()).as("not theirs").isEqualTo(404);
+        Res taken = me.post("/access-requests/" + id + "/withdraw", Map.of());
+        assertThat(taken.status()).as(taken.toString()).isEqualTo(200);
+        assertThat(jdbc.sql("select status from request where id = :r").param("r", id).query(String.class).single()).isEqualTo("CANCELLED");
+        assertThat(jdbc.sql("select count(*) from task_assignment where request_id = :r and status = 'OPEN'").param("r", id).query(Long.class).single()).isZero();
+        assertThat(inboxItemOrNull(login("mgrPar2").get("/access-requests/inbox").body(), id)).isNull();
+        JsonNode mine = me.get("/access-requests/mine").body();
+        assertThat(mine.path("requests").get(0).path("statusLabel").asText()).isEqualTo("ملغى");
+        assertThat(mine.path("requests").get(0).path("trail").path("log").toString()).contains("إلغاء الطلب");
+        assertThat(me.post("/access-requests/" + id + "/withdraw", Map.of()).status()).as("once").isEqualTo(400);
+        assertThat(me.post("/access-requests", Map.of("roles", List.of("REQUESTER"))).status()).as("a new one may follow").isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("PAR-03 an administrator sees the requests still with their unit and moves one on, recorded; never the applicant, the unit's own reviewer, nor somebody with no final approval there")
+    void accessReviewBypassed() {
+        opsHierarchy();
+        accessRoles();
+        zeroAccess("par3", squad);
+        person("mgrPar3", "UNIT_ACCESS_MANAGER", section);
+        UUID both = person("bothPar3", "SYSTEM_ADMIN", root);
+        person("admPar3", "SYSTEM_ADMIN", root);
+        UUID id = UUID.fromString(login("par3").post("/access-requests", Map.of("roles", List.of("REQUESTER"))).body().path("id").asText());
+        Api adm = login("admPar3");
+        JsonNode waiting = named(adm.get("/access-requests/following").body().path("underReview"), id);
+        assertThat(waiting).isNotNull();
+        assertThat(waiting.path("with").toString()).contains("شخص mgrPar3");
+        assertThat(inboxItemOrNull(adm.get("/access-requests/inbox").body(), id)).as("not his to decide yet").isNull();
+        assertThat(login("mgrPar3").post("/access-requests/" + id + "/bypass", Map.of()).status()).as("no final approval").isEqualTo(404);
+        // an administrator who is this unit's nearest reviewer too: his own step is not skipped
+        membership(both, "UNIT_ACCESS_MANAGER", squad, null);
+        assertThat(login("bothPar3").post("/access-requests/" + id + "/bypass", Map.of()).status()).isEqualTo(403);
+        Res on = adm.post("/access-requests/" + id + "/bypass", Map.of("reason", "المراجع في مهمة"));
+        assertThat(on.status()).as(on.toString()).isEqualTo(200);
+        assertThat(jdbc.sql("select reason_text from request_route_skip where request_id = :r and reason_code = 'REVIEW_BYPASSED'").param("r", id).query(String.class).single())
+                .contains("شخص admPar3").contains("المراجع في مهمة");
+        JsonNode last = inboxItem(adm.get("/access-requests/inbox").body(), id);
+        assertThat(last.path("final").asBoolean()).isTrue();
+        assertThat(last.path("reviewSkipped").asText()).contains("المراجع في مهمة");
+        assertThat(adm.post("/access-requests/" + id + "/decision", Map.of("taskId", last.path("taskId").asText(), "decision", "APPROVE", "roles", List.of("REQUESTER"))).status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("PAR-04 each permission has its own level and unit; another level replaces the one held; an approver whose own grant covers one branch gives nothing outside it, however the request is sent")
+    void accessLevelPerPermission() {
+        opsHierarchy();
+        accessRoles();
+        UUID asker = zeroAccess("par4", squad);
+        scoped("finPar4", "ACCESS_FINAL_APPROVER", other, unitTarget(team, true));
+        Api me = login("par4");
+        Api fin = login("finPar4");
+        UUID id = UUID.fromString(me.post("/access-requests", Map.of("roles", List.of("REQUESTER", "FYI_RECEIVER"))).body().path("id").asText());
+        String task = inboxItem(fin.get("/access-requests/inbox").body(), id).path("taskId").asText();
+        Res wide = fin.post("/access-requests/" + id + "/decision", Map.of("taskId", task, "decision", "APPROVE", "roles", List.of("REQUESTER"),
+                "scope", Map.of("mode", "UNITS", "ids", List.of(section.toString()))));
+        assertThat(wide.status()).as("one scope for all, outside his branch: " + wide).isEqualTo(400);
+        assertThat(wide.toString()).contains("يتجاوز الوحدات التي يشملها اعتمادك");
+        Map<String, Object> unitOnly = Map.of("role", "REQUESTER", "scope", Map.of("mode", "CUSTOM", "targets",
+                List.of(Map.of("kind", "ORGANIZATION", "id", squad.toString(), "includeDescendants", false))));
+        Map<String, Object> branch = Map.of("role", "FYI_RECEIVER", "scope", Map.of("mode", "CUSTOM", "targets",
+                List.of(Map.of("kind", "ORGANIZATION", "id", team.toString(), "includeDescendants", true))));
+        Res done = fin.post("/access-requests/" + id + "/decision", Map.of("taskId", task, "decision", "APPROVE", "grants", List.of(unitOnly, branch)));
+        assertThat(done.status()).as(done.toString()).isEqualTo(200);
+        assertThat(jdbc.sql("""
+                select m.role_code || ':' || t.target_id || ':' || t.include_descendants from membership m join membership_scope_target t on t.membership_id = m.id
+                where m.person_id = :p""").param("p", asker).query(String.class).list())
+                .containsExactlyInAnyOrder("REQUESTER:" + squad + ":false", "FYI_RECEIVER:" + team + ":true");
+
+        // asked again later: another level takes the place of the one held, and the same level changes nothing
+        UUID second = UUID.fromString(me.post("/access-requests", Map.of("roles", List.of("REQUESTER", "FYI_RECEIVER"))).body().path("id").asText());
+        task = inboxItem(fin.get("/access-requests/inbox").body(), second).path("taskId").asText();
+        Map<String, Object> wider = Map.of("role", "REQUESTER", "scope", Map.of("mode", "CUSTOM", "targets",
+                List.of(Map.of("kind", "ORGANIZATION", "id", squad.toString(), "includeDescendants", true))));
+        assertThat(fin.post("/access-requests/" + second + "/decision", Map.of("taskId", task, "decision", "APPROVE", "grants", List.of(wider, branch))).status()).isEqualTo(200);
+        assertThat(jdbc.sql("""
+                select m.role_code || ':' || t.include_descendants || ':' || coalesce(m.ended_reason, '-') from membership m
+                join membership_scope_target t on t.membership_id = m.id where m.person_id = :p""").param("p", asker).query(String.class).list())
+                .containsExactlyInAnyOrder("REQUESTER:false:ACCESS_REQUEST_REPLACED", "REQUESTER:true:-", "FYI_RECEIVER:true:-");
+    }
+
+    @Test
+    @DisplayName("PAR-05 a reviewer HR says is away, or who is the applicant, is passed over for the next one above; every final approver covering the unit sees the request, not only the nearest")
+    void accessNextReviewer() {
+        opsHierarchy();
+        accessRoles();
+        UUID near = person("nearPar5", "UNIT_ACCESS_MANAGER", team);
+        person("farPar5", "UNIT_ACCESS_MANAGER", section);
+        scoped("finNear5", "ACCESS_FINAL_APPROVER", other, unitTarget(section, true));
+        person("finFar5", "ACCESS_FINAL_APPROVER", root);
+        zeroAccess("par5", squad);
+        jdbc.sql("update person set hr_unavailable = 'إجازة' where id = :p").param("p", near).update();
+        UUID id = UUID.fromString(login("par5").post("/access-requests", Map.of("roles", List.of("REQUESTER"))).body().path("id").asText());
+        assertThat(inboxItemOrNull(login("nearPar5").get("/access-requests/inbox").body(), id)).as("away").isNull();
+        Api far = login("farPar5");
+        JsonNode item = inboxItem(far.get("/access-requests/inbox").body(), id);
+        assertThat(far.post("/access-requests/" + id + "/decision", Map.of("taskId", item.path("taskId").asText(), "decision", "APPROVE", "roles", List.of("REQUESTER"))).status()).isEqualTo(200);
+        for (String who : List.of("finNear5", "finFar5")) {
+            assertThat(inboxItemOrNull(login(who).get("/access-requests/inbox").body(), id)).as(who).isNotNull();
+        }
+        // the access manager of the unit asks for himself: the next one above reviews it
+        jdbc.sql("update person set hr_unavailable = null where id = :p").param("p", near).update();
+        jdbc.sql("insert into affiliation(id, person_id, organization_id, valid_from) values (:i, :p, :o, '2026-01-01T00:00:00Z')")
+                .param("i", UUID.randomUUID()).param("p", near).param("o", team).update();
+        UUID own = UUID.fromString(login("nearPar5").post("/access-requests", Map.of("roles", List.of("REQUESTER"))).body().path("id").asText());
+        assertThat(inboxItemOrNull(login("nearPar5").get("/access-requests/inbox").body(), own)).isNull();
+        assertThat(inboxItem(far.get("/access-requests/inbox").body(), own).path("final").asBoolean()).isFalse();
     }
 
     private static JsonNode inboxItemOrNull(JsonNode box, UUID request) {

@@ -152,11 +152,11 @@ public class DecisionService {
     }
 
     /** A step found by scope is for the nearest grant reaching the requesting unit (ADR-042). */
-    private boolean nearest(AccessContext ctx, String role, UUID requestOrg, List<UUID> pinned) {
+    private boolean nearest(AccessContext ctx, String role, UUID requestOrg, List<UUID> pinned, Set<UUID> requesters) {
         if (pinned != null) {
             return places.routedHolders(role, pinned).contains(ctx.personId());
         }
-        return requestOrg != null && places.scope(role, requestOrg).people().contains(ctx.personId());
+        return requestOrg != null && places.scope(role, requestOrg, requesters).people().contains(ctx.personId());
     }
 
     private static List<UUID> pinned(Object array) {
@@ -197,6 +197,56 @@ public class DecisionService {
         doDecide(ctx, taskId, in);
     }
 
+    /**
+     * «تجاوز المراجعة المحلية» (owner, 17 Dec 2026, as the movement programme): whoever may give the final approval moves a
+     * permission request on from a review nobody has done. Recorded on the request's route with who and why, and audited; never by
+     * the applicant, nor by someone this very review waits for (skipping one's own step to decide alone is no bypass).
+     */
+    public void skipAccessReview(AccessContext ctx, UUID requestId, String reason) {
+        Map<String, Object> req = jdbc.sql("""
+                select r.number, r.status, r.current_revision, r.process_instance_id, r.workflow_version_id, r.owner_org_id
+                from request r join access_request a on a.request_id = r.id where r.id = :id for update of r""")
+                .param("id", requestId).query().listOfRows().stream().findFirst().orElseThrow(ApiException::notFound);
+        int revision = ((Number) req.get("current_revision")).intValue();
+        UUID unit = (UUID) req.get("owner_org_id");
+        Set<UUID> requesters = separation.requester(requestId);
+        if (requesters.contains(ctx.personId())) {
+            throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, "لا يمكنك تجاوز مراجعة طلب صلاحية قدّمته بنفسك.");
+        }
+        if (!places.scope("ACCESS_FINAL_APPROVER", unit).people().contains(ctx.personId())) {
+            throw ApiException.notFound();
+        }
+        TaskRow t = jdbc.sql("select id from task_assignment where request_id = :r and status = 'OPEN' and not final order by created_at limit 1")
+                .param("r", requestId).query(UUID.class).optional().map(id -> task(id, true)).orElse(null);
+        if (t == null || !"SUBMITTED".equals(req.get("status"))) {
+            throw new ApiException(ErrorCode.TASK_ALREADY_COMPLETED, "هذا الطلب لم يعد بانتظار مراجعة الوحدة.");
+        }
+        if (nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), requesters) && ctx.assignedToMe(t.assignedPersonId(), t.awaitingAssignment())) {
+            throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, "أنت المراجع المحلي لهذا الطلب: قدّم توصيتك أو ارفضه. من راجع الطلب لا يعتمده نهائياً.");
+        }
+        String why = "تجاوز " + ctx.actor().displayName() + " مراجعة الوحدة" + (reason == null || reason.isBlank() ? "" : ": " + reason.trim());
+        if (why.length() > 500) {
+            throw ApiException.validation("سبب التجاوز أطول من المسموح.");
+        }
+        Instant now = clock.instant();
+        jdbc.sql("""
+                insert into request_route_skip(request_id, revision, stage_key, organization_id, organization_name, organization_level,
+                                               hierarchy_order, reason_code, reason_text, workflow_version_id, created_at)
+                select :r, :v, :s, o.id, o.name, null, 0, 'REVIEW_BYPASSED', :text, :wf, :at from organization o where o.id = :o
+                on conflict (request_id, revision, stage_key, organization_id) do nothing""")
+                .param("r", requestId).param("v", revision).param("s", t.stageKey()).param("text", why).param("wf", req.get("workflow_version_id"))
+                .param("at", Db.ts(now)).param("o", unit).update();
+        jdbc.sql("update task_assignment set status = 'CLOSED_BY_POLICY', closed_at = :now where id = :id").param("now", Db.ts(now)).param("id", t.id()).update();
+        audit.recordAs(ctx.actor(), "ACCESS_REVIEW_BYPASSED", "REQUEST", requestId.toString(), (String) req.get("number"),
+                Map.of("stage", t.stageName(), "revision", revision), why);
+        String pid = (String) req.get("process_instance_id");
+        taskService.complete(t.flowableTaskId());
+        if (runtime.createProcessInstanceQuery().processInstanceId(pid).count() == 0) {
+            throw ApiException.validation("مسار هذا الطلب لا ينتهي باعتماد نهائي بعد المراجعة؛ لا يُتجاوز.");
+        }
+        taskSync.sync(requestId, revision, pid, workflows.definition((UUID) req.get("workflow_version_id")));
+    }
+
     private List<TaskItem> tasks(AccessContext ctx, boolean accessRequests) {
         Set<String> roles = new java.util.HashSet<>();
         ctx.grants().stream().filter(g -> g.has(ae.mover.access.Permission.REVIEW)).forEach(g -> roles.add(g.roleCode()));
@@ -228,7 +278,8 @@ public class DecisionService {
                     ? plus(requesters.getOrDefault(requestId, Set.of()), separation.earlierApprovers(requestId, (String) m.get("stage_key")))
                     : requesters.getOrDefault(requestId, Set.of());
             if (independent.taskGrant((String) m.get("role_code"), (UUID) m.get("target_org_id"), scope, fin, excluded).isEmpty()
-                    || ((Boolean) m.get("by_scope") && !nearest(ctx, (String) m.get("role_code"), (UUID) m.get("target_org_id"), pinned(m.get("scope_orgs"))))
+                    || ((Boolean) m.get("by_scope") && !nearest(ctx, (String) m.get("role_code"), (UUID) m.get("target_org_id"), pinned(m.get("scope_orgs")),
+                        requesters.getOrDefault(requestId, Set.of())))
                     || !ctx.assignedToMe((UUID) m.get("assigned_person_id"), (Boolean) m.get("awaiting_assignment"))
                     || ((Boolean) m.get("strict_place") && m.get("target_org_id") != null
                         && !stationsSeen.computeIfAbsent(m.get("role_code") + "|" + m.get("target_org_id"),
@@ -310,7 +361,7 @@ public class DecisionService {
         Set<UUID> excluded = t.independentOfEarlier() ? plus(requesters, separation.earlierApprovers(t.requestId(), t.stageKey())) : requesters;
         if (independent.taskGrant(t.roleCode(), t.targetOrgId(), scope, t.finalStage(), excluded).isEmpty()
                 || !ctx.assignedToMe(t.assignedPersonId(), t.awaitingAssignment()) || !t.placeAllows(ctx, places)
-                || (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned()))) {
+                || (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), requesters))) {
             throw ApiException.notFound();
         }
         Canonical c = canonical(t.requestId(), t.revision());
@@ -348,7 +399,7 @@ public class DecisionService {
         if (!t.placeAllows(ctx, places)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "هذه الخطوة لمن يحمل الدور في الجهة المحددة لها.");
         }
-        if (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned())) {
+        if (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), separation.requester(t.requestId()))) {
             throw new ApiException(ErrorCode.FORBIDDEN, "هذه الخطوة لأقرب معتمد يشمل نطاقه وحدة مقدم الطلب.");
         }
         if (t.independentOfEarlier() && separation.of(ctx).taskGrant(t.roleCode(), t.targetOrgId(), scope, t.finalStage(),
@@ -465,7 +516,7 @@ public class DecisionService {
         if (!t.placeAllows(ctx, places)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "هذه الخطوة لمن يحمل الدور في الجهة المحددة لها.");
         }
-        if (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned())) {
+        if (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), separation.requester(t.requestId()))) {
             throw new ApiException(ErrorCode.FORBIDDEN, "هذه الخطوة لأقرب معتمد يشمل نطاقه وحدة مقدم الطلب.");
         }
         if (t.independentOfEarlier() && separation.of(ctx).taskGrant(t.roleCode(), t.targetOrgId(), scope, t.finalStage(),

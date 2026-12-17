@@ -38,6 +38,12 @@ export type OidcForm = {
   issuer: string;
   redirectUri: string;
   caCertificatesPem: string;
+  /** the words on the sign-in button; empty = «الدخول الآلي برقم الــــ U» */
+  label: string;
+  usernameClaim: string;
+  scope: string;
+  timeoutSeconds: number;
+  allowHttp: boolean;
 };
 
 export const EMPTY_DIRECTORY: DirectoryForm = {
@@ -72,6 +78,11 @@ export const EMPTY_OIDC: OidcForm = {
   issuer: '',
   redirectUri: '',
   caCertificatesPem: '',
+  label: '',
+  usernameClaim: 'preferred_username',
+  scope: 'openid profile',
+  timeoutSeconds: 8,
+  allowHttp: false,
 };
 
 /** Active Directory as MOVER reads it: the login name, the stable identifier, the object class and MOVER's own attributes. */
@@ -175,23 +186,35 @@ export function isIpAddress(server: string): boolean {
 /** The realm's issuer the server will expect in every token: as MOVER, <server>/realms/<realm>, unless written out. */
 export function oidcIssuer(f: Pick<OidcForm, 'serverUrl' | 'realm' | 'issuer'>): string {
   if (f.issuer.trim()) return f.issuer.trim().replace(/\/+$/, '');
-  const server = f.serverUrl.trim().replace(/\/+$/, '');
+  const server = bareServer(f.serverUrl, f.realm);
   if (!server || !f.realm.trim()) return '';
   return server + '/realms/' + f.realm.trim();
+}
+
+/** The server's own address, when the realm's address or its discovery link was pasted instead (the server reduces it the same way). */
+export function bareServer(url: string, realm: string): string {
+  let u = url.trim().replace(/\/+$/, '');
+  for (const end of ['/.well-known/openid-configuration', realm.trim() && '/realms/' + realm.trim()]) {
+    if (end && u.endsWith(end)) u = u.slice(0, -end.length).replace(/\/+$/, '');
+  }
+  return u;
 }
 
 const REALM = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /** The first reason the Keycloak cannot be saved, or empty. */
-export function oidcProblem(f: OidcForm, secretStored: boolean): string {
+export function oidcProblem(f: OidcForm): string {
   const server = f.serverUrl.trim();
   if (!server) return 'اكتب عنوان خادم Keycloak.';
-  if (!/^https?:\/\/[^\s/]+/.test(server)) return 'عنوان الخادم يبدأ بـ https:// (أو http:// للتجربة).';
+  if (!/^https?:\/\/[^\s/]+/.test(server)) return 'عنوان الخادم يبدأ بـ https://.';
+  if (!f.allowHttp && [server, f.internalUrl.trim()].some((u) => /^http:\/\//i.test(u))) return 'العنوان يبدأ بـ http:// وهو غير محمي: اكتب عنوان https://، أو فعّل «السماح بـ http (تطوير فقط)».';
   if (!f.realm.trim() || !REALM.test(f.realm.trim())) return 'اكتب اسم المجال (Realm).';
   if (!f.clientId.trim()) return 'اكتب معرّف العميل (Client ID).';
-  if (!f.clientSecret && !secretStored) return 'اكتب سر العميل (Client Secret).';
   if (f.internalUrl.trim() && !/^https?:\/\/[^\s/]+/.test(f.internalUrl.trim())) return 'العنوان الداخلي يبدأ بـ http:// أو https://.';
   if (f.redirectUri.trim() && !/^https?:\/\/[^\s/]+/.test(f.redirectUri.trim())) return 'عنوان العودة يبدأ بـ http:// أو https://.';
+  if (f.usernameClaim.trim() && !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(f.usernameClaim.trim())) return 'حقل رقم الـــــU: يُكتب اسم الحقل وحده (مثال: preferred_username).';
+  if (f.label.trim().length > 60) return 'نص زر الدخول لا يتجاوز 60 حرفاً.';
+  if (!f.timeoutSeconds || f.timeoutSeconds < 1 || f.timeoutSeconds > 30) return 'مهلة Keycloak بين 1 و30 ثانية.';
   if (f.caCertificatesPem.includes('PRIVATE KEY')) return 'لُصق مفتاح خاص؛ المطلوب شهادة الجهة المصدرة فقط.';
   if (f.caCertificatesPem.trim() && !f.caCertificatesPem.includes('BEGIN CERTIFICATE')) return 'الشهادة ليست بصيغة PEM.';
   return '';
@@ -219,9 +242,12 @@ export function oidcFromSaved(saved: Partial<Record<keyof OidcForm, unknown>> | 
   for (const key of Object.keys(EMPTY_OIDC) as (keyof OidcForm)[]) {
     const v = saved[key];
     if (v == null) continue;
-    if (key === 'enabled') out.enabled = !!v;
+    if (key === 'enabled' || key === 'allowHttp') out[key] = !!v;
+    else if (key === 'timeoutSeconds') out.timeoutSeconds = Number(v);
     else out[key] = String(v);
   }
+  // saved before the switch existed, with an http address in use: the screen shows it as allowed, which it is
+  if (saved.allowHttp == null) out.allowHttp = [out.serverUrl, out.internalUrl].some((u) => /^http:\/\//i.test(u));
   out.clientSecret = '';
   return out;
 }

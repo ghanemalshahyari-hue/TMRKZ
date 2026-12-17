@@ -253,8 +253,9 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
       <section className="aw-note" role="note">
         <Icon name="shield" />
         <div>
-          <b>لا تُطبَّق التغييرات حتى الضغط على «حفظ التعديلات».</b>
-          <span>جميع التغييرات تخضع لقواعد التفويض والتدقيق المعتمدة، وتُسجَّل بمرجع تدقيق واحد لكل حفظة.</span>
+          {/* every standard column saves from its own window: the page promised that nothing was applied before «حفظ التعديلات» */}
+          <b>{matrix?.columns.some((x) => x.mode === 'CHECK') ? 'مربعات الصلاحيات لا تُطبَّق حتى الضغط على «حفظ التعديلات»؛ وأعمدة «⚡فوري» تُحفظ من نافذتها مباشرة.' : 'كل تعيين يُحفظ فوراً من نافذته؛ لا يوجد ما ينتظر حفظاً آخر.'}</b>
+          <span>جميع التغييرات تخضع لقواعد التفويض والتدقيق المعتمدة، وتُسجَّل في سجل الإجراءات.</span>
         </div>
       </section>
 
@@ -665,7 +666,7 @@ function Manage({
           )}
           <button className="button compact" onClick={() => setReview(null)}>{review.ok ? 'إلغاء' : 'إغلاق'}</button>
         </div>
-      ) : (
+      ) : matrix.columns.some((x) => x.mode === 'CHECK') && (
         <div className="aw-bar">
           <span>لا تعدل معلّقاً — أشّر مربعات الصلاحيات ثم اضغط «حفظ التعديلات» أسفل الجدول.</span>
           {c.total > 0 && (
@@ -847,13 +848,13 @@ function Manage({
         <span className="aw-muted">«تعيين»: يحفظ فوراً عند الضغط</span>
       </div>
 
-      <div className="aw-foot">
+      {matrix.columns.some((x) => x.mode === 'CHECK') && <div className="aw-foot">
         <span>
           <b className="aw-count latin">{c.total}</b> {c.total === 1 ? 'تعديل' : 'تعديلاً'} معلقاً — لا يُحفظ شيء قبل الضغط على «حفظ التعديلات»
         </span>
         <button className="button compact" disabled={!c.total} onClick={discard}>تراجع</button>
         <button className="button primary" disabled={!c.total || busy} onClick={save} data-testid="aw-save">حفظ التعديلات</button>
-      </div>
+      </div>}
 
       {admin && (
         <AccessAdminDialog unit={unit} person={admin.person} column={admin.column} grant={admin.grant} catalogue={catalogue} onClose={() => setAdmin(null)} onSaved={onSaved} />

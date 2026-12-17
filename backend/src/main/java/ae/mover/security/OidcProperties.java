@@ -57,8 +57,13 @@ public record OidcProperties(
         String platformRedirectUri,
         String platformPostLogoutRedirectUri,
         String passwordClientId,
-        String passwordClientSecret) {
+        String passwordClientSecret,
+        String usernameClaim,
+        String scope) {
 
+    /** The claim that names the person's login, and what is asked of the provider, unless the settings say otherwise (as MOVER). */
+    public static final String DEFAULT_USERNAME_CLAIM = "preferred_username";
+    public static final String DEFAULT_SCOPE = "openid profile";
     /** The realm role a platform account holds in the provider, and the ID token claim that carries realm roles. */
     public static final String PLATFORM_ROLE = "tmrkz-platform";
     public static final String ROLES_CLAIM = "tmrkz_roles";
@@ -136,6 +141,11 @@ public record OidcProperties(
         mainUnitIdClaim = claim("TMRKZ_OIDC_CLAIM_MAIN_UNIT_ID", mainUnitIdClaim);
         rankClaim = claim("TMRKZ_OIDC_CLAIM_RANK", rankClaim);
         positionClaim = claim("TMRKZ_OIDC_CLAIM_POSITION", positionClaim);
+        usernameClaim = first(claim("usernameClaim", usernameClaim), DEFAULT_USERNAME_CLAIM);
+        scope = first(text(scope), DEFAULT_SCOPE);
+        if (!List.of(scope.split("\\s+")).contains("openid")) {
+            scope = "openid " + scope; // without it the provider returns no ID token at all
+        }
     }
 
     private static String claim(String setting, String name) {
@@ -186,9 +196,9 @@ public record OidcProperties(
     public record Provider(String issuer, String internalBaseUrl, String clientId, String clientSecret, String redirectUri,
                            String postLogoutRedirectUri) {
 
-        /** The browser (authorization code) client of this provider is usable. */
+        /** The browser (authorization code) client of this provider is usable; a public client (PKCE only) has no secret. */
         public boolean configured() {
-            return issuer != null && clientId != null && clientSecret != null && redirectUri != null;
+            return issuer != null && clientId != null && redirectUri != null;
         }
 
         String backChannel() {
@@ -223,12 +233,13 @@ public record OidcProperties(
      * unchanged; the normalisation of the canonical constructor applies again, so the platform provider stays the local one.
      */
     public OidcProperties withAutomatic(String issuer, String internalBaseUrl, String clientId, String clientSecret, String redirectUri,
-                                        String postLogoutRedirectUri) {
+                                        String postLogoutRedirectUri, String usernameClaim, String scope, int httpTimeoutMs) {
         return new OidcProperties(issuer, internalBaseUrl, clientId, clientSecret, redirectUri, postLogoutRedirectUri, linkKey,
                 enterpriseKeyClaim, reauthMaxAgeSeconds, loginMaxAgeSeconds, httpTimeoutMs, platformAccounts, unitIdClaim, unitNameClaim,
                 mainUnitIdClaim, rankClaim, positionClaim, localIssuer, localInternalBaseUrl, localClientId, localClientSecret,
                 localRedirectUri, localPostLogoutRedirectUri, platformIssuer, platformInternalBaseUrl, platformClientId,
-                platformClientSecret, platformRedirectUri, platformPostLogoutRedirectUri, passwordClientId, passwordClientSecret);
+                platformClientSecret, platformRedirectUri, platformPostLogoutRedirectUri, passwordClientId, passwordClientSecret,
+                usernameClaim, scope);
     }
 
     /** The automatic (employee) provider: external enterprise Keycloak when supplied, else the local one. */

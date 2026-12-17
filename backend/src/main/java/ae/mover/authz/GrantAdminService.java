@@ -712,7 +712,7 @@ public class GrantAdminService {
      * everything.
      */
     public record PlannedGrant(AccessGrantSpec spec, RawGrant grant, String roleName, boolean seat, String scopeText, int units,
-                               List<PlannedAnchor> anchors, boolean held, List<String> problems, List<String> notes) {
+                               List<PlannedAnchor> anchors, boolean held, List<String> problems, List<String> notes, List<UUID> replaces) {
     }
 
     /**
@@ -856,12 +856,16 @@ public class GrantAdminService {
                         : t.includeDescendants() ? access.orgSubtree(t.id()).size() : 1;
                 anchors.add(new PlannedAnchor(t.kind(), t.id().toString(), names.of(t), t.includeDescendants(), t.levels(), covered));
             }
-            boolean held = jdbc.sql("""
-                    select count(*) from membership where person_id = :p and organization_id = :o and role_code = :r
-                      and valid_from <= :now and (valid_to is null or valid_to > :now)""")
-                    .param("p", person).param("o", unit).param("r", code).param("now", Db.ts(now)).query(Long.class).single() > 0;
+            // a permission is held at ONE level at a unit, as in the movement programme: the same level again changes nothing, and
+            // another level takes the place of the one held
+            List<RawGrant> present = source.current(person, now, Map.of()).stream()
+                    .filter(h -> h.membershipId() != null && h.delegationId() == null && code.equals(h.roleCode()) && unit.equals(h.orgId())).toList();
+            boolean held = present.stream().anyMatch(h -> describe(h).equals(text) && java.util.Objects.equals(h.validTo(), to));
+            List<UUID> replaces = held ? List.of() : present.stream().map(RawGrant::membershipId).distinct().toList();
             if (held) {
-                notes.add("يحمل «" + name + "» في وحدته الآن؛ تبقى منحته الحالية كما هي ولا تُنشأ منحة ثانية.");
+                notes.add("يحمل «" + name + "» بهذا النطاق في وحدته الآن؛ تبقى منحته الحالية كما هي ولا تُنشأ منحة ثانية.");
+            } else if (!replaces.isEmpty()) {
+                notes.add("يحمل «" + name + "» في وحدته بنطاق آخر (" + describe(present.get(0)) + ")؛ يُستبدل بهذا النطاق.");
             }
             boolean seat = perms.stream().anyMatch(Permission.STAGE_DECISIONS::contains);
             if (perms.contains(Permission.DECIDE_UNIT_OPERATIONS)) {
@@ -870,7 +874,7 @@ public class GrantAdminService {
             out.add(new PlannedGrant(new AccessGrantSpec(code, new ScopeInput(mode, all, "AND", targets.stream()
                     .map(t -> new TargetInput(t.kind(), t.id().toString(), t.includeDescendants(), t.levels().isEmpty() ? null : t.levels())).toList()),
                     in.validFrom() == null || in.validFrom().isBlank() ? null : from.toString(), to == null ? null : to.toString()),
-                    g, name, seat, text, units, anchors, held, problems, notes));
+                    g, name, seat, text, units, anchors, held, problems, notes, replaces));
         }
         return out;
     }
@@ -897,6 +901,13 @@ public class GrantAdminService {
     /** Writes one planned grant exactly as previewed: the grant at the person's unit, its targets and levels, its validity. */
     private void writePlanned(AccessContext ctx, UUID requestId, PlannedGrant p) {
         RawGrant g = p.grant();
+        for (UUID old : p.replaces()) {
+            jdbc.sql("""
+                    update membership set valid_to = greatest(:now, valid_from + interval '1 second'), ended_reason = 'ACCESS_REQUEST_REPLACED'
+                    where id = :id and (valid_to is null or valid_to > :now)""").param("now", Db.ts(clock.instant())).param("id", old).update();
+            audit.recordAs(ctx.actor(), "MEMBERSHIP_ENDED", "PERSON", g.personId().toString(), null, Map.of("membershipId", old.toString(),
+                    "role", g.roleCode(), "accessRequest", requestId.toString(), "replacedBy", p.scopeText()), "استُبدل المستوى بقرار طلب الصلاحية");
+        }
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 insert into membership(id, person_id, organization_id, role_code, valid_from, valid_to, scope_mode, scope_combine, scope_all, granted_by)
@@ -925,77 +936,32 @@ public class GrantAdminService {
 
     /**
      * The final approval of a permission request (ADR-044): the roles granted become grants at the person's unit, each with its own
-     * default reach. The decision is the authority here, checked by the engine. A role already held there is left as it is.
-     * Since ADR-069 a request approved role by role writes each role exactly as its approver previewed it.
+     * own reach. The decision is the authority here, checked by the engine; each role is written exactly as the plan its approver was
+     * checked by (ADR-069), and another level of a role already held there replaces it (owner, 17 Dec 2026).
      */
     public List<String> applyAccessRequest(AccessContext ctx, UUID requestId) {
         Map<String, Object> a = jdbc.sql("""
-                select person_id, unit_org_id, array_to_string(granted, ',') as granted, granted_scope::text as scope, granted_detail::text as detail
-                from access_request where request_id = :r""")
+                select person_id, unit_org_id, granted_detail::text as detail from access_request where request_id = :r""")
                 .param("r", requestId).query().singleRow();
-        if (a.get("detail") != null) {
-            List<AccessGrantSpec> specs = json.convert(json.tree(a.get("detail").toString()), new com.fasterxml.jackson.core.type.TypeReference<List<AccessGrantSpec>>() {
-            });
-            String taskRole = jdbc.sql("""
-                    select role_code from task_assignment where request_id = :r and final and status = 'APPROVED' order by closed_at desc nulls last limit 1""")
-                    .param("r", requestId).query(String.class).optional().orElse(null);
-            List<PlannedGrant> plan = planAccessGrants(ctx, taskRole, (UUID) a.get("person_id"), (UUID) a.get("unit_org_id"), specs,
-                    new HashSet<>(specs.stream().map(AccessGrantSpec::role).toList()));
-            List<String> refused = plan.stream().flatMap(p -> p.problems().stream()).toList();
-            if (!refused.isEmpty()) {
-                throw ApiException.validation(String.join(" ", refused));
-            }
-            List<String> made = new ArrayList<>();
-            for (PlannedGrant p : plan) {
-                if (!p.held()) {
-                    writePlanned(ctx, requestId, p);
-                    made.add(p.grant().roleCode());
-                }
-            }
-            addUnitMember(ctx, requestId, (UUID) a.get("person_id"), (UUID) a.get("unit_org_id"));
-            return made;
+        List<AccessGrantSpec> specs = json.convert(json.tree(a.get("detail").toString()), new com.fasterxml.jackson.core.type.TypeReference<List<AccessGrantSpec>>() {
+        });
+        String taskRole = jdbc.sql("""
+                select role_code from task_assignment where request_id = :r and final and status = 'APPROVED' order by closed_at desc nulls last limit 1""")
+                .param("r", requestId).query(String.class).optional().orElse(null);
+        List<PlannedGrant> plan = planAccessGrants(ctx, taskRole, (UUID) a.get("person_id"), (UUID) a.get("unit_org_id"), specs,
+                new HashSet<>(specs.stream().map(AccessGrantSpec::role).toList()));
+        List<String> refused = plan.stream().flatMap(p -> p.problems().stream()).toList();
+        if (!refused.isEmpty()) {
+            throw ApiException.validation(String.join(" ", refused));
         }
-        Map<String, Object> scope = a.get("scope") == null ? null : json.map(a.get("scope").toString());
-        String mode = scope == null ? null : (String) scope.get("mode");
-        UUID person = (UUID) a.get("person_id");
-        UUID unit = (UUID) a.get("unit_org_id");
-        Instant now = clock.instant();
         List<String> made = new ArrayList<>();
-        for (String role : a.get("granted") == null ? new String[0] : ((String) a.get("granted")).split(",")) {
-            if (FINAL_ROLES.contains(role) && !ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
-                throw ApiException.forbidden("الاعتماد النهائي يمنحه ويسحبه مدير الصلاحيات العام فقط.");
+        for (PlannedGrant p : plan) {
+            if (!p.held()) {
+                writePlanned(ctx, requestId, p);
+                made.add(p.grant().roleCode());
             }
-            requireGivable(permissions(jdbc.sql("select permissions from role_def where code = :c").param("c", role).query()
-                    .listOfRows().stream().findFirst().map(x -> x.get("permissions")).orElseThrow(
-                            () -> ApiException.validation("الدور غير موجود في السياسة المنشورة."))));
-            long held = jdbc.sql("""
-                    select count(*) from membership where person_id = :p and organization_id = :o and role_code = :r
-                      and valid_from <= :now and (valid_to is null or valid_to > :now)""")
-                    .param("p", person).param("o", unit).param("r", role).param("now", Db.ts(now)).query(Long.class).single();
-            if (held > 0) {
-                continue;
-            }
-            UUID id = UUID.randomUUID();
-            // «معتمد السلسلة الهرمية» without a unit choice is «هذا المستوى فقط», as TNQL (ADR-061): never every unit, never sites
-            String m = CHAIN_APPROVER.equals(role) && (mode == null || "ALL".equals(mode) || "SITES".equals(mode)) ? "UNIT" : mode;
-            jdbc.sql("""
-                    insert into membership(id, person_id, organization_id, role_code, valid_from, scope_mode, scope_combine, scope_all, granted_by)
-                    values (:id, :p, :o, :r, :f, :m, 'AND', :all, :by)""")
-                    .param("id", id).param("p", person).param("o", unit).param("r", role).param("f", Db.ts(now))
-                    .param("m", m == null ? "ROLE" : "CUSTOM").param("all", "ALL".equals(m)).param("by", ctx.personId()).update();
-            // what the final approver approved is what is written, through the same scope tables every grant uses
-            if ("UNIT".equals(m) || "UNIT_TREE".equals(m)) {
-                scopeTarget(id, GrantTarget.ORGANIZATION, unit, "UNIT_TREE".equals(m));
-            } else if (("UNITS".equals(m) || "SITES".equals(m)) && scope.get("ids") instanceof List<?> ids) {
-                for (Object t : ids) {
-                    scopeTarget(id, "SITES".equals(m) ? GrantTarget.SITE : GrantTarget.ORGANIZATION, UUID.fromString(t.toString()), false);
-                }
-            }
-            audit.recordAs(ctx.actor(), "MEMBERSHIP_CREATED", "PERSON", person.toString(), null,
-                    Map.of("organizationId", unit.toString(), "role", role, "accessRequest", requestId.toString(), "scope", m == null ? "ROLE" : m), null);
-            made.add(role);
         }
-        addUnitMember(ctx, requestId, person, unit);
+        addUnitMember(ctx, requestId, (UUID) a.get("person_id"), (UUID) a.get("unit_org_id"));
         return made;
     }
 

@@ -65,6 +65,16 @@ public class OidcClient {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Duration ATTEMPT_LIFETIME = Duration.ofMinutes(10);
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
+    /**
+     * How far this server's clock may be from the provider's, as MOVER (the VM's ran an hour fast: every ID token, good for a
+     * minute, was «expired» and nobody could sign in). See {@link #requireTimes}.
+     */
+    private static final Duration MAX_CLOCK_DIFFERENCE = Duration.ofHours(12);
+    /** Every public-key signature Keycloak offers: a realm or a client may be set to any of them (RS256 is only its default). */
+    private static final Set<JWSAlgorithm> ALGORITHMS = Set.of(JWSAlgorithm.RS256, JWSAlgorithm.RS384, JWSAlgorithm.RS512, JWSAlgorithm.PS256,
+            JWSAlgorithm.PS384, JWSAlgorithm.PS512, JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512);
+    private static final Duration SERVER_CHECKED_FOR = Duration.ofMinutes(5);
+    private static final String DISCOVERY = "/.well-known/openid-configuration";
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -74,6 +84,11 @@ public class OidcClient {
     private final Map<Provider, JWKSource<SecurityContext>> keys = new EnumMap<>(Provider.class);
     /** The settings version the key caches were built for (ADR-092): a saved Keycloak renews them. */
     private long keysVersion = -1;
+    /** The last good answer of the automatic provider's discovery document (the settings version it was for, and when). */
+    private record Checked(long version, Instant at) {
+    }
+
+    private volatile Checked checked;
 
     public OidcClient(JdbcClient jdbc, Clock clock, IntegrationSettingsService settings, Json json) {
         this.jdbc = jdbc;
@@ -115,6 +130,11 @@ public class OidcClient {
     /** Automatic sign-in is configured. */
     public boolean configured() {
         return props().configured();
+    }
+
+    /** The words on the automatic button, when the settings name them. */
+    public String label() {
+        return settings.oidcLabel();
     }
 
     /** The manual form can sign in a lasting platform account (the platform-password client exists and accounts are named). */
@@ -174,6 +194,9 @@ public class OidcClient {
             throw new ApiException(ErrorCode.IDENTITY_PROVIDER_NOT_CONFIGURED,
                     "الدخول المؤسسي غير مهيأ في بيئة التشغيل؛ لا يوجد دخول بديل.");
         }
+        if (provider == Provider.ENTERPRISE) {
+            requireServer(p);
+        }
         String state = random(32);
         String browser = random(32);
         String verifier = random(48);
@@ -190,7 +213,7 @@ public class OidcClient {
         q.put("response_type", "code");
         q.put("client_id", p.clientId());
         q.put("redirect_uri", p.redirectUri());
-        q.put("scope", "openid profile");
+        q.put("scope", provider == Provider.PLATFORM ? OidcProperties.DEFAULT_SCOPE : props().scope());
         q.put("state", state);
         q.put("nonce", nonce);
         q.put("code_challenge", challenge(verifier));
@@ -214,11 +237,11 @@ public class OidcClient {
         Map<String, Object> attempt = jdbc.sql("delete from oidc_login where state_hash = :s returning *")
                 .param("s", Hashing.sha256(state)).query().listOfRows().stream().findFirst().orElse(null);
         if (attempt == null || Db.toInstant(attempt.get("expires_at")).isBefore(clock.instant())) {
-            throw failed("انتهت صلاحية محاولة الدخول أو استُخدمت من قبل؛ ابدأ الدخول من جديد.");
+            throw failed("انتهت صلاحية محاولة الدخول أو استُخدمت من قبل؛ ابدأ الدخول من جديد.", "STATE");
         }
         if (!MessageDigest.isEqual(Hashing.sha256(browserBinding).getBytes(StandardCharsets.US_ASCII),
                 ((String) attempt.get("browser_hash")).getBytes(StandardCharsets.US_ASCII))) {
-            throw failed("لم تبدأ محاولة الدخول من هذا المتصفح.");
+            throw failed("لم تبدأ محاولة الدخول من هذا المتصفح.", "STATE");
         }
         String nonce = (String) attempt.get("nonce");
         Provider provider = Provider.ofNonce(nonce);
@@ -233,8 +256,11 @@ public class OidcClient {
         body.put("code_verifier", (String) attempt.get("code_verifier"));
         HttpResponse<String> res = post(p.tokenEndpoint(), p.clientId(), p.clientSecret(), body);
         if (res.statusCode() != 200) {
-            log.warn("OIDC token exchange refused with HTTP {}", res.statusCode());
-            throw failed("رفض مزود الهوية إتمام الدخول.");
+            String error = errorOf(res.body());
+            log.warn("OIDC token exchange refused with HTTP {} ({})", res.statusCode(), safeError(error));
+            throw clientRefused(res.statusCode(), error)
+                    ? failed("رفض Keycloak سر العميل المضبوط لتمركز.", "CLIENT_SECRET")
+                    : failed("رفض مزود الهوية إتمام الدخول.", "CODE_REFUSED");
         }
         String idToken = json.tree(res.body()).path("id_token").asText(null);
         if (idToken == null) {
@@ -243,7 +269,7 @@ public class OidcClient {
         JWTClaimsSet claims = verify(provider, idToken, nonce, p.clientId());
         try {
             Instant at = authenticationTime(claims, (String) attempt.get("purpose"), Db.toInstant(attempt.get("created_at")));
-            return identity(claims, at, idToken, (String) attempt.get("purpose"), (String) attempt.get("return_to"),
+            return identity(provider, claims, at, idToken, (String) attempt.get("purpose"), (String) attempt.get("return_to"),
                     (String) attempt.get("session_id"));
         } catch (java.text.ParseException e) {
             throw failed("رمز الهوية يحمل بيانات غير صالحة.");
@@ -306,7 +332,7 @@ public class OidcClient {
                 throw failed("رمز الهوية لا يخص الحساب المُدخل.");
             }
             Instant at = directGrantTime(claims, started);
-            Identity id = identity(claims, at, idToken, "LOGIN", "/", null);
+            Identity id = identity(Provider.PLATFORM, claims, at, idToken, "LOGIN", "/", null);
             if (!id.platformRole()) {
                 // the provider no longer states the platform role: entry refused, never an ordinary sign-in through this client
                 throw new ApiException(ErrorCode.IDENTITY_NOT_LINKED, "لم يعد هذا الحساب من حسابات المنصة الدائمة.",
@@ -318,10 +344,10 @@ public class OidcClient {
         }
     }
 
-    private Identity identity(JWTClaimsSet claims, Instant at, String idToken, String purpose, String returnTo, String sessionId)
-            throws java.text.ParseException {
+    private Identity identity(Provider provider, JWTClaimsSet claims, Instant at, String idToken, String purpose, String returnTo,
+                              String sessionId) throws java.text.ParseException {
         String name = claims.getStringClaim("name");
-        String username = claims.getStringClaim("preferred_username");
+        String username = claims.getStringClaim(provider == Provider.PLATFORM ? OidcProperties.DEFAULT_USERNAME_CLAIM : props().usernameClaim());
         Object key = "DOMAIN_ACCOUNT".equals(props().linkKey()) ? username : claims.getClaim(props().enterpriseKeyClaim());
         String enterpriseKey = key instanceof List<?> l ? (l.size() == 1 ? String.valueOf(l.get(0)) : null)
                 : key == null ? null : String.valueOf(key).trim();
@@ -335,12 +361,8 @@ public class OidcClient {
     }
 
     private HttpResponse<String> post(String endpoint, String clientId, String clientSecret, Map<String, String> body) {
-        String basic = Base64.getEncoder().encodeToString((enc(clientId) + ":" + enc(clientSecret)).getBytes(StandardCharsets.UTF_8));
         try {
-            return http().send(HttpRequest.newBuilder(URI.create(endpoint))
-                    .timeout(Duration.ofMillis(props().httpTimeoutMs()))
-                    .header("Content-Type", "application/x-www-form-urlencoded").header("Authorization", "Basic " + basic)
-                    .POST(HttpRequest.BodyPublishers.ofString(form(body))).build(), HttpResponse.BodyHandlers.ofString());
+            return http().send(tokenRequest(endpoint, clientId, clientSecret, body, props().httpTimeoutMs()), HttpResponse.BodyHandlers.ofString());
         } catch (java.io.IOException e) {
             log.warn("OIDC token endpoint unreachable: {}", e.getMessage());
             throw new ApiException(ErrorCode.IDENTITY_PROVIDER_UNAVAILABLE, "تعذر الوصول إلى مزود الهوية؛ لا يوجد دخول بديل.");
@@ -348,6 +370,34 @@ public class OidcClient {
             Thread.currentThread().interrupt();
             throw new ApiException(ErrorCode.IDENTITY_PROVIDER_UNAVAILABLE, "انقطع الاتصال بمزود الهوية.");
         }
+    }
+
+    /** A call to the token endpoint as this client: with its secret, or (a public client, PKCE only) with its name alone. */
+    private static HttpRequest tokenRequest(String endpoint, String clientId, String clientSecret, Map<String, String> body, int timeoutMs) {
+        Map<String, String> fields = new LinkedHashMap<>(body);
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofMillis(timeoutMs))
+                .header("Content-Type", "application/x-www-form-urlencoded");
+        if (clientSecret == null) {
+            fields.put("client_id", clientId);
+        } else {
+            b.header("Authorization", "Basic "
+                    + Base64.getEncoder().encodeToString((enc(clientId) + ":" + enc(clientSecret)).getBytes(StandardCharsets.UTF_8)));
+        }
+        return b.POST(HttpRequest.BodyPublishers.ofString(form(fields))).build();
+    }
+
+    /** The provider's error code in an answer; empty when the answer is not its JSON. */
+    private String errorOf(String body) {
+        try {
+            return json.tree(body).path("error").asText("");
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** The provider refused US — the client's name or secret — and not the person or the code. */
+    private static boolean clientRefused(int status, String error) {
+        return status == 401 || "invalid_client".equals(error) || "unauthorized_client".equals(error);
     }
 
     private static String safeError(String error) {
@@ -367,26 +417,33 @@ public class OidcClient {
     }
 
     /**
-     * When the person authenticated (OIDC {@code auth_time}). The token's issue time proves nothing about that and is never
-     * used instead. Every request carries {@code max_age}, so {@code auth_time} is mandatory: missing, in the future or
-     * older than the requested age, the response is refused. A step-up ({@code max_age=0}) must have authenticated after
-     * the step-up began.
+     * When the person authenticated (OIDC {@code auth_time}), in this server's time. Judged by the PROVIDER's clock, whose
+     * present is the token's own issue time ({@link #requireTimes}): not in its future, not older than the requested age; a
+     * step-up ({@code max_age=0}) must have authenticated after the step-up began. The issue time is never taken as the
+     * authentication time: a sign-in whose token states none is admitted as MOVER admits it, with no proven time (null), so the
+     * first approval asks for a step-up; a step-up without it is refused.
      */
     Instant authenticationTime(JWTClaimsSet claims, String purpose, Instant attemptStarted) {
+        boolean stepUp = "REAUTH".equals(purpose);
         Object value = claims.getClaim("auth_time");
+        if (value == null && !stepUp) {
+            return null;
+        }
         if (!(value instanceof Number n)) {
-            throw failed("لم يُثبت مزود الهوية وقت المصادقة؛ رُفض الدخول.");
+            throw failed("لم يُثبت مزود الهوية وقت المصادقة؛ رُفض الدخول.", "NO_AUTH_TIME");
         }
         Instant at = Instant.ofEpochSecond(n.longValue());
         Instant now = clock.instant();
-        if (at.isAfter(now.plus(CLOCK_SKEW))) {
-            throw failed("وقت المصادقة في رمز الهوية لاحق للوقت الحالي؛ رُفض الدخول.");
+        Instant issued = claims.getIssueTime().toInstant();
+        if (at.isAfter(issued.plus(CLOCK_SKEW))) {
+            throw failed("وقت المصادقة في رمز الهوية لاحق لوقت إصداره؛ رُفض الدخول.", "AUTH_TIME");
         }
-        Instant earliest = "REAUTH".equals(purpose) ? attemptStarted : now.minusSeconds(props().loginMaxAgeSeconds());
+        Instant earliest = stepUp ? issued.minus(Duration.between(attemptStarted, now)) : issued.minusSeconds(props().loginMaxAgeSeconds());
         if (at.isBefore(earliest.minus(CLOCK_SKEW))) {
-            throw failed("REAUTH".equals(purpose) ? "لم تُجرَ إعادة تحقق جديدة لدى مزود الهوية." : "انقضت مدة المصادقة المسموحة؛ سجّل الدخول من جديد.");
+            throw failed(stepUp ? "لم تُجرَ إعادة تحقق جديدة لدى مزود الهوية." : "انقضت مدة المصادقة المسموحة؛ سجّل الدخول من جديد.", "AUTH_TIME");
         }
-        return at;
+        Instant ours = at.plus(Duration.between(issued, now));
+        return ours.isAfter(now) ? now : ours;
     }
 
     /**
@@ -422,8 +479,8 @@ public class OidcClient {
     }
 
     /**
-     * The signed ID token of {@code provider}: its own keys, its issuer, {@code audience} among the audiences, expiry, and — for a
-     * browser attempt — exactly this attempt's nonce.
+     * The signed ID token of {@code provider}: its own keys, its issuer, {@code audience} among the audiences, its times, and —
+     * for a browser attempt — exactly this attempt's nonce.
      */
     JWTClaimsSet verify(Provider provider, String idToken, String nonce, String audience) {
         OidcProperties.Provider p = endpoints(provider);
@@ -431,25 +488,94 @@ public class OidcClient {
             throw failed("مزود الهوية غير مهيأ؛ رُفض الدخول.");
         }
         try {
-            DefaultJWTProcessor<SecurityContext> proc = new DefaultJWTProcessor<>();
-            proc.setJWSKeySelector(new JWSVerificationKeySelector<>(Set.of(JWSAlgorithm.RS256, JWSAlgorithm.PS256, JWSAlgorithm.ES256),
-                    keys(provider)));
             JWTClaimsSet.Builder exact = new JWTClaimsSet.Builder().issuer(p.issuer());
             if (nonce != null) {
                 exact.claim("nonce", nonce);
             }
-            proc.setJWTClaimsSetVerifier(new DefaultJWTClaimsVerifier<>(audience, exact.build(), Set.of("sub", "iat", "exp")));
-            JWTClaimsSet claims = proc.process(idToken, null);
+            DefaultJWTClaimsVerifier<SecurityContext> rules = new DefaultJWTClaimsVerifier<>(audience, exact.build(), Set.of("sub", "iat", "exp"));
+            if (nonce != null) {
+                rules.setMaxClockSkew((int) MAX_CLOCK_DIFFERENCE.toSeconds() + 3600); // the times are judged by requireTimes
+            }
+            SignedJWT jwt = SignedJWT.parse(idToken);
+            JWTClaimsSet claims;
+            if (JWSAlgorithm.EdDSA.equals(jwt.getHeader().getAlgorithm()) || JWSAlgorithm.Ed25519.equals(jwt.getHeader().getAlgorithm())) {
+                requireEd25519(provider, jwt);
+                claims = jwt.getJWTClaimsSet();
+                rules.verify(claims, null);
+            } else {
+                DefaultJWTProcessor<SecurityContext> proc = new DefaultJWTProcessor<>();
+                proc.setJWSKeySelector(new JWSVerificationKeySelector<>(ALGORITHMS, keys(provider)));
+                proc.setJWTClaimsSetVerifier(rules);
+                claims = proc.process(jwt, null);
+            }
             String azp = claims.getStringClaim("azp");
-            if (claims.getAudience().size() > 1 && !audience.equals(azp)) {
-                throw failed("رمز الهوية صادر لتطبيق آخر.");
+            if (azp == null ? claims.getAudience().size() > 1 : !audience.equals(azp)) {
+                throw failed("رمز الهوية صادر لتطبيق آخر.", "AUDIENCE");
+            }
+            if (nonce != null) {
+                requireTimes(claims);
             }
             return claims;
         } catch (ApiException e) {
             throw e;
         } catch (Exception e) {
-            log.warn("ID token rejected: {}", e.getMessage());
-            throw failed("تعذر التحقق من رمز الهوية الصادر من المزود.");
+            String why = whyRejected(idToken, p.issuer(), audience, nonce);
+            log.warn("ID token rejected ({}): {}", why, e.getMessage());
+            throw failed("تعذر التحقق من رمز الهوية الصادر من المزود.", why);
+        }
+    }
+
+    /**
+     * {@code iat}, {@code exp} and {@code nbf} against the PROVIDER's clock, not ours, as MOVER. The provider's present is the
+     * token's own {@code iat}: it came just now, over the back channel, and carries the nonce made for this very sign-in at most
+     * ten minutes ago (already compared, and spent), so it cannot be an old one whatever our clock says. Half a day of difference
+     * is no clock error any more and is refused.
+     */
+    private void requireTimes(JWTClaimsSet claims) {
+        Instant issued = claims.getIssueTime().toInstant();
+        Duration difference = Duration.between(issued, clock.instant());
+        if (difference.abs().compareTo(MAX_CLOCK_DIFFERENCE) > 0 || !claims.getExpirationTime().toInstant().isAfter(issued)
+                || claims.getNotBeforeTime() != null && claims.getNotBeforeTime().toInstant().isAfter(issued.plus(CLOCK_SKEW))) {
+            log.warn("ID token rejected (CLOCK): issued {} seconds from this server's clock", difference.toSeconds());
+            throw failed("وقت رمز الهوية لا يطابق وقت الخادم؛ رُفض الدخول.", "CLOCK");
+        }
+        if (difference.abs().compareTo(CLOCK_SKEW) > 0) {
+            log.warn("This server's clock is {} seconds {} the identity provider's; the sign-in was judged by the provider's clock",
+                    difference.abs().toSeconds(), difference.isNegative() ? "behind" : "ahead of");
+        }
+    }
+
+    /** Ed25519, which Keycloak also offers and the library's own processor does not verify; the provider's published key only. */
+    private void requireEd25519(Provider provider, SignedJWT jwt) throws Exception {
+        List<com.nimbusds.jose.jwk.JWK> found = keys(provider).get(new com.nimbusds.jose.jwk.JWKSelector(new com.nimbusds.jose.jwk.JWKMatcher.Builder()
+                .keyType(com.nimbusds.jose.jwk.KeyType.OKP).curve(com.nimbusds.jose.jwk.Curve.Ed25519).keyID(jwt.getHeader().getKeyID()).build()), null);
+        for (com.nimbusds.jose.jwk.JWK k : found) {
+            byte[] le = k.toOctetKeyPair().getX().decode(); // the point as RFC 8032 writes it: little-endian y, x's parity on top
+            byte[] y = new byte[le.length];
+            for (int i = 0; i < le.length; i++) {
+                y[i] = le[le.length - 1 - i];
+            }
+            boolean odd = (y[0] & 0x80) != 0;
+            y[0] &= 0x7f;
+            java.security.Signature sig = java.security.Signature.getInstance("Ed25519");
+            sig.initVerify(java.security.KeyFactory.getInstance("Ed25519").generatePublic(new java.security.spec.EdECPublicKeySpec(
+                    java.security.spec.NamedParameterSpec.ED25519, new java.security.spec.EdECPoint(odd, new java.math.BigInteger(1, y)))));
+            sig.update(jwt.getSigningInput());
+            if (sig.verify(jwt.getSignature().decode())) {
+                return;
+            }
+        }
+        throw new com.nimbusds.jose.JOSEException("no published Ed25519 key verifies the signature");
+    }
+
+    /** Which check refused a token, for the sign-in page and the log: a fixed word, never a value from the token. */
+    private static String whyRejected(String idToken, String issuer, String audience, String nonce) {
+        try {
+            JWTClaimsSet c = SignedJWT.parse(idToken).getJWTClaimsSet();
+            return !issuer.equals(c.getIssuer()) ? "ISSUER" : !c.getAudience().contains(audience) ? "AUDIENCE"
+                    : nonce != null && !nonce.equals(c.getClaim("nonce")) ? "STATE" : "SIGNATURE";
+        } catch (java.text.ParseException e) {
+            return "SIGNATURE";
         }
     }
 
@@ -471,47 +597,171 @@ public class OidcClient {
         }
     }
 
-    /** The outcome of a test of unsaved Keycloak values (ADR-092); never a secret. */
+    /** The outcome of a test of Keycloak values (ADR-092); {@code step} names the cause; never a secret. */
     public record Probe(boolean ok, String step, String message, String issuer, Integer keys) {
+
+        private static Probe no(String step, String message) {
+            return new Probe(false, step, message, null, null);
+        }
     }
 
+    private static final String SERVER = "«عنوان خادم Keycloak»";
+
     /**
-     * A test of Keycloak settings before they are saved, as MOVER's «اختبار الاتصال»: the realm's discovery document over the
-     * back channel (TLS verified with the given trust), the issuer it states compared with the expected one, and the key set.
+     * The realm of unsaved or saved values: its discovery document over the back channel (TLS verified with the given trust), the
+     * issuer it states compared with the expected one, and the key set. Each cause has its own sentence that names the field to
+     * correct, as MOVER's «اختبار الاتصال» (owner, 16 and 17 Dec 2026).
      */
     public Probe probe(OidcProperties.Provider p, javax.net.ssl.SSLContext ssl, int timeoutMs) {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(timeoutMs)).followRedirects(HttpClient.Redirect.NEVER)
-                .sslContext(ssl).build();
+        return probe(p, testClient(ssl, timeoutMs), timeoutMs);
+    }
+
+    private static HttpClient testClient(javax.net.ssl.SSLContext ssl, int timeoutMs) {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofMillis(timeoutMs)).followRedirects(HttpClient.Redirect.NEVER).sslContext(ssl).build();
+    }
+
+    private HttpResponse<String> get(HttpClient client, String url, int timeoutMs) throws java.io.IOException, InterruptedException {
+        return client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMillis(timeoutMs)).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** The issuer a discovery answer states, or null when the answer is no such document. */
+    private String issuerIn(HttpResponse<String> d) {
         try {
-            HttpResponse<String> d = client.send(HttpRequest.newBuilder(URI.create(p.backChannel() + "/.well-known/openid-configuration"))
-                    .timeout(Duration.ofMillis(timeoutMs)).GET().build(), HttpResponse.BodyHandlers.ofString());
-            if (d.statusCode() != 200) {
-                return new Probe(false, "DISCOVERY", "لم يُجب المجال عن وثيقة الاكتشاف (HTTP " + d.statusCode() + ").", null, null);
+            return d.statusCode() == 200 ? json.tree(d.body()).path("issuer").asText(null) : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private Probe probe(OidcProperties.Provider p, HttpClient client, int timeoutMs) {
+        String realm = p.backChannel().substring(p.backChannel().lastIndexOf('/') + 1);
+        try {
+            HttpResponse<String> d = get(client, p.backChannel() + DISCOVERY, timeoutMs);
+            if (d.statusCode() == 404) {
+                return Probe.no("REALM", realmMissing(p, client, timeoutMs, realm));
             }
-            String stated = json.tree(d.body()).path("issuer").asText(null);
+            if (d.statusCode() != 200) {
+                return Probe.no("STATUS", "الخادم أجاب بالرمز HTTP " + d.statusCode() + " بدل وثيقة التعريف. راجع " + SERVER + ".");
+            }
+            String stated = issuerIn(d);
             if (stated == null) {
-                return new Probe(false, "DISCOVERY", "وثيقة الاكتشاف لا تذكر المُصدر (issuer).", null, null);
+                return Probe.no("NOT_KEYCLOAK", "العنوان في " + SERVER + " يجيب، لكنه ليس خادم Keycloak (لا توجد وثيقة تعريف). راجع العنوان.");
             }
             if (!stated.equals(p.issuer())) {
-                return new Probe(false, "ISSUER", "المُصدر الذي يعلنه Keycloak يختلف عن المتوقع: " + stated, stated, null);
+                return new Probe(false, "ISSUER", "الخادم يعمل والمجال موجود، لكن Keycloak يعرّف نفسه بعنوان آخر. اكتب في «المُصدر (Issuer)» هذا العنوان كما هو: "
+                        + plain(stated) + " (المتوقع الآن: " + plain(p.issuer()) + ")", stated, null);
             }
-            HttpResponse<String> k = client.send(HttpRequest.newBuilder(URI.create(p.jwksEndpoint())).timeout(Duration.ofMillis(timeoutMs))
-                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> k = get(client, p.jwksEndpoint(), timeoutMs);
             if (k.statusCode() != 200) {
                 return new Probe(false, "KEYS", "لم تُقرأ مفاتيح التوقيع (HTTP " + k.statusCode() + ").", stated, null);
             }
             int n = json.tree(k.body()).path("keys").size();
             return new Probe(true, "OK", "نجح الاتصال: المُصدر مطابق و" + n + " مفتاح توقيع.", stated, n);
         } catch (javax.net.ssl.SSLException e) {
-            return new Probe(false, "TLS", "رُفض الاتصال المؤمَّن: الشهادة غير موثوقة أو اسم الخادم لا يطابقها — " + e.getMessage(), null, null);
+            return Probe.no("TLS", "الخادم يجيب، لكن شهادته غير موثوقة أو صدرت لاسم آخر. الصق شهادة الجهة المصدرة في «شهادة الجهة المصدرة (CA)».");
         } catch (java.io.IOException e) {
-            return new Probe(false, "UNREACHABLE", "تعذر الوصول إلى Keycloak: " + e.getMessage(), null, null);
+            return Probe.no("UNREACHABLE", "تعذر الوصول إلى الخادم من تمركز: " + plain(p.backChannel() + DISCOVERY) + ". راجع " + SERVER
+                    + " والشبكة بين الخادمين.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new Probe(false, "UNREACHABLE", "انقطع الاتصال.", null, null);
+            return Probe.no("UNREACHABLE", "انقطع الاتصال.");
         } catch (RuntimeException e) {
-            return new Probe(false, "ERROR", "إجابة غير مفهومة: " + e.getMessage(), null, null);
+            log.info("Keycloak test: answer not understood ({})", e.getClass().getSimpleName());
+            return Probe.no("ERROR", "أجاب الخادم بما لا يُفهم. راجع " + SERVER + ".");
         }
+    }
+
+    /** A Keycloak before version 17 answers under /auth: the same realm is asked there before its name is called wrong. */
+    private String realmMissing(OidcProperties.Provider p, HttpClient client, int timeoutMs, String realm) throws InterruptedException {
+        String base = p.backChannel().substring(0, p.backChannel().lastIndexOf("/realms/"));
+        if (!base.endsWith("/auth")) {
+            try {
+                if (issuerIn(get(client, base + "/auth/realms/" + realm + DISCOVERY, timeoutMs)) != null) {
+                    return "المجال «" + plain(realm) + "» موجود، لكن تحت /auth. اكتب في " + SERVER + ": " + plain(base + "/auth");
+                }
+            } catch (java.io.IOException e) {
+                // the plain sentence below
+            }
+        }
+        return "الخادم يجيب، لكن لا يوجد فيه مجال باسم «" + plain(realm) + "». راجع «المجال (Realm)» (حالة الأحرف مهمة) و" + SERVER + ".";
+    }
+
+    /**
+     * «اختبار الاتصال» of the settings screen, as MOVER's: the realm ({@link #probe}), and then whether Keycloak would take US at
+     * the next sign-in — the client's name, the registered return address, the secret. Nobody signs in: an authorization page is
+     * asked for and not followed, and a code that never existed is offered. An answer that says none of these plainly is no problem.
+     */
+    public Probe check(OidcProperties.Provider p, String scope, javax.net.ssl.SSLContext ssl, int timeoutMs) {
+        HttpClient client = testClient(ssl, timeoutMs);
+        Probe realm = probe(p, client, timeoutMs);
+        if (!realm.ok()) {
+            return realm;
+        }
+        try {
+            Map<String, String> q = new LinkedHashMap<>();
+            q.put("response_type", "code");
+            q.put("client_id", p.clientId());
+            q.put("redirect_uri", p.redirectUri());
+            q.put("scope", scope);
+            q.put("state", "tmrkz-check");
+            q.put("nonce", "tmrkz-check");
+            q.put("code_challenge", challenge(CHECK_VERIFIER));
+            q.put("code_challenge_method", "S256");
+            q.put("ui_locales", "en"); // its refusal page is read below
+            HttpResponse<String> page = get(client, p.backChannel() + "/protocol/openid-connect/auth?" + form(q), timeoutMs);
+            if (page.statusCode() == 400 && page.body().contains("redirect_uri")) {
+                return new Probe(false, "REDIRECT", "الخادم والمجال والعميل صحيحة، لكن عنوان العودة غير مسجّل في Keycloak: " + plain(p.redirectUri())
+                        + ". اطلب من مسؤول Keycloak إضافته إلى العميل، أو اكتب في «عنوان العودة» العنوان المسجّل هناك.", realm.issuer(), realm.keys());
+            }
+            if (page.statusCode() == 400 && page.body().contains("lient not found")) {
+                return new Probe(false, "CLIENT", "الخادم والمجال صحيحان، لكن لا يوجد في Keycloak عميل باسم «" + plain(p.clientId())
+                        + "». راجع «معرّف العميل (Client ID)» (حالة الأحرف مهمة).", realm.issuer(), realm.keys());
+            }
+            HttpResponse<String> token = client.send(tokenRequest(p.tokenEndpoint(), p.clientId(), p.clientSecret(), Map.of("grant_type",
+                    "authorization_code", "code", "tmrkz-check", "redirect_uri", p.redirectUri(), "code_verifier", CHECK_VERIFIER), timeoutMs),
+                    HttpResponse.BodyHandlers.ofString());
+            if (clientRefused(token.statusCode(), errorOf(token.body()))) {
+                return new Probe(false, "SECRET", "الخادم والمجال والعميل وعنوان العودة صحيحة، لكن Keycloak رفض «سر العميل (Client Secret)»"
+                        + (p.clientSecret() == null ? " (الحقل فارغ)" : "") + ". انسخه من Keycloak: Clients ← " + plain(p.clientId()) + " ← Credentials.",
+                        realm.issuer(), realm.keys());
+            }
+        } catch (java.io.IOException e) {
+            log.info("Keycloak test: the client could not be checked ({})", e.getClass().getSimpleName());
+            return new Probe(true, "REALM_ONLY", "الخادم والمجال صحيحان، لكن انقطع الاتصال قبل فحص العميل والسر. أعد الاختبار.", realm.issuer(), realm.keys());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Probe.no("UNREACHABLE", "انقطع الاتصال.");
+        }
+        return new Probe(true, "OK", "الخادم والمجال والعميل وعنوان العودة والسر: كلها مقبولة لدى Keycloak.", realm.issuer(), realm.keys());
+    }
+
+    private static final String CHECK_VERIFIER = "tmrkz-check".repeat(5);
+
+    /** An address or a name from outside, short and on one line. */
+    private static String plain(String value) {
+        String s = value == null ? "" : value.replaceAll("[\\x00-\\x20\\x7f<>\"']+", " ").trim();
+        return s.length() > 200 ? s.substring(0, 200) : s;
+    }
+
+    /**
+     * Before the browser is sent anywhere, as MOVER: is the realm there, reachable over verified TLS, and the issuer we were told
+     * to trust? A dead or wrong server then answers on TMRKZ's own page, in plain words, and a wrong issuer is caught before a
+     * person types a password. A good answer is remembered for five minutes.
+     */
+    private void requireServer(OidcProperties.Provider p) {
+        long v = settings.version();
+        Checked c = checked;
+        if (c != null && c.version() == v && clock.instant().isBefore(c.at().plus(SERVER_CHECKED_FOR))) {
+            return;
+        }
+        Probe r = probe(p, http(), props().httpTimeoutMs());
+        if (!r.ok()) {
+            log.warn("Automatic sign-in not started ({}): {}", r.step(), r.message());
+            boolean away = "UNREACHABLE".equals(r.step()) || "STATUS".equals(r.step()) || "KEYS".equals(r.step());
+            throw new ApiException(away ? ErrorCode.IDENTITY_PROVIDER_UNAVAILABLE : ErrorCode.IDENTITY_PROVIDER_NOT_CONFIGURED, r.message(),
+                    away ? Map.of() : Map.of("reason", "KEYCLOAK_" + r.step()));
+        }
+        checked = new Checked(v, clock.instant());
     }
 
     /**
@@ -581,6 +831,11 @@ public class OidcClient {
 
     private static ApiException failed(String message) {
         return new ApiException(ErrorCode.IDENTITY_SIGN_IN_FAILED, message);
+    }
+
+    /** {@code reason}: a fixed word the sign-in page turns into its own sentence; never a value from the provider. */
+    private static ApiException failed(String message, String reason) {
+        return new ApiException(ErrorCode.IDENTITY_SIGN_IN_FAILED, message, Map.of("reason", reason));
     }
 
     private static String random(int bytes) {

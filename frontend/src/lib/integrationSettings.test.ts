@@ -72,13 +72,19 @@ describe('integration settings (ADR-092)', () => {
     expect(oidcIssuer(kc({ serverUrl: 'https://sso.example.local/auth/' }))).toBe('https://sso.example.local/auth/realms/corp');
     expect(oidcIssuer(kc({ issuer: 'https://other/realms/x/' }))).toBe('https://other/realms/x');
     expect(oidcIssuer(kc({ realm: '' }))).toBe('');
-    expect(oidcProblem(kc(), false)).toBe('');
-    expect(oidcProblem(kc({ serverUrl: '' }), false)).toContain('عنوان');
-    expect(oidcProblem(kc({ serverUrl: 'sso.example.local' }), false)).toContain('https://');
-    expect(oidcProblem(kc({ realm: 'bad realm' }), false)).toContain('Realm');
-    expect(oidcProblem(kc({ clientSecret: '' }), false)).toContain('Secret');
-    expect(oidcProblem(kc({ clientSecret: '' }), true)).toBe('');
-    expect(oidcProblem(kc({ internalUrl: 'keycloak:8080' }), false)).toContain('الداخلي');
+    expect(oidcProblem(kc())).toBe('');
+    expect(oidcProblem(kc({ serverUrl: '' }))).toContain('عنوان');
+    expect(oidcProblem(kc({ serverUrl: 'sso.example.local' }))).toContain('https://');
+    expect(oidcProblem(kc({ realm: 'bad realm' }))).toContain('Realm');
+    expect(oidcProblem(kc({ clientSecret: '' }))).toBe(''); // a public client has no secret, as in the movement programme
+    expect(oidcProblem(kc({ serverUrl: 'http://sso.example.local' }))).toContain('السماح بـ http');
+    expect(oidcProblem(kc({ serverUrl: 'http://sso.example.local', allowHttp: true }))).toBe('');
+    expect(oidcProblem(kc({ usernameClaim: 'رقم' }))).toContain('حقل رقم');
+    expect(oidcProblem(kc({ timeoutSeconds: 90 }))).toContain('مهلة');
+    // the realm's address or its discovery link pasted as the server's
+    expect(oidcIssuer(kc({ serverUrl: 'https://sso.example.local/realms/corp/' }))).toBe('https://sso.example.local/realms/corp');
+    expect(oidcIssuer(kc({ serverUrl: 'https://sso.example.local/realms/corp/.well-known/openid-configuration' }))).toBe('https://sso.example.local/realms/corp');
+    expect(oidcProblem(kc({ internalUrl: 'keycloak:8080' }))).toContain('الداخلي');
   });
 
   it('loads what the server returned into the form, never a secret', () => {
@@ -93,5 +99,8 @@ describe('integration settings (ADR-092)', () => {
     expect(o.realm).toBe('r');
     expect(o.clientSecret).toBe('');
     expect(oidcFromSaved(undefined)).toEqual(EMPTY_OIDC);
+    // saved before the http switch existed: an address in use stays in use, and the screen says so
+    expect(oidcFromSaved({ serverUrl: 'http://kc:8080', realm: 'r' } as never).allowHttp).toBe(true);
+    expect(oidcFromSaved({ serverUrl: 'http://kc:8080', realm: 'r', allowHttp: false } as never).allowHttp).toBe(false);
   });
 });

@@ -48,8 +48,11 @@ class AuthzMirrorIT extends IntegrationTest {
         root = org("ROOT", null);
     }
 
+    /** The person's own grant; an administrator also holds the final approval of permission requests, mirrored beside it (17 Dec 2026). */
+    private static final String OWN = " and object in (select 'grant:' || m.id from membership m where m.person_id = :p)";
+
     private Map<String, Object> holderCondition(UUID person) {
-        String c = jdbc.sql("select condition::text from authz_tuple where person_id = :p and relation = 'holder'")
+        String c = jdbc.sql("select condition::text from authz_tuple where person_id = :p and relation = 'holder'" + OWN)
                 .param("p", person).query(String.class).single();
         try {
             return JSON.readValue(c, new TypeReference<Map<String, Object>>() { });
@@ -120,19 +123,20 @@ class AuthzMirrorIT extends IntegrationTest {
                 .param("t", java.sql.Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS))).param("p", copy).update();
         sync.run(true);
         Map<String, Object> before = holderCondition(admin);
-        String holder = jdbc.sql("select object from authz_tuple where person_id = :p and relation = 'holder'")
+        String holder = jdbc.sql("select object from authz_tuple where person_id = :p and relation = 'holder'" + OWN)
                 .param("p", admin).query(String.class).single();
 
         // 1) the incident's UPDATE: every holder whose valid_to is in the past pushed to 2099 (this includes open-ended grants)
         int pushed = jdbc.sql("""
                 update authz_tuple set condition = jsonb_set(condition, '{valid_to}', '"2099-12-31T23:59:59Z"')
                 where object like 'grant:%' and relation = 'holder' and (condition->>'valid_to')::timestamptz < now()
-                  and person_id = :p""").param("p", admin).update();
+                  and person_id = :p""" + OWN).param("p", admin).update();
         assertThat(pushed).as("the open-ended grant matched the incident's «expired» query").isEqualTo(1);
         // 2) the incident's copy: the administrator's holder row for another person, ON CONFLICT DO NOTHING
         int copied = jdbc.sql("""
                 insert into authz_tuple(object, relation, subject, condition, person_id, kind)
                 select object, relation, :s, condition, :p, kind from authz_tuple where person_id = :a and relation = 'holder'
+                  and object in (select 'grant:' || m.id from membership m where m.person_id = :a)
                 on conflict do nothing""").param("s", "user:" + copy).param("p", copy).param("a", admin).update();
         assertThat(copied).isEqualTo(1);
         // worse than the incident: the copied holder also written into OpenFGA itself

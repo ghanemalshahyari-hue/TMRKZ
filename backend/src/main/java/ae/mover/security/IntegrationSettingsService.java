@@ -52,6 +52,7 @@ public class IntegrationSettingsService {
     private static final Pattern HOST = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$");
     private static final Pattern DOMAIN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$");
     private static final Pattern REALM = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$");
+    private static final Pattern CLAIM = Pattern.compile("^[A-Za-z][A-Za-z0-9_.-]{0,63}$");
     private static final Set<String> MODES = Set.of("ldaps", "starttls");
 
     /** The directory section as the screen shows it; {@code bindPassword} is write-only (null keeps the stored one). */
@@ -67,9 +68,29 @@ public class IntegrationSettingsService {
         }
     }
 
-    /** The Keycloak section as the screen shows it; {@code clientSecret} is write-only (null keeps the stored one). */
+    /**
+     * The Keycloak section as the screen shows it, with MOVER's fields; {@code clientSecret} is write-only (null keeps the stored
+     * one; none at all is a public client). {@code allowHttp} is null only on a section saved before the switch existed: its
+     * address keeps working, and the next save asks for the switch.
+     */
     public record Oidc(Boolean enabled, String serverUrl, String realm, String clientId, String clientSecret, String internalUrl,
-                       String issuer, String redirectUri, String caCertificatesPem) {
+                       String issuer, String redirectUri, String caCertificatesPem, String label, String usernameClaim, String scope,
+                       Integer timeoutSeconds, Boolean allowHttp) {
+
+        static Oidc empty() {
+            return new Oidc(true, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        }
+
+        /** What is kept as plain settings: everything but the secret. */
+        Oidc withoutSecret() {
+            return new Oidc(enabled, serverUrl, realm, clientId, null, internalUrl, issuer, redirectUri, caCertificatesPem, label, usernameClaim,
+                    scope, timeoutSeconds, allowHttp);
+        }
+
+        Oidc withCa(String pem) {
+            return new Oidc(enabled, serverUrl, realm, clientId, clientSecret, internalUrl, issuer, redirectUri, pem, label, usernameClaim, scope,
+                    timeoutSeconds, allowHttp);
+        }
 
         @Override
         public String toString() {
@@ -93,7 +114,7 @@ public class IntegrationSettingsService {
     private record Stored<T>(T form, String secret, UUID updatedBy, java.time.Instant updatedAt, String secretError) {
     }
 
-    private record Effective(long version, LdapProperties ldap, OidcProperties oidc, SSLContext ssl, HttpClient http) {
+    private record Effective(long version, LdapProperties ldap, OidcProperties oidc, String oidcLabel, SSLContext ssl, HttpClient http) {
     }
 
     private final JdbcClient jdbc;
@@ -162,6 +183,11 @@ public class IntegrationSettingsService {
         return current().oidc();
     }
 
+    /** The words on the automatic sign-in button, when the saved Keycloak names them; null = the page's own. */
+    public String oidcLabel() {
+        return current().oidcLabel();
+    }
+
     /** The HTTP client of the Keycloak back channel, trusting the runtime's CAs, the CA folder and the pasted certificates. */
     public HttpClient http() {
         return current().http();
@@ -195,10 +221,13 @@ public class IntegrationSettingsService {
         LdapProperties ldap = envLdap;
         OidcProperties oidc = envOidc;
         String pem = null;
+        String label = null;
+        String directoryPem = null;
         try {
             Stored<Directory> d = stored("DIRECTORY", Directory.class);
             if (d != null && Boolean.TRUE.equals(d.form().enabled())) {
                 ldap = toLdap(d.form(), d.secret());
+                directoryPem = d.form().caCertificatesPem();
             }
         } catch (RuntimeException e) {
             log.warn("Saved directory settings not applied; the environment's apply: {}", e.getMessage());
@@ -208,13 +237,14 @@ public class IntegrationSettingsService {
             if (o != null && Boolean.TRUE.equals(o.form().enabled())) {
                 oidc = toOidc(o.form(), o.secret());
                 pem = o.form().caCertificatesPem();
+                label = text(o.form().label());
             }
         } catch (RuntimeException e) {
             log.warn("Saved Keycloak settings not applied; the environment's apply: {}", e.getMessage());
         }
         SSLContext ssl;
         try {
-            ssl = Trust.withDefaults(Path.of(envLdap.caDir()), pem);
+            ssl = Trust.withDefaults(Path.of(envLdap.caDir()), both(directoryPem, pem));
         } catch (Exception e) {
             log.warn("Keycloak trust could not include the CA folder or the pasted certificates: {}", e.getMessage());
             try {
@@ -225,7 +255,15 @@ public class IntegrationSettingsService {
         }
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(oidc.httpTimeoutMs()))
                 .followRedirects(HttpClient.Redirect.NEVER).sslContext(ssl).build();
-        return new Effective(v, ldap, oidc, ssl, http);
+        return new Effective(v, ldap, oidc, label, ssl, http);
+    }
+
+    /**
+     * Keycloak's certificate usually comes from the same organisation's authority as the directory's: the directory's CA is
+     * trusted for it too, as MOVER, so nobody pastes the same certificate twice. Verification stays on.
+     */
+    private static String both(String directoryPem, String pem) {
+        return text(directoryPem) == null ? pem : text(pem) == null ? directoryPem : directoryPem + "\n" + pem;
     }
 
     /**
@@ -524,28 +562,38 @@ public class IntegrationSettingsService {
     public OidcProperties toOidc(Oidc in, String storedSecret) {
         Oidc o = normaliseOidc(in);
         String secret = o.clientSecret() != null ? o.clientSecret() : storedSecret;
-        if (o.serverUrl() == null || !(o.serverUrl().startsWith("https://") || o.serverUrl().startsWith("http://"))) {
-            throw ApiException.validation("اكتب عنوان خادم Keycloak الذي يفتحه المتصفح (https://…).");
+        // every empty field at once, as MOVER names them
+        java.util.List<String> empty = new java.util.ArrayList<>();
+        if (o.serverUrl() == null) {
+            empty.add("«عنوان خادم Keycloak»");
         }
-        try {
-            URI.create(o.serverUrl()).toURL();
-        } catch (Exception e) {
-            throw ApiException.validation("عنوان الخادم ليس عنواناً صالحاً.");
-        }
-        if (o.realm() == null || !REALM.matcher(o.realm()).matches()) {
-            throw ApiException.validation("اكتب اسم المجال (Realm).");
+        if (o.realm() == null) {
+            empty.add("«المجال (Realm)»");
         }
         if (o.clientId() == null) {
-            throw ApiException.validation("اكتب معرّف العميل (Client ID).");
+            empty.add("«معرّف العميل (Client ID)»");
         }
-        if (secret == null) {
-            throw ApiException.validation("اكتب سر العميل (Client Secret) الذي أصدره فريق Keycloak.");
+        if (!empty.isEmpty()) {
+            throw ApiException.validation("الإعداد غير مكتمل. الحقول الفارغة: " + String.join("، ", empty) + ".");
         }
-        if (o.internalUrl() != null && !(o.internalUrl().startsWith("https://") || o.internalUrl().startsWith("http://"))) {
-            throw ApiException.validation("العنوان الداخلي يبدأ بـ http:// أو https://.");
+        if (!REALM.matcher(o.realm()).matches() || o.clientId().length() > 255 || o.clientId().contains(" ")) {
+            throw ApiException.validation("يُكتب في «المجال (Realm)» و«معرّف العميل (Client ID)» الاسم وحده (مثال: master)، لا رابط ولا مسافات.");
+        }
+        address("عنوان خادم Keycloak", o.serverUrl(), o.allowHttp());
+        if (o.internalUrl() != null) {
+            address("العنوان الداخلي", o.internalUrl(), o.allowHttp());
         }
         if (o.redirectUri() != null && !(o.redirectUri().startsWith("https://") || o.redirectUri().startsWith("http://"))) {
             throw ApiException.validation("عنوان العودة يبدأ بـ http:// أو https://.");
+        }
+        if (o.usernameClaim() != null && !CLAIM.matcher(o.usernameClaim()).matches()) {
+            throw ApiException.validation("يُكتب في «حقل رقم الـــــU» اسم الحقل وحده (مثال: preferred_username).");
+        }
+        if (o.label() != null && o.label().length() > 60) {
+            throw ApiException.validation("نص زر الدخول لا يتجاوز 60 حرفاً.");
+        }
+        if (o.timeoutSeconds() != null && (o.timeoutSeconds() < 1 || o.timeoutSeconds() > 30)) {
+            throw ApiException.validation("مهلة Keycloak بين 1 و30 ثانية.");
         }
         try {
             Trust.parse(o.caCertificatesPem());
@@ -560,16 +608,52 @@ public class IntegrationSettingsService {
         if (redirect == null) {
             throw ApiException.validation("عنوان العودة غير معروف: اكتبه، أو اضبط TMRKZ_PUBLIC_URL في ملف البيئة.");
         }
-        return envOidc.withAutomatic(issuer, internal, o.clientId(), secret, redirect, envOidc.postLogoutRedirectUri());
+        return envOidc.withAutomatic(issuer, internal, o.clientId(), secret, redirect, envOidc.postLogoutRedirectUri(), o.usernameClaim(), o.scope(),
+                o.timeoutSeconds() == null ? envOidc.httpTimeoutMs() : o.timeoutSeconds() * 1000);
+    }
+
+    /** A bare server address: no credentials, query or fragment in it; plain http only by the switch. */
+    private static void address(String field, String url, Boolean allowHttp) {
+        URI u;
+        try {
+            u = URI.create(url);
+        } catch (IllegalArgumentException e) {
+            u = URI.create("");
+        }
+        boolean http = "http".equalsIgnoreCase(u.getScheme());
+        if (!http && !"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null || u.getRawUserInfo() != null || u.getRawQuery() != null
+                || u.getRawFragment() != null) {
+            throw ApiException.validation("العنوان في «" + field + "» غير صحيح. يُكتب عنوان الخادم وحده، مثال: https://sso.example.local");
+        }
+        if (http && Boolean.FALSE.equals(allowHttp)) {
+            throw ApiException.validation("العنوان في «" + field + "» يبدأ بـ http:// وهو غير محمي. اكتب العنوان الذي يبدأ بـ https://، أو فعّل «السماح بـ http (تطوير فقط)».");
+        }
     }
 
     private static Oidc normaliseOidc(Oidc in) {
         if (in == null) {
             throw ApiException.validation("لا إعدادات.");
         }
-        return new Oidc(in.enabled() == null ? Boolean.TRUE : in.enabled(), strip(text(in.serverUrl())), text(in.realm()), text(in.clientId()),
-                in.clientSecret() == null || in.clientSecret().isEmpty() ? null : in.clientSecret(), strip(text(in.internalUrl())),
-                strip(text(in.issuer())), text(in.redirectUri()), text(in.caCertificatesPem()));
+        String realm = text(in.realm());
+        return new Oidc(in.enabled() == null ? Boolean.TRUE : in.enabled(), bare(strip(text(in.serverUrl())), realm), realm, text(in.clientId()),
+                in.clientSecret() == null || in.clientSecret().isEmpty() ? null : in.clientSecret(), bare(strip(text(in.internalUrl())), realm),
+                strip(text(in.issuer())), text(in.redirectUri()), text(in.caCertificatesPem()), text(in.label()), text(in.usernameClaim()),
+                text(in.scope()), in.timeoutSeconds(), in.allowHttp());
+    }
+
+    /**
+     * Keycloak teams often hand over the realm's own address, or its discovery link, as «the address»: both name this realm, so
+     * they are reduced to the server's address, as MOVER. One that names another realm is left as it is, and fails visibly.
+     */
+    private static String bare(String url, String realm) {
+        if (url == null || realm == null) {
+            return url;
+        }
+        String u = url;
+        for (String end : new String[] {"/.well-known/openid-configuration", "/realms/" + realm}) {
+            u = u.endsWith(end) ? strip(u.substring(0, u.length() - end.length())) : u;
+        }
+        return u;
     }
 
     public String storedClientSecret() {
@@ -584,9 +668,7 @@ public class IntegrationSettingsService {
         String stored = storedClientSecret();
         toOidc(o, stored);
         String secret = o.clientSecret() != null ? o.clientSecret() : stored;
-        Oidc kept = new Oidc(o.enabled(), o.serverUrl(), o.realm(), o.clientId(), null, o.internalUrl(), o.issuer(), o.redirectUri(),
-                o.caCertificatesPem());
-        write("OIDC", kept, secret, ctx.personId());
+        write("OIDC", o.withoutSecret(), secret, ctx.personId());
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("enabled", o.enabled());
         detail.put("serverUrl", o.serverUrl());
@@ -595,6 +677,11 @@ public class IntegrationSettingsService {
         detail.put("internalUrl", o.internalUrl());
         detail.put("issuer", o.issuer());
         detail.put("redirectUri", o.redirectUri());
+        detail.put("label", o.label());
+        detail.put("usernameClaim", o.usernameClaim());
+        detail.put("scope", o.scope());
+        detail.put("timeoutSeconds", o.timeoutSeconds());
+        detail.put("allowHttp", o.allowHttp());
         detail.put("caCertificates", Trust.parse(o.caCertificatesPem()).size());
         audit.recordAs(ctx.actor(), "INTEGRATION_OIDC_SAVED", "SETTINGS", "integration/oidc", "إعدادات التكامل — Keycloak", detail,
                 "حفظ إعدادات الدخول الآلي");
@@ -693,9 +780,7 @@ public class IntegrationSettingsService {
                 if (o == null) {
                     throw ApiException.validation("قسم Keycloak غير محفوظ في «إعدادات التكامل».");
                 }
-                Oidc f = o.form();
-                write("OIDC", new Oidc(f.enabled(), f.serverUrl(), f.realm(), f.clientId(), null, f.internalUrl(), f.issuer(), f.redirectUri(),
-                        pem), o.secret(), by);
+                write("OIDC", o.form().withoutSecret().withCa(pem), o.secret(), by);
             }
             default -> throw ApiException.validation("قسم غير معروف: " + kind);
         }
@@ -750,7 +835,8 @@ public class IntegrationSettingsService {
         String realm = at > 0 ? issuer.substring(at + "/realms/".length()) : null;
         String internal = a.internalBaseUrl();
         int ia = internal == null ? -1 : internal.indexOf("/realms/");
-        return new Oidc(true, server, realm, a.clientId(), null, ia > 0 ? internal.substring(0, ia) : internal, issuer, null, null);
+        return new Oidc(true, server, realm, a.clientId(), null, ia > 0 ? internal.substring(0, ia) : internal, issuer, null, null, null, null, null,
+                null, null);
     }
 
     String envClientSecret() {
@@ -773,7 +859,9 @@ public class IntegrationSettingsService {
     /** A trust for a test of unsaved Keycloak values. */
     SSLContext sslFor(String pem) {
         try {
-            return Trust.withDefaults(Path.of(envLdap.caDir()), pem);
+            Stored<Directory> d = stored("DIRECTORY", Directory.class);
+            return Trust.withDefaults(Path.of(envLdap.caDir()), both(d == null || !Boolean.TRUE.equals(d.form().enabled()) ? null
+                    : d.form().caCertificatesPem(), pem));
         } catch (Exception e) {
             throw ApiException.validation("شهادة الجهة المصدرة: " + e.getMessage());
         }
@@ -794,21 +882,17 @@ public class IntegrationSettingsService {
 
     // ---- the assistant (ADR-056) -------------------------------------------------------------------------------------
 
-    /** Saved AI settings when enabled, otherwise the environment's. */
+    /** The saved AI settings — switched off there is off, whatever the environment says — otherwise the environment's. */
     public Assistant assistant() {
-        Assistant saved = null;
         try {
             Stored<Assistant> s = stored("ASSISTANT", Assistant.class);
-            if (s != null && Boolean.TRUE.equals(s.form().enabled())) {
-                saved = new Assistant(true, s.form().baseUrl(), s.form().model(),
+            if (s != null) {
+                return new Assistant(Boolean.TRUE.equals(s.form().enabled()), s.form().baseUrl(), s.form().model(),
                         s.secret() == null ? envAssistant.apiKey() : s.secret(),
                         s.form().timeoutSeconds() == null ? envAssistant.timeoutSeconds() : s.form().timeoutSeconds());
             }
         } catch (RuntimeException ignore) {
             // the environment answers below
-        }
-        if (saved != null) {
-            return saved;
         }
         return new Assistant(envAssistant.enabled(), envAssistant.baseUrl(), envAssistant.model(),
                 envAssistant.apiKey(), envAssistant.timeoutSeconds());
@@ -825,7 +909,7 @@ public class IntegrationSettingsService {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("keyConfigured", cipher.configured());
-        out.put("source", a != null && Boolean.TRUE.equals(a.form().enabled()) ? "SAVED" : envAssistant.enabled() ? "ENV" : "NONE");
+        out.put("source", a != null ? "SAVED" : envAssistant.enabled() ? "ENV" : "NONE");
         if (a != null) {
             Map<String, Object> saved = new LinkedHashMap<>();
             saved.put("enabled", a.form().enabled());

@@ -199,7 +199,7 @@ public class EmploymentContextResolver {
             }
         }
         String number = (String) p.get("employee_no");
-        if (number != null && number.startsWith(DIRECTORY_NUMBER_PREFIX)) {
+        if (number != null && (number.startsWith(DIRECTORY_NUMBER_PREFIX) || number.startsWith("USER-"))) {
             number = null; // a placeholder, never shown as a number
         }
         String username = first(text(h, "domain_account"), first((String) p.get("username"), text(d, "username")));

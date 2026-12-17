@@ -63,6 +63,25 @@ public class AccessRequestController {
         return requests.decide(access.context(actor), id, in);
     }
 
+    /** Followed, not decided now: advised on and waiting for another approver; and, for a final approver, still with the unit. */
+    @GetMapping("/following")
+    public Map<String, Object> following(Actor actor) {
+        return requests.following(access.context(actor));
+    }
+
+    public record Why(String reason) {
+    }
+
+    @PostMapping("/{id}/bypass")
+    public Map<String, Object> bypass(Actor actor, @PathVariable UUID id, @RequestBody(required = false) Why in) {
+        return requests.bypass(access.context(actor), id, in == null ? null : in.reason());
+    }
+
+    @PostMapping("/{id}/withdraw")
+    public Map<String, Object> withdraw(Actor actor, @PathVariable UUID id) {
+        return requests.withdraw(access.context(actor), id);
+    }
+
     /** «الصلاحيات التي ستصبح فعالة» before the final approval (ADR-069): what would be written, nothing written. */
     @PostMapping("/{id}/preview")
     public Map<String, Object> preview(Actor actor, @PathVariable UUID id, @RequestBody AccessRequestService.Preview in) {

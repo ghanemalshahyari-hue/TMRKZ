@@ -61,6 +61,10 @@ class EnterpriseSignInIT extends IntegrationTest {
     /** Every token-endpoint path called, in order (which realm the backend went to). */
     static final List<String> TOKEN_CALLS = new java.util.concurrent.CopyOnWriteArrayList<>();
     static volatile boolean tokenEndpointDown;
+    /** What the discovery document states instead of the realm's own issuer (null: its own). */
+    static volatile String discoveryIssuer;
+    /** Public keys the realms publish besides their RSA one (other signature algorithms). */
+    static final List<com.nimbusds.jose.jwk.JWK> EXTRA_KEYS = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** ADR-109: every back-channel end-session call (realm path + form), and whether that endpoint answers with an error. */
     static final List<Map<String, String>> LOGOUT_CALLS = new java.util.concurrent.CopyOnWriteArrayList<>();
     static volatile boolean logoutEndpointDown;
@@ -76,8 +80,18 @@ class EnterpriseSignInIT extends IntegrationTest {
             PLATFORM_KEY = new RSAKeyGenerator(2048).keyID("p1").generate();
             PROVIDER = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             for (Map.Entry<String, RSAKey> realm : Map.of("test", KEY, "platform", PLATFORM_KEY).entrySet()) {
+                PROVIDER.createContext("/realms/" + realm.getKey() + "/.well-known/openid-configuration", ex -> {
+                    byte[] b = ("{\"issuer\":\"" + (discoveryIssuer != null ? discoveryIssuer : "http://localhost:" + PROVIDER.getAddress().getPort()
+                            + "/realms/" + realm.getKey()) + "\"}").getBytes(StandardCharsets.UTF_8);
+                    ex.getResponseHeaders().add("Content-Type", "application/json");
+                    ex.sendResponseHeaders(200, b.length);
+                    ex.getResponseBody().write(b);
+                    ex.close();
+                });
                 PROVIDER.createContext("/realms/" + realm.getKey() + "/protocol/openid-connect/certs", ex -> {
-                    byte[] b = new JWKSet(realm.getValue().toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
+                    List<com.nimbusds.jose.jwk.JWK> published = new java.util.ArrayList<>(List.of(realm.getValue().toPublicJWK()));
+                    published.addAll(EXTRA_KEYS);
+                    byte[] b = new JWKSet(published).toString().getBytes(StandardCharsets.UTF_8);
                     ex.getResponseHeaders().add("Content-Type", "application/json");
                     ex.sendResponseHeaders(200, b.length);
                     ex.getResponseBody().write(b);
@@ -750,7 +764,7 @@ class EnterpriseSignInIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("auth_time: required (max_age is always sent), never replaced by iat; future, too old or pre-step-up values are refused")
+    @DisplayName("auth_time: never replaced by iat; future, too old or pre-step-up values are refused; a sign-in without it proves no time, a step-up without it is refused")
     void authenticationTime() throws Exception {
         UUID person = hrPerson("at" + sfx, true);
         membership(person, "APPROVER", org, null);
@@ -761,9 +775,12 @@ class EnterpriseSignInIT extends IntegrationTest {
         assertThat(location(future.get(callbackWithAuthTime(authorizationOf(future.get("/api/v1/auth/oidc/start")), sub, "at" + sfx, now + 600))))
                 .startsWith("/#auth-error=IDENTITY_SIGN_IN_FAILED");
 
+        // admitted as the movement programme admits it, with no proven time: the first approval will ask for a step-up
         Browser missing = new Browser();
-        assertThat(location(missing.get(callbackWithAuthTime(authorizationOf(missing.get("/api/v1/auth/oidc/start")), sub, "at" + sfx, null))))
-                .startsWith("/#auth-error=IDENTITY_SIGN_IN_FAILED");
+        assertThat(location(missing.get(callbackWithAuthTime(authorizationOf(missing.get("/api/v1/auth/oidc/start")), sub, "at" + sfx, null)))).isEqualTo("/");
+        assertThat(jdbc.sql("select count(*) from user_session where person_id = :p and authenticated_at is null").param("p", person)
+                .query(Long.class).single()).isEqualTo(1);
+        jdbc.sql("delete from user_session where person_id = :p").param("p", person).update();
         Browser tooOld = new Browser();
         assertThat(location(tooOld.get(callbackWithAuthTime(authorizationOf(tooOld.get("/api/v1/auth/oidc/start")), sub, "at" + sfx, now - 50000))))
                 .startsWith("/#auth-error=IDENTITY_SIGN_IN_FAILED");
@@ -782,12 +799,121 @@ class EnterpriseSignInIT extends IntegrationTest {
                 .isEqualTo("REAUTHENTICATION_REQUIRED");
 
         // max_age=0 makes auth_time mandatory, and it must not predate the step-up (a reused old session).
-        assertThat(location(b.get(callbackWithAuthTime(reauthOf(b), sub, "at" + sfx, null)))).startsWith("/#auth-error=IDENTITY_SIGN_IN_FAILED");
+        assertThat(location(b.get(callbackWithAuthTime(reauthOf(b), sub, "at" + sfx, null))))
+                .isEqualTo("/#auth-error=IDENTITY_SIGN_IN_FAILED&reason=NO_AUTH_TIME");
         assertThat(location(b.get(callbackWithAuthTime(reauthOf(b), sub, "at" + sfx, now - 3600)))).startsWith("/#auth-error=IDENTITY_SIGN_IN_FAILED");
         assertThat(b.post("/api/v1/tasks/" + task + "/decision", decision).statusCode()).isEqualTo(403);
         assertThat(location(b.get(callbackWithAuthTime(reauthOf(b), sub, "at" + sfx, Instant.now().getEpochSecond())))).isEqualTo("/#review");
         assertThat(b.post("/api/v1/tasks/" + task + "/decision", decision).statusCode()).isEqualTo(200);
         assertThat(activeReservations(res)).isEqualTo(1);
+    }
+
+    /** The provider's token with every time taken from ITS clock, {@code offset} seconds from ours, signed as the caller says. */
+    private String callbackAt(Authorization a, String subject, String account, long offset, com.nimbusds.jose.JWSSigner signer, JWSHeader header)
+            throws Exception {
+        Instant theirs = Instant.now().plusSeconds(offset);
+        JWTClaimsSet claims = new JWTClaimsSet.Builder().issuer(issuer()).subject(subject).audience(CLIENT).issueTime(Date.from(theirs))
+                .expirationTime(Date.from(theirs.plusSeconds(60))).claim("nonce", a.nonce()).claim("auth_time", theirs.getEpochSecond() - 5)
+                .claim("preferred_username", account).claim("name", "موظف " + account).claim("azp", CLIENT).build();
+        SignedJWT jwt = new SignedJWT(header, claims);
+        if (signer != null) {
+            jwt.sign(signer);
+        }
+        String code = UUID.randomUUID().toString();
+        CODES.put(code, new Grant(a.challenge(), jwt.serialize()));
+        return "/api/v1/auth/oidc/callback?code=" + code + "&state=" + a.state();
+    }
+
+    private static JWSHeader header(JWSAlgorithm alg, String kid) {
+        return new JWSHeader.Builder(alg).keyID(kid).type(JOSEObjectType.JWT).build();
+    }
+
+    @Test
+    @DisplayName("KC-01 a server clock hours from Keycloak's still signs people in, with the time proven in our own clock; half a day is refused and says why")
+    void clockDifference() throws Exception {
+        UUID person = hrPerson("ck" + sfx, true);
+        membership(person, "APPROVER", org, null);
+        String sub = "sub-ck-" + sfx;
+        for (long offset : List.of(-3600L, 3600L, -39600L)) {
+            Browser b = new Browser();
+            assertThat(location(b.get(callbackAt(authorizationOf(b.get("/api/v1/auth/oidc/start")), sub, "ck" + sfx, offset, new RSASSASigner(KEY),
+                    header(JWSAlgorithm.RS256, KEY.getKeyID()))))).as(String.valueOf(offset)).isEqualTo("/");
+            Instant proven = jdbc.sql("select authenticated_at from user_session where person_id = :p order by created_at desc limit 1").param("p", person)
+                    .query(java.time.OffsetDateTime.class).single().toInstant();
+            assertThat(proven).as(String.valueOf(offset)).isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(1));
+            // and so does a step-up: it is judged by the same clock
+            assertThat(location(b.get(callbackAt(reauthOf(b), sub, "ck" + sfx, offset, new RSASSASigner(KEY), header(JWSAlgorithm.RS256, KEY.getKeyID())))))
+                    .as(String.valueOf(offset)).isEqualTo("/#review");
+        }
+        Browser far = new Browser();
+        assertThat(location(far.get(callbackAt(authorizationOf(far.get("/api/v1/auth/oidc/start")), sub, "ck" + sfx, -46000L, new RSASSASigner(KEY),
+                header(JWSAlgorithm.RS256, KEY.getKeyID()))))).isEqualTo("/#auth-error=IDENTITY_SIGN_IN_FAILED&reason=CLOCK");
+    }
+
+    @Test
+    @DisplayName("KC-02 every public-key signature Keycloak offers is accepted with its own published key; a forged one is refused and says why")
+    void signatures() throws Exception {
+        hrPerson("sg" + sfx, true);
+        String sub = "sub-sg-" + sfx;
+        com.nimbusds.jose.jwk.ECKey ec = new com.nimbusds.jose.jwk.gen.ECKeyGenerator(com.nimbusds.jose.jwk.Curve.P_384).keyID("ec-" + sfx).generate();
+        java.security.KeyPair ed = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        byte[] spki = ed.getPublic().getEncoded();
+        com.nimbusds.jose.jwk.OctetKeyPair okp = new com.nimbusds.jose.jwk.OctetKeyPair.Builder(com.nimbusds.jose.jwk.Curve.Ed25519,
+                com.nimbusds.jose.util.Base64URL.encode(java.util.Arrays.copyOfRange(spki, spki.length - 32, spki.length))).keyID("ed-" + sfx).build();
+        EXTRA_KEYS.addAll(List.of(ec.toPublicJWK(), okp));
+        com.nimbusds.jose.JWSSigner edSigner = new com.nimbusds.jose.JWSSigner() {
+            private final com.nimbusds.jose.jca.JCAContext jca = new com.nimbusds.jose.jca.JCAContext();
+
+            @Override
+            public com.nimbusds.jose.util.Base64URL sign(JWSHeader h, byte[] input) throws com.nimbusds.jose.JOSEException {
+                try {
+                    java.security.Signature s = java.security.Signature.getInstance("Ed25519");
+                    s.initSign(ed.getPrivate());
+                    s.update(input);
+                    return com.nimbusds.jose.util.Base64URL.encode(s.sign());
+                } catch (java.security.GeneralSecurityException e) {
+                    throw new com.nimbusds.jose.JOSEException(e.getMessage(), e);
+                }
+            }
+
+            @Override
+            public java.util.Set<JWSAlgorithm> supportedJWSAlgorithms() {
+                return java.util.Set.of(JWSAlgorithm.EdDSA);
+            }
+
+            @Override
+            public com.nimbusds.jose.jca.JCAContext getJCAContext() {
+                return jca;
+            }
+        };
+        try {
+            Map<JWSHeader, com.nimbusds.jose.JWSSigner> good = new LinkedHashMap<>();
+            good.put(header(JWSAlgorithm.RS512, KEY.getKeyID()), new RSASSASigner(KEY));
+            good.put(header(JWSAlgorithm.PS384, KEY.getKeyID()), new RSASSASigner(KEY));
+            good.put(header(JWSAlgorithm.ES384, ec.getKeyID()), new com.nimbusds.jose.crypto.ECDSASigner(ec));
+            good.put(header(JWSAlgorithm.EdDSA, okp.getKeyID()), edSigner);
+            for (Map.Entry<JWSHeader, com.nimbusds.jose.JWSSigner> g : good.entrySet()) {
+                Browser b = new Browser();
+                assertThat(location(b.get(callbackAt(authorizationOf(b.get("/api/v1/auth/oidc/start")), sub, "sg" + sfx, 0, g.getValue(), g.getKey()))))
+                        .as(g.getKey().getAlgorithm().getName()).isEqualTo("/");
+            }
+            // the Ed25519 signature over other words, and a shared-secret algorithm signed with the public key
+            Browser forged = new Browser();
+            String cb = callbackAt(authorizationOf(forged.get("/api/v1/auth/oidc/start")), sub, "sg" + sfx, 0, edSigner, header(JWSAlgorithm.EdDSA, okp.getKeyID()));
+            String code = cb.substring(cb.indexOf("code=") + 5, cb.indexOf("&state"));
+            Grant real = CODES.get(code);
+            String[] parts = real.idToken().split("\\.");
+            String other = Base64.getUrlEncoder().withoutPadding().encodeToString(new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8)
+                    .replace("sg" + sfx, "xx" + sfx).getBytes(StandardCharsets.UTF_8));
+            CODES.put(code, new Grant(real.challenge(), parts[0] + "." + other + "." + parts[2]));
+            assertThat(location(forged.get(cb))).isEqualTo("/#auth-error=IDENTITY_SIGN_IN_FAILED&reason=SIGNATURE");
+            Browser hmac = new Browser();
+            assertThat(location(hmac.get(callbackAt(authorizationOf(hmac.get("/api/v1/auth/oidc/start")), sub, "sg" + sfx, 0,
+                    new com.nimbusds.jose.crypto.MACSigner(KEY.toRSAPublicKey().getEncoded()), header(JWSAlgorithm.HS256, KEY.getKeyID())))))
+                    .isEqualTo("/#auth-error=IDENTITY_SIGN_IN_FAILED&reason=SIGNATURE");
+        } finally {
+            EXTRA_KEYS.clear();
+        }
     }
 
     @Test

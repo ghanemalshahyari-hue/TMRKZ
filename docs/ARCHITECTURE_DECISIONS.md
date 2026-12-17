@@ -3964,3 +3964,76 @@ theirs. The lasting roles of `admin` and `developer` are given again at every si
 Whole backend suite: 508 of 512; the four that fail are the four of ADR-133 and ADR-134 (`MatrixColumnsIT`, `OperationalPostureScaleIT`,
 `SupportIT.knowledge`, `FyiConfigurationIT`).
 Not run: anything on the VM.
+
+## ADR-137 The Update Center applies a whole release (17 Dec 2026)
+
+**Owner (17 Dec), with the server's message.** The release of ADR-136 could be applied neither by the application nor by VM_TOOL. The application said
+«لا يُبنى الخادم بهذا الإصدار»: `PersonRolesService` did not find what `IdentityService` and `AdministratorService` have in the same release.
+
+**Cause.** The Update Center compares the installation with what the last BROWSER update wrote. Files written since by the drag tool or VM_TOOL are
+«changed on this machine», and it left those unticked. New files were ticked, so part of a release was sent. The build check refused it and
+nothing was applied. Reproduced with the worker itself (release of the morning installed, last browser update 30 Nov): 24 of 50 files unticked,
+the same three errors; the two files named are among them. VM_TOOL: the login for TMRKZ on that USB is still the example, and the tool stops there.
+
+**Decision.** Replaces, for a file changed on this machine, «never preselects it» of ADR-106.
+- The whole release is ticked (`lib/updateSelection.ts`); a file changed on this machine is still marked, and what is replaced is backed up as
+  always. The containers' settings and a mass deletion stay a choice by hand.
+- With a file of the release left out, the page says how many and which, with «اختيار الإصدار كاملاً». It does not forbid it.
+- When the build fails and server files were left out, the worker's message says that first.
+
+**For an installation still on the old page:** set `backups/updates/installed-MANIFEST.tsv` aside (rename it), then choose the folder again. Nothing is
+marked then, everything is ticked, and the next update writes the list anew. Tried the same way: 50 of 50 ticked, built, 1012 of 1012 files right.
+
+**Evidence.** `updateSelection.test.ts` 2; frontend 500. The trial above in a throw-away container without network. Not tried: the page in a browser, the VM.
+
+## ADR-138 Permission requests and Keycloak as the movement programme has them; who left the service is stopped at once (17 Dec 2026)
+
+**Owner (17 Dec).** Compare the two programmes in permissions, units, permission requests and settings, and make TMRKZ the same; then, on the
+findings: «اوكي خلى نفس هذا نفس موفر كي كلوك … حطوا زر الاختبار … ابني المقترحات». Approved with it: a system administrator approves permission
+requests; nobody grants himself a permission; «ملف الوحدة» stays removed (ADR-077); «إرجاع للتعديل», end dates and «البدء من جديد» stay.
+
+**Found, in the code.** A person HR says has left kept his account and permissions (people are not read in bulk by default, and the one-person refresh
+only noted it). One scope was given to every permission of a request, and on that path a final approver limited to some units could give beyond them.
+A new request told nobody, although the page promised a notice; the bell opened another page; «أوصي بالرفض» was shown as «اعتماد». A unit made by
+hand had no level, so no approval route stopped at it. The assistant switched off on the screen stayed on when `.env` said on. Keycloak: a server
+clock more than a minute away refused every sign-in, and the test never asked whether Keycloak would take this client.
+
+**Decision — Keycloak.**
+- *The provider's clock judges* (`OidcClient.requireTimes`): the token's `iat` is its present, as the token came just now over the back channel and
+  carries this attempt's nonce. Up to 12 hours of difference; the proven authentication time is stored in our own clock, so a step-up works too. The
+  platform password path keeps its 60 seconds. A sign-in without `auth_time` is admitted with no proven time (the first approval asks for a step-up);
+  a step-up without it is refused. This replaces «mandatory» of ADR-016 for a sign-in.
+- *Every public-key signature Keycloak offers*, Ed25519 included, each with its own published key.
+- *The server is asked before the browser is sent* (remembered five minutes), and a refused sign-in names its cause on the sign-in page.
+- *«اختبار الاتصال»* (`OidcClient.check`) goes through the server and its certificate, the realm, the client, the return address and the secret, and names
+  the field to correct and what to write. It is never disabled by an unfinished form. Nobody signs in and nothing is saved.
+- *The fields MOVER has*: the button's words, the claim of the user number, scope, time limit, «السماح بـ http». The secret is optional (a public client). The
+  realm's address or its discovery link is reduced to the server's. The directory's CA is trusted for Keycloak too. Importing the other program's file
+  brings its AI server as well (its address has no `/v1`; ours does).
+
+**Decision — permission requests.**
+- *A system administrator always gives the final approval of permission requests*, read by `GrantSource` from his own grant: it begins and ends with it, and
+  separation of duties holds. It opens nothing else: no stage of a stationing request (ADR-125 stands) and no reading of requests.
+- *Each permission has its own level and unit.* There is one plan for every final approval (`planAccessGrants`): what it may give, how far, and what it
+  replaces are checked there and written by it. Another level of a permission already held at the unit replaces it.
+- *Who it goes to:* the nearest access manager who is neither the applicant nor away in HR, else the one above; the final approval goes to everyone
+  covering the unit, not only the nearest.
+- *Notices* at every turn, opening the right page; what was granted, or who refused, at which step and why.
+- *«إلغاء الطلب»* by the applicant (state CANCELLED, V74); *«تجاوز المراجعة المحلية»* by a final approver, recorded with who and why (V75), never by the
+  applicant nor by the unit's own reviewer; *«أوصيت بها»* and *«قيد مراجعة الوحدة»* to follow; the applicant's card; the steps and the log (`trail`). The
+  reason is optional.
+
+**Decision — HR and units.** HR saying a person is inactive stops him by the synchronisation's own rules at the next need and at a final approval
+(`HrPeopleService.depart`). A system administrator is reported to the other administrators and not stopped by HR alone. A unit without a level of its own
+stands one below its parent (`OrganizationHierarchy.withLevels`); a level HR states is never changed.
+
+**Kept different on purpose.** A person who holds permissions may ask for more, and says where (ADR-094, ADR-133). One Keycloak, not several.
+
+**Effects to know.** V74 and V75 run by themselves. An address beginning with http:// keeps working until the section is saved again; the save then asks for
+the switch. Requests waiting now follow the new rules at once.
+
+**Evidence.** `EnterpriseSignInIT` KC-01 (clock −11 h … +1 h, 12.8 h refused), KC-02 (RS512, PS384, ES384, EdDSA; forged and HS256 refused); `IntegrationSettingsIT`
+INT-02 (seven causes of the test), INT-03; `WorkflowGraphIT` PAR-01…05; `HrOnDemandIT` OD-05; `HierarchyLevelsTest`; `accessGrants.test.ts`. On a throw-away copy in Edge:
+`tests/acceptance/access-parity.py` (`ops/local/trial-copy.sh`). Frontend 504. Whole backend suite: 518 of 522; the four that
+fail are the four of ADR-133, ADR-134 and ADR-136 (`MatrixColumnsIT`, `OperationalPostureScaleIT`, `SupportIT.knowledge`, `FyiConfigurationIT`).
+Not tried: the real enterprise Keycloak, the VM.

@@ -191,8 +191,8 @@ class SiteSetupIT extends RestationingTestBase {
         Res fixed = admin.post("/stationing/corrections", Map.of("organizationId", fresh2.toString(), "siteId", site.toString(),
                 "reason", "الجهة المسؤولة هي الوحدة المتمركزة"));
         assertThat(fixed.status()).as("«تثبيت» on the site's card: " + fixed).isEqualTo(200);
-        assertThat(admin.get("/me").body().path("permissions").toString()).as("still no reading or deciding")
-                .contains("CORRECT_STATIONING", "MANAGE_SITE_LINKS").doesNotContain("\"VIEW\"", "APPROVE");
+        assertThat(admin.get("/me").body().path("permissions").toString()).as("still no reading of requests, and no stage of a stationing request to decide")
+                .contains("CORRECT_STATIONING", "MANAGE_SITE_LINKS").doesNotContain("\"VIEW\"", "FINAL_APPROVE_STATIONING", "DECIDE_UNIT_OPERATIONS", "APPROVE_HIERARCHY");
     }
 
     @Test

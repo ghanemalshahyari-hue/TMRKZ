@@ -40,11 +40,16 @@ public class OutboxProcessor {
     private final MeterRegistry meters;
     private final boolean enabled;
     private final ae.mover.stationing.PlaceInfo placeInfo;
+    private final ae.mover.workflow.PlaceResolver places;
+    private final ae.mover.access.SeparationOfDuties separation;
 
     public OutboxProcessor(JdbcClient jdbc, Json json, Clock clock, TransactionTemplate tx, AccessService access,
                            MeterRegistry meters, @Value("${mover.outbox.enabled:true}") boolean enabled,
-                           ae.mover.stationing.PlaceInfo placeInfo) {
+                           ae.mover.stationing.PlaceInfo placeInfo, ae.mover.workflow.PlaceResolver places,
+                           ae.mover.access.SeparationOfDuties separation) {
         this.placeInfo = placeInfo;
+        this.places = places;
+        this.separation = separation;
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
@@ -148,15 +153,25 @@ public class OutboxProcessor {
         }
         String number = (String) r.get("number");
         UUID creator = (UUID) r.get("created_by");
+        Map<String, Object> asked = jdbc.sql("""
+                select a.person_id, array_to_string(a.granted, ',') as granted, a.recommend_reject, a.reviewed_name, o.name as unit,
+                       coalesce(nullif(coalesce(h.rank_name, d.rank), '') || ' ', '') || p.display_name as person, q.last_note
+                from access_request a join request q on q.id = a.request_id join person p on p.id = a.person_id
+                join organization o on o.id = a.unit_org_id left join person_directory_profile d on d.person_id = p.id
+                left join hr_person h on p.source = 'HR' and h.external_id = p.source_external_id
+                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
+                where a.request_id = :r""").param("r", requestId).query().listOfRows().stream().findFirst().orElse(null);
+        if (asked != null) {
+            accessEvent(eventId, type, payload, requestId, number, asked);
+            return;
+        }
         switch (type) {
             case "REQUEST_RETURNED" -> notify(eventId, creator, "REQUEST_RETURNED", "أعيد الطلب " + number + " للتعديل",
                     "راجع ملاحظة المراجع وعدّل الطلب ثم أعد تقديمه.", requestId);
             case "REQUEST_REJECTED" -> notify(eventId, creator, "REQUEST_REJECTED", "رُفض الطلب " + number,
                     "اطلع على سبب الرفض في سجل الطلب.", requestId);
             case "REQUEST_APPROVED" -> {
-                boolean accessRequest = jdbc.sql("select count(*) from access_request where request_id = :r").param("r", requestId).query(Long.class).single() > 0;
-                notify(eventId, creator, "REQUEST_APPROVED", "اعتُمد الطلب " + number,
-                        accessRequest ? "فُعّلت صلاحياتك المعتمدة." : "ثُبت الحجز الإداري وفق الفترة المعتمدة.", requestId);
+                notify(eventId, creator, "REQUEST_APPROVED", "اعتُمد الطلب " + number, "ثُبت الحجز الإداري وفق الفترة المعتمدة.", requestId);
                 notifyInfoRecipients(eventId, requestId, number, (String) r.get("type_name"), (String) r.get("resources"));
                 notifyFyi(eventId, requestId, number, (String) r.get("type_name"), (String) r.get("resources"));
             }
@@ -164,6 +179,64 @@ public class OutboxProcessor {
                     "تجاوزت إحدى مراحل المراجعة مهلتها المحددة.", requestId);
             default -> {
                 // REQUEST_SUBMITTED etc.: reviewers see work through their task list; nothing to deliver.
+            }
+        }
+    }
+
+    private static final String DESK = "#accessInbox";
+    private static final String MINE = "#requestAccess";
+
+    /**
+     * A permission request tells its people at every turn, as in the movement programme (owner, 17 Dec 2026): whoever may decide
+     * the open step when the request reaches it, and the applicant of each step, with what was granted or why it was refused.
+     */
+    private void accessEvent(long eventId, String type, Map<String, Object> payload, UUID requestId, String number, Map<String, Object> a) {
+        UUID person = (UUID) a.get("person_id");
+        String note = a.get("last_note") == null ? "" : ": " + a.get("last_note");
+        switch (type) {
+            case "REQUEST_SUBMITTED" -> waiting(eventId, requestId, number, a, "");
+            case "ACCESS_RECOMMENDED" -> {
+                boolean against = Boolean.TRUE.equals(a.get("recommend_reject"));
+                notify(eventId, person, "ACCESS_PROGRESS", (against ? "أُوصي برفض طلب صلاحيتك " : "أُوصي بطلب صلاحيتك ") + number,
+                        "راجعه " + a.get("reviewed_name") + "؛ الطلب الآن بانتظار الاعتماد النهائي.", requestId, MINE);
+                waiting(eventId, requestId, number, a, (against ? " — أوصى برفضه " : " — أوصى به ") + a.get("reviewed_name"));
+            }
+            case "ACCESS_REVIEW_BYPASSED" -> waiting(eventId, requestId, number, a, " — " + payload.getOrDefault("why", ""));
+            case "ACCESS_REROUTED" -> {
+                notify(eventId, person, "ACCESS_PROGRESS", "أُعيد توجيه طلب صلاحيتك " + number,
+                        "تغيرت وحدتك في الموارد البشرية؛ انتقل الطلب نفسه إلى وحدتك الحالية «" + a.get("unit") + "».", requestId, MINE);
+                waiting(eventId, requestId, number, a, "");
+            }
+            case "REQUEST_APPROVED" -> notify(eventId, person, "REQUEST_APPROVED", "اعتُمد طلب صلاحيتك " + number,
+                    "فُعِّل: " + jdbc.sql("select coalesce(string_agg(name, '، ' order by sort_order), '') from role_def where code = any(string_to_array(:c, ','))")
+                            .param("c", String.valueOf(a.get("granted"))).query(String.class).single() + ".", requestId, MINE);
+            case "REQUEST_REJECTED", "REQUEST_RETURNED" -> {
+                boolean rejected = "REQUEST_REJECTED".equals(type);
+                String by = jdbc.sql("""
+                        select stage_name || ' (' || actor_name || ')' from decision where request_id = :r and decision in ('REJECT', 'RETURN')
+                        order by decided_at desc limit 1""").param("r", requestId).query(String.class).optional().orElse("");
+                notify(eventId, person, type, (rejected ? "رُفض طلب صلاحيتك " : "أُعيد طلب صلاحيتك للتعديل ") + number, by + note, requestId, MINE);
+            }
+            default -> {
+                // nothing to say about the other events of a permission request
+            }
+        }
+    }
+
+    /** Whoever may decide the request's open steps now; never the applicant, nor whoever already decided another step of it. */
+    private void waiting(long eventId, UUID requestId, String number, Map<String, Object> a, String why) {
+        java.util.Set<UUID> requesters = separation.requester(requestId);
+        for (Map<String, Object> t : jdbc.sql("""
+                select stage_key, role_code, target_org_id, final, assigned_person_id from task_assignment
+                where request_id = :r and status = 'OPEN' and target_org_id is not null""").param("r", requestId).query().listOfRows()) {
+            java.util.Set<UUID> people = new java.util.LinkedHashSet<>(t.get("assigned_person_id") != null ? java.util.Set.of((UUID) t.get("assigned_person_id"))
+                    : places.scope((String) t.get("role_code"), (UUID) t.get("target_org_id"), requesters).people());
+            people.removeAll(requesters);
+            people.removeAll(separation.earlierApprovers(requestId, (String) t.get("stage_key")));
+            boolean last = Boolean.TRUE.equals(t.get("final"));
+            for (UUID p : people) {
+                notify(eventId, p, "ACCESS_WAITING", "طلب صلاحية " + number + " من " + a.get("person"),
+                        last ? "بانتظار اعتمادك النهائي" + why + "." : "بانتظار مراجعتك — " + a.get("unit") + ".", requestId, DESK);
             }
         }
     }
@@ -207,11 +280,16 @@ public class OutboxProcessor {
     }
 
     private void notify(long eventId, UUID person, String kind, String title, String body, UUID requestId) {
+        notify(eventId, person, kind, title, body, requestId, null);
+    }
+
+    /** {@code link}: the page a click opens; null = the request's own list. */
+    private void notify(long eventId, UUID person, String kind, String title, String body, UUID requestId, String link) {
         jdbc.sql("""
-                insert into notification(id, person_id, outbox_event_id, kind, title, body, request_id, created_at)
-                values (:id, :p, :e, :k, :t, :b, :r, :now) on conflict (outbox_event_id, person_id, kind) do nothing""")
+                insert into notification(id, person_id, outbox_event_id, kind, title, body, request_id, created_at, link)
+                values (:id, :p, :e, :k, :t, :b, :r, :now, :l) on conflict (outbox_event_id, person_id, kind) do nothing""")
                 .param("id", UUID.randomUUID()).param("p", person).param("e", eventId).param("k", kind).param("t", title)
-                .param("b", body).param("r", requestId).param("now", Db.ts(Instant.now(clock))).update();
+                .param("b", body).param("r", requestId).param("now", Db.ts(Instant.now(clock))).param("l", link).update();
     }
 
     public long pending() {

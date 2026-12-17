@@ -277,6 +277,42 @@ class HrOnDemandIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("OD-05 who left the service is stopped the moment HR says so — account, permissions and session — even with people never read in bulk; a system administrator is reported to the others, not locked out")
+    void leaverStoppedOnTheNextNeed() {
+        tree();
+        personRow("1", "موظف غادر", "3", "gone1" + sfx, "رائد");
+        personRow("2", "مدير غادر", "3", "gone2" + sfx, "رائد");
+        configure(false, false, true);
+        run();
+        List<UUID> people = new ArrayList<>();
+        for (String n : List.of("1", "2")) {
+            assertThat(admin.post("/access/unit-members", Map.of("organizationId", orgOf("3").toString(), "employeeNo", "N" + sfx + "-" + n)).status()).isEqualTo(200);
+            people.add(jdbc.sql("select id from person where employee_no = :n").param("n", "N" + sfx + "-" + n).query(UUID.class).single());
+        }
+        UUID gone = people.get(0);
+        UUID administrator = people.get(1);
+        membership(gone, role("ODREAD", "ORGANIZATION", "VIEW"), orgOf("3"), null);
+        membership(administrator, "SYSTEM_ADMIN", orgOf("1"), null);
+        for (UUID p : people) {
+            jdbc.sql("insert into user_session(id, person_id, created_at, last_seen_at, expires_at) values (:i, :p, now(), now(), now() + interval '1 hour')")
+                    .param("i", "s-" + p).param("p", p).update();
+        }
+        jdbc.sql("update " + schema + ".people_t set status_desc = 'متقاعد' where full_name in ('موظف غادر', 'مدير غادر')").update();
+        jdbc.sql("update person set hr_fetched_at = now() - interval '25 hours' where id in (:p)").param("p", people).update();
+        people.forEach(this::refresh);
+
+        assertThat(jdbc.sql("select status from person where id = :p").param("p", gone).query(String.class).single()).isEqualTo("DISABLED");
+        assertThat(jdbc.sql("select count(*) from membership where person_id = :p and (valid_to is null or valid_to > now() + interval '2 seconds')").param("p", gone).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from user_session where person_id = :p").param("p", gone).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from audit_event where action = 'HR_PERSON_DEPARTED' and entity_id = :p").param("p", gone.toString()).query(Long.class).single()).isEqualTo(1);
+
+        assertThat(jdbc.sql("select status from person where id = :p").param("p", administrator).query(String.class).single()).as("reported, never locked out by HR").isEqualTo("ACTIVE");
+        assertThat(jdbc.sql("select count(*) from membership where person_id = :p and role_code = 'SYSTEM_ADMIN' and valid_to is null").param("p", administrator).query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from audit_event where action = 'HR_ADMIN_DEPARTED' and entity_id = :p").param("p", administrator.toString()).query(Long.class).single()).isEqualTo(1);
+        jdbc.sql("update hr_source set enabled = false").update();
+    }
+
+    @Test
     @DisplayName("OD-02 the scope a person may ask for is their MAIN unit's tree, never another main unit's; a request outside it is refused")
     void scopeIsTheMainUnitTree() {
         tree();

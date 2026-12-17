@@ -46,7 +46,7 @@ public class ZeroAccessFilter extends OncePerRequestFilter {
             "GET /api/v1/system/state",
             "GET /api/v1/openapi.json");
     private static final Pattern OPEN_PATTERNS = Pattern.compile(
-            "POST /api/v1/access-requests/[0-9a-fA-F-]{36}/resubmit|POST /api/v1/notifications/[0-9a-fA-F-]{36}/read"
+            "POST /api/v1/access-requests/[0-9a-fA-F-]{36}/(?:resubmit|withdraw)|POST /api/v1/notifications/[0-9a-fA-F-]{36}/read"
             + "|POST /api/v1/me/permits/[0-9a-fA-F-]{36}/activate");
 
     private final AccessService access;

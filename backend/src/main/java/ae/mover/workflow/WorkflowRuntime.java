@@ -132,8 +132,8 @@ public class WorkflowRuntime {
             if (!"BY_SCOPE".equals(a.orgFrom()) || !"UNIT_ACCESS_MANAGER".equals(a.role())) {
                 continue;
             }
-            PlaceResolver.ScopeMatch scope = places.scope(a.role(), ctx.ownerOrgId());
-            if (scope.required() && !separation.requester(ctx.requestId()).containsAll(scope.people())) {
+            PlaceResolver.ScopeMatch scope = places.scope(a.role(), ctx.ownerOrgId(), separation.requester(ctx.requestId()));
+            if (scope.required() && !scope.people().isEmpty()) {
                 continue;
             }
             String name = jdbc.sql("select name from organization where id = :o").param("o", ctx.ownerOrgId()).query(String.class).optional().orElse("");
@@ -235,7 +235,7 @@ public class WorkflowRuntime {
             }
             // a permission request with no reviewer, or only its own applicant, goes on to the final approval (ADR-044)
             if ("BY_SCOPE".equals(a.orgFrom()) && !stage.finalStage() && "UNIT_ACCESS_MANAGER".equals(a.role())
-                    && separation.requester(ctx.requestId()).containsAll(places.scope(a.role(), ctx.ownerOrgId()).people())) {
+                    && places.scope(a.role(), ctx.ownerOrgId(), separation.requester(ctx.requestId())).people().isEmpty()) {
                 continue;
             }
             PlaceResolver.Place p = places.resolve(a, ctx.ownerOrgId(), ctx.resourceIds());

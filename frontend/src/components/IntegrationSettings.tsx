@@ -375,7 +375,7 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
   }, []);
 
   const secretStored = !!(view?.saved && (view.saved as { clientSecretSet?: boolean }).clientSecretSet);
-  const problem = oidcProblem(form, secretStored);
+  const problem = oidcProblem(form);
   const set = (p: Partial<OidcForm>) => {
     setForm({ ...form, ...p });
     setTest(null);
@@ -397,7 +397,7 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
         {label}
         {hint ? <small className="muted"> — {hint}</small> : null}
       </span>
-      <input type={type} dir="ltr" value={String(form[key] ?? '')} autoComplete={type === 'password' ? 'new-password' : 'off'} onChange={(e) => set({ [key]: e.target.value } as Partial<OidcForm>)} />
+      <input type={type} dir="ltr" value={String(form[key] ?? '')} autoComplete={type === 'password' ? 'new-password' : 'off'} onChange={(e) => set({ [key]: type === 'number' ? Number(e.target.value) : e.target.value } as Partial<OidcForm>)} />
     </label>
   );
   const envRedirect = view?.env && (view.env as { redirectUri?: string }).redirectUri;
@@ -415,16 +415,23 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
         وعنوان العودة المبين أدناه.
       </p>
       <div className="form-grid">
-        {field('serverUrl', 'عنوان خادم Keycloak', 'الذي يفتحه المتصفح، مثل https://sso.example.local/auth')}
+        <label className="field">
+          <span>نص زر الدخول<small className="muted"> — فارغ = الدخول الآلي برقم الــــ U</small></span>
+          <input value={form.label} maxLength={60} autoComplete="off" onChange={(e) => set({ label: e.target.value })} />
+        </label>
+        {field('serverUrl', 'عنوان خادم Keycloak', 'الذي يفتحه المتصفح، مثل https://sso.example.local')}
         {field('realm', 'المجال (Realm)')}
         {field('clientId', 'معرّف العميل (Client ID)')}
         <label className="field">
-          <span>سر العميل (Client Secret) {secretStored ? '(محفوظ؛ اتركه فارغاً للإبقاء عليه)' : ''}</span>
+          <span>سر العميل (Client Secret) {secretStored ? '(محفوظ؛ اتركه فارغاً للإبقاء عليه)' : '— فارغ للعميل العام (بلا سر)'}</span>
           <input type="password" dir="ltr" autoComplete="new-password" value={form.clientSecret} onChange={(e) => set({ clientSecret: e.target.value })} />
         </label>
         {field('internalUrl', 'العنوان الداخلي', 'اختياري: عنوان الخادم من داخل الشبكة إن اختلف')}
         {field('issuer', 'المُصدر (Issuer)', 'اختياري: إن لم يكن <الخادم>/realms/<المجال>')}
         {field('redirectUri', 'عنوان العودة', envRedirect ? 'فارغ = ' + envRedirect : 'العنوان العام لتمركز + /api/v1/auth/oidc/callback')}
+        {field('usernameClaim', 'حقل رقم الـــــU', 'الحقل الذي يحمل رقم المستخدم في رمز Keycloak')}
+        {field('scope', 'النطاقات (scope)')}
+        {field('timeoutSeconds', 'المهلة (ثانية)', undefined, 'number')}
       </div>
       <p className="micro muted" style={{ margin: '4px 0 10px' }} data-testid="oidc-derived">
         المُصدر المتوقع في كل رمز: <code dir="ltr">{oidcIssuer(form) || '—'}</code>
@@ -435,14 +442,29 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
       </label>
       <label className="setting-row">
         <span>
+          <b>السماح بـ http (تطوير فقط)</b>
+          <small>عنوان يبدأ بـ http:// غير محمي؛ لا تفعّله في الموقع</small>
+        </span>
+        <input className="toggle" type="checkbox" checked={form.allowHttp} onChange={(e) => set({ allowHttp: e.target.checked })} aria-label="السماح بـ http" />
+      </label>
+      <label className="setting-row">
+        <span>
           <b>تفعيل هذه الإعدادات</b>
           <small>معطلة: يعود الدخول الآلي إلى ما في ملف البيئة (Keycloak المحلي عادةً)</small>
         </span>
         <input className="toggle" type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} aria-label="تفعيل إعدادات Keycloak" />
       </label>
+      <div className="int-test">
+        <b>اختبار الاتصال</b>
+        <small className="muted">
+          يجرّب القيم المكتوبة أعلاه كما هي، ولا يُحفظ منها شيء ولا يدخل أحد: الخادم وشهادته، ثم المجال، ثم العميل، ثم عنوان العودة، ثم السر.
+          وإن كان فيها خطأ يذكر الحقل الذي يُصحَّح.
+        </small>
+      </div>
       {problem && <p className="micro" style={{ color: 'var(--danger, #b42318)' }}>{problem}</p>}
       <div className="flex" style={{ gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-        <button className="button" disabled={busy || !!problem} onClick={() => act(async () => setTest(await api.testIntegrationOidc(form)))}>
+        {/* never disabled by an unfinished form: the answer names what is missing, as MOVER's button */}
+        <button className="button" data-testid="oidc-test" disabled={busy} onClick={() => act(async () => setTest(await api.testIntegrationOidc(form)))}>
           اختبار الاتصال
         </button>
         <button className="button primary" disabled={busy || !!problem} onClick={() => act(async () => { setView(await api.saveIntegrationOidc(form)); setForm({ ...form, clientSecret: '' }); onChanged(); }, 'حُفظت إعدادات Keycloak وسرت فوراً')}>
@@ -460,7 +482,7 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
       {test && (
         <div className={'note ' + (test.ok ? '' : 'red')} style={{ marginTop: 10 }} data-testid="oidc-test-result">
           {test.message} ({test.elapsedMs} م.ث)
-          <div dir="ltr" className="micro">redirect: {test.redirectUri}</div>
+          {test.redirectUri && <div className="micro">عنوان العودة: <code dir="ltr">{test.redirectUri}</code></div>}
         </div>
       )}
       {showEnv && view && (

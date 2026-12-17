@@ -24,6 +24,22 @@ const REASONS: Record<string, string> = {
   NO_KEY: 'لا يحمل حسابك في الدليل مفتاح الربط المؤسسي؛ أُحيل الطلب إلى مسؤول الصلاحيات.',
   ALREADY_LINKED: 'سجلك مرتبط بحساب آخر؛ أُحيل الطلب إلى مسؤول الصلاحيات.',
   SOURCE_UNAVAILABLE: 'تعذر التحقق من سجلك في الموارد البشرية الآن؛ أعد المحاولة بعد قليل.',
+  // why an automatic sign-in was refused: the fault is in the set-up, so the page says which (as MOVER; the site is a network of
+  // its own, and a photo of this page is often all that comes back)
+  STATE: 'انتهت صلاحية محاولة الدخول الآلي أو لم تعد صالحة. ابدأ من جديد.',
+  CLIENT_SECRET: 'رفض Keycloak «سر العميل» المضبوط لتمركز؛ لم تكتمل عملية الدخول. أبلغ مسؤول النظام.',
+  CODE_REFUSED: 'رفض Keycloak إتمام الدخول. أعد المحاولة، فإن تكرر فأبلغ مسؤول النظام.',
+  ISSUER: 'رمز الدخول صادر باسم خادم آخر غير المضبوط في «المُصدر (Issuer)». أبلغ مسؤول النظام.',
+  AUDIENCE: 'رمز الدخول صادر لتطبيق آخر غير عميل تمركز. أبلغ مسؤول النظام.',
+  SIGNATURE: 'تعذر التحقق من توقيع رمز الدخول الصادر من Keycloak. أبلغ مسؤول النظام.',
+  CLOCK: 'ساعة الخادم تبعد أكثر من نصف يوم عن ساعة Keycloak؛ رُفض الدخول. أبلغ مسؤول النظام ليضبط الساعة.',
+  AUTH_TIME: 'مضى وقت طويل على دخولك في Keycloak. سجّل الدخول من جديد.',
+  NO_AUTH_TIME: 'لم يذكر Keycloak وقت التحقق من هويتك، وهو لازم لإعادة التحقق. أبلغ مسؤول النظام (عميل Keycloak يحتاج النطاق basic).',
+  KEYCLOAK_REALM: 'الدخول الآلي مضبوط على مجال غير موجود في Keycloak. أبلغ مسؤول النظام.',
+  KEYCLOAK_ISSUER: 'عنوان Keycloak المضبوط لا يطابق العنوان الذي يعرّف به نفسه. أبلغ مسؤول النظام.',
+  KEYCLOAK_TLS: 'تعذر التحقق من شهادة خادم Keycloak؛ لم تكتمل عملية الدخول. أبلغ مسؤول النظام.',
+  KEYCLOAK_NOT_KEYCLOAK: 'العنوان المضبوط للدخول الآلي ليس خادم Keycloak. أبلغ مسؤول النظام.',
+  KEYCLOAK_ERROR: 'أجاب خادم الدخول الآلي بما لا يُفهم. أبلغ مسؤول النظام.',
   DIRECTORY_CONFLICT: 'اسم الدخول أو الرقم الوظيفي مسجل لسجل آخر في تمركز؛ أُحيل الطلب إلى مسؤول الصلاحيات.',
 };
 
@@ -205,7 +221,7 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
                     onClick={(e) => !automaticReady && e.preventDefault()}
                   >
                     {Icon.key}
-                    <span className="tm-submit-label">{automaticReady ? 'الدخول الآلي برقم الــــ U' : 'الدخول الآلي غير متاح الآن'}</span>
+                    <span className="tm-submit-label">{automaticReady ? status.label || 'الدخول الآلي برقم الــــ U' : 'الدخول الآلي غير متاح الآن'}</span>
                   </a>
                 )}
                 {status.manual && (

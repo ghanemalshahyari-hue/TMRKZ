@@ -273,7 +273,20 @@ public class PlaceResolver {
         return people;
     }
 
+    private static final String ACCESS_MANAGER = "UNIT_ACCESS_MANAGER";
+    private static final String ACCESS_FINAL = "ACCESS_FINAL_APPROVER";
+
     public ScopeMatch scope(String role, UUID requestOrg) {
+        return scope(role, requestOrg, Set.of());
+    }
+
+    /**
+     * {@code applicant}: the records of whoever asked. A permission request's two steps are found as in the movement programme
+     * (owner, 17 Dec 2026): the review goes to the nearest access manager who can take it — the applicant himself, and one HR says
+     * is away, are passed over and the next one above is asked; the final approval is everyone's who covers the unit, the
+     * administrators included, not only the nearest's.
+     */
+    public ScopeMatch scope(String role, UUID requestOrg, Set<UUID> applicant) {
         if (UNIT_OPERATIONS_ROLE.equals(role)) {
             var routed = routedNow(requestOrg);
             if (routed.isPresent()) {
@@ -294,13 +307,21 @@ public class PlaceResolver {
             held = held.stream().filter(g -> g.membershipId() == null
                     || known.getOrDefault(g.membershipId(), ae.mover.access.AccessRights.ALL).contains(ae.mover.access.AccessRights.Right.REVIEW)).toList();
         }
+        if (ACCESS_MANAGER.equals(role)) {
+            Set<UUID> away = new java.util.HashSet<>(jdbc.sql("select id from person where hr_unavailable is not null and id = any(string_to_array(:ids, ',')::uuid[])")
+                    .param("ids", Db.ids(held.stream().map(ae.mover.access.RawGrant::personId).distinct().toList())).query(UUID.class).list());
+            held = held.stream().filter(g -> !applicant.contains(g.personId()) && !away.contains(g.personId())).toList();
+        }
+        boolean everyone = ACCESS_FINAL.equals(role);
         for (ae.mover.access.RawGrant g : held) {
             int d = reach(g, path);
-            if (d < 0 || d > best) {
+            if (d < 0 || d > best && !everyone) {
                 continue;
             }
             if (d < best) {
-                people.clear();
+                if (!everyone) {
+                    people.clear();
+                }
                 best = d;
             }
             people.add(g.personId());

@@ -107,12 +107,17 @@ public class IntegrationImportService {
             new Spec("OIDC", "clientSecret", "سر العميل", true, List.of("TMRKZ_ENTERPRISE_OIDC_CLIENT_SECRET", "KEYCLOAK_CLIENT_SECRET"), true),
             new Spec("OIDC", "internalUrl", "العنوان الداخلي", false, List.of("TMRKZ_ENTERPRISE_OIDC_INTERNAL_URL", "KEYCLOAK_INTERNAL_URL"), false),
             new Spec("OIDC", "issuer", "المُصدِر (Issuer)", false, List.of("TMRKZ_ENTERPRISE_OIDC_ISSUER", "KEYCLOAK_ISSUER"), false),
+            new Spec("OIDC", "label", "نص زر الدخول", false, List.of("KEYCLOAK_LABEL"), false),
+            new Spec("OIDC", "usernameClaim", "حقل رقم الـــــU", false, List.of("KEYCLOAK_USERNAME_CLAIM"), false),
+            new Spec("OIDC", "scope", "النطاقات (scope)", false, List.of("KEYCLOAK_SCOPE"), false),
+            new Spec("OIDC", "timeoutSeconds", "المهلة (ثوانٍ)", false, List.of("KEYCLOAK_TIMEOUT"), false),
+            new Spec("OIDC", "allowHttp", "السماح بـ http (تطوير فقط)", false, List.of("KEYCLOAK_ALLOW_HTTP"), false),
             new Spec("OIDC", "caCertificatesPem", "شهادة الجهة المصدرة", false, List.of("KEYCLOAK_CA_FILE", "TMRKZ_ENTERPRISE_OIDC_CA_FILE"), false),
             new Spec("ASSISTANT", "enabled", "مفعّل", false, List.of("TMRKZ_AI_ENABLED", "AI_ASSISTANT_ENABLED"), false),
-            new Spec("ASSISTANT", "baseUrl", "عنوان خادم النموذج", false, List.of("TMRKZ_AI_BASE_URL", "AI_BASE_URL", "OLLAMA_BASE_URL"), true),
-            new Spec("ASSISTANT", "model", "النموذج", false, List.of("TMRKZ_AI_MODEL", "AI_MODEL"), true),
-            new Spec("ASSISTANT", "apiKey", "مفتاح الخدمة", true, List.of("TMRKZ_AI_API_KEY", "AI_API_KEY"), false),
-            new Spec("ASSISTANT", "timeoutSeconds", "المهلة (ثوانٍ)", false, List.of("TMRKZ_AI_TIMEOUT_SECONDS"), false));
+            new Spec("ASSISTANT", "baseUrl", "عنوان خادم النموذج", false, List.of("TMRKZ_AI_BASE_URL", "AI_BASE_URL", "TNQL_AI_BASE_URL", "OLLAMA_BASE_URL"), true),
+            new Spec("ASSISTANT", "model", "النموذج", false, List.of("TMRKZ_AI_MODEL", "AI_MODEL", "TNQL_AI_MODEL"), true),
+            new Spec("ASSISTANT", "apiKey", "مفتاح الخدمة", true, List.of("TMRKZ_AI_API_KEY", "AI_API_KEY", "TNQL_AI_API_KEY"), false),
+            new Spec("ASSISTANT", "timeoutSeconds", "المهلة (ثوانٍ)", false, List.of("TMRKZ_AI_TIMEOUT_SECONDS", "TNQL_AI_READ_TIMEOUT_SECONDS"), false));
 
     /** File settings recognised as belonging to this application's own address, never another's: listed as not applicable. */
     private static final Set<String> NOT_APPLICABLE = Set.of("KEYCLOAK_REDIRECT_URI", "TMRKZ_OIDC_REDIRECT_URI", "TMRKZ_PUBLIC_URL",
@@ -299,7 +304,10 @@ public class IntegrationImportService {
                 case "OIDC.serverUrl" -> k.endsWith("ISSUER") ? before(v, "/realms/") : trimSlash(v);
                 case "OIDC.realm" -> k.endsWith("ISSUER") ? after(v, "/realms/") : v.trim();
                 case "OIDC.internalUrl" -> before(v, "/realms/");
-                case "ASSISTANT.timeoutSeconds" -> digits(v);
+                case "OIDC.allowHttp" -> bool(v);
+                case "ASSISTANT.timeoutSeconds", "OIDC.timeoutSeconds" -> digits(v);
+                // the other program's address is the server's own, and it adds /v1 itself; TMRKZ's address carries it
+                case "ASSISTANT.baseUrl" -> k.startsWith("TNQL_") && !trimSlash(v).endsWith("/v1") ? trimSlash(v) + "/v1" : trimSlash(v);
                 default -> v.trim();
             };
             if (out != null && !out.isBlank()) {
@@ -700,11 +708,13 @@ public class IntegrationImportService {
             case "OIDC" -> {
                 IntegrationSettingsService.Oidc b = settings.savedOidcForm() != null ? settings.savedOidcForm() : settings.envOidcForm();
                 String envSecret = settings.savedOidcForm() == null ? settings.envClientSecret() : null;
-                IntegrationSettingsService.Oidc base = b != null ? b : new IntegrationSettingsService.Oidc(true, null, null, null, null, null, null, null, null);
+                IntegrationSettingsService.Oidc base = b != null ? b : IntegrationSettingsService.Oidc.empty();
                 String ca = val.apply("caCertificatesPem") != null ? pem(val.apply("caCertificatesPem")) : base.caCertificatesPem();
                 return new IntegrationSettingsService.Oidc(boolOr(val.apply("enabled"), base.enabled()), or(val.apply("serverUrl"), base.serverUrl()),
                         or(val.apply("realm"), base.realm()), or(val.apply("clientId"), base.clientId()), or(val.apply("clientSecret"), envSecret),
-                        or(val.apply("internalUrl"), base.internalUrl()), or(val.apply("issuer"), base.issuer()), base.redirectUri(), ca);
+                        or(val.apply("internalUrl"), base.internalUrl()), or(val.apply("issuer"), base.issuer()), base.redirectUri(), ca,
+                        or(val.apply("label"), base.label()), or(val.apply("usernameClaim"), base.usernameClaim()), or(val.apply("scope"), base.scope()),
+                        intOr(val.apply("timeoutSeconds"), base.timeoutSeconds()), boolOr(val.apply("allowHttp"), base.allowHttp()));
             }
             default -> {
                 IntegrationSettingsService.Assistant b = settings.savedAssistantForm() != null ? settings.savedAssistantForm() : settings.envAssistantForm();
@@ -735,7 +745,7 @@ public class IntegrationImportService {
             case "OIDC" -> {
                 IntegrationSettingsService.Oidc o = (IntegrationSettingsService.Oidc) candidate;
                 OidcProperties props = settings.toOidc(o, settings.savedOidcForm() != null ? settings.storedClientSecret() : null);
-                OidcClient.Probe t = oidc.probe(props.automatic(), settings.sslFor(o.caCertificatesPem()), Math.min(8000, props.httpTimeoutMs()));
+                OidcClient.Probe t = oidc.check(props.automatic(), props.scope(), settings.sslFor(o.caCertificatesPem()), Math.min(8000, props.httpTimeoutMs()));
                 r.put("ok", t.ok());
                 r.put("step", t.step());
                 r.put("message", t.message());

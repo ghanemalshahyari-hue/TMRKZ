@@ -178,7 +178,7 @@ public class TaskRealignment {
                     .param("id", t.id()).query().singleRow();
             Set<UUID> present = null;
             if (Boolean.TRUE.equals(how.get("by_scope")) && t.targetOrgId() != null) {
-                var match = places.scope(t.roleCode(), t.targetOrgId());
+                var match = places.scope(t.roleCode(), t.targetOrgId(), requesters);
                 present = match.people();
             } else if (Boolean.TRUE.equals(how.get("strict_place")) && t.targetOrgId() != null) {
                 present = places.station(t.roleCode(), t.targetOrgId()).people();
@@ -503,7 +503,7 @@ public class TaskRealignment {
                     excluded.addAll(separation.earlierApprovers(t.requestId(), (String) how.get("stage_key")));
                 }
                 if (t.targetOrgId() != null && Boolean.TRUE.equals(how.get("by_scope"))
-                        && !places.scope(t.roleCode(), t.targetOrgId()).people().contains(person)) {
+                        && !places.scope(t.roleCode(), t.targetOrgId(), requesters).people().contains(person)) {
                     continue;
                 }
                 if (t.targetOrgId() != null && !Boolean.TRUE.equals(how.get("by_scope")) && Boolean.TRUE.equals(how.get("strict_place"))

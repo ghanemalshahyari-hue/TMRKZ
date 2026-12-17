@@ -87,8 +87,13 @@ public class AuthController {
     public Map<String, Object> status() {
         boolean configured = oidc.configured();
         // manual: the directory, or the lasting platform accounts' own password client (ADR-070)
-        return Map.of("provider", "OIDC", "configured", configured, "reachable", configured && oidc.reachable(),
-                "manual", directory.configured() || oidc.passwordConfigured());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("provider", "OIDC");
+        out.put("configured", configured);
+        out.put("reachable", configured && oidc.reachable());
+        out.put("manual", directory.configured() || oidc.passwordConfigured());
+        out.put("label", oidc.label()); // the words on the automatic button, when the settings name them
+        return out;
     }
 
     public record DirectoryLogin(String username, String password) {
