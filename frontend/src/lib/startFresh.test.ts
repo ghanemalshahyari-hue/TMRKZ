@@ -3,7 +3,7 @@ import type { StartFreshUnit } from '../api/types';
 import { branchOf, byId, canConfirm, CONFIRM_WORDS, pathOf, searchUnits, selectionOf } from './startFresh';
 
 const unit = (id: string, parentId: string | null, over: Partial<StartFreshUnit> = {}): StartFreshUnit => ({
-  id, code: 'C-' + id, name: 'وحدة ' + id, parentId, source: 'LOCAL', status: 'ACTIVE', deletable: true, refusal: null, branchDeletable: true, ...over,
+  id, code: 'C-' + id, name: 'وحدة ' + id, parentId, source: 'LOCAL', status: 'ACTIVE', deletable: true, refusal: null, branchDeletable: true, branchDeletableWithHr: true, ...over,
 });
 
 // root ← a ← (a1, a2 ← a2x) ; root ← b (HR, still in HR)

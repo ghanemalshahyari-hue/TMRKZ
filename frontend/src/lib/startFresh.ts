@@ -3,6 +3,18 @@ import type { StartFreshUnit } from '../api/types';
 /** The words typed to confirm a deletion for good (the server checks them too; ADR-126). */
 export const CONFIRM_WORDS = 'حذف نهائي';
 
+/**
+ * The units as the administrator's choice makes them: with the HR source switched off, a unit HR still has may go as well (ADR-136).
+ * The units at the top come first, so a whole trial hierarchy is found without searching.
+ */
+export function unitsToChoose(units: readonly StartFreshUnit[], stopHr: boolean): StartFreshUnit[] {
+  const out = stopHr ? units.map((u) => (u.branchDeletableWithHr ? { ...u, deletable: true, branchDeletable: true, refusal: null } : u)) : [...units];
+  return out.sort((a, b) => Number(!!a.parentId) - Number(!!b.parentId));
+}
+
+/** Some units go only when the HR source is switched off with them: the question is asked only then. */
+export const hrHolds = (units: readonly StartFreshUnit[]): boolean => units.some((u) => u.branchDeletableWithHr && !u.branchDeletable);
+
 /** A deletion may be sent once the reason has five characters and the confirming words are typed exactly. */
 export function canConfirm(typed: string, reason: string, words = CONFIRM_WORDS): boolean {
   return typed.trim() === words && reason.trim().length >= 5;

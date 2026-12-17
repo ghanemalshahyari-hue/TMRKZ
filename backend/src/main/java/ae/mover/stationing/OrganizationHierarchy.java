@@ -41,7 +41,8 @@ public class OrganizationHierarchy implements OrgHierarchy {
                   select p.id, p.parent_id, p.code, p.name, p.source_external_id, up.depth + 1
                     from organization p join up on p.id = up.parent_id
                    where up.depth < :max)
-                select up.id, up.parent_id, up.code, up.name, up.source_external_id, h.level, coalesce(h.is_main, false) as is_main
+                select up.id, up.parent_id, up.code, up.name, up.source_external_id, h.level,
+                       exists (select 1 from main_unit mu where mu.organization_id = up.id) as is_main
                   from up
                   left join hr_unit h on h.external_id = up.source_external_id
                         and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')

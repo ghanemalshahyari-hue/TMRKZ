@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { MainUnitCardView } from '../api/types';
+import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
+import { declareMain } from './MainUnitsDialog';
 import './mainUnitCard.css';
 
 const ICON = { MAIN: '✓', SUB: '↑', WARN: '!' } as const;
@@ -10,9 +12,10 @@ const FIRST = 50;
 
 /**
  * «الوحدة الرئيسية» on «الوحدات» (owner-approved 16 Dec 2026; ADR-132): whether the chosen unit is a main unit, or which one it
- * belongs to, as HR says. It reads only: HR decides, so there is nothing to declare or change here.
+ * belongs to, as HR says. Where HR says nothing — it is not connected yet — the main unit is declared here (ADR-136).
  */
 export function MainUnitCard({ orgId, revision, onSelect }: { orgId: string; revision: number; onSelect: (id: string) => void }) {
+  const app = useApp();
   const [card, setCard] = useState<MainUnitCardView | null>(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
@@ -31,6 +34,8 @@ export function MainUnitCard({ orgId, revision, onSelect }: { orgId: string; rev
   }, [orgId, all, revision]);
   if (error) return <div className="mu-card"><h4>الوحدة الرئيسية</h4><p className="error-text">{error}</p></div>;
   if (!card || card.id !== orgId) return null;
+  const declare = (main: boolean) =>
+    void declareMain(card.id, card.name, main).then((done) => done && app.bump()).catch((e: Error) => app.toast(e.message));
   const facts: [string, string | number | null][] = [
     ['رقم الوحدة', card.number],
     ['رقم وحدتها الرئيسية', card.mainNumber],
@@ -59,6 +64,11 @@ export function MainUnitCard({ orgId, revision, onSelect }: { orgId: string; rev
       </dl>
       <div className="mu-acts">
         {card.main && <button type="button" className="button compact" data-testid="main-unit-go" onClick={() => onSelect(card.main!.id)}>فتح «{card.main.name}»</button>}
+        {card.declared ? (
+          <button type="button" className="button compact" data-testid="main-unit-undo" onClick={() => declare(false)}>إلغاء تحديدها كرئيسية</button>
+        ) : card.canDeclare && card.kind !== 'MAIN' && (
+          <button type="button" className="button compact" data-testid="main-unit-declare" onClick={() => declare(true)}>تحديد كوحدة رئيسية</button>
+        )}
         {card.below > 0 && (
           <button type="button" className="button compact" data-testid="main-unit-below" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? 'إخفاء الوحدات التابعة' : 'عرض الوحدات التابعة (' + card.below.toLocaleString('en-US') + ')'}

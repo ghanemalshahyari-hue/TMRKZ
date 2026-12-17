@@ -4,16 +4,18 @@ import { useApp } from '../lib/app';
 import { fullTime } from '../lib/dates';
 import { AddUserDialog } from './access/AddUserDialog';
 import { addedText } from './access/newUser';
+import { PermissionsDialog } from './access/PermissionsDialog';
 
 /**
  * «مديرو النظام» (ADR-103): who they are, and removal with a reason; the last effective administrator and permanent platform
  * accounts cannot be removed here. Adding one is «إضافة مستخدم» with «مدير النظام» already chosen — the same form as for every
- * other user (owner, 16 Dec 2026; ADR-133).
+ * other user (owner, 16 Dec 2026; ADR-133). «تعديل الصلاحيات» opens everything the person holds (ADR-136).
  */
 export function AdminLifecycle() {
   const app = useApp();
   const [admins, setAdmins] = useState<Administrator[]>([]);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [ending, setEnding] = useState<Administrator | null>(null);
   const [endReason, setEndReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,6 +63,8 @@ export function AdminLifecycle() {
         />
       )}
 
+      {editing && <PermissionsDialog personId={editing} onClose={() => setEditing(null)} onChanged={() => void load()} />}
+
       {admins.length === 0 && <p className="micro muted">لا يوجد مديرو نظام حالياً.</p>}
 
       {admins.map((a) => (
@@ -76,16 +80,19 @@ export function AdminLifecycle() {
             {a.grantedAt && <small className="muted"> · منذ {fullTime(a.grantedAt)}</small>}
             {a.grantedBy && <small className="muted"> · بواسطة {a.grantedBy}</small>}
           </span>
-          {!a.platform && (
-            <button
-              className="button small"
-              disabled={busy || (a.effective && effectiveCount <= 1)}
-              title={a.effective && effectiveCount <= 1 ? 'لا يُسحب آخر مدير نظام فعّال' : 'سحب صلاحية مدير النظام'}
-              onClick={() => { setEnding(a); setEndReason(''); }}
-            >
-              سحب
-            </button>
-          )}
+          <span className="flex" style={{ gap: 8 }}>
+            <button className="button small" data-testid="admin-edit" onClick={() => setEditing(a.personId)}>تعديل الصلاحيات</button>
+            {!a.platform && (
+              <button
+                className="button small"
+                disabled={busy || (a.effective && effectiveCount <= 1)}
+                title={a.effective && effectiveCount <= 1 ? 'لا يُسحب آخر مدير نظام فعّال' : 'سحب صلاحية مدير النظام'}
+                onClick={() => { setEnding(a); setEndReason(''); }}
+              >
+                سحب
+              </button>
+            )}
+          </span>
         </div>
       ))}
 

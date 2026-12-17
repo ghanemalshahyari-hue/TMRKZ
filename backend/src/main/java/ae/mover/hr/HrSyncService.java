@@ -161,6 +161,48 @@ public class HrSyncService {
                 .param("now", Db.ts(clock.instant())).query(Integer.class).single() > 0;
     }
 
+    // ---- switched off with a deletion (ADR-136) -----------------------------------------------------------------
+
+    /** The HR source as «حذف الوحدات» names it: whether there is one, its name, and whether it is on. */
+    public Map<String, Object> sourceState() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        Map<String, Object> src = jdbc.sql("select name, enabled from hr_source order by enabled desc, created_at limit 1").query().listOfRows()
+                .stream().findFirst().orElse(null);
+        m.put("name", src == null ? null : src.get("name"));
+        m.put("enabled", src != null && Boolean.TRUE.equals(src.get("enabled")));
+        return m;
+    }
+
+    /**
+     * Inside the transaction that deletes HR units: the source is switched off, so no synchronisation brings them back, and the
+     * units leave the published copy; with the last HR unit ({@code all}) the copy itself goes, and TMRKZ is as before HR was
+     * connected. Its settings stay, switched off: the administrator changes them and switches it on again in «إعدادات التكامل».
+     * Refused while a synchronisation runs.
+     */
+    public Map<String, Object> stopForDeletion(List<String> externalIds, boolean all) {
+        if (!Boolean.TRUE.equals(jdbc.sql("select pg_try_advisory_xact_lock(" + LOCK_KEY + ")").query(Boolean.class).single())) {
+            throw ApiException.validation("تعمل مزامنة الموارد البشرية الآن؛ انتظر انتهاءها ثم أعد المحاولة.");
+        }
+        Map<String, Object> out = new LinkedHashMap<>(sourceState());
+        out.put("stopped", jdbc.sql("update hr_source set enabled = false, auto_sync = false, updated_at = :now where enabled or auto_sync")
+                .param("now", Db.ts(clock.instant())).update() > 0);
+        out.put("units", externalIds.size());
+        out.put("all", all);
+        if (all) {
+            String copies = "(select id from hr_snapshot where status in ('PUBLISHED', 'SUPERSEDED', 'DISCARDED'))";
+            for (String t : List.of("hr_unit", "hr_person", "hr_snapshot_scope")) {
+                jdbc.sql("delete from " + t + " where snapshot_id in " + copies).update();
+            }
+            jdbc.sql("update hr_snapshot set status = 'SUPERSEDED' where status = 'PUBLISHED'").update();
+        } else {
+            jdbc.sql("""
+                    delete from hr_unit where snapshot_id in (select id from hr_snapshot where status = 'PUBLISHED')
+                       and external_id = any(string_to_array(:x, :sep))""")
+                    .param("x", String.join("\u001f", externalIds)).param("sep", "\u001f").update();
+        }
+        return out;
+    }
+
     // ---- the run ----------------------------------------------------------------------------------------------
 
     public UUID run(String trigger, UUID requestedBy, String overrideReason) {

@@ -3919,3 +3919,48 @@ An update through «مركز التحديث» replaces the file but cannot resta
 
 **Evidence.** `tests/acceptance/embedding-restart.sh`: 5 of its 8 checks fail on the script before, all 8 pass now. Read from the response
 headers; not repeated in a browser, and not yet on the VM.
+
+## ADR-136 Trial units deleted with their HR source; one form and one editor for people; main units without HR; colours in Edge 105 (17 Dec 2026)
+
+**Owner (17 Dec), with pictures.** (1) The trial units («Level 1 (تجريبي)») and everything that belongs to them must go; the system does not
+allow it. (2) The units page adds people with an older card: the same choices as «إضافة مستخدم», and a person who does not exist is added as a
+new user. (3) The permissions are editable from «مديرو النظام» and from the dated memberships. (4) On the server two cards of «الموقف العملياتي»
+do not show. (5) Where is a main unit defined: the units are here, HR is not connected, and the database should be searched for it.
+
+**Found.**
+- *Units.* The units come from a trial HR source that no longer answers, but its last published copy still holds them, so ADR-126 refused them:
+  «the next synchronisation would bring them back». Deleting 200,581 people one foreign key at a time would take over five minutes
+  (20,000 took 33 s on a copy), past the two minutes the proxy waits.
+- *People.* With the HR source switched on and not answering, no new User ID could be added at all. On the units page, while another unit was
+  loading, the name of the one before stood beside the buttons.
+- *Colours.* `color-mix()` came with Chromium 111; the VM's users have Edge 105. With `var()` inside, the declaration is not skipped but makes
+  the background transparent. 150 uses; the two cards are two of them. ADR-131 had corrected only `dvh`, the same trap.
+- *Main units.* Only the published HR copy said which unit is one. The database migration centre carries the units and not the HR tables.
+
+**Decision.**
+- *Deleting* (`StartFreshService`, `HrSyncService.stopForDeletion`): `stopHr` lets units HR still has go, and switches the HR source off in the
+  same transaction; its settings stay. With the last HR unit its published copy goes too, and the HR people who have no unit. Refused
+  while a synchronisation runs, and without `stopHr` as before. The people are kept in temporary tables; above 2,000 they are deleted in one step
+  after one check, read from the catalogue, of every column that can name a person, with `person` locked meanwhile. V72 indexes the
+  affiliations. «حذف الوحدة وما يتبعها» on the unit's page opens the same preview, reason and typed words.
+- *One form*: the units page opens «إضافة مستخدم» with its unit chosen. «غير موجود؟ أضفه مستخدماً جديداً» asks for the User ID and the name. The title
+  and dates of the old card are optional there. An HR source that does not answer no longer keeps anybody out.
+- *One editor* (`PersonRolesService`, `PermissionsDialog`): everything a person holds; each changed (role, unit, end) or taken back in one
+  transaction with a reason, by the rules of `GrantAdminService` and `AdministratorService`. Locked, with the reason written: one's own, the lasting
+  roles of a platform account, the last effective system administrator.
+- *Main units* (V73): the view `main_unit` is the one answer, read everywhere; `unit_main_local` holds what the system administrator declares.
+  HR wins as soon as its copy names a MAIN_UNIT_ID for the unit. «الوحدات الرئيسية» searches the units in the database by name, code or number. This
+  replaces «nothing is declared here» of ADR-132.
+- *Colours* (`src/build/oldBrowserColors.ts`): at build time each mix is worked out for both themes and written first as a plain colour; the
+  original follows inside `@supports`. A colour known only on the page falls back to the stronger of the two. Build target: Chromium 105.
+
+**Effects to know.** A deletion of units of a real HR source is possible too: it takes the tick, the reason and the typed words. Switched on again
+with the same settings, a source brings its units back. Declaring a main unit ends the route of new requests below it; requests already sent keep
+theirs. The lasting roles of `admin` and `developer` are given again at every sign-in and cannot be changed on the screen.
+
+**Evidence.** `StartFreshIT` 5, `PersonRolesIT` 3, `NewUserIT` 8, `MainUnitCardIT` 6; frontend 498. On a separate copy of this PC's data: the preview of
+1,143 units and 200,595 people 4.5 s, the deletion 4.0 s, one unit and the platform accounts left; `tests/acceptance/people-units.mjs` in Edge.
+`tests/acceptance/old-browser-colors.mjs` in Chromium 105.0.5195: 19 transparent backgrounds on six pages before, none after, light and dark.
+Whole backend suite: 508 of 512; the four that fail are the four of ADR-133 and ADR-134 (`MatrixColumnsIT`, `OperationalPostureScaleIT`,
+`SupportIT.knowledge`, `FyiConfigurationIT`).
+Not run: anything on the VM.

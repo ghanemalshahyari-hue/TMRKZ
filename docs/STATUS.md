@@ -1972,3 +1972,14 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **USB:** `TMRKZ` (the only code folder) = signed release 20261217-025428-af3da1b (commit af3da1b, 1002 files; 6 changed since 4fa354c, none
   removed); every file read back from the USB, SHA256SUMS 1,074 files OK; START_HERE gives the steps, with the one restart the browser way needs
   (`docs/evidence/portal-embedding-20261217/usb-refresh.py`). The unsigned folder before it: `backups/usb-previous-20261216-175136-4fa354c`.
+
+## Trial units, one form and one editor for people, main units, colours in Edge 105 (17 Dec 2026; owner; ADR-136)
+- **Done — deleting trial units:** «الوحدات» ← the unit ← «حذف الوحدة وما يتبعها», or «البدء من جديد». Units HR still has go once the administrator accepts
+  that their HR source is switched off with them. Preview first, reason, typed words.
+- **Done — people:** the units page adds with «إضافة مستخدم»; «غير موجود؟ أضفه مستخدماً جديداً»; title and dates optional. An HR source that does not answer no
+  longer stops adding (it did, on this PC).
+- **Done — permissions:** «تعديل الصلاحيات» from the memberships table and from «مديرو النظام»: change, take back, add another.
+- **Done — main units:** «الوحدات الرئيسية» on the units page searches the database and declares one where HR says nothing; HR wins once it speaks.
+- **Done — the cards that did not show on the server:** colours the VM's Edge 105 does not know; all 150 uses, every page, both themes.
+- **Checks:** see ADR-136. On this PC V72 and V73 are applied; NOTHING was deleted here: the owner presses it.
+- **Limits:** the lasting roles of `admin` and `developer` are not editable. Not on the VM yet.

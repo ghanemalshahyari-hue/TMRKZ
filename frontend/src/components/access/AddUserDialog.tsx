@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, type NewUserAdded, type NewUserOptions, type NewUserSearch, type WorkspaceNode } from '../../api/client';
+import { api, type NewUserAdded, type NewUserOptions, type NewUserPerson, type NewUserSearch, type WorkspaceNode } from '../../api/client';
 import type { TreeSource } from '../tree/tree';
 import { UnitTree } from '../tree/UnitTree';
 import { Dialog, DialogHead, Icon } from '../ui';
-import { loginNote, missing, needsSure, personLine, sentence, whoLogin, whoName, type Who } from './newUser';
+import { dubaiISO } from '../../lib/dates';
+import { loginNote, missing, needsSure, normalLogin, personLine, sentence, whoLogin, whoName, type Who } from './newUser';
 import './addUser.css';
 
 export { normalLogin } from './newUser';
@@ -28,8 +29,10 @@ export const workspaceUnits: TreeSource<WorkspaceNode> = {
  * three answers to the same second question; only an administrator also asks for a reason. The server offers the roles this
  * manager may give, and decides again on saving: person and role are saved together or not at all.
  */
-export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdded }: {
+export function AddUserDialog({ unit = null, role: preset = null, person = null, onClose, onAdded }: {
   unit?: Unit | null;
+  /** Someone already known, given one more permission (ADR-136). */
+  person?: NewUserPerson | null;
   /** A role chosen beforehand, e.g. «مدير النظام» from the settings. */
   role?: string | null;
   onClose: () => void;
@@ -38,7 +41,11 @@ export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdd
   const [text, setText] = useState('');
   const [found, setFound] = useState<NewUserSearch | null>(null);
   const [searching, setSearching] = useState(false);
-  const [who, setWho] = useState<Who | null>(null);
+  const [who, setWho] = useState<Who | null>(person ? { kind: 'PERSON', person } : null);
+  const [fresh, setFresh] = useState<{ userId: string; name: string } | null>(null);
+  const [title, setTitle] = useState('');
+  const [from, setFrom] = useState('');
+  const [until, setUntil] = useState('');
   const [options, setOptions] = useState<NewUserOptions | null>(null);
   const [code, setCode] = useState<string | null>(preset);
   const [at, setAt] = useState<Unit | null>(unit);
@@ -94,6 +101,37 @@ export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdd
   const pick = (w: Who) => (setWho(w), setSure(false), setError(null));
   const choose = (c: string) => (setCode(c), setError(null));
 
+  // «غير موجود؟»: someone nobody found is added as a new user by the User ID they sign in with; one who is here after all is shown instead
+  const startFresh = () => {
+    const login = normalLogin(text);
+    setError(null);
+    setFresh({ userId: login ?? '', name: login ? '' : text.trim() });
+  };
+  const addFresh = () => {
+    if (!fresh || searching) return;
+    const login = normalLogin(fresh.userId);
+    if (!login) return setError('اكتب رقم المستخدم الذي يدخل به: أحرف لاتينية وأرقام، مثل u1234567.');
+    const mine = ++asked.current;
+    setSearching(true);
+    setError(null);
+    api
+      .newUserSearch(login, true)
+      .then((r) => {
+        if (mine !== asked.current) return;
+        if (r.login) {
+          setFresh(null);
+          return pick({ kind: 'LOGIN', login: r.login, name: fresh.name.trim() });
+        }
+        if (!r.people.length && !r.hr) return setError(r.note ?? 'لا يمكن إضافة هذا الرقم.');
+        setFresh(null);
+        setText(login);
+        setFound(r);
+        setError('هذا المستخدم موجود بالفعل: اختره من القائمة.');
+      })
+      .catch((e: Error) => mine === asked.current && setError(e.message))
+      .finally(() => mine === asked.current && setSearching(false));
+  };
+
   const save = () => {
     if (!who || why || busy) return;
     setBusy(true);
@@ -108,6 +146,9 @@ export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdd
         organizationId: needsUnit ? at!.id : null,
         includeDescendants: below,
         reason: role?.needsReason ? reason.trim() : null,
+        positionTitle: role && needsUnit ? title.trim() || null : null,
+        validFrom: role && needsUnit && from ? dubaiISO(from) : null,
+        validTo: role && needsUnit && until ? dubaiISO(until) : null,
       })
       .then((r) => onAdded(r, needsUnit ? at : null))
       .catch((e: Error) => setError(e.message))
@@ -138,7 +179,25 @@ export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdd
                 {who.kind === 'HR' && !who.person.personId && <small data-testid="add-user-import">يُستورد سجله من الموارد البشرية عند الإضافة.</small>}
                 {who.kind === 'LOGIN' && <small className={loginNote(who.login).warn ? 'au-warn' : undefined}>{loginNote(who.login).text}</small>}
               </span>
-              <button type="button" className="button compact" onClick={() => (setWho(null), setError(null))}>تغيير</button>
+              {!person && <button type="button" className="button compact" onClick={() => (setWho(null), setError(null))}>تغيير</button>}
+            </div>
+          ) : fresh ? (
+            <div className="au-fresh" data-testid="add-user-fresh">
+              <label className="field">
+                <span>رقم المستخدم الذي يدخل به</span>
+                <input dir="ltr" data-focus autoFocus placeholder="u1234567" value={fresh.userId} maxLength={64} data-testid="add-user-fresh-id"
+                  onChange={(e) => setFresh({ ...fresh, userId: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addFresh())} />
+              </label>
+              <label className="field">
+                <span>الاسم (اختياري)</span>
+                <input value={fresh.name} maxLength={200} data-testid="add-user-fresh-name" onChange={(e) => setFresh({ ...fresh, name: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addFresh())} />
+              </label>
+              <p className="au-note">لا تُنشأ له كلمة مرور هنا: يدخل بحسابه المؤسسي بهذا الرقم، ويظهر اسمه ورقمه العسكري عند أول دخول.</p>
+              <div className="pd-save">
+                <button type="button" className="button compact" onClick={() => (setFresh(null), setError(null))}>رجوع إلى البحث</button>
+                <button type="button" className="button compact primary" disabled={searching || !fresh.userId.trim()} onClick={addFresh} data-testid="add-user-fresh-ok">{searching ? 'جارٍ التحقق…' : 'متابعة'}</button>
+              </div>
             </div>
           ) : (
             <>
@@ -197,6 +256,7 @@ export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdd
                   )}
                 </ul>
               )}
+              <button type="button" className="button compact au-new" onClick={startFresh} data-testid="add-user-new">＋ غير موجود؟ أضفه مستخدماً جديداً</button>
               {found?.note && <p className="au-note au-warn">{found.note}</p>}
               {nothing && !found?.note && !searching && (
                 <p className="au-note">لا أحد بهذا الاسم. إن لم يكن قد دخل تمركز من قبل فاكتب رقمه العسكري أو رقم المستخدم الذي يدخل به (أحرف لاتينية وأرقام).</p>
@@ -251,6 +311,16 @@ export function AddUserDialog({ unit = null, role: preset = null, onClose, onAdd
               <label className="au-check">
                 <input type="checkbox" checked={below} onChange={(e) => setBelow(e.target.checked)} data-testid="add-user-below" /> تشمل الوحدات التابعة لها
               </label>
+            )}
+            {role && (
+              <details className="au-dates" data-testid="add-user-dates">
+                <summary>المسمى والمدة (اختياري)</summary>
+                <label className="field"><span>المسمى</span><input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></label>
+                <div className="row">
+                  <label className="field"><span>تبدأ في (فارغ = الآن)</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+                  <label className="field"><span>تنتهي في (فارغ = مستمرة)</span><input type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
+                </div>
+              </details>
             )}
           </section>
         ) : (

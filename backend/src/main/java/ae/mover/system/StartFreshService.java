@@ -32,6 +32,7 @@ import ae.mover.attachments.FileStore;
 import ae.mover.audit.AuditService;
 import ae.mover.common.ApiException;
 import ae.mover.common.Db;
+import ae.mover.hr.HrSyncService;
 
 /**
  * «البدء من جديد» (owner, 30 Nov 2026; ADR-126). The system administrator deletes, for good:
@@ -42,7 +43,9 @@ import ae.mover.common.Db;
  * <li>one request, from its page.</li>
  * </ul>
  * A unit may be deleted when it was added in TMRKZ, or when it came from HR and the HR sync already retired it because the
- * HR source no longer has it (so the next sync cannot bring it back). The first-setup root, which carries the platform
+ * HR source no longer has it (so the next sync cannot bring it back). A unit HR still has goes only with {@code stopHr} (owner,
+ * 17 Dec 2026; ADR-136): the HR source is switched off in the same transaction, so a trial source cannot bring its units
+ * back; once no HR unit is left, the HR people without any unit go too. The first-setup root, which carries the platform
  * accounts, and a unit where a platform account or the administrator himself holds a grant are never deleted.
  *
  * <p>What a deleted request put in force stays: a stationing record becomes a correction that names the deleted request, a
@@ -65,7 +68,11 @@ public class StartFreshService {
     private static final Pattern IDENTIFIER = Pattern.compile("[a-z_][a-z0-9_]*");
     private static final String KEPT_REASON = "حُذفت وحدته («البدء من جديد»)";
 
-    public record UnitsInput(List<String> unitIds, Boolean all, String reason, String confirm) {
+    /** From this many people on, they are deleted in one step after one check of everything that names them (see purgePeople). */
+    static final int BULK = 2000;
+
+    /** {@code stopHr}: units HR still has may go too, and the HR source is switched off with them. */
+    public record UnitsInput(List<String> unitIds, Boolean all, String reason, String confirm, Boolean stopHr) {
     }
 
     public record ConfirmInput(String reason, String confirm) {
@@ -85,9 +92,10 @@ public class StartFreshService {
     private final RuntimeService runtime;
     private final HistoryService history;
     private final FileStore files;
+    private final HrSyncService hr;
 
     public StartFreshService(JdbcClient jdbc, Clock clock, AuditService audit, TransactionTemplate tx, RuntimeService runtime,
-                             HistoryService history, FileStore files) {
+                             HistoryService history, FileStore files, HrSyncService hr) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.audit = audit;
@@ -95,6 +103,7 @@ public class StartFreshService {
         this.runtime = runtime;
         this.history = history;
         this.files = files;
+        this.hr = hr;
     }
 
     // ---- who ---------------------------------------------------------------------------------------------------------
@@ -129,9 +138,10 @@ public class StartFreshService {
     /** Every unit with whether it may be deleted and, when not, why (the picker of «حذف الوحدات»). */
     public Map<String, Object> units(AccessContext ctx) {
         requireAllowed(ctx);
-        Map<UUID, Unit> all = loadUnits(ctx);
+        Map<UUID, Unit> all = loadUnits(ctx, false);
         Map<UUID, List<UUID>> children = children(all);
         Set<UUID> whole = wholeSubtreesDeletable(all, children);
+        Set<UUID> withHr = wholeSubtreesDeletable(loadUnits(ctx, true), children);
         List<Map<String, Object>> out = new ArrayList<>();
         for (Unit u : all.values()) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -144,15 +154,18 @@ public class StartFreshService {
             m.put("deletable", u.refusal() == null);
             m.put("refusal", u.refusal() == null ? null : refusalText(u.refusal()));
             m.put("branchDeletable", whole.contains(u.id()));
+            m.put("branchDeletableWithHr", withHr.contains(u.id()));
             out.add(m);
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("units", out);
+        m.put("hrSource", hr.sourceState());
         m.put("confirm", CONFIRM);
         return m;
     }
 
-    private Map<UUID, Unit> loadUnits(AccessContext ctx) {
+    /** {@code stopHr}: that HR still has a unit is no reason to keep it, because its source is switched off with the deletion. */
+    private Map<UUID, Unit> loadUnits(AccessContext ctx, boolean stopHr) {
         Map<UUID, Unit> all = new LinkedHashMap<>();
         jdbc.sql("""
                 select o.id, o.code, o.name, o.parent_id, o.source, o.status,
@@ -171,6 +184,8 @@ public class StartFreshService {
                         refusal = "ROOT";
                     } else if (rs.getBoolean("admin_grant")) {
                         refusal = "ADMIN_GRANT";
+                    } else if (stopHr) {
+                        refusal = null;
                     } else if ("HR".equals(source) && rs.getBoolean("in_hr")) {
                         refusal = "HR";
                     } else if ("HR".equals(source) && !"RETIRED".equals(status)) {
@@ -187,8 +202,8 @@ public class StartFreshService {
         return switch (code) {
             case "ROOT" -> "الوحدة الجذرية للتهيئة الأولى: تحمل حسابات المنصة، فلا تُحذف.";
             case "ADMIN_GRANT" -> "فيها صلاحيات حساب المنصة أو صلاحياتك أنت: انقلها إلى وحدة أخرى أولاً.";
-            case "HR" -> "وحدة من الموارد البشرية ما زالت في مصدرها: تعيدها المزامنة التالية، فلا تُحذف هنا.";
-            case "HR_ACTIVE" -> "وحدة من الموارد البشرية لم توقفها المزامنة بعد: تُحذف بعد أن تختفي من مصدر الموارد البشرية.";
+            case "HR" -> "وحدة من الموارد البشرية ما زالت في مصدرها وتعيدها المزامنة التالية: تُحذف مع إيقاف مصدر الموارد البشرية فقط.";
+            case "HR_ACTIVE" -> "وحدة من الموارد البشرية لم توقفها المزامنة بعد: تُحذف مع إيقاف مصدر الموارد البشرية فقط.";
             case "UNDER" -> "تحتها وحدة لا تُحذف.";
             default -> code;
         };
@@ -248,9 +263,13 @@ public class StartFreshService {
         return out;
     }
 
+    private static boolean stopHr(UnitsInput in) {
+        return in != null && Boolean.TRUE.equals(in.stopHr());
+    }
+
     /** The units a request names, or every unit that may go; refused with each reason when a chosen branch holds one that may not. */
     private Set<UUID> chosen(AccessContext ctx, UnitsInput in, Map<String, Object> out) {
-        Map<UUID, Unit> all = loadUnits(ctx);
+        Map<UUID, Unit> all = loadUnits(ctx, stopHr(in));
         Map<UUID, List<UUID>> kids = children(all);
         Set<UUID> units = new LinkedHashSet<>();
         if (in != null && Boolean.TRUE.equals(in.all())) {
@@ -303,7 +322,7 @@ public class StartFreshService {
         return dryRun(() -> {
             Map<String, Object> out = new LinkedHashMap<>();
             Set<UUID> units = chosen(ctx, in, out);
-            purgeUnits(ctx, units, out);
+            purgeUnits(ctx, units, stopHr(in), out);
             out.put("confirm", CONFIRM);
             return out;
         });
@@ -320,66 +339,77 @@ public class StartFreshService {
             if (units.isEmpty()) {
                 throw ApiException.validation("لا توجد وحدات قابلة للحذف.");
             }
-            purgeUnits(ctx, units, out);
+            purgeUnits(ctx, units, stopHr(in), out);
             audit.recordAs(ctx.actor(), "UNITS_DELETED", "ORGANIZATION", units.size() == 1 ? units.iterator().next().toString() : "*",
                     String.valueOf(out.get("unitsLabel")), auditDetail(out), why);
             return out;
         });
     }
 
-    @SuppressWarnings("unchecked")
-    private void purgeUnits(AccessContext ctx, Set<UUID> units, Map<String, Object> out) {
+    private void purgeUnits(AccessContext ctx, Set<UUID> units, boolean stopHr, Map<String, Object> out) {
         purgeOn();
         String u = Db.ids(units);
+        List<String> hrUnits = !stopHr ? List.of() : jdbc.sql("""
+                select source_external_id from organization
+                 where source = 'HR' and source_external_id is not null and id = any(string_to_array(:u, ',')::uuid[])""").param("u", u).query(String.class).list();
+        boolean noHrLeft = !hrUnits.isEmpty() && jdbc.sql("select count(*) from organization where source = 'HR' and id <> all(string_to_array(:u, ',')::uuid[])")
+                .param("u", u).query(Long.class).single() == 0;
+        if (!hrUnits.isEmpty()) {
+            out.put("hr", hr.stopForDeletion(hrUnits, noHrLeft)); // first: no synchronisation may run beside the deletion
+        }
         List<Map<String, Object>> rows = jdbc.sql("select id, code, name from organization where id = any(string_to_array(:u, ',')::uuid[]) order by name for update")
                 .param("u", u).query().listOfRows();
         out.put("units", rows.size());
         out.put("unitNames", rows.stream().limit(60).map(r -> r.get("name") + " (" + r.get("code") + ")").toList());
         out.put("unitsLabel", rows.size() == 1 ? (String) rows.get(0).get("name") : rows.size() + " وحدة");
 
-        // the people: everyone with a link to these units; those linked nowhere else (never a platform account or oneself) go
-        Set<UUID> linked = new LinkedHashSet<>(jdbc.sql("""
+        // the people: everyone with a link to these units; those linked nowhere else (never a platform account or oneself) go.
+        // They are kept in tables of this transaction, not in lists: a trial HR source may have brought 200,000 of them.
+        jdbc.sql("create temporary table purge_linked(id uuid primary key) on commit drop").update();
+        jdbc.sql("create temporary table purge_people(id uuid primary key) on commit drop").update();
+        int linked = jdbc.sql("""
+                insert into purge_linked
                 select person_id from membership where organization_id = any(string_to_array(:u, ',')::uuid[])
                 union select person_id from affiliation where organization_id = any(string_to_array(:u, ',')::uuid[])
                 union select person_id from unit_member where organization_id = any(string_to_array(:u, ',')::uuid[])""")
-                .param("u", u).query(UUID.class).list());
-        Set<UUID> people = new LinkedHashSet<>();
-        if (!linked.isEmpty()) {
-            people.addAll(jdbc.sql("""
-                    select p.id from person p
-                     where p.id = any(string_to_array(:c, ',')::uuid[]) and p.id <> :me and p.employee_no not like 'PLATFORM-%'
-                       and not exists (select 1 from membership m where m.person_id = p.id and (m.valid_to is null or m.valid_to > now())
-                                         and m.organization_id <> all(string_to_array(:u, ',')::uuid[]))
-                       and not exists (select 1 from affiliation a where a.person_id = p.id and (a.valid_to is null or a.valid_to > now())
-                                         and a.organization_id <> all(string_to_array(:u, ',')::uuid[]))
-                       and not exists (select 1 from unit_member x where x.person_id = p.id and x.ended_at is null
-                                         and x.organization_id <> all(string_to_array(:u, ',')::uuid[]))""")
-                    .param("c", Db.ids(linked)).param("me", ctx.personId()).param("u", u).query(UUID.class).list());
-        }
-        String p = Db.ids(people);
+                .param("u", u).update();
+        // with the last HR unit go the HR people who have no unit at all: their source no longer exists here
+        int people = jdbc.sql("""
+                insert into purge_people
+                select p.id from person p
+                 where (p.id in (select id from purge_linked) or (:noHr and p.source = 'HR')) and p.id <> :me and p.employee_no not like 'PLATFORM-%'
+                   and not exists (select 1 from membership m where m.person_id = p.id and (m.valid_to is null or m.valid_to > now())
+                                     and m.organization_id <> all(string_to_array(:u, ',')::uuid[]))
+                   and not exists (select 1 from affiliation a where a.person_id = p.id and (a.valid_to is null or a.valid_to > now())
+                                     and a.organization_id <> all(string_to_array(:u, ',')::uuid[]))
+                   and not exists (select 1 from unit_member x where x.person_id = p.id and x.ended_at is null
+                                     and x.organization_id <> all(string_to_array(:u, ',')::uuid[]))""")
+                .param("noHr", noHrLeft).param("me", ctx.personId()).param("u", u).update();
+        int moved = jdbc.sql("select count(*) from purge_linked where id not in (select id from purge_people)").query(Integer.class).single();
+        jdbc.sql("analyze purge_people").update();
 
         // the requests that involve these units or were made by these people
         Set<UUID> memberships = new LinkedHashSet<>(jdbc.sql("""
-                select id from membership where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id = any(string_to_array(:p, ',')::uuid[])""")
-                .param("u", u).param("p", p).query(UUID.class).list());
+                select id from membership where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id in (select id from purge_people)""")
+                .param("u", u).query(UUID.class).list());
         String m = Db.ids(memberships);
         Set<UUID> delegations = new LinkedHashSet<>(jdbc.sql("""
                 select id from delegation where membership_id = any(string_to_array(:m, ',')::uuid[])
-                    or delegator_id = any(string_to_array(:p, ',')::uuid[]) or delegate_id = any(string_to_array(:p, ',')::uuid[])""")
-                .param("m", m).param("p", p).query(UUID.class).list());
+                    or delegator_id in (select id from purge_people) or delegate_id in (select id from purge_people)""")
+                .param("m", m).query(UUID.class).list());
         String d = Db.ids(delegations);
         Set<UUID> restationing = jdbc.sql("""
                 select id from restationing_request where requesting_unit_id = any(string_to_array(:u, ',')::uuid[])
-                    or requester_id = any(string_to_array(:p, ',')::uuid[])
+                    or requester_id in (select id from purge_people)
                 union select request_id from restationing_stage where unit_id = any(string_to_array(:u, ',')::uuid[])
                     or via_delegation = any(string_to_array(:d, ',')::uuid[])
                 union select request_id from deployment_area where request_id is not null and organization_id = any(string_to_array(:u, ',')::uuid[])
                 union select r.id from restationing_request r
                  where exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(r.content->'scope') = 'array' then r.content->'scope' else '[]'::jsonb end) x
                                 where x.value = any(string_to_array(:u, ',')))""")
-                .param("u", u).param("p", p).param("d", d).query(UUID.class).list().stream().collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+                .param("u", u).param("d", d).query(UUID.class).list().stream().collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         Set<UUID> requests = jdbc.sql("""
-                select id from request where owner_org_id = any(string_to_array(:u, ',')::uuid[]) or created_by = any(string_to_array(:p, ',')::uuid[])
+                select id from request where owner_org_id = any(string_to_array(:u, ',')::uuid[]) or created_by in (select id from purge_people)
                 union select request_id from request_participant where organization_id = any(string_to_array(:u, ',')::uuid[])
                 union select request_id from task_assignment where target_org_id = any(string_to_array(:u, ',')::uuid[])
                 union select request_id from decision where actor_org_id = any(string_to_array(:u, ',')::uuid[])
@@ -390,13 +420,13 @@ public class StartFreshService {
                 union select request_id from decision_communication where recipient_org_id = any(string_to_array(:u, ',')::uuid[])
                 union select request_id from request_relocation where organization_id = any(string_to_array(:u, ',')::uuid[])
                 union select request_id from access_request where unit_org_id = any(string_to_array(:u, ',')::uuid[])
-                    or person_id = any(string_to_array(:p, ',')::uuid[])""")
-                .param("u", u).param("p", p).param("d", d).query(UUID.class).list().stream().collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+                    or person_id in (select id from purge_people)""")
+                .param("u", u).param("d", d).query(UUID.class).list().stream().collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         Map<String, Object> rq = new LinkedHashMap<>();
         purgeRestationing(restationing, rq);
         purgeGeneric(requests, rq);
-        rq.put("siteDeletion", jdbc.sql("delete from site_deletion_request where requested_by = any(string_to_array(:p, ',')::uuid[]) or decided_by = any(string_to_array(:p, ',')::uuid[])")
-                .param("p", p).update());
+        rq.put("siteDeletion", jdbc.sql("delete from site_deletion_request where requested_by in (select id from purge_people) or decided_by in (select id from purge_people)")
+                .update());
         out.put("requests", rq);
 
         // what the units hold
@@ -429,18 +459,18 @@ public class StartFreshService {
         jdbc.sql("update membership set sponsor_id = null where sponsor_id = any(string_to_array(:m, ',')::uuid[]) and id <> all(string_to_array(:m, ',')::uuid[])")
                 .param("m", m).update();
         out.put("grants", jdbc.sql("delete from membership where id = any(string_to_array(:m, ',')::uuid[])").param("m", m).update());
-        jdbc.sql("delete from affiliation where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id = any(string_to_array(:p, ',')::uuid[])")
-                .param("u", u).param("p", p).update();
-        jdbc.sql("delete from unit_member where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id = any(string_to_array(:p, ',')::uuid[])")
-                .param("u", u).param("p", p).update();
+        jdbc.sql("delete from affiliation where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id in (select id from purge_people)")
+                .param("u", u).update();
+        jdbc.sql("delete from unit_member where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id in (select id from purge_people)")
+                .param("u", u).update();
         jdbc.sql("delete from unit_grant where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
-        jdbc.sql("delete from duty_permit where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id = any(string_to_array(:p, ',')::uuid[])")
-                .param("u", u).param("p", p).update();
+        jdbc.sql("delete from duty_permit where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id in (select id from purge_people)")
+                .param("u", u).update();
         jdbc.sql("delete from fyi_designation where unit_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
         jdbc.sql("delete from fyi_main_command where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
         jdbc.sql("delete from restationing_fyi where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
-        jdbc.sql("delete from request_fyi where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id = any(string_to_array(:p, ',')::uuid[])")
-                .param("u", u).param("p", p).update();
+        jdbc.sql("delete from request_fyi where organization_id = any(string_to_array(:u, ',')::uuid[]) or person_id in (select id from purge_people)")
+                .param("u", u).update();
         jdbc.sql("delete from org_responsibility_rule where responsible_org_id = any(string_to_array(:u, ',')::uuid[]) or scope_org_id = any(string_to_array(:u, ',')::uuid[])")
                 .param("u", u).update();
         jdbc.sql("delete from org_unit_symbol where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
@@ -461,16 +491,21 @@ public class StartFreshService {
         jdbc.sql("delete from unit_ops_route where command_org_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
 
         // the people who belonged only here
+        // whose grants changed: with many people one entry stands for everyone (each entry is read one by one otherwise)
+        Set<UUID> touched = new LinkedHashSet<>(scopeOwners);
+        if (linked <= BULK) {
+            touched.addAll(jdbc.sql("select id from purge_linked").query(UUID.class).list());
+        } else {
+            jdbc.sql("insert into authz_change(person_id, source) values (null, 'start-fresh:grants')").update();
+        }
         Map<String, Object> pp = purgePeople(people);
-        pp.put("moved", linked.size() - people.size());
+        pp.put("moved", moved);
         out.put("people", pp);
 
         // the units, branches whole (the parent links are checked when the statement ends)
         jdbc.sql("delete from organization where id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
 
         // OpenFGA follows: the unit tree, and the grants of everyone whose grants changed
-        Set<UUID> touched = new LinkedHashSet<>(linked);
-        touched.addAll(scopeOwners);
         authzChanged(touched, true);
     }
 
@@ -480,33 +515,44 @@ public class StartFreshService {
      * Deletes the people's own records (sign-in links, sessions, notifications, support cases, delegations…), then each person
      * nothing kept still names; a person other records still name stays as that name, with access switched off.
      */
-    private Map<String, Object> purgePeople(Set<UUID> people) {
+    private Map<String, Object> purgePeople(int people) {
         Map<String, Object> out = new LinkedHashMap<>();
-        if (people.isEmpty()) {
+        if (people == 0) {
             out.put("deleted", 0);
             out.put("keptAsNames", 0);
             out.put("keptSample", List.of());
             return out;
         }
-        String p = Db.ids(people);
         for (String own : List.of("user_session", "identity_link", "person_directory_profile", "notification", "idempotency_record", "support_seat")) {
-            jdbc.sql("delete from " + own + " where person_id = any(string_to_array(:p, ',')::uuid[])").param("p", p).update();
+            jdbc.sql("delete from " + own + " where person_id in (select id from purge_people)").update();
         }
-        jdbc.sql("delete from export_job where requested_by = any(string_to_array(:p, ',')::uuid[])").param("p", p).update();
-        String cases = "select id from support_case where requester_id = any(string_to_array(:p, ',')::uuid[])";
-        jdbc.sql("delete from support_event where case_id in (" + cases + ")").param("p", p).update();
-        jdbc.sql("delete from support_message where case_id in (" + cases + ")").param("p", p).update();
-        jdbc.sql("delete from support_case where requester_id = any(string_to_array(:p, ',')::uuid[])").param("p", p).update();
-        jdbc.sql("""
-                delete from membership_scope_target where membership_id in (select id from membership where person_id = any(string_to_array(:p, ',')::uuid[]))""")
-                .param("p", p).update();
-        jdbc.sql("delete from membership where person_id = any(string_to_array(:p, ',')::uuid[])").param("p", p).update();
+        jdbc.sql("delete from export_job where requested_by in (select id from purge_people)").update();
+        String cases = "select id from support_case where requester_id in (select id from purge_people)";
+        jdbc.sql("delete from support_event where case_id in (" + cases + ")").update();
+        jdbc.sql("delete from support_message where case_id in (" + cases + ")").update();
+        jdbc.sql("delete from support_case where requester_id in (select id from purge_people)").update();
+        jdbc.sql("delete from membership_scope_target where membership_id in (select id from membership where person_id in (select id from purge_people))").update();
+        jdbc.sql("delete from membership where person_id in (select id from purge_people)").update();
 
-        Set<UUID> named = stillNamed(people);
-        Set<UUID> gone = new LinkedHashSet<>(people);
-        gone.removeAll(named);
-        int deleted = gone.isEmpty() ? 0
-                : jdbc.sql("delete from person where id = any(string_to_array(:g, ',')::uuid[])").param("g", Db.ids(gone)).update();
+        boolean bulk = people > BULK && mayBulk();
+        if (bulk) {
+            // nobody may start naming one of these people between the check and the deletion below
+            jdbc.sql("lock table person in exclusive mode").update();
+        }
+        Set<UUID> named = stillNamed();
+        if (!named.isEmpty()) {
+            jdbc.sql("delete from purge_people where id = any(string_to_array(:k, ',')::uuid[])").param("k", Db.ids(named)).update();
+        }
+        int deleted;
+        if (bulk) {
+            // PostgreSQL would ask each of the hundred tables that can name a person once for every person (200,000 people: over five
+            // minutes, measured); stillNamed has just asked the same tables, from the same catalogue, once for all of them.
+            jdbc.sql("set local session_replication_role = replica").update();
+            deleted = jdbc.sql("delete from person where id in (select id from purge_people)").update();
+            jdbc.sql("set local session_replication_role = origin").update();
+        } else {
+            deleted = jdbc.sql("delete from person where id in (select id from purge_people)").update();
+        }
         List<String> keptNames = List.of();
         if (!named.isEmpty()) {
             jdbc.sql("""
@@ -521,8 +567,13 @@ public class StartFreshService {
         return out;
     }
 
+    /** Only the database's owner account may delete in one step; any other account takes the ordinary, slower way. */
+    private boolean mayBulk() {
+        return jdbc.sql("select rolsuper from pg_roles where rolname = current_user").query(Boolean.class).single();
+    }
+
     /** The people any row still names through a foreign key (read from the catalogue, so a new table is covered too). */
-    private Set<UUID> stillNamed(Collection<UUID> people) {
+    private Set<UUID> stillNamed() {
         List<String> columns = jdbc.sql("""
                 select c.conrelid::regclass::text || '.' || a.attname from pg_constraint c
                   join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
@@ -531,15 +582,14 @@ public class StartFreshService {
         for (String tc : columns) {
             String[] x = tc.split("\\.");
             if (x.length != 2 || !IDENTIFIER.matcher(x[0]).matches() || !IDENTIFIER.matcher(x[1]).matches()) {
-                continue;
+                throw new IllegalStateException("a column that names people cannot be read: " + tc);
             }
-            parts.add("select " + x[1] + " as id from " + x[0] + " where " + x[1] + " = any(string_to_array(:p, ',')::uuid[])");
+            parts.add("select " + x[1] + " as id from " + x[0] + " where " + x[1] + " in (select id from purge_people)");
         }
         if (parts.isEmpty()) {
             return new HashSet<>();
         }
-        return new HashSet<>(jdbc.sql("select distinct id from (" + String.join(" union all ", parts) + ") q")
-                .param("p", Db.ids(people)).query(UUID.class).list());
+        return new HashSet<>(jdbc.sql("select distinct id from (" + String.join(" union all ", parts) + ") q").query(UUID.class).list());
     }
 
     // ---- requests ----------------------------------------------------------------------------------------------------

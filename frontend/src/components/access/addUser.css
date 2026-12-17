@@ -35,6 +35,21 @@ button.au-person:disabled { opacity: 0.6; cursor: not-allowed; }
 .au-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .au-actions { align-items: center; }
 .au-say { flex: 1; font-size: 13px; color: var(--muted); }
+/* someone nobody found, the optional title and dates, and «تعديل الصلاحيات» (ADR-136) */
+.au-new { justify-self: start; }
+.au-fresh { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--accent); border-radius: 10px; }
+.au-fresh .field, .au-dates .field, .pd-form .field { margin: 0; }
+.au-dates > summary { cursor: pointer; font-weight: 600; }
+.au-dates[open] > summary { margin-bottom: 10px; }
+.au-dates .row { margin-top: 10px; }
+.pd-grant { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.pd-grant.on { border-color: var(--accent); }
+.pd-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pd-line > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.pd-line small, .pd-form small { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.pd-acts { display: flex; gap: 6px; flex: none; }
+.pd-form { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pd-save { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 /* «طلب صلاحية» asks the same way */
 .ar-form { display: grid; gap: 20px; }
 .ar-form .au-roles { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
@@ -44,4 +59,5 @@ button.au-person:disabled { opacity: 0.6; cursor: not-allowed; }
   .au-roles { grid-template-columns: 1fr; }
   .au-actions { flex-wrap: wrap; }
   .au-say { flex-basis: 100%; }
+  .pd-line { flex-direction: column; }
 }

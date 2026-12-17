@@ -144,4 +144,49 @@ class MainUnitCardIT extends IntegrationTest {
         assertThat(first.path("units")).hasSize(50);
         assertThat(login("mucadmin").get("/organizations/" + main + "/main-unit?all=true").body().path("units")).hasSize(63);
     }
+
+    @Test
+    @DisplayName("MUC-6 units are here and HR says nothing of them: a main unit is found by name or number, declared and taken back; HR's word wins (ADR-136)")
+    void declaredHere() {
+        UUID head = org("MUCHEAD", null);
+        UUID part = org("MUCPART", head);
+        UUID deep = org("MUCDEEP", part);
+        Api admin = login("mucadmin");
+        JsonNode before = card(part);
+        assertThat(before.path("kind").asText()).isEqualTo("WARN");
+        assertThat(before.path("canDeclare").asBoolean()).isTrue();
+
+        String code = jdbc.sql("select code from organization where id = :id").param("id", part).query(String.class).single();
+        JsonNode found = admin.get("/organizations/main-units?q=" + code).body();
+        assertThat(found.path("found")).hasSize(1);
+        assertThat(found.path("found").get(0).path("main").asBoolean()).as("it is here, and not a main unit").isFalse();
+        assertThat(admin.get("/organizations/main-units?q=" + "no-such-" + sfx).body().path("found")).isEmpty();
+
+        assertThat(admin.put("/organizations/" + part + "/main-unit", java.util.Map.of("main", true, "reason", "")).status()).as("a reason").isEqualTo(400);
+        Res said = admin.put("/organizations/" + part + "/main-unit", java.util.Map.of("main", true, "reason", "وحدة رئيسية حسب الهيكل"));
+        assertThat(said.status()).as(said.toString()).isEqualTo(200);
+        assertThat(said.body().path("kind").asText()).isEqualTo("MAIN");
+        assertThat(said.body().path("declared").asBoolean()).isTrue();
+        assertThat(card(deep).path("main").path("id").asText()).as("what is below it belongs to it").isEqualTo(part.toString());
+        assertThat(admin.get("/organizations/main-units").body().path("found").findValuesAsText("id")).contains(part.toString(), main.toString());
+        assertThat(jdbc.sql("select count(*) from audit_event where action = 'MAIN_UNIT_DECLARED' and entity_id = :id").param("id", part.toString()).query(Long.class).single()).isEqualTo(1);
+
+        // where HR has spoken nothing is declared here; and once HR speaks, what was declared here no longer counts
+        assertThat(admin.put("/organizations/" + a + "/main-unit", java.util.Map.of("main", true, "reason", "تجربة")).status()).isEqualTo(400);
+        assertThat(card(a).path("canDeclare").asBoolean()).isFalse();
+        UUID later = org("MUCLATER", main);
+        assertThat(admin.put("/organizations/" + later + "/main-unit", java.util.Map.of("main", true, "reason", "تجربة")).status()).isEqualTo(200);
+        tx.executeWithoutResult(t -> {
+            jdbc.sql("select set_config('tmrkz.hr_projection', 'on', true)").query().singleRow();
+            jdbc.sql("update organization set source = 'HR', source_external_id = :e where id = :id").param("e", ext("LATER")).param("id", later).update();
+        });
+        jdbc.sql("insert into hr_unit(snapshot_id, external_id, name, level, active, main_external_id, is_main) values (:s, :e, 'لاحقة', 5, true, :m, false)")
+                .param("s", snapshot).param("e", ext("LATER")).param("m", ext("MAIN")).update();
+        assertThat(card(later).path("kind").asText()).as("HR says it belongs to MAIN").isEqualTo("SUB");
+
+        assertThat(admin.put("/organizations/" + part + "/main-unit", java.util.Map.of("main", false, "reason", "حُددت بالخطأ")).status()).isEqualTo(200);
+        assertThat(card(deep).path("kind").asText()).isEqualTo("WARN");
+        assertThat(login("mucviewer").put("/organizations/" + part + "/main-unit", java.util.Map.of("main", true, "reason", "تجربة")).status()).isEqualTo(403);
+        assertThat(login("mucviewer").get("/organizations/main-units").status()).isEqualTo(403);
+    }
 }

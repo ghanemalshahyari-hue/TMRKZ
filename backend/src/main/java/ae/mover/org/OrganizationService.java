@@ -339,11 +339,8 @@ public class OrganizationService {
                     }
                     return null;
                 }).list();
-        // the main units among them, as HR says (MAIN_UNIT_ID = ID): the units dialog treats them apart (ADR-132)
-        Set<UUID> mains = new java.util.HashSet<>(jdbc.sql("""
-                select o.id from organization o join hr_unit h on h.external_id = o.source_external_id and h.is_main
-                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
-                where o.id = any(string_to_array(:ids, ',')::uuid[])""").param("ids", csv).query(UUID.class).list());
+        // the main units among them, as HR says (MAIN_UNIT_ID = ID) or as declared here: the units dialog treats them apart (ADR-132, V73)
+        Set<UUID> mains = new java.util.HashSet<>(jdbc.sql("select organization_id from main_unit where organization_id = any(string_to_array(:ids, ',')::uuid[])").param("ids", csv).query(UUID.class).list());
         Map<UUID, Integer> sitesBy = new HashMap<>();
         jdbc.sql("""
                 select organization_id, count(*) as n from site_responsibility

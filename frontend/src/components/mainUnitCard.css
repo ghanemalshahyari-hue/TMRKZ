@@ -19,4 +19,14 @@
 .mu-below .table-scroll { max-height: 420px; overflow: auto; }
 .mu-more { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .mu-card .text-link { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+/* «الوحدات الرئيسية»: the search over the units in the database (ADR-136) */
+.mu-search { display: grid; gap: 10px; align-content: start; }
+.mu-search > input { width: 100%; }
+.mu-search > p { margin: 0; }
+.mu-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mu-found li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.mu-found li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.mu-found small { display: block; font-size: 12px; color: var(--muted); }
+.mu-found .mu-yes { color: var(--green); font-weight: 700; }
+.mu-found .mu-acts { flex: none; margin: 0; }
 .mu-card .text-link:hover, .mu-card .text-link:focus-visible { text-decoration: underline; }

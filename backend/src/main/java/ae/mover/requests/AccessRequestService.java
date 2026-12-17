@@ -402,12 +402,10 @@ public class AccessRequestService {
             return null;
         }
         UUID main = jdbc.sql("""
-                with recursive up(id, parent_id, ext, depth) as (
-                  select o.id, o.parent_id, o.source_external_id, 0 from organization o where o.id = :u
-                  union all select o.id, o.parent_id, o.source_external_id, up.depth + 1 from organization o join up on o.id = up.parent_id where up.depth < 40)
-                select up.id from up join hr_unit h on h.external_id = up.ext
-                  and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED')
-                where h.is_main order by up.depth limit 1""").param("u", unit).query(UUID.class).optional().orElse(null);
+                with recursive up(id, parent_id, depth) as (
+                  select o.id, o.parent_id, 0 from organization o where o.id = :u
+                  union all select o.id, o.parent_id, up.depth + 1 from organization o join up on o.id = up.parent_id where up.depth < 40)
+                select up.id from up join main_unit mu on mu.organization_id = up.id order by up.depth limit 1""").param("u", unit).query(UUID.class).optional().orElse(null);
         return main != null ? main : unit;
     }
 
@@ -1128,8 +1126,7 @@ public class AccessRequestService {
                 with recursive up(id, parent_id, depth) as (
                   select id, parent_id, 0 from organization where id = :u
                   union all select o.id, o.parent_id, up.depth + 1 from organization o join up on o.id = up.parent_id)
-                select up.id, up.depth, coalesce(h.is_main, false) as main from up join organization o on o.id = up.id
-                  left join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED')
+                select up.id, up.depth, exists (select 1 from main_unit mu where mu.organization_id = up.id) as main from up
                 order by up.depth""").param("u", unit).query().listOfRows();
         UUID root = path.stream().filter(p -> Boolean.TRUE.equals(p.get("main"))).map(p -> (UUID) p.get("id")).findFirst()
                 .orElse((UUID) path.get(path.size() - 1).get("id"));
@@ -1137,7 +1134,7 @@ public class AccessRequestService {
                 with recursive t(id, name, parent_id, depth) as (
                   select id, name, parent_id, 0 from organization where id = :root
                   union all select o.id, o.name, o.parent_id, t.depth + 1 from organization o join t on o.parent_id = t.id where o.status = 'ACTIVE')
-                select t.id, t.name, t.parent_id, t.depth, h.level, coalesce(h.is_main, false) as main from t join organization o on o.id = t.id
+                select t.id, t.name, t.parent_id, t.depth, h.level, exists (select 1 from main_unit mu where mu.organization_id = t.id) as main from t join organization o on o.id = t.id
                   left join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED')
                 order by t.depth, t.name limit 3000""").param("root", root).query().listOfRows().stream().map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();

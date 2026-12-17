@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
-import type { StartFreshRequests, StartFreshRequestsResult, StartFreshUnit, StartFreshUnitsResult } from '../api/types';
+import type { StartFreshHrSource, StartFreshRequests, StartFreshRequestsResult, StartFreshUnit, StartFreshUnitsResult } from '../api/types';
 import { useApp } from '../lib/app';
-import { byId, canConfirm, CONFIRM_WORDS, pathOf, searchUnits, selectionOf } from '../lib/startFresh';
+import { byId, canConfirm, CONFIRM_WORDS, hrHolds, pathOf, searchUnits, selectionOf, unitsToChoose } from '../lib/startFresh';
+import { Dialog, DialogHead } from './ui';
 
 const n = (v: number | undefined) => (v ?? 0).toLocaleString('ar');
 
@@ -41,18 +42,38 @@ function RequestCounts({ r, verb }: { r: StartFreshRequests; verb: string }) {
   );
 }
 
+/** Units HR still has go only with their source switched off (ADR-136): said before anything is counted. */
+function StopHr({ source, on, set }: { source: StartFreshHrSource | null; on: boolean; set: (on: boolean) => void }) {
+  return (
+    <label className="check-label start-fresh-hr" data-testid="start-fresh-stop-hr">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+      <span>
+        <b>احذف أيضاً وحدات الموارد البشرية، وأوقف مصدرها{source?.name ? ' «' + source.name + '»' : ''}</b>
+        <small className="muted" style={{ display: 'block' }}>
+          {source?.enabled ? 'المزامنة من هذا المصدر تعيد وحداته كل مرة، فيتوقف مع الحذف.' : 'هذا المصدر متوقف الآن.'} تبقى إعداداته محفوظة: عند توفر المصدر الحقيقي عدّلها وشغّله من «إعدادات التكامل».
+        </small>
+      </span>
+    </label>
+  );
+}
+
 function UnitsOutcome({ r, done }: { r: StartFreshUnitsResult; done: boolean }) {
   const verb = done ? 'حُذف' : 'يُحذف';
   return (
     <div className={'note ' + (done ? '' : 'red')} data-testid={done ? 'start-fresh-units-done' : 'start-fresh-units-preview'}>
       <b>{done ? 'تم الحذف' : 'معاينة دقيقة: نُفّذ الحذف ثم تُراجع عنه، فلم يتغير شيء بعد'}</b>
       <ul className="start-fresh-list">
-        <li>الوحدات {verb}: <b>{n(r.units)}</b>{r.unitNames.length > 0 && <> — {r.unitNames.slice(0, 12).join('، ')}{r.units > 12 ? '…' : ''}</>}</li>
+        <li>الوحدات {verb}: <b>{n(r.units)}</b>{r.unitNames.length > 0 && <> — {r.unitNames.slice(0, 12).map((x, i) => <span key={x}>{i > 0 && '، '}<bdi>{x}</bdi></span>)}{r.units > 12 ? '…' : ''}</>}</li>
         <li>
           الأشخاص: {verb} <b>{n(r.people.deleted)}</b> · يبقى اسماً فقط دون صلاحيات <b>{n(r.people.keptAsNames)}</b>
           {r.people.keptAsNames > 0 && <> ({r.people.keptSample.join('، ')}{r.people.keptAsNames > r.people.keptSample.length ? '…' : ''}: تذكرهم سجلات وحدات أخرى)</>}
           {' '}· يبقى في وحداته الأخرى ويفقد ارتباطه بها <b>{n(r.people.moved)}</b>
         </li>
+        {r.hr && (
+          <li data-testid="start-fresh-hr-outcome">
+            مصدر الموارد البشرية{r.hr.name ? ' «' + r.hr.name + '»' : ''}: {r.hr.stopped ? (done ? 'أُوقف' : 'يُوقف') : 'متوقف'}، فلا تعيد المزامنة هذه الوحدات
+          </li>
+        )}
         <li>الصلاحيات الممنوحة فيها: <b>{n(r.grants)}</b> · سجلات التمركز: <b>{n(r.stationing)}</b> · مناطق الانتشار: <b>{n(r.deploymentAreas)}</b> · روابط المواقع: <b>{n(r.siteLinks)}</b></li>
       </ul>
       <RequestCounts r={r.requests} verb={verb} />
@@ -69,7 +90,10 @@ function UnitsOutcome({ r, done }: { r: StartFreshUnitsResult; done: boolean }) 
 /** «حذف الوحدات»: chosen units with their branches, or every unit that may go (ADR-126). */
 function UnitDeletion() {
   const app = useApp();
-  const [units, setUnits] = useState<StartFreshUnit[] | null>(null);
+  const [read, setRead] = useState<StartFreshUnit[] | null>(null);
+  const [source, setSource] = useState<StartFreshHrSource | null>(null);
+  const [stopHr, setStopHr] = useState(false);
+  const units = useMemo(() => read && unitsToChoose(read, stopHr), [read, stopHr]);
   const [mode, setMode] = useState<'chosen' | 'all'>('chosen');
   const [chosen, setChosen] = useState<string[]>([]);
   const [query, setQuery] = useState('');
@@ -77,7 +101,7 @@ function UnitDeletion() {
   const [preview, setPreview] = useState<StartFreshUnitsResult | null>(null);
   const [done, setDone] = useState<StartFreshUnitsResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = () => api.startFreshUnits().then((r) => setUnits(r.units)).catch((e: Error) => (setUnits([]), app.toast(e.message)));
+  const load = () => api.startFreshUnits().then((r) => (setRead(r.units), setSource(r.hrSource))).catch((e: Error) => (setRead([]), app.toast(e.message)));
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,7 +110,7 @@ function UnitDeletion() {
   const shown = useMemo(() => searchUnits(units ?? [], query, onlyDeletable), [units, query, onlyDeletable]);
   const selection = useMemo(() => selectionOf(units ?? [], chosen), [units, chosen]);
   const deletableBranches = useMemo(() => (units ?? []).filter((u) => u.branchDeletable).length, [units]);
-  const body = mode === 'all' ? { all: true } : { unitIds: chosen };
+  const body = { ...(mode === 'all' ? { all: true } : { unitIds: chosen }), ...(stopHr ? { stopHr } : {}) };
   const reset = () => (setPreview(null), setDone(null));
   const toggle = (id: string) => (reset(), setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])));
 
@@ -123,8 +147,8 @@ function UnitDeletion() {
       <h2>حذف الوحدات</h2>
       <p className="micro muted" style={{ margin: '8px 0 12px' }}>
         تُحذف الوحدة مع كل الوحدات تحتها، ومعها الأشخاص الذين لا ينتمون إلا إليها (حساباتهم وصلاحياتهم)، وتمركزها ومناطق انتشارها وروابط مواقعها،
-        وكل طلب يخصها. يُحذف ما أُضيف في «تمركز»، ووحدات الموارد البشرية التي أوقفتها المزامنة لأنها لم تعد في مصدرها؛ أما ما زال في الموارد البشرية
-        فتعيده المزامنة التالية، فلا يُحذف هنا، ولا تُحذف الوحدة الجذرية للتهيئة الأولى. <b>لا رجوع عن الحذف</b>: خذ نسخة احتياطية قبله.
+        وكل طلب يخصها. يُحذف ما أُضيف في «تمركز»، وما أوقفته المزامنة لأنه لم يعد في الموارد البشرية؛ أما ما زال فيها فيُحذف مع إيقاف مصدرها.
+        ولا تُحذف الوحدة الجذرية للتهيئة الأولى. <b>لا رجوع عن الحذف</b>: خذ نسخة احتياطية قبله.
       </p>
       <fieldset className="start-fresh-mode">
         <legend className="micro">ما يُحذف</legend>
@@ -136,6 +160,7 @@ function UnitDeletion() {
           <span className="pill">{units ? n(deletableBranches) : '…'}</span>
         </label>
       </fieldset>
+      {read && hrHolds(read) && <StopHr source={source} on={stopHr} set={(on) => (reset(), setChosen([]), setStopHr(on))} />}
       {mode === 'chosen' && (
         <>
           <div className="flex" style={{ gap: 10, flexWrap: 'wrap', margin: '10px 0' }}>
@@ -173,12 +198,66 @@ function UnitDeletion() {
         </>
       )}
       <button className="button" disabled={busy || (mode === 'chosen' && !chosen.length)} onClick={runPreview} data-testid="start-fresh-units-preview-btn" style={{ marginTop: 8 }}>
-        معاينة الحذف
+        {busy ? 'جارٍ العمل… قد يستغرق دقيقة' : 'معاينة الحذف'}
       </button>
       {preview && <UnitsOutcome r={preview} done={false} />}
       {preview && preview.units > 0 && <Confirm label="حذف نهائي للوحدات" busy={busy} onConfirm={runDelete} testid="start-fresh-units" />}
       {done && <UnitsOutcome r={done} done />}
     </section>
+  );
+}
+
+/** «حذف نهائي» on a unit's own page (owner, 17 Dec 2026; ADR-136): the same deletion for this unit and everything under it. */
+export function DeleteUnitDialog({ unit, onClose, onDeleted }: { unit: { id: string; name: string }; onClose: () => void; onDeleted: () => void }) {
+  const app = useApp();
+  const [at, setAt] = useState<StartFreshUnit | null>(null);
+  const [source, setSource] = useState<StartFreshHrSource | null>(null);
+  const [stopHr, setStopHr] = useState(false);
+  const [preview, setPreview] = useState<StartFreshUnitsResult | null>(null);
+  const [done, setDone] = useState<StartFreshUnitsResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.startFreshUnits().then((r) => (setAt(r.units.find((u) => u.id === unit.id) ?? null), setSource(r.hrSource))).catch((e: Error) => setError(e.message));
+  }, [unit.id]);
+  const withHr = !!at && !at.branchDeletable && at.branchDeletableWithHr;
+  const body = { unitIds: [unit.id], ...(stopHr ? { stopHr } : {}) };
+  const run = (work: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    work().catch((e: Error) => setError(e.message)).finally(() => setBusy(false));
+  };
+  const close = () => (done ? onDeleted() : onClose());
+  return (
+    <Dialog open onClose={close} className="large-dialog start-fresh-dialog">
+      <DialogHead eyebrow="حذف نهائي" title={'حذف «' + unit.name + '» وكل ما يتبعها'} small="الوحدات تحتها، ومستخدموها الذين لا ينتمون إلى غيرها، وطلباتها وتمركزها." onClose={close} />
+      <div className="dialog-content start-fresh" data-testid="delete-unit-dialog">
+        {!at && !error && <p className="micro muted">جارٍ التحقق…</p>}
+        {at && !at.branchDeletable && !withHr && <div className="note red">{at.refusal ?? 'تحتها وحدة لا تُحذف.'}</div>}
+        {withHr && !done && <StopHr source={source} on={stopHr} set={(on) => (setPreview(null), setStopHr(on))} />}
+        {at && (at.branchDeletable || withHr) && !done && (
+          <>
+            <p className="micro muted"><b>لا رجوع عن الحذف</b>: خذ نسخة احتياطية قبله. المعاينة لا تغيّر شيئاً.</p>
+            <button className="button" disabled={busy || (withHr && !stopHr)} data-testid="delete-unit-preview"
+              onClick={() => run(async () => setPreview(await api.previewUnitDeletion(body)))}>
+              {busy ? 'جارٍ العمل… قد يستغرق دقيقة' : 'معاينة الحذف'}
+            </button>
+          </>
+        )}
+        {preview && !done && <UnitsOutcome r={preview} done={false} />}
+        {preview && !done && (
+          <Confirm label="حذف نهائي للوحدة" busy={busy} testid="delete-unit"
+            onConfirm={(reason) => run(async () => {
+              const r = await api.deleteUnits({ ...body, reason, confirm: CONFIRM_WORDS });
+              setDone(r);
+              app.toast('حُذفت ' + r.units + ' وحدة مع ما يتبعها');
+            })} />
+        )}
+        {done && <UnitsOutcome r={done} done />}
+        {error && <div className="error-text" role="alert">{error}</div>}
+      </div>
+      <div className="dialog-actions"><button className="button" onClick={close}>{done ? 'تم' : 'إغلاق'}</button></div>
+    </Dialog>
   );
 }
 

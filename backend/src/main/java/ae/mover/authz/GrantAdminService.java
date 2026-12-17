@@ -630,9 +630,7 @@ public class GrantAdminService {
     public List<Map<String, Object>> grantRoots(AccessContext ctx) {
         ctx.require(Permission.MANAGE_ACCESS);
         boolean everywhere = ctx.canEverywhere(Permission.MANAGE_ACCESS);
-        String isMain = """
-                exists (select 1 from hr_unit h where h.external_id = o.source_external_id and h.is_main
-                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED'))""";
+        String isMain = "exists (select 1 from main_unit mu where mu.organization_id = o.id)";
         String sql = "select o.id, o.code, o.name, o.parent_id, (select count(*) from organization c where c.parent_id = o.id and c.status = 'ACTIVE') as children, "
                 + isMain + " as main from organization o where o.status = 'ACTIVE' and "
                 + (everywhere ? "(o.parent_id is null or not exists (select 1 from organization p where p.id = o.parent_id and p.status = 'ACTIVE'))" : isMain)
@@ -1021,12 +1019,9 @@ public class GrantAdminService {
     /** «هذا المستوى فقط» on a main unit would sign nothing: it is never a station (as the movement programme, 10 Dec 2026). */
     static final String MAIN_IS_NO_LEVEL = "الوحدة الرئيسية ليست مستوى في السلسلة الهرمية — اختر مستوى تحتها، أو اختر «هذا المستوى ومع جميع الوحدات التابعة» ليغطي المستويات الخالية تحتها";
 
-    /** A main unit of the published HR snapshot: the top of a chain, never a level in it (TNQL's rule). */
+    /** A main unit, as HR says or as declared here (V73): the top of a chain, never a level in it (TNQL's rule). */
     private boolean mainUnit(UUID org) {
-        return jdbc.sql("""
-                select count(*) from organization o join hr_unit h on h.external_id = o.source_external_id and h.is_main
-                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED') where o.id = :o""")
-                .param("o", org).query(Long.class).single() > 0;
+        return jdbc.sql("select count(*) from main_unit where organization_id = :o").param("o", org).query(Long.class).single() > 0;
     }
 
     private void scopeTarget(UUID membership, String kind, UUID target, boolean descendants) {

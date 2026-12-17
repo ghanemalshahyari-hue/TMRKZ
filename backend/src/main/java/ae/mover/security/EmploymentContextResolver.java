@@ -185,14 +185,13 @@ public class EmploymentContextResolver {
             }
         }
         if (mainId == null && pl.org() != null) {
-            // the nearest main unit above (MAIN_UNIT_ID = ID, ADR-064)
+            // the nearest main unit above (MAIN_UNIT_ID = ID, ADR-064; or declared here, V73)
             Map<String, Object> main = jdbc.sql("""
                     with recursive up(id, parent_id, depth) as (
                       select id, parent_id, 0 from organization where id = :u
                       union all select o.id, o.parent_id, up.depth + 1 from organization o join up on o.id = up.parent_id where up.depth < 50)
                     select o.name, o.source_external_id from up join organization o on o.id = up.id
-                    join hr_unit h on h.external_id = o.source_external_id and h.is_main
-                      and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED')
+                    join main_unit mu on mu.organization_id = up.id
                     order by up.depth limit 1""").param("u", pl.org()).query().listOfRows().stream().findFirst().orElse(null);
             if (main != null) {
                 mainId = (String) main.get("source_external_id");

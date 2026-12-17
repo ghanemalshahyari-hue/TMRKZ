@@ -210,4 +210,63 @@ class NewUserIT extends IntegrationTest {
         assertThat(people("nu6" + sfx)).isZero();
         assertThat(ae.mover.access.Permission.parse("REPLAY_STATIONING_EVENTS")).isEmpty();
     }
+
+    @Test
+    @DisplayName("NU-7: a title and dates go with a role in a unit, as the units page gave them; not with an administrator or without a role (ADR-136)")
+    void titleAndDates() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("userId", "nu7" + sfx);
+        m.put("roleCode", viewer);
+        m.put("organizationId", orgA.toString());
+        m.put("positionTitle", " ضابط مناوب ");
+        m.put("validFrom", "2026-01-01T00:00:00Z");
+        m.put("validTo", "2099-01-01T00:00:00Z");
+        Res r = admin.post("/access/new-user", m);
+        assertThat(r.status()).as(r.toString()).isEqualTo(200);
+        Map<String, Object> held = jdbc.sql("select position_title, valid_from::date::text as f, valid_to::date::text as t from membership where person_id = cast(:p as uuid)")
+                .param("p", r.body().path("personId").asText()).query().singleRow();
+        assertThat(held).containsEntry("position_title", "ضابط مناوب").containsEntry("f", "2026-01-01").containsEntry("t", "2099-01-01");
+
+        m.put("userId", "nu7b" + sfx);
+        m.put("validTo", "2025-01-01T00:00:00Z");
+        assertThat(admin.post("/access/new-user", m).status()).as("the end is before the start").isEqualTo(400);
+        m.put("validTo", "2099-01-01T00:00:00Z");
+        m.put("roleCode", null);
+        assertThat(admin.post("/access/new-user", m).status()).as("dates of no role").isEqualTo(400);
+        m.put("roleCode", "SYSTEM_ADMIN");
+        m.put("reason", "مدير نظام للاختبار");
+        assertThat(admin.post("/access/new-user", m).status()).isEqualTo(400);
+        assertThat(people("nu7b" + sfx)).as("nobody half added").isZero();
+    }
+
+    @Test
+    @DisplayName("NU-8: an HR source that is switched on and does not answer keeps nobody from being added (ADR-136)")
+    void hrDoesNotAnswer() {
+        UUID source = jdbc.sql("select id from hr_source order by created_at limit 1").query(UUID.class).optional().orElse(null);
+        boolean made = source == null;
+        if (made) {
+            source = UUID.randomUUID();
+            jdbc.sql("insert into hr_source(id, name) values (:id, :n)").param("id", source).param("n", "مصدر متوقف " + sfx).update();
+        }
+        Map<String, Object> before = jdbc.sql("select enabled, settings_ciphertext, settings_key_id from hr_source where id = :id").param("id", source).query().singleRow();
+        UUID mapping = jdbc.sql("select id from hr_mapping_version where source_id = :s and status = 'PUBLISHED'").param("s", source).query(UUID.class).optional().orElse(null);
+        UUID added = mapping == null ? UUID.randomUUID() : null;
+        if (added != null) {
+            jdbc.sql("insert into hr_mapping_version(id, source_id, version, status, fields, active_rules) values (:id, :s, 9901, 'PUBLISHED', '{}', '{}')")
+                    .param("id", added).param("s", source).update();
+        }
+        jdbc.sql("update hr_source set enabled = true, settings_ciphertext = 'not-readable', settings_key_id = 'other' where id = :id").param("id", source).update();
+        try {
+            Res found = admin.get("/access/new-user/search?deep=true&q=nu8" + sfx);
+            assertThat(found.body().path("login").path("userId").asText()).as(found.toString()).isEqualTo("nu8" + sfx);
+            Res r = add(admin, "nu8" + sfx, viewer, orgA, null);
+            assertThat(r.status()).as(r.toString()).isEqualTo(200);
+            assertThat(people("nu8" + sfx)).isEqualTo(1);
+        } finally {
+            jdbc.sql("update hr_source set enabled = :e, settings_ciphertext = :c, settings_key_id = :k where id = :id").param("e", before.get("enabled"))
+                    .param("c", before.get("settings_ciphertext")).param("k", before.get("settings_key_id")).param("id", source).update();
+            if (added != null) jdbc.sql("delete from hr_mapping_version where id = :id").param("id", added).update();
+            if (made) jdbc.sql("delete from hr_source where id = :id").param("id", source).update();
+        }
+    }
 }

@@ -128,7 +128,7 @@ public class NewUserService {
     }
 
     /** A role only ever held over the whole system («مدقق السجلات», «تهيئة المواقع والتمركز»): no unit is asked for it. */
-    private static boolean wholeSystem(AccessWorkspaceService.Role r) {
+    static boolean wholeSystem(AccessWorkspaceService.Role r) {
         return !r.system() && !r.column();
     }
 
@@ -156,7 +156,7 @@ public class NewUserService {
         }
     }
 
-    private static Set<Right> startingRights(AccessWorkspaceService.Role r) {
+    static Set<Right> startingRights(AccessWorkspaceService.Role r) {
         return r.permissions().contains(Permission.MANAGE_ACCESS) ? MANAGER_RIGHTS : null;
     }
 
@@ -275,9 +275,11 @@ public class NewUserService {
      * Who: one of {@code personId} (from the search), {@code employeeNo} (an HR employee not in TMRKZ yet) or {@code userId}. What:
      * {@code roleCode}, or null for an account with no permission yet. Where: {@code organizationId} with the units below it unless
      * {@code includeDescendants} is false; a role over the whole system asks for no unit. {@code reason}: for an administrator.
+     * {@code positionTitle}, {@code validFrom} and {@code validTo} are optional and belong to a role given in a unit (ADR-136: the
+     * units page adds people with this form too, and its dated memberships keep their title and dates).
      */
     public record Input(String personId, String employeeNo, String userId, String displayName, String roleCode, UUID organizationId,
-                        Boolean includeDescendants, String reason) {
+                        Boolean includeDescendants, String reason, String positionTitle, String validFrom, String validTo) {
     }
 
     @Transactional
@@ -296,6 +298,12 @@ public class NewUserService {
             administrators.lock();
         } else if (whole && !ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
             throw ApiException.forbidden("هذه الصلاحية على النظام كله؛ يمنحها مدير صلاحيات عام فقط.");
+        }
+        if ((role == null || whole) && !(blank(in.positionTitle()) && blank(in.validFrom()) && blank(in.validTo()))) {
+            throw ApiException.validation("المسمى والمدة يخصّان صلاحية في وحدة.");
+        }
+        if (in.positionTitle() != null && in.positionTitle().length() > 200) {
+            throw ApiException.validation("المسمى أطول من 200 حرف.");
         }
         UUID org = in.organizationId();
         if (org == null && !whole) {
@@ -318,7 +326,7 @@ public class NewUserService {
                 how.put("key", login == null ? now.get("employee_no") : now.get("username"));
                 administrators.give(ctx, person, (String) now.get("display_name"), List.of(role.code()), how, reason);
             } else {
-                grant(ctx, person, role, whole ? administrators.anchor() : org, whole, !Boolean.FALSE.equals(in.includeDescendants()));
+                grant(ctx, person, role, whole ? administrators.anchor() : org, whole, !Boolean.FALSE.equals(in.includeDescendants()), in);
             }
         }
         Map<String, Object> out = new LinkedHashMap<>(added);
@@ -331,7 +339,7 @@ public class NewUserService {
         return out;
     }
 
-    private void grant(AccessContext ctx, UUID person, AccessWorkspaceService.Role role, UUID org, boolean whole, boolean below) {
+    private void grant(AccessContext ctx, UUID person, AccessWorkspaceService.Role role, UUID org, boolean whole, boolean below, Input in) {
         boolean held = jdbc.sql("""
                 select count(*) from membership where person_id = :p and role_code = :r and (:any or organization_id = :o)
                   and valid_from <= now() and (valid_to is null or valid_to > now())""")
@@ -340,7 +348,8 @@ public class NewUserService {
             throw ApiException.validation("هذا الشخص يملك صلاحية «" + role.name() + "»" + (whole ? "" : " في هذه الوحدة") + " بالفعل؛ عدّلها من «إدارة الصلاحيات».");
         }
         Set<Right> starts = startingRights(role);
-        grants.create(ctx, new GrantAdminService.GrantInput(person.toString(), org.toString(), role.code(), null, null, null, null,
+        grants.create(ctx, new GrantAdminService.GrantInput(person.toString(), org.toString(), role.code(), blank(in.positionTitle()) ? null : in.positionTitle().trim(),
+                null, in.validFrom(), in.validTo(),
                 whole ? null : new GrantAdminService.ScopeInput("CUSTOM", false, "AND",
                         List.of(new GrantAdminService.TargetInput(GrantTarget.ORGANIZATION, org.toString(), below, null))),
                 starts == null ? null : starts.stream().map(Enum::name).toList()));

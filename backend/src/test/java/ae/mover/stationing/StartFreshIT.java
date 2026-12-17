@@ -30,6 +30,9 @@ class StartFreshIT extends RestationingTestBase {
     @Autowired
     HistoryService history;
 
+    @Autowired
+    javax.sql.DataSource dataSource;
+
     UUID admin;
 
     @BeforeEach
@@ -196,5 +199,82 @@ class StartFreshIT extends RestationingTestBase {
         assertThat(count("select count(*) from audit_event where action in ('REQUEST_DELETED', 'RESTATIONING_REQUEST_DELETED') and reason = 'طلب تجريبي للحذف'")).isEqualTo(2);
         assertThat(login("fresh").get("/me").body().path("startFresh").asBoolean()).isTrue();
         assertThat(login("req").get("/me").body().path("startFresh").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("SF-04 units HR still has go only when the HR source is switched off with them; the rest of HR stays; never beside a running synchronisation (ADR-136)")
+    void deletesHrBranchWithItsSource() throws Exception {
+        String rq = approvedPermanent(List.of(sec));
+        jdbc.sql("update hr_source set enabled = true, auto_sync = true where id = (select id from hr_source order by created_at limit 1)").update();
+        try {
+            Res list = login("fresh").get("/start-fresh/units");
+            var row = java.util.stream.StreamSupport.stream(list.body().path("units").spliterator(), false)
+                    .filter(u -> u.path("id").asText().equals(dept.toString())).findFirst().orElseThrow();
+            assertThat(row.path("branchDeletable").asBoolean()).as("HR would bring it back").isFalse();
+            assertThat(row.path("branchDeletableWithHr").asBoolean()).isTrue();
+            assertThat(list.body().path("hrSource").path("enabled").asBoolean()).isTrue();
+            assertThat(java.util.stream.StreamSupport.stream(list.body().path("units").spliterator(), false)
+                    .filter(u -> u.path("id").asText().equals(top.toString())).findFirst().orElseThrow().path("branchDeletableWithHr").asBoolean())
+                    .as("the administrator's own grant is in the unit above").isFalse();
+            Res refused = login("fresh").post("/start-fresh/units/delete", deleting(units(dept), "وحدات تجريبية", CONFIRM));
+            assertThat(refused.status()).as("not without saying so").isEqualTo(400);
+            assertThat(refused.body().toString()).contains("إيقاف مصدر الموارد البشرية");
+
+            Map<String, Object> withHr = new java.util.LinkedHashMap<>(units(dept));
+            withHr.put("stopHr", true);
+            try (var c = dataSource.getConnection(); var st = c.createStatement()) {
+                st.execute("select pg_advisory_lock(" + 0x544D524B5A4852L + ")"); // a synchronisation holds this while it runs
+                try {
+                    Res beside = login("fresh").post("/start-fresh/units/delete", deleting(withHr, "وحدات تجريبية", CONFIRM));
+                    assertThat(beside.status()).isEqualTo(400);
+                    assertThat(beside.body().path("message").asText()).contains("مزامنة الموارد البشرية الآن");
+                } finally {
+                    st.execute("select pg_advisory_unlock(" + 0x544D524B5A4852L + ")");
+                }
+            }
+            Res preview = login("fresh").post("/start-fresh/units/preview", withHr);
+            assertThat(preview.status()).as(preview.toString()).isEqualTo(200);
+            assertThat(preview.body().path("units").asInt()).isEqualTo(3);
+            assertThat(preview.body().path("hr").path("stopped").asBoolean()).isTrue();
+            assertThat(preview.body().path("hr").path("all").asBoolean()).as("another HR unit stays").isFalse();
+            assertThat(count("select count(*) from hr_source where enabled")).as("a preview switches nothing off").isEqualTo(1);
+            assertThat(count("select count(*) from organization where id = :p0", dept)).isEqualTo(1);
+
+            Res done = login("fresh").post("/start-fresh/units/delete", deleting(withHr, "وحدات تجريبية من المصدر التجريبي", CONFIRM));
+            assertThat(done.status()).as(done.toString()).isEqualTo(200);
+            assertThat(count("select count(*) from organization where id in (:p0, :p1, :p2)", dept, sec, team)).isZero();
+            assertThat(count("select count(*) from hr_unit where external_id like :p0", "%-" + sfx)).as("out of the published copy, but for the units that stay").isEqualTo(3);
+            assertThat(count("select count(*) from organization where id in (:p0, :p1, :p2)", top, other, otherSec)).isEqualTo(3);
+            assertThat(count("select count(*) from hr_snapshot where status = 'PUBLISHED'")).isEqualTo(1);
+            assertThat(count("select count(*) from hr_source where enabled or auto_sync")).as("nothing brings them back").isZero();
+            assertThat(count("select count(*) from restationing_request where id = cast(:p0 as uuid)", rq)).isZero();
+            assertThat(count("select count(*) from audit_event where action = 'UNITS_DELETED' and reason = 'وحدات تجريبية من المصدر التجريبي' and detail::text like '%stopped%'")).isEqualTo(1);
+        } finally {
+            jdbc.sql("update hr_source set enabled = false, auto_sync = false").update();
+        }
+    }
+
+    @Test
+    @DisplayName("SF-05 thousands of people go with their unit in one step; someone a record still names stays as a name, with no access (ADR-136)")
+    void deletesThousands() {
+        UUID unit = org("SFMANY", null);
+        jdbc.sql("""
+                insert into person(id, employee_no, display_name, source, source_external_id)
+                select gen_random_uuid(), 'M-' || :s || '-' || g, 'شخص ' || g, 'HR', 'M-' || :s || '-' || g from generate_series(1, 2500) g""").param("s", sfx).update();
+        jdbc.sql("""
+                insert into affiliation(id, person_id, organization_id, valid_from)
+                select gen_random_uuid(), id, :o, now() - interval '1 day' from person where employee_no like :l""").param("o", unit).param("l", "M-" + sfx + "-%").update();
+        UUID named = jdbc.sql("select id from person where employee_no = :e").param("e", "M-" + sfx + "-7").query(UUID.class).single();
+        jdbc.sql("insert into hr_sync_run(id, trigger, requested_by, status, started_at) values (gen_random_uuid(), 'MANUAL', :p, 'SKIPPED', now())").param("p", named).update();
+
+        Res done = login("fresh").post("/start-fresh/units/delete", deleting(units(unit), "أشخاص كثيرون للاختبار", CONFIRM));
+        assertThat(done.status()).as(done.toString()).isEqualTo(200);
+        assertThat(done.body().path("people").path("deleted").asInt()).isEqualTo(2499);
+        assertThat(done.body().path("people").path("keptAsNames").asInt()).isEqualTo(1);
+        assertThat(count("select count(*) from person where employee_no like :p0", "M-" + sfx + "-%")).isEqualTo(1);
+        assertThat(count("select count(*) from person where id = :p0 and access_disabled", named)).as("the one a record names").isEqualTo(1);
+        assertThat(count("select count(*) from affiliation where organization_id = :p0", unit)).isZero();
+        assertThatThrownBy(() -> jdbc.sql("delete from person where id = :p").param("p", named).update())
+                .as("the database checks names again after the deletion").isNotNull();
     }
 }

@@ -47,7 +47,7 @@ final class DbMigrationCatalog {
 
     static {
         put("ORGANISATIONS", "organization", "affiliation", "org_responsibility", "org_responsibility_rule", "org_unit_symbol",
-                "unit_symbol_catalog", "provider_unit", "fyi_main_command", "position_seat");
+                "unit_symbol_catalog", "provider_unit", "fyi_main_command", "position_seat", "unit_main_local");
         put("SITES", "site", "site_responsibility", "site_geometry_version", "site_link", "site_symbol", "site_deletion_request",
                 "site_setup_access", "resource", "map_package", "map_import_job", "validation_report", "terrain_dataset", "terrain_slope");
         put("PEOPLE", "person", "person_directory_profile", "identity_link", "identity_link_issue", "unit_member");

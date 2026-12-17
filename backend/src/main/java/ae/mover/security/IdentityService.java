@@ -536,13 +536,14 @@ public class IdentityService {
 
     // ---- platform accounts (V21, owner decision of 6 Nov 2026) ----------------------------------------------------
 
-    private static final String PLATFORM_PREFIX = "PLATFORM-";
+    public static final String PLATFORM_PREFIX = "PLATFORM-";
     /** Every administrative right: configuration, access, facilities, source identifiers (مدير النظام) and audit. */
     private static final List<String> PLATFORM_ROLES = List.of("SYSTEM_ADMIN", "AUDITOR");
     /** The «developer» platform account carries a temporary wide-open role in addition (V59, owner 20 Nov 2026). */
     private static final List<String> PLATFORM_ROLES_DEVELOPER = List.of("SYSTEM_ADMIN", "AUDITOR", "DEVELOPER");
 
-    private List<String> platformRolesFor(String login) {
+    /** The roles a platform account is given again at every sign-in: they are not changed on the screens. */
+    public static List<String> lastingRoles(String login) {
         return "developer".equals(login) ? PLATFORM_ROLES_DEVELOPER : PLATFORM_ROLES;
     }
 
@@ -573,7 +574,7 @@ public class IdentityService {
                 .param("e", PLATFORM_PREFIX + login).query(UUID.class).optional()
                 .orElseThrow(() -> platformRefused(id, "PLATFORM_CONFLICT", "اسم حساب المنصة محجوز لسجل آخر."));
         if (created > 0) {
-            audit.system("PLATFORM_ACCOUNT_CREATED", "PERSON", person.toString(), login, Map.of("login", login, "roles", platformRolesFor(login)));
+            audit.system("PLATFORM_ACCOUNT_CREATED", "PERSON", person.toString(), login, Map.of("login", login, "roles", lastingRoles(login)));
         }
         UUID linkedTo = jdbc.sql("select person_id from identity_link where issuer = :i and subject = :s")
                 .param("i", id.issuer()).param("s", id.subject()).query(UUID.class).optional().orElse(null);
@@ -594,7 +595,7 @@ public class IdentityService {
             jdbc.sql("insert into organization(id, code, name, valid_from) values (:id, 'LOCAL-ROOT', 'المؤسسة (تهيئة أولى)', :now)")
                     .param("id", org).param("now", Db.ts(now)).update();
         }
-        for (String role : platformRolesFor(login)) {
+        for (String role : lastingRoles(login)) {
             int current = jdbc.sql("""
                     select count(*) from membership where person_id = :p and role_code = :r
                       and valid_from <= :now and (valid_to is null or valid_to > :now)""")

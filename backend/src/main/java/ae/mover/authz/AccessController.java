@@ -31,10 +31,12 @@ public class AccessController {
     private final AuthzSync sync;
     private final UnitMemberService members;
     private final NewUserService newUsers;
+    private final PersonRolesService personRoles;
 
     public AccessController(AccessService access, AccessPolicyService policies, GrantAdminService grants, AuthzSync sync,
-                            UnitMemberService members, NewUserService newUsers) {
+                            UnitMemberService members, NewUserService newUsers, PersonRolesService personRoles) {
         this.newUsers = newUsers;
+        this.personRoles = personRoles;
         this.access = access;
         this.policies = policies;
         this.grants = grants;
@@ -185,6 +187,18 @@ public class AccessController {
     @PostMapping("/grants/{id}/replace")
     public Map<String, Object> replaceGrant(Actor actor, @PathVariable UUID id, @RequestBody ReplaceInput in) {
         return grants.replace(access.context(actor), id, in.grant(), in.reason());
+    }
+
+    /** «تعديل الصلاحيات» (ADR-136): what one person holds now, each with why it may not be changed, if so. */
+    @GetMapping("/people/{id}/roles")
+    public Map<String, Object> personRoles(Actor actor, @PathVariable UUID id, @RequestParam(required = false) UUID organizationId) {
+        return personRoles.view(access.context(actor), id, organizationId);
+    }
+
+    /** Another role, unit or end for one grant, or taking it back, in one step with its reason (ADR-136). */
+    @PostMapping("/grants/{id}/change")
+    public Map<String, Object> changeGrant(Actor actor, @PathVariable UUID id, @RequestBody(required = false) PersonRolesService.ChangeInput in) {
+        return personRoles.change(access.context(actor), id, in);
     }
 
     @GetMapping("/unit-ops-routes")

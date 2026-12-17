@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { askReason, askSure } from '../components/ask';
 import { api } from '../api/client';
-import type { Delegation, Member, OrgDetail, RoleDef } from '../api/types';
-import { pickableRoles } from '../lib/rolePicker';
+import type { Delegation, Member, OrgDetail } from '../api/types';
+import { AddUserDialog } from '../components/access/AddUserDialog';
+import { addedText } from '../components/access/newUser';
+import { PermissionsDialog } from '../components/access/PermissionsDialog';
 import { PersonPicker } from '../components/access/pickers';
+import { MainUnitsDialog } from '../components/MainUnitsDialog';
+import { DeleteUnitDialog } from '../components/StartFresh';
 import { MainUnitCard } from '../components/MainUnitCard';
 import { OrgSymbol, SymbolAssignment, SymbolLegend } from '../components/UnitSymbol';
 import { Icon } from '../components/ui';
@@ -15,7 +19,6 @@ import { useApp } from '../lib/app';
 import { addDays, dubaiISO, fullDate, todayDubai } from '../lib/dates';
 import { stationingSiteHash } from '../lib/stationingLink';
 
-type MembershipForm = { personId: string; roleCode: string; positionTitle: string; validFrom: string; validTo: string };
 type DelegationForm = { membership: Member; delegateId: string; validFrom: string; validTo: string; reason: string };
 type UnitForm = { code: string; name: string; parentId: string };
 type UnitEditForm = { name: string; parentId: string };
@@ -27,10 +30,12 @@ export function OrgPage() {
   const canConfigure = app.can('MANAGE_ACCESS');
   const canAdmin = app.can('CONFIGURE');
   const [selected, setSelected] = useState<string | null>(null);
-  const [detail, setDetail] = useState<OrgDetail | null>(null);
+  const [loaded, setLoaded] = useState<OrgDetail | null>(null);
   const [delegations, setDelegations] = useState<Delegation[]>([]);
-  const [roles, setRoles] = useState<RoleDef[]>([]);
-  const [membershipForm, setMembershipForm] = useState<MembershipForm | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const [mains, setMains] = useState(false);
   const [delegationForm, setDelegationForm] = useState<DelegationForm | null>(null);
   const [createUnitForm, setCreateUnitForm] = useState<UnitForm | null>(null);
   const [editUnitForm, setEditUnitForm] = useState<UnitEditForm | null>(null);
@@ -39,13 +44,17 @@ export function OrgPage() {
   const [levelNum, setLevelNum] = useState(1);
   const [formError, setFormError] = useState('');
   const current = selected ?? orgs[0]?.id ?? null;
+  // only the chosen unit's own data: while another loads, nothing on the page may name or act on the one before
+  const detail = loaded?.org.id === current ? loaded : null;
 
   useEffect(() => {
     if (!current) return;
+    let mine = true;
     api
       .org(current)
-      .then(setDetail)
-      .catch((e: Error) => app.toast(e.message));
+      .then((d) => mine && setLoaded(d))
+      .catch((e: Error) => mine && app.toast(e.message));
+    return () => void (mine = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, revision]);
 
@@ -54,11 +63,6 @@ export function OrgPage() {
       .delegations()
       .then(setDelegations)
       .catch(() => setDelegations([]));
-    if (canConfigure)
-      api
-        .roles()
-        .then(setRoles)
-        .catch(() => setRoles([]));
     if (canAdmin)
       api.levels().then(setLevels).catch(() => setLevels([]));
   }, [revision, canConfigure, canAdmin]);
@@ -81,25 +85,6 @@ export function OrgPage() {
     const reason = await askReason('إنهاء العضوية', { text: 'تُسحب صلاحيات الجهة فوراً، وتبقى قراراته السابقة كما هي.', initial: 'نقل إلى جهة أخرى', ok: 'إنهاء العضوية' });
     if (!reason) return;
     await run(() => api.endMembership(m.membershipId, reason), 'انتهت العضوية؛ تُسحب صلاحيات الجهة فوراً وتبقى القرارات السابقة بصفتها التاريخية');
-  };
-
-  const saveMembership = async () => {
-    if (!membershipForm || !current) return;
-    const f = membershipForm;
-    if (!f.personId || !f.roleCode || !f.validFrom) return setFormError('أكمل الشخص والدور وتاريخ البداية.');
-    const ok = await run(
-      () =>
-        api.createMembership({
-          personId: f.personId,
-          organizationId: current,
-          roleCode: f.roleCode,
-          positionTitle: f.positionTitle || undefined,
-          validFrom: dubaiISO(f.validFrom),
-          validTo: f.validTo ? dubaiISO(f.validTo) : null,
-        }),
-      'أُضيفت العضوية المؤرخة',
-    );
-    if (ok) setMembershipForm(null);
   };
 
   const saveDelegation = async () => {
@@ -167,7 +152,7 @@ export function OrgPage() {
 
   const root = orgs.find((o) => o.depth === 0);
   const tree = useMemo(() => flatSource(orgs), [orgs]);
-  const name = detail?.org.name ?? root?.name ?? 'المؤسسة';
+  const name = detail?.org.name ?? orgs.find((o) => o.id === current)?.name ?? root?.name ?? 'المؤسسة';
 
   return (
     <>
@@ -176,6 +161,7 @@ export function OrgPage() {
         description="الجهة والموقع سجّلان مستقلان، ويرتبطان بالحجوزات والطلبات."
         actions={<>
           <span className="pill">{orgs.length} جهة ضمن نطاقك</span>
+          {canAdmin && <button className="button compact" data-testid="org-main-units" onClick={() => setMains(true)}>الوحدات الرئيسية</button>}
           {canAdmin && <button className="button compact primary" onClick={() => { setFormError(''); setCreateUnitForm({ code: '', name: '', parentId: current ?? '' }); }}>＋ وحدة جديدة</button>}
         </>}
       />
@@ -217,15 +203,16 @@ export function OrgPage() {
                 </a>
               </div>
             )}
+            {canAdmin && detail && (
+              <div className="flex" style={{ gap: 8, flexWrap: 'wrap', margin: '8px 0 6px' }}>
+                <button className="button compact" onClick={() => { setFormError(''); setEditUnitForm({ name: detail.org.name, parentId: detail.org.parentId ?? '' }); }}>تعديل الوحدة</button>
+                {detail.org.status === 'ACTIVE' && <button className="button compact danger" onClick={retireUnit}>إيقاف الوحدة</button>}
+                {app.me.startFresh && current && <button className="button compact danger" data-testid="org-delete" onClick={() => setDeleting({ id: current, name: detail.org.name })}>حذف الوحدة وما يتبعها</button>}
+              </div>
+            )}
             {canAdmin && current && <MainUnitCard orgId={current} revision={revision} onSelect={setSelected} />}
             <SymbolLegend />
             {app.can('CONFIGURE') && current && <SymbolAssignment key={current} orgId={current} orgName={name} />}
-            {canAdmin && detail && (
-              <div className="flex" style={{ gap: 8, margin: '8px 0 0' }}>
-                <button className="button compact" onClick={() => { setFormError(''); setEditUnitForm({ name: detail.org.name, parentId: detail.org.parentId ?? '' }); }}>تعديل الوحدة</button>
-                {detail.org.status === 'ACTIVE' && <button className="button compact danger" onClick={retireUnit}>إيقاف الوحدة</button>}
-              </div>
-            )}
             <p className="micro muted" style={{ marginTop: 7 }}>
               العضويات مؤرخة؛ انتهاء العضوية يسحب صلاحية الجهة فوراً في الخادم.
             </p>
@@ -251,12 +238,10 @@ export function OrgPage() {
               {canConfigure && current && (
                 <button
                   className="button compact primary"
-                  onClick={() => {
-                    setFormError('');
-                    setMembershipForm({ personId: '', roleCode: pickableRoles(roles, { system: true })[0]?.code ?? '', positionTitle: '', validFrom: todayDubai(), validTo: '' });
-                  }}
+                  data-testid="org-add-user"
+                  onClick={() => setAdding(true)}
                 >
-                  ＋ عضوية
+                  ＋ إضافة مستخدم
                 </button>
               )}
             </div>
@@ -290,6 +275,11 @@ export function OrgPage() {
                         <span className={'pill ' + (m.active ? 'green' : '')}>{m.active ? 'نشطة' : 'منتهية'}</span>
                       </td>
                       <td>
+                        {m.active && canConfigure && (
+                          <button className="button compact" style={{ marginInlineEnd: 6 }} data-testid="org-edit-roles" onClick={() => setEditing(m.person.id)}>
+                            تعديل الصلاحيات
+                          </button>
+                        )}
                         {m.active && canConfigure && (
                           <button className="button compact danger" onClick={() => endMembership(m)}>
                             إنهاء
@@ -422,54 +412,21 @@ export function OrgPage() {
         </div>
       </div>
 
-      <Dialog open={!!membershipForm} onClose={() => setMembershipForm(null)} className="small-dialog">
-        {membershipForm && (
-          <>
-            <DialogHead eyebrow="عضوية جديدة" title={'عضوية في ' + name} onClose={() => setMembershipForm(null)} />
-            <div className="dialog-content">
-              <label className="field">
-                <span>الشخص</span>
-                <PersonPicker value={membershipForm.personId} onChange={(personId) => setMembershipForm({ ...membershipForm, personId })} />
-              </label>
-              <label className="field">
-                <span>الدور</span>
-                <select value={membershipForm.roleCode} onChange={(e) => setMembershipForm({ ...membershipForm, roleCode: e.target.value })}>
-                  {pickableRoles(roles, { system: true }).map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>المسمى — اختياري</span>
-                <input value={membershipForm.positionTitle} onChange={(e) => setMembershipForm({ ...membershipForm, positionTitle: e.target.value })} />
-              </label>
-              <div className="row">
-                <label className="field">
-                  <span>من</span>
-                  <input type="date" value={membershipForm.validFrom} onChange={(e) => setMembershipForm({ ...membershipForm, validFrom: e.target.value })} />
-                </label>
-                <label className="field">
-                  <span>إلى — غير مشمول، اختياري</span>
-                  <input type="date" value={membershipForm.validTo} onChange={(e) => setMembershipForm({ ...membershipForm, validTo: e.target.value })} />
-                </label>
-              </div>
-              <div className="error-text" role="alert">
-                {formError}
-              </div>
-            </div>
-            <div className="dialog-actions">
-              <button className="button primary" onClick={saveMembership}>
-                حفظ العضوية
-              </button>
-              <button className="button" onClick={() => setMembershipForm(null)}>
-                إلغاء
-              </button>
-            </div>
-          </>
-        )}
-      </Dialog>
+      {adding && current && (
+        <AddUserDialog
+          unit={{ id: current, name }}
+          onClose={() => setAdding(false)}
+          onAdded={(added, unit) => {
+            setAdding(false);
+            app.toast(addedText(added));
+            if (unit && unit.id !== current) setSelected(unit.id);
+            app.bump();
+          }}
+        />
+      )}
+      {editing && <PermissionsDialog personId={editing} organizationId={current ?? undefined} onClose={() => setEditing(null)} onChanged={app.bump} />}
+      {deleting && <DeleteUnitDialog unit={deleting} onClose={() => setDeleting(null)} onDeleted={() => (setDeleting(null), setSelected(null), app.bump())} />}
+      {mains && <MainUnitsDialog onClose={() => setMains(false)} onOpen={(id) => (setMains(false), setSelected(id))} />}
 
       <Dialog open={!!delegationForm} onClose={() => setDelegationForm(null)} className="small-dialog">
         {delegationForm && (

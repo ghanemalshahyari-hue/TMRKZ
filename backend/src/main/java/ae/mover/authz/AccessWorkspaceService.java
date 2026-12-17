@@ -200,13 +200,12 @@ public class AccessWorkspaceService {
             where = "o.id = any(string_to_array(:reach, ',')::uuid[]) and (o.parent_id is null or not o.parent_id = any(string_to_array(:reach, ',')::uuid[]))";
         }
         return jdbc.sql("""
-                select o.id, o.name, o.code, coalesce(h.is_main, false) as main,
+                select o.id, o.name, o.code, exists (select 1 from main_unit mu where mu.organization_id = o.id) as main,
                        (select count(*) from organization c where c.parent_id = o.id and c.status = 'ACTIVE') as children,
                        (select count(distinct mem.person_id) from """ + USERS + """
                          mem join person p on p.id = mem.person_id where mem.organization_id = o.id""" + platformFilter(r, "p") + """
                        ) as people
                 from organization o
-                left join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
                 where o.status = 'ACTIVE'""" + " and " + where + " order by o.name limit 500")
                 .param("parent", parent).param("reach", Db.ids(r.orgs())).query().listOfRows().stream().map(row -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -312,7 +311,7 @@ public class AccessWorkspaceService {
     public Map<String, Object> unit(AccessContext ctx, UUID org) {
         requireUnit(ctx, org);
         Map<String, Object> u = jdbc.sql("""
-                select o.id, o.name, o.code, o.parent_id, po.name as parent_name, h.level, coalesce(h.is_main, false) as main,
+                select o.id, o.name, o.code, o.parent_id, po.name as parent_name, h.level, exists (select 1 from main_unit mu where mu.organization_id = o.id) as main,
                        (select count(*) from organization c where c.parent_id = o.id and c.status = 'ACTIVE') as children
                 from organization o left join organization po on po.id = o.parent_id
                 left join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')

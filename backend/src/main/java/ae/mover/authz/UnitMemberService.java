@@ -39,6 +39,8 @@ import ae.mover.security.OidcProperties;
 @Service
 public class UnitMemberService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(UnitMemberService.class);
+
     /** A directory login: letters, digits, dot, underscore and hyphen; the domain part, if typed, is dropped. */
     private static final Pattern LOGIN = Pattern.compile("^[a-z0-9][a-z0-9._-]{1,63}$");
     static final String LOCAL_USER_PREFIX = "USER-";
@@ -319,8 +321,14 @@ public class UnitMemberService {
                     where p.source = 'HR' and (lower(p.username) = :l or lower(h.domain_account) = :l)""")
                     .param("l", login).query(Integer.class).single();
             // HR people are no longer all in TMRKZ (ADR-065): HR itself is asked, so an HR employee is never added as a local User ID
-            if (inHr == 0 && hrPeople.configured() && !hrPeople.find(null, login).isEmpty()) {
-                inHr = 1;
+            if (inHr == 0 && hrPeople.configured()) {
+                try {
+                    inHr = hrPeople.find(null, login).isEmpty() ? 0 : 1;
+                } catch (ApiException e) {
+                    // HR is connected on paper and does not answer (owner, 17 Dec 2026; ADR-136): a new user waits for nobody. If HR knows
+                    // them after all, their record is matched at a later sign-in, as for everyone added without HR (ADR-094).
+                    log.info("HR not asked about a new User ID: {}", e.code());
+                }
             }
             if (inHr > 0) {
                 throw ApiException.validation("لهذا المستخدم سجل في الموارد البشرية؛ ابحث عنه بالرقم العسكري أو رقم المستخدم.");

@@ -10,6 +10,10 @@ import type { DbMigration, DbMigrationBackup, DbMigrationConnectInput, DbMigrati
 } from './types';
 import type {
   StartFreshUnit,
+  StartFreshHrSource,
+  PersonRoles,
+  GrantChange,
+  MainUnitSearch,
   StartFreshUnitsResult,
   StartFreshRequestsResult,
   HierarchyLevel,
@@ -570,6 +574,7 @@ export type NewUserSearch = { people: NewUserPerson[]; hr: NewUserHr | null; log
 export type NewUserBody = {
   personId?: string | null; employeeNo?: string | null; userId?: string | null; displayName?: string | null; roleCode?: string | null;
   organizationId?: string | null; includeDescendants?: boolean; reason?: string | null;
+  positionTitle?: string | null; validFrom?: string | null; validTo?: string | null;
 };
 export type NewUserAdded = {
   personId: string; displayName: string; key: string; already: boolean; created: boolean; roleCode: string | null; roleName: string | null; organizationId: string | null;
@@ -789,6 +794,9 @@ export const api = {
   org: (id: string) => get<OrgDetail>(`/organizations/${id}`),
   /** «الوحدة الرئيسية» (ADR-132): reads only; {@code all} lists every sub-unit instead of the first 50. */
   mainUnit: (id: string, all: boolean, signal?: AbortSignal) => get<MainUnitCardView>(`/organizations/${id}/main-unit` + query({ all: all || undefined }), { signal }),
+  /** «الوحدات الرئيسية» in TMRKZ's own database, and declaring one where HR says nothing (ADR-136) */
+  mainUnits: (q: string) => get<MainUnitSearch>('/organizations/main-units' + query({ q: q || undefined })),
+  declareMainUnit: (id: string, main: boolean, reason: string) => put<MainUnitCardView>(`/organizations/${id}/main-unit`, { main, reason }),
   people: (q: string) => get<Page<Person>>('/people' + query({ q, size: 50 })),
   identityIssues: () => get<IdentityIssue[]>('/identity-issues'),
   resolveIdentityIssue: (id: string, personId: string | null, reason: string) => post<void>(`/identity-issues/${id}/resolve`, { personId, reason }),
@@ -890,6 +898,9 @@ export const api = {
   /** «إضافة مستخدم» in one step (ADR-133). */
   newUserOptions: (organizationId?: string) => get<NewUserOptions>('/access/new-user/options' + query({ organizationId })),
   newUserSearch: (q: string, deep: boolean) => get<NewUserSearch>('/access/new-user/search' + query({ q, deep: deep || undefined })),
+  /** «تعديل الصلاحيات»: one person's permissions, and changing one (ADR-136) */
+  personRoles: (personId: string, organizationId?: string) => get<PersonRoles>(`/access/people/${personId}/roles` + query({ organizationId })),
+  changeGrant: (id: string, body: GrantChange) => post<{ displayName: string; removed: boolean; roleName?: string }>(`/access/grants/${id}/change`, body),
   addNewUser: (body: NewUserBody) => post<NewUserAdded>('/access/new-user', body),
   endUnitMember: (personId: string, organizationId: string, reason: string) => post<void>(`/access/unit-members/${personId}/end`, { organizationId, reason }),
   replaceGrant: (id: string, grant: GrantBody, reason?: string) =>
@@ -1270,9 +1281,9 @@ export const api = {
   editRestationing: (id: string, content: RestationingContent) => put<RestationingRequest>(`/restationing-requests/${id}/content`, content),
   deleteRestationingDraft: (id: string) => del<{ deleted: string }>(`/restationing-requests/${id}`),
   // «البدء من جديد» (ADR-126): the system administrator deletes units with their branches, every request, or one request
-  startFreshUnits: () => get<{ units: StartFreshUnit[]; confirm: string }>('/start-fresh/units'),
-  previewUnitDeletion: (body: { unitIds?: string[]; all?: boolean }) => post<StartFreshUnitsResult>('/start-fresh/units/preview', body),
-  deleteUnits: (body: { unitIds?: string[]; all?: boolean; reason: string; confirm: string }) => post<StartFreshUnitsResult>('/start-fresh/units/delete', body),
+  startFreshUnits: () => get<{ units: StartFreshUnit[]; confirm: string; hrSource: StartFreshHrSource }>('/start-fresh/units'),
+  previewUnitDeletion: (body: { unitIds?: string[]; all?: boolean; stopHr?: boolean }) => post<StartFreshUnitsResult>('/start-fresh/units/preview', body),
+  deleteUnits: (body: { unitIds?: string[]; all?: boolean; stopHr?: boolean; reason: string; confirm: string }) => post<StartFreshUnitsResult>('/start-fresh/units/delete', body),
   previewRequestDeletion: () => get<StartFreshRequestsResult>('/start-fresh/requests/preview'),
   deleteAllRequests: (body: { reason: string; confirm: string }) => post<StartFreshRequestsResult>('/start-fresh/requests/delete', body),
   purgeRestationing: (id: string, reason: string) => post<StartFreshRequestsResult>(`/restationing-requests/${id}/purge`, { reason }),

@@ -77,6 +77,17 @@ public class OrgController {
         return mainUnit.of(access.context(actor), id, Boolean.TRUE.equals(all));
     }
 
+    /** «الوحدات الرئيسية»: found in TMRKZ's own database by name, code or number, with or without HR (ADR-136). */
+    @GetMapping("/organizations/main-units")
+    public MainUnitCard.Search mainUnits(Actor actor, @RequestParam(required = false) String q) {
+        return mainUnit.search(access.context(actor), q);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/organizations/{id}/main-unit")
+    public MainUnitCard.Card declareMainUnit(Actor actor, @PathVariable UUID id, @RequestBody(required = false) MainUnitCard.DeclareInput in) {
+        return mainUnit.declare(access.context(actor), id, in);
+    }
+
     @GetMapping("/people")
     public PageResult<Map<String, Object>> people(Actor actor, @RequestParam(required = false) String q,
                                                   @RequestParam(required = false) Integer page,

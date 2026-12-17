@@ -530,12 +530,7 @@ public class AdministratorService {
         if (ids.isEmpty()) {
             throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "هذا الشخص ليس مدير نظام ولا مطوّر نظام حالياً.");
         }
-        long others = jdbc.sql("""
-                select count(distinct m.person_id) from membership m
-                join person p on p.id = m.person_id and p.status = 'ACTIVE' and not p.access_disabled
-                join organization o on o.id = m.organization_id and o.status = 'ACTIVE'
-                where m.person_id <> :p and """ + CURRENT).param("p", person).query(Long.class).single();
-        if (others < 1) {
+        if (!another(person)) {
             throw ApiException.validation("لا يمكن سحب صلاحية آخر مدير نظام فعّال؛ يُضاف مدير آخر أولاً.");
         }
         for (UUID id : ids) {
@@ -544,6 +539,15 @@ public class AdministratorService {
         String name = jdbc.sql("select display_name from person where id = :id").param("id", person).query(String.class).optional().orElse(null);
         audit.recordAs(ctx.actor(), "ADMIN_REVOKED", "PERSON", person.toString(), name,
                 Map.of("membershipIds", ids.stream().map(UUID::toString).toList()), reason);
+    }
+
+    /** Somebody else is an effective system administrator now. */
+    boolean another(UUID person) {
+        return jdbc.sql("""
+                select count(distinct m.person_id) from membership m
+                join person p on p.id = m.person_id and p.status = 'ACTIVE' and not p.access_disabled
+                join organization o on o.id = m.organization_id and o.status = 'ACTIVE'
+                where m.person_id <> :p and """ + CURRENT).param("p", person).query(Long.class).single() > 0;
     }
 
     /**

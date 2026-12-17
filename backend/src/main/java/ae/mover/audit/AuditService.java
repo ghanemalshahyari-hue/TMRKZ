@@ -275,6 +275,8 @@ public class AuditService {
             Map.entry("TASK_RELEASED_ON_APPOINTMENT", "إسناد مهمة منتظرة عند التعيين"),
             Map.entry("UNITS_DELETED", "حذف وحدات نهائياً"),
             Map.entry("UNIT_CREATED", "إضافة وحدة"),
+            Map.entry("MAIN_UNIT_DECLARED", "تحديد وحدة رئيسية"),
+            Map.entry("MAIN_UNIT_WITHDRAWN", "إلغاء تحديد وحدة رئيسية"),
             Map.entry("UNIT_GRANT_ADDED", "إضافة صلاحية للوحدة"),
             Map.entry("UNIT_GRANT_ENDED", "إنهاء صلاحية للوحدة"),
             Map.entry("UNIT_MEMBER_ADDED", "إضافة عضو إلى وحدة"),

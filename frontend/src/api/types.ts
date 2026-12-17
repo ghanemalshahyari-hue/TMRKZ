@@ -101,7 +101,10 @@ export type StartFreshUnit = {
   refusal: string | null;
   /** the unit and everything under it may go */
   branchDeletable: boolean;
+  /** … or would, once the HR source is switched off with them (ADR-136) */
+  branchDeletableWithHr: boolean;
 };
+export type StartFreshHrSource = { name: string | null; enabled: boolean };
 
 /** What a request deletion removes and keeps (ADR-126). */
 export type StartFreshRequests = {
@@ -129,6 +132,8 @@ export type StartFreshUnitsResult = {
   siteLinks: number;
   sitesWithoutUnit: string[];
   grants: number;
+  /** present when HR units went: the source was switched off with them */
+  hr?: { name: string | null; stopped: boolean; units: number; all: boolean };
   confirm?: string;
 };
 
@@ -298,7 +303,28 @@ export type MapContext = {
 /** `main`: a main unit, as HR says (MAIN_UNIT_ID = ID), at whatever level it stands. */
 export type OrgBranch = { id: string; code: string; name: string; parentId: string | null; childCount: number; siteCount: number; path?: Ref[]; main?: boolean };
 /** «الوحدة الرئيسية» on «الوحدات» (ADR-132): what HR says of one unit, from the last synchronisation. */
+/** One permission of a person in «تعديل الصلاحيات» (ADR-136); `lock`: why it may not be changed here. */
+export type PersonRole = {
+  id: string; roleCode: string; roleName: string; organization: Ref; scopeText: string; wholeSystem: boolean; positionTitle: string | null;
+  validFrom: string; validTo: string | null; active: boolean; lock: string | null;
+};
+export type PersonRoles = {
+  personId: string; displayName: string; employeeNo: string | null; userId: string | null; self: boolean; platform: boolean; grants: PersonRole[];
+};
+export type GrantChange = {
+  remove?: boolean; roleCode?: string; organizationId?: string | null; includeDescendants?: boolean; positionTitle?: string | null; validTo?: string | null; reason: string;
+};
+
+/** «الوحدات الرئيسية» (ADR-136): what TMRKZ's own database holds, with or without HR. */
+export type MainUnitFound = {
+  id: string; name: string; code: string; number: string | null; active: boolean; main: boolean; declared: boolean; under: Ref | null; path: string; canDeclare: boolean;
+};
+export type MainUnitSearch = { units: number; mains: number; hr: boolean; syncedAt: string | null; found: MainUnitFound[] };
+
 export type MainUnitCardView = {
+  /** declared in TMRKZ, not by HR; and whether it may be declared here (HR says nothing of it) */
+  declared: boolean;
+  canDeclare: boolean;
   id: string;
   name: string;
   kind: 'MAIN' | 'SUB' | 'WARN';

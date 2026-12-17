@@ -36,21 +36,21 @@
     {
       "path": "how-to/add-user.md",
       "resource": "tmrkz://okf/how-to/add-user",
-      "sha256": "871e625f91a3c227e2125a448e3b3eddaa8c0274e7d6b4416820e62be30e5996",
+      "sha256": "25a32d256cc9e1f578306f196801a1a6329cae4965ae0fcad74f1b5cfabbf63f",
       "provenance": {
         "origin": "owner 2026-11-11",
         "review_state": "verified-current",
-        "freshness": "2026-12-16"
+        "freshness": "2026-12-17"
       }
     },
     {
       "path": "how-to/administrators.md",
       "resource": "tmrkz://okf/how-to/administrators",
-      "sha256": "edba5a1e9c53e8379f86c3416cc5051b596d031333c2f508cd967660db9adacb",
+      "sha256": "576d2048881c877e84e54f444e6b073db5c0b2c0e031cc572fc9034c42ba6d26",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
-        "freshness": "2026-12-16"
+        "freshness": "2026-12-17"
       }
     },
     {
@@ -276,11 +276,11 @@
     {
       "path": "how-to/start-fresh.md",
       "resource": "tmrkz://okf/how-to/start-fresh",
-      "sha256": "cf367326623c6d13a1699f4b6c692acb25b2165051a1ff6b5d3a026c20fa7eda",
+      "sha256": "a0ce455ff353bd6e20370a5467b4ad8567f189ac84aae8495f368b0f252886d6",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
-        "freshness": "2026-11-30"
+        "freshness": "2026-12-17"
       }
     },
     {
@@ -296,11 +296,11 @@
     {
       "path": "how-to/units.md",
       "resource": "tmrkz://okf/how-to/units",
-      "sha256": "e1b6ba61e7776fc88afc8bc91ec510eb01d551acc0848861b1c0e20cd0e4ece2",
+      "sha256": "a8eecdceb3db105238ac7e0bcc40d57aaf871f819ec9a50ede237a8782f7c32e",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
-        "freshness": "2026-12-16"
+        "freshness": "2026-12-17"
       }
     },
     {
