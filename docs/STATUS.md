@@ -1996,7 +1996,7 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   check refused it; nothing was changed on the server. VM_TOOL: no login for TMRKZ is saved on the USB.
 - **Fixed:** the whole release is ticked, a missing part is said, and the failure message says so first.
 - **For the server now (old page):** rename `backups/updates/installed-MANIFEST.tsv`, choose the folder again; tried here with the same release.
-- **Open:** the server is still on its earlier version; the correction is not on the USB yet.
+- **Open:** the server is still on its earlier version; the correction is on the USB since 18 Dec (release 20261217-194209-3cfea02).
 
 ## Permission requests and Keycloak as the movement programme (17 Dec 2026; owner; ADR-138)
 - **Done, on this PC and GitHub (not on the server yet):** Keycloak judged by its own clock, the full «اختبار الاتصال», its missing fields, causes on the
@@ -2010,3 +2010,7 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   synchronisation, as the movement programme does. Set in the local database and audited (`HR_SOURCE_CHANGED`). It has no effect here yet: the trial
   HR source has not answered since 24 Nov 2026. The server has its own setting, not changed.
 - **Seen:** while the source does not answer, the automatic synchronisation tries again every minute (11,230 failed runs since 11 Nov).
+- **USB (18 Dec):** `TMRKZ` (the only code folder) = signed release 20261217-194209-3cfea02 (commit 3cfea02, 1020 files; 55 changed or added,
+  `AccessRoute.tsx` removed; left on a server it still builds). Signature checked from the USB's files, every file read back, SHA256SUMS
+  1,092 files OK; the copy before it kept in `backups/usb-previous-20261217-060849-27a062e` (`docs/evidence/adr138-20261217/usb-refresh.py`).
+  START_HERE: the database backup first (V71–V75), VM_TOOL needs the PAM login saved once, and for the browser the old list set aside first.
