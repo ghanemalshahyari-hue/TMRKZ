@@ -2034,3 +2034,6 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   stays) and draws at pixel ratio 0.55: 22 frames a second. The server answers the map files in milliseconds: it is not the cause.
 - **Checks:** `postureAreas.test.ts`; frontend 506; Edge with fictional camps answered in the browser (one-unit camp, two-unit camp, list): 10 of 10.
   Not tried on the VM or with the real data there.
+- **USB:** `TMRKZ` = signed release 20261218-070122-19a4f37 (commit 19a4f37, 1022 files; 5 changed or added since 3cfea02, none removed);
+  every file read back, SHA256SUMS 1,096 files OK; START_HERE names it (`docs/evidence/posture-20261218/usb-refresh.py`). CONNECT_VM.cmd → F sends
+  it as it is. The folder before it: `backups/usb-previous-20261217-194209-3cfea02`. Not on the VM yet.
