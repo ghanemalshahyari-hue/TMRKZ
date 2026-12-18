@@ -23,6 +23,7 @@ import { EmptyCentre } from '../components/workspace/EmptyCentre';
 import { RequestMap } from '../components/workspace/RequestMap';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
+import { areaFeatures, openOnClick } from '../lib/postureAreas';
 import { PURPOSE_TITLE, UNIT_STATE, isPurpose } from '../lib/requestPurpose';
 import {
   COMPLETENESS_LABEL,
@@ -348,12 +349,20 @@ export function PosturePage() {
    * (brief §13).
    */
   const siteDetailTarget = selection?.kind === 'site' ? selection.siteId : null;
+  // the units of a camp: known once its detail is read (the overview carries only counts); null until then
+  const unitIdsAt = useCallback((siteId: string): string[] | null => siteDetails[detailKey('site', siteId)]?.units.map((u) => u.id) ?? null,
+    [siteDetails, detailKey]);
+  // a camp opened in the right-hand list is read too, so its units are listed (they were never filled in: owner, 18 Dec 2026)
+  const campsToRead = useMemo(() => [...new Set([siteDetailTarget, ...openCamp].filter((x): x is string => !!x))], [siteDetailTarget, openCamp]);
   useEffect(() => {
-    if (!siteDetailTarget) return;
-    const key = detailKey('site', siteDetailTarget);
-    if (siteDetails[key]) return;                      // cache hit for this revision (brief §25)
+    const ctl = campsToRead.filter((id) => !siteDetails[detailKey('site', id)]).map((id) => readSite(id));
+    return () => ctl.forEach((c) => c.abort());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campsToRead, detailKey]);
+  function readSite(siteId: string): AbortController {
+    const key = detailKey('site', siteId);
     const c = new AbortController();
-    api.postureSite(siteDetailTarget, c.signal)
+    api.postureSite(siteId, c.signal)
       .then((d) => {
         if (c.signal.aborted) return;
         setSiteDetails((prev) => ({ ...prev, [key]: d }));
@@ -383,8 +392,8 @@ export function PosturePage() {
         });
       })
       .catch(() => { /* aborted or error — nothing to toast on a background drill-down */ });
-    return () => c.abort();
-  }, [siteDetailTarget, detailKey, siteDetails]);
+    return c;
+  }
 
   /**
    * Lazy unit detail (brief §14-§16). The selection may put us on a unit directly OR via a site drill-down; either
@@ -423,6 +432,28 @@ export function PosturePage() {
       .catch(() => { /* abort or error */ });
     return () => c.abort();
   }, [revealedUnitId, detailKey, unitDetails]);
+
+  const mergeUnit = useCallback((d: PostureUnitDetail) => setUnits((prev) => {
+    const idx = prev.findIndex((u) => u.id === d.id);
+    if (idx === -1) return [...prev, unitFromDetail(d)];
+    const next = prev.slice();
+    next[idx] = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth) };
+    return next;
+  }), []);
+  // a chosen camp shows the deployment areas of every unit there (owner, 18 Dec 2026), so their details are read as well
+  const campUnitIds = useMemo(() => (siteDetailTarget ? (unitIdsAt(siteDetailTarget) ?? []).slice(0, 40) : []), [siteDetailTarget, unitIdsAt]);
+  useEffect(() => {
+    const c = new AbortController();
+    for (const id of campUnitIds) {
+      const key = detailKey('unit', id);
+      if (unitDetails[key]) { mergeUnit(unitDetails[key]); continue; }
+      api.postureUnit(id, c.signal)
+        .then((d) => { if (c.signal.aborted) return; setUnitDetails((prev) => ({ ...prev, [key]: d })); mergeUnit(d); })
+        .catch(() => { /* abort or error */ });
+    }
+    return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campUnitIds.join(','), detailKey]);
 
   /**
    * Lazy request geometry (brief §19-§22). The overview deliberately carries no proposal polygons — they land here
@@ -464,19 +495,10 @@ export function PosturePage() {
    * FeatureCollection, so no PRIMARY/SUB appears until the operator picks a unit or a request.
    */
   const postureFC = useMemo<GeoJSON.FeatureCollection>(() => {
-    const features: GeoJSON.Feature[] = [];
-    if (unit) {
-      const primary = unit.primary as GeomLike;
-      if (primary && (primary.type === 'Polygon' || primary.type === 'MultiPolygon')) {
-        features.push({ type: 'Feature', geometry: primary as GeoJSON.Geometry, properties: { role: 'PRIMARY', unitId: unit.id, unitCode: unit.code, unitName: unit.name } });
-      }
-      const alt = unit.alternative as GeomLike;
-      if (alt && (alt.type === 'Polygon' || alt.type === 'MultiPolygon')) {
-        features.push({ type: 'Feature', geometry: alt as GeoJSON.Geometry, properties: { role: 'SUB', unitId: unit.id, unitCode: unit.code, unitName: unit.name } });
-      }
-    }
-    return { type: 'FeatureCollection', features };
-  }, [unit]);
+    const at = unit ? [unit] : siteDetailTarget ? (units ?? []).filter((u) => campUnitIds.includes(u.id)) : [];
+    return { type: 'FeatureCollection', features: areaFeatures(at) };
+  }, [unit, siteDetailTarget, units, campUnitIds]);
+  const areasShown = postureFC.features.length > 0;
 
   /**
    * Site-hub projection (owner, 21 Nov 2026 «REDESIGN»): one feature per PHYSICAL SITE — the strategic overview
@@ -487,7 +509,7 @@ export function PosturePage() {
   // Site-Hub overview comes from the server (brief §5). No client-side projection from per-unit records — the
   // server has already answered "how many sites, which hubs, which counts". The old
   // operationalSiteHubs(units, pending) computation is retained in the codebase for tests but no longer runs here.
-  const siteHubs = useMemo<SiteHub[]>(() => adaptServerHubs(overview), [overview]);
+  const siteHubs = useMemo<SiteHub[]>(() => adaptServerHubs(overview).map((h) => ({ ...h, unitIds: unitIdsAt(h.siteId) ?? [] })), [overview, unitIdsAt]);
 
   // Brief §28: on a revision change, if the current site selection points at a hub that no longer exists, clear
   // it. Unit and request selections are not directly validated against the compact overview (they carry no unit
@@ -669,6 +691,7 @@ export function PosturePage() {
       const hub = siteHubs.find((h) => h.siteId === siteInfoId);
       const anyAtSite = units?.find((u) => u.site?.id === siteInfoId);
       if (anyAtSite) pushPoints(anyAtSite.site?.geometry as GeomLike);
+      for (const f of postureFC.features) pushPoints(f.geometry as GeomLike);
       if (pts.length === 0 && hub?.centroid) {
         map.easeTo({ center: hub.centroid, zoom: 15, duration: 650 });
         return;
@@ -690,17 +713,8 @@ export function PosturePage() {
     // Silence unused-var lint for the header-height closure variable.
     void h;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, fit, unit, siteInfoId, selectedRequestId]);
+  }, [map, fit, unit, siteInfoId, selectedRequestId, postureFC]);
 
-  const siteToUnits = useMemo(() => {
-    const m = new Map<string, string[]>();
-    for (const u of units ?? []) if (u.site) {
-      const bucket = m.get(u.site.id);
-      if (bucket) bucket.push(u.id);
-      else m.set(u.site.id, [u.id]);
-    }
-    return m;
-  }, [units]);
   const sitesById = useMemo(() => {
     const m = new Map<string, string>();
     for (const u of units ?? []) if (u.site) m.set(u.site.id, u.site.name);
@@ -725,14 +739,25 @@ export function PosturePage() {
    * unit chooser; reference site with no posture unit → site info card. No deployment area is drawn until a unit is
    * actually selected.
    */
+  // owner, 18 Dec 2026: a camp chosen on the map opens its unit when it has one, else the camp with every unit's areas
+  const openWhenRead = useRef<string | null>(null);
   const clickSite = (siteId: string | null): boolean => {
     if (!siteId) return true;
-    const unitIds = siteToUnits.get(siteId) ?? [];
-    if (unitIds.length === 1) { selectUnit(unitIds[0]); return true; }
-    if (unitIds.length > 1) { setChooser({ siteId, siteName: sitesById.get(siteId) ?? siteId, unitIds }); return true; }
+    const known = unitIdsAt(siteId);
+    if (openOnClick(known) === 'unit') { selectUnit(known![0]); return true; }
+    openWhenRead.current = known === null ? siteId : null;
     selectSite(siteId);
     return true;
   };
+  useEffect(() => {
+    const siteId = openWhenRead.current;
+    if (!siteId || siteDetailTarget !== siteId) return;
+    const known = unitIdsAt(siteId);
+    if (known === null) return;
+    openWhenRead.current = null;
+    if (openOnClick(known) === 'unit') selectUnit(known[0]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteDetailTarget, unitIdsAt]);
 
   const clickSiteRef = useRef(clickSite);
   clickSiteRef.current = clickSite;
@@ -767,6 +792,12 @@ export function PosturePage() {
       filter: ['==', ['get', 'role'], 'SUB'],
       paint: { 'line-color': MAP_COLOURS.ALTERNATIVE, 'line-width': 1.8, 'line-dasharray': [3, 2] },
     });
+    // whose area it is: a camp may show several units' areas at once (owner, 18 Dec 2026)
+    addOverlayLayer(map, {
+      id: 'posture-area-label', type: 'symbol', source: 'posture-sel', minzoom: 11,
+      layout: { 'text-field': ['get', 'label'], 'text-font': ['noto-sans-arabic-bold', 'noto-sans-bold'], 'text-size': 12, 'text-max-width': 14 },
+      paint: { 'text-color': '#1f2a37', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
+    }, 'top');
     // Area polygon clicks: the revealed unit's current PRIMARY/SUB open the area context card (brief §23); several
     // polygons stacked at the click open the overlap chooser (brief §21) — never a silent top pick.
     const onAreaClick = (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
@@ -964,7 +995,7 @@ export function PosturePage() {
     }, 'top');
     const onHubClick = (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
       const sid = e.features?.[0]?.properties?.siteId as string | undefined;
-      if (sid) selectSite(sid);
+      if (sid) clickSiteRef.current(sid);
     };
     map.on('click', 'site-hub-bg', onHubClick);
     map.on('mouseenter', 'site-hub-bg', onEnter);
@@ -1141,10 +1172,11 @@ export function PosturePage() {
   useEffect(() => {
     if (!map) return;
     const show = (id: string, on: boolean) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-    show('posture-primary-fill', layers.primary && !!unit);
-    show('posture-primary-line', layers.primary && !!unit);
-    show('posture-sub-fill', layers.sub && !!unit);
-    show('posture-sub-line', layers.sub && !!unit);
+    show('posture-primary-fill', layers.primary && areasShown);
+    show('posture-primary-line', layers.primary && areasShown);
+    show('posture-sub-fill', layers.sub && areasShown);
+    show('posture-sub-line', layers.sub && areasShown);
+    show('posture-area-label', (layers.primary || layers.sub) && areasShown);
     show('site-hub-bg', layers.units);
     show('site-hub-pending-ring', layers.units);
     show('site-hub-count', layers.units);
@@ -1153,7 +1185,7 @@ export function PosturePage() {
     const op = (areaOpacity / 100);
     if (map.getLayer('posture-primary-fill')) map.setPaintProperty('posture-primary-fill', 'fill-opacity', op * 0.35 as never);
     if (map.getLayer('posture-sub-fill')) map.setPaintProperty('posture-sub-fill', 'fill-opacity', op * 0.28 as never);
-  }, [map, layers, areaOpacity, unit]);
+  }, [map, layers, areaOpacity, areasShown]);
 
   // The totals of the dock and of «الوحدات (n)» are the server's (the overview's unitsTotal and summary): the `units` list is
   // filled lazily from the sites and units opened (site-hub redesign), so counting it alone said 0 until something was
@@ -1313,14 +1345,14 @@ export function PosturePage() {
             <li><label><input type="checkbox" checked={layers.sites} onChange={(e) => setLayers((l) => ({ ...l, sites: e.target.checked }))} /> <span><Icon name="pin" /> مواقع التمركز</span></label></li>
             <li><label><input type="checkbox" checked={layers.units} onChange={(e) => setLayers((l) => ({ ...l, units: e.target.checked }))} /> <span><Icon name="units" /> الوحدات والمؤشرات</span></label></li>
             <li>
-              <label className={unit ? '' : 'is-disabled'} title={unit ? '' : 'اختر وحدة لعرض مناطق الانتشار'}>
-                <input type="checkbox" checked={layers.primary} disabled={!unit} onChange={(e) => setLayers((l) => ({ ...l, primary: e.target.checked }))} />
+              <label className={areasShown ? '' : 'is-disabled'} title={areasShown ? '' : 'اختر وحدة أو موقعاً لعرض مناطق الانتشار'}>
+                <input type="checkbox" checked={layers.primary} disabled={!areasShown} onChange={(e) => setLayers((l) => ({ ...l, primary: e.target.checked }))} />
                 <span><i className="tz-sw tz-sw-primary" /> منطقة الانتشار الرئيسية</span>
               </label>
             </li>
             <li>
-              <label className={unit ? '' : 'is-disabled'} title={unit ? '' : 'اختر وحدة لعرض مناطق الانتشار'}>
-                <input type="checkbox" checked={layers.sub} disabled={!unit} onChange={(e) => setLayers((l) => ({ ...l, sub: e.target.checked }))} />
+              <label className={areasShown ? '' : 'is-disabled'} title={areasShown ? '' : 'اختر وحدة أو موقعاً لعرض مناطق الانتشار'}>
+                <input type="checkbox" checked={layers.sub} disabled={!areasShown} onChange={(e) => setLayers((l) => ({ ...l, sub: e.target.checked }))} />
                 <span><i className="tz-sw tz-sw-sub" /> منطقة الانتشار الفرعية</span>
               </label>
             </li>
@@ -1328,7 +1360,7 @@ export function PosturePage() {
             <li><label><input type="checkbox" checked={mode === 'terrain'} onChange={(e) => { const on = e.target.checked; setMode(on ? 'terrain' : 'street'); setLayers((l) => ({ ...l, terrain: on })); }} /> <span><Icon name="chart" /> التضاريس (الانحدار)</span></label></li>
             <li><label className="is-disabled" title="غير مثبتة في حزمة الخرائط الحالية"><input type="checkbox" checked={layers.satellite} disabled /> <span><Icon name="eye" /> الصور الفضائية</span></label></li>
           </ul>
-          {!unit && <p className="tz-posture3-layers-hint">اختر وحدة لعرض مناطق الانتشار</p>}
+          {!areasShown && <p className="tz-posture3-layers-hint">اختر وحدة أو موقعاً لعرض مناطق الانتشار</p>}
           <div className="tz-posture3-opacity">
             <label><span>شفافية المناطق</span><span className="tz-posture3-opacity-value">{areaOpacity}%</span></label>
             <input type="range" min={0} max={100} step={5} value={areaOpacity} onChange={(e) => setAreaOpacity(Number(e.target.value))} aria-label="شفافية المناطق" disabled={!unit} />
@@ -1500,6 +1532,8 @@ export function PosturePage() {
                   {siteInfoCard.hub.pendingCount > 0 && <div><dt><Icon name="file" /> طلبات جارية</dt><dd>{siteInfoCard.hub.pendingCount.toLocaleString('ar-AE')}</dd></div>}
                   {siteInfoCard.hub.hasOutsideReach && <div><dt><Icon name="units" /> وحدات أخرى خارج نطاقك</dt><dd>موجودة — لا تُسمّى</dd></div>}
                 </dl>
+                {areasShown && <p className="tz-posture3-detail-note" data-testid="posture-site-areas">مناطق انتشار وحدات هذا الموقع ظاهرة على الخريطة باسم كل وحدة. اضغط وحدة أو منطقة لعرض تفاصيلها.</p>}
+                {!siteInfoCard.hub.unitIds.length && <p className="tz-posture3-detail-note">جارٍ تحميل وحدات الموقع…</p>}
                 <ul className="tz-posture3-camp-units tz-posture3-site-units" data-testid="posture-site-units">
                   {siteInfoCard.hub.unitIds.map((uid) => {
                     const u = unitsById.get(uid);
@@ -1553,8 +1587,8 @@ export function PosturePage() {
             {counts.temporary > 0 && <li><i className="tz-posture3-legend-dot tone-temp" aria-hidden /> تمركز مؤقت</li>}
             {counts.expiring > 0 && <li><i className="tz-posture3-legend-dot tone-expiring" aria-hidden /> ينتهي قريبًا</li>}
             {pendingAll.length > 0 && <li><i className="tz-posture3-legend-dot tone-pending" aria-hidden /> قيد الاعتماد</li>}
-            {unit && <li><i className="tz-sw tz-sw-primary" aria-hidden /> منطقة الانتشار الرئيسية</li>}
-            {unit && <li><i className="tz-sw tz-sw-sub" aria-hidden /> منطقة الانتشار الفرعية</li>}
+            {areasShown && <li><i className="tz-sw tz-sw-primary" aria-hidden /> منطقة الانتشار الرئيسية</li>}
+            {areasShown && <li><i className="tz-sw tz-sw-sub" aria-hidden /> منطقة الانتشار الفرعية</li>}
             {selectedRequestId && <li><i className="tz-posture3-legend-dot tone-pending" aria-hidden /> المقترح قيد الاعتماد</li>}
             {selectedRequestId && <li><i className="tz-posture3-legend-dot tone-ok" aria-hidden /> الموقف الحالي للوحدة</li>}
           </ul>

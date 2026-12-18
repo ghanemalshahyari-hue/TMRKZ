@@ -33,14 +33,15 @@ const SKY = {
  * (a machine without a usable GPU — a virtual machine, a remote desktop): about 6 frames a second while panning. Two answers:
  * - everywhere, fewer and coarser tiles towards the horizon in the tilted view (MapLibre keeps up to 9.3 zoom levels on screen
  *   by default; 4 here, and at most twice the flat view's tile count);
- * - when the browser draws WebGL in software, a lighter 3D: the real heights, the shade of the relief and everything draped
- *   on the ground stay; the colour tint and the sky and fog passes are left out, and the canvas is drawn at a lower pixel
- *   ratio. Without the shade the tilted map read as a flat one, so it stays (screens in docs/evidence/stationing-redesign/phase2/).
+ * - when the browser draws WebGL in software, a lighter 3D: the real heights and everything draped on the ground stay; the
+ *   colour tint, the sky and fog passes and the live shade are left out, and the canvas is drawn at a lower pixel ratio. The
+ *   live shade (computed from the heights every frame) was the costliest part: the terrain background's ready-made relief
+ *   shows the hills instead (owner, 18 Dec 2026: panning 13 → 22 frames a second in software, 60 with a GPU either way).
  * Leaving 3D restores MapLibre's defaults and the full resolution.
  */
 const LOD_3D = { zoomLevels: 4, ratio: 2 };
 const LOD_DEFAULT = { zoomLevels: 9.314, ratio: 3 };
-const LIGHT_PIXEL_RATIO = 0.7;
+const LIGHT_PIXEL_RATIO = 0.55;
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic|virtualbox|svga3d|vmware|parallels/i;
 
 /** Whether this browser draws WebGL in software (no GPU): the 3D view is then drawn lighter. */
@@ -93,10 +94,12 @@ export function place3dLayers(map: MlMap, mode: BasemapMode, on: boolean, light 
   for (const id of [RELIEF_3D, SHADE_3D]) {
     if (!map.getLayer(id)) continue;
     if (on && before) map.moveLayer(id, before);
-    // the lighter 3D leaves the colour tint out; the shade stays, it is what shows the relief
-    map.setLayoutProperty(id, 'visibility', on && !(light && id === RELIEF_3D) ? 'visible' : 'none');
+    // the lighter 3D draws neither the colour tint nor the live shade: computing the shade from the heights is what cost a
+    // browser without a graphics card most (13 frames a second panning, 23 without it; owner, 18 Dec 2026)
+    map.setLayoutProperty(id, 'visibility', on && !light ? 'visible' : 'none');
   }
-  if (map.getLayer('terrain-hillshade')) map.setPaintProperty('terrain-hillshade', 'raster-opacity', on ? 0 : 0.85);
+  // the terrain background's ready-made relief shows the hills instead in the lighter 3D (the live shade replaces it in the full one)
+  if (map.getLayer('terrain-hillshade')) map.setPaintProperty('terrain-hillshade', 'raster-opacity', on && !light ? 0 : 0.85);
 }
 
 /**

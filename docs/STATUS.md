@@ -2014,3 +2014,23 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
   `AccessRoute.tsx` removed; left on a server it still builds). Signature checked from the USB's files, every file read back, SHA256SUMS
   1,092 files OK; the copy before it kept in `backups/usb-previous-20261217-060849-27a062e` (`docs/evidence/adr138-20261217/usb-refresh.py`).
   START_HERE: the database backup first (V71–V75), VM_TOOL needs the PAM login saved once, and for the browser the old list set aside first.
+
+## «F — force the update» back in CONNECT_VM.cmd (18 Dec 2026; owner)
+- **Why:** the server's update page (the old one, before ADR-137) refused the release a second time (63 of 96 files ticked); VM_TOOL had no TMRKZ login.
+- **Done (USB only, no change to the application):** CONNECT_VM.cmd → F → YES packs the USB's TMRKZ folder, sends it with VM_TOOL's helper and
+  `tmrkz-force-update.sh` (`docs/evidence/force-20261218/`): every release file checked against the signed list and written with a backup, source
+  files the release no longer has moved aside into that backup, «مركز التحديث»'s list rewritten, then start.sh; a failed start puts everything back.
+- **Tried:** the .cmd with stand-ins for ssh and scp (it sends three files and one command); the VM side in a container from the 30 Nov release:
+  a good start leaves 1020 of 1020 files right and the old AccessRoute.tsx aside, a failed one leaves the code exactly as before. Not tried: PAM, the VM.
+- **USB:** 1094 files read back OK; the files replaced are kept in `backups/usb-previous-20261218-before-F/`.
+
+## «الموقف العملياتي»: a camp chosen on the map; the 3D view without a graphics card (18 Dec 2026; owner)
+- **Found:** the camps' unit lists were never filled in (the overview carries counts only, and the camp's detail was read but not used), so a camp
+  card listed no unit, and a click on a camp on the map opened only its counts; deployment areas showed only after a unit was found elsewhere.
+- **Done:** a camp with one unit opens that unit (stationing, card, main and secondary area); a camp with several shows its card with its units
+  and every unit's areas on the map, each named (`lib/postureAreas.ts`). A camp opened in the right-hand list lists its units.
+- **3D:** measured on this PC (posture page, 1600×900): with the GPU 60 frames a second in 2D and 3D; drawn in software (as on a PC without a
+  graphics card) 43 in 2D and 13 in 3D. The lighter 3D now also leaves out the live relief shade (the terrain background's ready-made relief
+  stays) and draws at pixel ratio 0.55: 22 frames a second. The server answers the map files in milliseconds: it is not the cause.
+- **Checks:** `postureAreas.test.ts`; frontend 506; Edge with fictional camps answered in the browser (one-unit camp, two-unit camp, list): 10 of 10.
+  Not tried on the VM or with the real data there.
