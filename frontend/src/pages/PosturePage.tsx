@@ -8,7 +8,7 @@ import {
   type PostureUnitDetail,
   type PostureRequestGeometry,
 } from '../api/client';
-import type { GeoPolygon, RestationingRequest, SiteGeometry } from '../api/types';
+import type { GeoPolygon, RestationingRequest, RestationingState, SiteGeometry } from '../api/types';
 import { startVisibilityPoll } from '../lib/visibilityPoll';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import { PITCH_3D, addOverlayLayer, installedTerrain3d, type MapView } from '../components/map/maplibre';
@@ -21,6 +21,7 @@ import { MapModeSwitcher, ViewSwitcher } from '../components/workspace/MapFrame'
 import { clusterCountLayout } from '../components/workspace/siteLayers';
 import { EmptyCentre } from '../components/workspace/EmptyCentre';
 import { RequestMap } from '../components/workspace/RequestMap';
+import { RS_STATE } from '../components/workspace/StatePill';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
 import { areaFeatures, openOnClick } from '../lib/postureAreas';
@@ -1468,7 +1469,7 @@ export function PosturePage() {
               <div><dt><i className="tz-sw tz-sw-sub" /> منطقة الانتشار الفرعية</dt><dd data-testid="posture-alternative">{unit.alternative ? 'معتمدة' : 'لا توجد'}</dd></div>
               <div><dt><Icon name="check" /> الحالة</dt><dd>{UNIT_STATE[unit.state] ?? unit.state}</dd></div>
               {!!unit.otherUnitsAtSite && <div><dt><Icon name="units" /> وحدات أخرى في الموقع</dt><dd data-testid="posture-others">{unit.otherUnitsAtSite}</dd></div>}
-              {unit.request && <div><dt><Icon name="file" /> طلب جارٍ</dt><dd data-testid="posture-request">{(isPurpose(unit.request.purpose) ? PURPOSE_TITLE[unit.request.purpose] : unit.request.purpose) + ' · ' + unit.request.state}</dd></div>}
+              {unit.request && <div><dt><Icon name="file" /> طلب جارٍ</dt><dd data-testid="posture-request">{(isPurpose(unit.request.purpose) ? PURPOSE_TITLE[unit.request.purpose] : unit.request.purpose) + ' · ' + (RS_STATE[unit.request.state as RestationingState]?.[0] ?? unit.request.state)}</dd></div>}
             </dl>
             {selectedRequestRow && (
               <div className="tz-posture3-pending" data-testid="posture-pending-detail">

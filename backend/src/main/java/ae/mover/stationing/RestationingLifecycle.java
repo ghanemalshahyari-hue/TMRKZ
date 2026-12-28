@@ -367,6 +367,28 @@ public class RestationingLifecycle {
         return view;
     }
 
+    /**
+     * The list's own mark of a cancellation or an early return waiting for a decision (owner, 28 Dec 2026; ADR-139): whoever
+     * decides it finds the request among those that need him, as any other decision.
+     */
+    public List<Map<String, Object>> markPending(AccessContext ctx, List<Map<String, Object>> items) {
+        Map<String, UUID> pending = new LinkedHashMap<>();
+        jdbc.sql("select id, request_id::text as request from restationing_action where state = 'REQUESTED'")
+                .query((rs, n) -> pending.put(rs.getString("request"), Db.uuid(rs, "id"))).list();
+        for (Map<String, Object> m : items) {
+            UUID a = pending.get((String) m.get("id"));
+            if (a == null) {
+                continue;
+            }
+            Req r = service.load(UUID.fromString((String) m.get("id"))).orElse(null);
+            if (r != null && action(a).map(x -> mayDecide(ctx, r, x)).orElse(false)) {
+                m.put("myTurn", true);
+                m.put("pendingAction", true);
+            }
+        }
+        return items;
+    }
+
     // ---- rules ------------------------------------------------------------------------------------------------
 
     /** A requester of the requesting unit: whoever holds this request's right for it now (RULE A, ADR-069; ADR-078). */

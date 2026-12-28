@@ -149,29 +149,9 @@ html, body { margin: 0; min-height: 100%; }
   .tm-card { background: var(--tm-card-solid); }
 }
 
-/* The brand lockup (owner, 19 Nov 2026): the application's mark, large; the Arabic name as the title; the Latin name small,
-   spaced and in gold under it — the same order as the top bar. */
-.tm-logo {
-  margin: 4px 0 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  color: var(--tm-ink);
-}
-.tm-mark { display: inline-flex; margin-bottom: 14px; filter: drop-shadow(0 12px 22px var(--tm-shadow)); }
-.tm-mark svg { width: 88px; height: 88px; }
-/* the two names share one width: the column is as wide as the Arabic name, and the Latin letters spread across it */
-.tm-names { display: inline-flex; flex-direction: column; align-items: stretch; }
-.tm-arabic-name { font: 800 36px/1.2 Arabic, 'TMRKZ Arabic', 'Noto Sans Arabic', Tahoma, sans-serif; letter-spacing: 0; text-align: center; }
-.tm-word {
-  margin-top: 8px;
-  display: flex;
-  justify-content: space-between;
-  font: 700 14px/1 'Segoe UI', Arial, sans-serif;
-  color: var(--tm-gold);
-  direction: ltr;
-}
+/* The logo (owner, 28 Dec 2026): the badge, the Arabic name, the divider and the Latin name in one drawing. */
+.tm-logo { margin: 4px 0 2px; display: flex; justify-content: center; }
+.tm-logo .tz-logo { width: 124px; height: 229px; }
 
 .tm-sub { margin: 10px 0 0; font-size: 13.5px; color: var(--tm-muted); }
 .tm-rule { display: block; width: 48px; height: 2px; border-radius: 2px; margin: 11px auto 1px; background: linear-gradient(90deg, var(--tm-sand), var(--tm-gold)); opacity: .8; }

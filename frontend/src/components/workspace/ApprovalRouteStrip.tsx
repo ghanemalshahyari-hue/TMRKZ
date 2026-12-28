@@ -2,6 +2,7 @@ import type { RestationingChecks, RestationingRequest } from '../../api/types';
 import { fullDate } from '../../lib/dates';
 import { NO_HOLDER, routeStrip, routeTable, type RouteTone, type StripStatus } from '../../lib/workspace';
 import { Icon } from '../ui';
+import { No } from './RequestsRail';
 
 /** The coloured mark of a row's outcome (owner, 29 Nov 2026): what happened at a glance. */
 const ROW_MARK: Record<RouteTone, string> = {
@@ -24,7 +25,7 @@ const MARK: Record<StripStatus, [string, string]> = {
  * status, who decided and when, the current stage — with the full history (every stage's facts, earlier routes and the
  * submissions) one click away. Nothing is assumed about which levels exist.
  */
-export function ApprovalRouteStrip({ request, checks, open, setOpen }: { request: RestationingRequest; checks: RestationingChecks | null; open: boolean; setOpen: (o: boolean) => void }) {
+export function ApprovalRouteStrip({ request, checks, open, setOpen, no }: { /** Its number among the parts of the open request. */ no?: number; request: RestationingRequest; checks: RestationingChecks | null; open: boolean; setOpen: (o: boolean) => void }) {
   const { nodes, expected } = routeStrip(request, checks);
   const r = request;
   const rows = routeTable(r, checks);
@@ -32,7 +33,7 @@ export function ApprovalRouteStrip({ request, checks, open, setOpen }: { request
     <div className={'tz-strip rs-route' + (open ? ' open' : '')}>
       <div className="tz-strip-head">
         <h3>
-          <Icon name="route" /> مسار الاعتماد {r.routeNo > 1 ? `(البناء ${r.routeNo})` : ''} {expected && <small>المسار المتوقع عند الإرسال</small>}
+          {no ? <No n={no} /> : <Icon name="route" />} مسار الاعتماد {r.routeNo > 1 ? `(البناء ${r.routeNo})` : ''} {expected && <small>المسار المتوقع عند الإرسال</small>}
         </h3>
         <button className="tz-tool" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'إخفاء التفاصيل' : 'السجل الكامل'} <Icon name="chevron" />

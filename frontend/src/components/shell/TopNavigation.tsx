@@ -8,18 +8,21 @@ import { activeEntry, restriction, type NavLink } from '../../lib/navigation';
 import { Icon } from '../ui';
 import { rememberReturn } from '../../lib/returnContext';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
+import { BADGE, LOGO, LOGO_BOX, MARK_BOX, SMALL } from './brandArt.generated';
 
 const POLL_MS = 30_000;
 
-/** The TMRKZ mark: three stacked terrain chevrons (drawn here; no image file, nothing remote). */
+/** The TMRKZ mark (owner, 28 Dec 2026): a unit in its place, in the hexagon of his other applications. 48 px and less: the pin alone. */
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
-    <svg className="tz-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24 6 42 22h-8L24 13 14 22H6Z" fill="var(--tz-mark-1, #2bc4a8)" />
-      <path d="M24 17 40 31h-8l-8-7-8 7H8Z" fill="var(--tz-mark-2, #c9a76b)" />
-      <path d="M24 28 38 40H10Z" fill="var(--tz-mark-3, #1d8f7c)" />
-    </svg>
+    <svg className="tz-mark" width={size} height={size} viewBox={MARK_BOX} aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: size > 48 ? BADGE : SMALL }} />
   );
+}
+
+/** The whole logo: the badge, «تمركز», the divider and TMRKZ. The letters are outlines: the same in every browser. */
+export function BrandLogo() {
+  return <svg className="tz-logo" viewBox={LOGO_BOX} role="img" aria-label="تمركز TMRKZ" dangerouslySetInnerHTML={{ __html: LOGO }} />;
 }
 
 /**
@@ -130,7 +133,7 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
         <Icon name="menu" />
       </button>
       <a className="tz-brand" href="#home" aria-label="TMRKZ — الرئيسية">
-        <BrandMark />
+        <BrandMark size={40} />
         <span className="tz-wordmark">
           <b>تمركز</b>
           <small>TMRKZ</small>

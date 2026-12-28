@@ -1,3 +1,4 @@
+import { localDay } from '../lib/dates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Marker, NavigationControl, ScaleControl, type MapLayerMouseEvent, type MapLayerTouchEvent, type Map as MlMap, type MapMouseEvent } from 'maplibre-gl';
 import { api, type HubUnit } from '../api/client';
@@ -46,7 +47,8 @@ const isShape = (g: unknown): g is SiteGeometry => !!g && ['Polygon', 'MultiPoly
 
 /** The re-stationing move is information only: no minimum, no maximum, no verdict. */
 const MOVE_LABEL = (d: number) => ({ text: 'المسافة: ' + formatMeters(d) + ' — للعلم فقط', tone: 'none' as const });
-const isoDay = (s?: string | null) => (s ? s.slice(0, 10) : '');
+// the day in Dubai, not in UTC: midnight there is still the day before in UTC, and the field showed it (28 Dec 2026)
+const isoDay = localDay;
 const kmText = (m: number) => (m / 1000).toLocaleString('ar-AE', { maximumFractionDigits: 2 }) + ' كم';
 const midpoint = (c: Connector) => ({ lat: (c.from.lat + c.to.lat) / 2, lng: (c.from.lng + c.to.lng) / 2 });
 /** The geometry a card stands for, and the connector that measures it (the leg ending at it). */

@@ -234,6 +234,94 @@ public class RestationingService {
     }
 
     /**
+     * «تعديل وإعادة الإرسال» (owner, 28 Dec 2026; ADR-139): a rejected request is not built again from the start. A new draft with
+     * the same content opens in the editor, for whoever may make this request for the requesting unit; the rejected one stays in
+     * the record as it was decided. Asked twice, the draft (or the request) already made from it is given back.
+     */
+    public UUID resend(AccessContext ctx, UUID id, Instant now) {
+        return tx.execute(s -> {
+            Req r = lock(id);
+            requireVisible(ctx, r);
+            if (!ctx.canFor(createPermission(r.purpose()), r.unit())) {
+                throw ApiException.forbidden("يحتاج صلاحية هذا الطلب للوحدة الطالبة.");
+            }
+            if (!resendable(r)) {
+                throw ApiException.validation("يُعاد إرسال الطلب المرفوض وحده.");
+            }
+            Map<String, Object> made = resentAs(id);
+            if (made != null) {
+                return UUID.fromString(made.get("id").toString());
+            }
+            refuseDuplicate(r.purpose(), r.content().scope(), null);
+            long seq = jdbc.sql("select nextval('restationing_request_no')").query(Long.class).single();
+            String number = "RS-" + now.atZone(ZoneOffset.UTC).getYear() + "-" + String.format("%04d", seq);
+            UUID copy = UUID.randomUUID();
+            jdbc.sql("""
+                    insert into restationing_request(id, number, requester_id, requesting_unit_id, state, kind, start_at, end_at, reason,
+                                                     content, created_at, updated_at, purpose)
+                    select :copy, :n, :by, requesting_unit_id, 'DRAFT', kind, start_at, end_at, reason, content, :now, :now, purpose
+                      from restationing_request where id = :id""")
+                    .param("copy", copy).param("n", number).param("by", ctx.personId()).param("now", Db.ts(now)).param("id", id).update();
+            Map<String, Object> created = new LinkedHashMap<>(r.content().summary());
+            created.put("purpose", r.purpose());
+            created.put("copiedFromId", id.toString());
+            created.put("copiedFrom", r.number());
+            audit.recordAs(ctx.actor(), "RESTATIONING_CREATED", "RESTATIONING_REQUEST", copy.toString(), number, created, null);
+            return copy;
+        });
+    }
+
+    /** A rejected request that may be asked for again: an initial stationing is no longer asked for, an extension has its own way. */
+    private static boolean resendable(Req r) {
+        return "REJECTED".equals(r.state()) && !r.extension() && !RestationingChecks.INITIAL_STATIONING.equals(r.purpose());
+    }
+
+    /** The request made again from this rejected one, unless it was itself rejected or cancelled since; or null. */
+    private Map<String, Object> resentAs(UUID id) {
+        return jdbc.sql("""
+                select q.id::text as id, q.number from audit_event a join restationing_request q on q.id::text = a.entity_id
+                 where a.action = 'RESTATIONING_CREATED' and a.detail->>'copiedFromId' = :id
+                   and q.state not in ('REJECTED', 'CANCELLED_BEFORE_ACTIVATION')
+                 order by q.created_at desc limit 1""").param("id", id.toString()).query((rs, n) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", rs.getString("id"));
+            m.put("number", rs.getString("number"));
+            return m;
+        }).optional().orElse(null);
+    }
+
+    /** Who rejected the request, on which stage, why and when: from the decision's own record. */
+    private Map<String, Object> rejection(UUID id) {
+        return jdbc.sql("""
+                select occurred_at, actor_name, reason, detail::text as detail from audit_event
+                 where entity_id = :id and action = 'RESTATIONING_REJECTED' order by occurred_at desc limit 1""")
+                .param("id", id.toString()).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("by", rs.getString("actor_name"));
+                    m.put("reason", rs.getString("reason"));
+                    m.put("at", Db.instant(rs, "occurred_at").toString());
+                    m.put("stageKey", rs.getString("detail") == null ? null : json.map(rs.getString("detail")).get("stage"));
+                    return m;
+                }).optional().orElse(null);
+    }
+
+    /** {@link #rejection} with the stage named as the route names it. */
+    private Map<String, Object> rejection(UUID id, List<StageRow> route) {
+        Map<String, Object> m = rejection(id);
+        if (m != null) {
+            Object key = m.remove("stageKey");
+            m.put("stage", route.stream().filter(x -> x.key().equals(key)).findFirst().map(this::stageLabel).orElse(null));
+        }
+        return m;
+    }
+
+    /** The default policy's generic label is shown as the unit's level (owner, 29 Nov 2026). */
+    private String stageLabel(StageRow x) {
+        Integer level = x.unit() == null ? null : unitLevel(x.unit());
+        return level != null && StationingPolicyDefault.GENERIC_LABEL.equals(x.label()) ? "اعتماد المستوى " + level : x.label();
+    }
+
+    /**
      * Which right opens a request of this purpose — and so whose request it is, for the requesting unit (RULE A, ADR-069):
      * «طلب إعادة التمركز ومناطق الانتشار» for a re-stationing and a deployment-area request (one right since ADR-078), «طلب
      * اعتماد موقع» for a site. An initial stationing can no longer be asked for; an old one belongs to the same requesters as a
@@ -1713,7 +1801,9 @@ public class RestationingService {
             m.put("requestingUnit", ref(r.unit()));
             m.put("requester", person(r.requester()));
             m.put("units", r.content().scope().size());
+            m.put("createdAt", r.createdAt().toString());
             m.put("updatedAt", r.updatedAt().toString());
+            m.put("since", r.updatedAt().toString());
             List<StageRow> route = stages(id, r.routeNo());
             if ("RETURNED_FOR_CHANGES".equals(r.state())) {
                 // returned for changes: the requester's turn, not the stage that returned it (owner, 29 Nov 2026) — his home
@@ -1722,13 +1812,31 @@ public class RestationingService {
                 m.put("currentStageKind", "REQUESTER");
                 m.put("currentStageUnit", ref(r.unit()).get("name"));
                 m.put("myTurn", r.requester().equals(ctx.personId()));
-            } else {
+                if (r.returned() != null && r.returned().get("at") != null) {
+                    m.put("since", r.returned().get("at"));
+                }
+            } else if ("UNDER_REVIEW".equals(r.state())) {
+                // a stage waits for somebody only while the request is under review (owner, 28 Dec 2026: a rejected request still
+                // named a «current stage»); the levels passed for want of an approver are not counted among the stages
                 route.stream().filter(x -> !x.marked()).findFirst().ifPresent(x -> {
-                    m.put("currentStage", x.label());
+                    m.put("currentStage", stageLabel(x));
                     m.put("currentStageKind", x.kind());
                     m.put("currentStageUnit", x.unit() == null ? null : ref(x.unit()).get("name"));
-                    m.put("myTurn", "UNDER_REVIEW".equals(r.state()) && mayDecide(ctx, r, x, route));
+                    m.put("waitingAt", x.unit() != null ? List.of(ref(x.unit()).get("name")) : Permission.parse(x.permission())
+                            .map(p -> List.copyOf(stations.nearestPlaces(p, r.unit()).values())).orElse(List.of()));
+                    m.put("myTurn", mayDecide(ctx, r, x, route));
+                    List<StageRow> counted = route.stream().filter(y -> !SKIPPED.equals(y.mark())).toList();
+                    m.put("stageNo", counted.indexOf(x) + 1);
+                    m.put("stageCount", counted.size());
+                    m.put("since", waitingSince(r, route));
                 });
+            } else if ("REJECTED".equals(r.state())) {
+                Map<String, Object> no = rejection(id, route);
+                if (no != null) {
+                    m.put("rejected", no);
+                    m.put("since", no.get("at"));
+                }
+                m.put("resend", resendable(r) && ctx.canFor(createPermission(r.purpose()), r.unit()));
             }
             m.put("mine", r.requester().equals(ctx.personId()));
             m.put("fyi", fyiReader(ctx, r.id()));
@@ -1738,6 +1846,15 @@ public class RestationingService {
             out.add(m);
         }
         return out;
+    }
+
+    /** Since when the current stage waits: the last sending, or the last decision after it. */
+    private String waitingSince(Req r, List<StageRow> route) {
+        Instant sent = jdbc.sql("select max(submitted_at) as at from restationing_revision where request_id = :id").param("id", r.id())
+                .query((rs, n) -> Db.instant(rs, "at")).optional().orElse(null);
+        return java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(sent),
+                route.stream().filter(StageRow::decided).map(StageRow::decidedAt).filter(java.util.Objects::nonNull))
+                .max(java.util.Comparator.naturalOrder()).orElse(r.updatedAt()).toString();
     }
 
     /**
@@ -1920,6 +2037,19 @@ public class RestationingService {
         // beyond the policy's range: shown on every stage; the final approver decides it with the request (ADR-078)
         m.put("exceedsPolicy", exceeds(r));
         m.put("returned", r.returned());
+        if ("REJECTED".equals(r.state())) {
+            m.put("rejected", rejection(r.id(), route));
+            m.put("resentAs", resentAs(r.id()));
+        }
+        m.put("copiedFrom", jdbc.sql("""
+                select detail->>'copiedFromId' as id, detail->>'copiedFrom' as number from audit_event
+                 where entity_id = :id and action = 'RESTATIONING_CREATED' and detail->>'copiedFromId' is not null limit 1""")
+                .param("id", id.toString()).query((rs, n) -> {
+                    Map<String, Object> from = new LinkedHashMap<>();
+                    from.put("id", rs.getString("id"));
+                    from.put("number", rs.getString("number"));
+                    return from;
+                }).optional().orElse(null));
         m.put("paused", r.paused());
         m.put("finalApprover", r.finalApprover() == null ? null : person(r.finalApprover()));
         if (r.activatedAt() != null) {
@@ -1935,6 +2065,7 @@ public class RestationingService {
         boolean askable = !RestationingChecks.INITIAL_STATIONING.equals(r.purpose());
         can.put("edit", owner && askable && EDITABLE.contains(r.state()));
         can.put("submit", owner && askable && EDITABLE.contains(r.state()));
+        can.put("resend", owner && resendable(r));
         can.put("deleteDraft", owner && "DRAFT".equals(r.state()));
         // «حذف الطلب» for good, in any state (owner, 30 Nov 2026; ADR-126): the system administrator only
         can.put("purge", ae.mover.system.StartFreshService.allowed(ctx));
@@ -1994,7 +2125,7 @@ public class RestationingService {
         s.put("kind", x.kind());
         // the unit's level beside its name, and the default policy's generic label as that level (owner, 29 Nov 2026)
         Integer level = x.unit() == null ? null : unitLevel(x.unit());
-        s.put("label", level != null && StationingPolicyDefault.GENERIC_LABEL.equals(x.label()) ? "اعتماد المستوى " + level : x.label());
+        s.put("label", stageLabel(x));
         s.put("unit", x.unit() == null ? null : ref(x.unit()));
         s.put("unitLevel", level);
         // the place that decides it (owner, 29 Nov 2026: the route names the place, not the stage): its own unit; for unit

@@ -1,3 +1,4 @@
+import { localDay } from '../lib/dates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import { api, type HubUnit } from '../api/client';
@@ -66,7 +67,8 @@ const SITE_NAME = 'موقع التمركز الجديد';
  * finishes), then handled like a shape in Word (§7). Its numbers are small chips with «ⓘ» for the details (§8).
  */
 /** A date input's day of an ISO instant, and the instant a chosen day starts at (the application's time zone, as before). */
-const isoDay = (s?: string | null) => (s ? s.slice(0, 10) : '');
+// the day in Dubai, not in UTC: midnight there is still the day before in UTC, and the field showed it (28 Dec 2026)
+const isoDay = localDay;
 const dayStart = (d: string) => (d ? new Date(d + 'T00:00:00+04:00').toISOString() : null);
 
 /**

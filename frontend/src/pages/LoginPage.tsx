@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, api } from '../api/client';
 import type { AuthStatus, Me } from '../api/types';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { BrandMark } from '../components/shell/TopNavigation';
+import { BrandLogo } from '../components/shell/TopNavigation';
 import '../styles/signin.css';
 import { DEFAULT_BOARD, visibleNotes, type SignInBoard } from '../lib/signInNotes';
 import { tabTitle } from '../lib/title';
@@ -186,19 +186,8 @@ export function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
         <div className="tm-backdrop" aria-hidden="true" />
         <main className="tm-main">
           <div className="tm-card">
-            {/* the application's own mark, as in the top bar (owner, 19 Nov 2026): Arabic name first, the Latin name under it */}
-            <h1 className="tm-logo">
-              <span className="tm-mark" aria-hidden="true">
-                <BrandMark size={88} />
-              </span>
-              {/* the Latin name spreads over exactly the width of the Arabic one (owner, 19 Nov 2026) */}
-              <span className="tm-names">
-                <span className="tm-arabic-name" lang="ar">تمـــــركـــــز</span>
-                <span className="tm-word" lang="en">
-                  {'TMRKZ'.split('').map((letter, i) => <span key={i}>{letter}</span>)}
-                </span>
-              </span>
-            </h1>
+            {/* the approved logo, whole (owner, 28 Dec 2026) */}
+            <h1 className="tm-logo"><BrandLogo /></h1>
             <p className="tm-sub">المواقع · المرافق · الإجراءات الإدارية</p>
             <span className="tm-rule" aria-hidden="true" />
             <div className="tm-messages" role="status" aria-live="polite">

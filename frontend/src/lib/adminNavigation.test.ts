@@ -53,4 +53,16 @@ describe('system administrator navigation', () => {
     expect(restriction('siteSetup', can([OPS]), false)).toBe(false);
     expect(restriction('newRequest', can([OPS]), false)).toBe(true);
   });
+
+  it('ADR-139: «معتمد طلبات الصلاحية» is offered no stationing requests; who manages access keeps the table of permission requests, under its own name', () => {
+    const APPROVER = { roleCode: 'ACCESS_FINAL_APPROVER', permissions: ['REVIEW', 'APPROVE'] as Permission[] };
+    setGrantFacts([APPROVER]);
+    expect(restriction('restationing', can([APPROVER]), false)).toBe(true);
+    expect(restriction('allRequests', can([APPROVER]), false)).toBe(true);
+    expect(restriction('accessInbox', can([APPROVER]), false)).toBe(false);
+    const MANAGER = { roleCode: 'UNIT_ACCESS_MANAGER', permissions: ['MANAGE_ACCESS', 'REVIEW'] as Permission[] };
+    setGrantFacts([MANAGER]);
+    expect(restriction('restationing', can([MANAGER]), false)).toBe(true);
+    expect(restriction('allRequests', can([MANAGER]), false)).toBe(false);
+  });
 });

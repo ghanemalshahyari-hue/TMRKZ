@@ -1303,6 +1303,8 @@ export const api = {
   restationingChecks: (id: string) => get<RestationingChecks>(`/restationing-requests/${id}/checks`),
   /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» (ADR-055): drawn from the recorded approvals; visual only. */
   restationingStamps: (id: string) => get<RestationingStamps>(`/restationing-requests/${id}/stamps`),
+  /** «تعديل وإعادة الإرسال»: a new draft with a rejected request's content (ADR-139). */
+  resendRestationing: (id: string) => post<RestationingRequest>(`/restationing-requests/${id}/resend`, {}),
   submitRestationing: (id: string, reason?: string) => post<RestationingRequest>(`/restationing-requests/${id}/submit`, { reason }),
   /** «تعديل بنفسي» (ADR-117): the current stage's approver corrects a deployment area during review */
   approverEditRestationing: (id: string, part: 'primary' | 'alternative', geometry: unknown, note: string | null) =>

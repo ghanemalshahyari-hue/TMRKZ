@@ -4,28 +4,31 @@ import { flatSource } from '../components/tree/tree';
 import { UnitTree } from '../components/tree/UnitTree';
 import { DeploymentAreasRequest } from './DeploymentAreasRequest';
 import { StationingShell, type ShellMode } from '../components/workspace/StationingShell';
-import { StationingPosture } from './StationingPosture';
 import { popReturn } from '../lib/returnContext';
 import { ApprovalStamps } from '../components/workspace/ApprovalStamps';
 import type { RestationingUnit } from '../api/types';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { askReason } from '../components/ask';
 import { api } from '../api/client';
-import type { RestationingChecks, RestationingListItem, RestationingRequest } from '../api/types';
+import type { RequestListItem, RestationingChecks, RestationingListItem, RestationingRequest } from '../api/types';
 import { Icon } from '../components/ui';
 import type { BasemapMode } from '../components/map/maplibre/offlineStyle';
-import { ActionRail, type RailAction } from '../components/workspace/ActionRail';
 import { ApprovalRouteStrip } from '../components/workspace/ApprovalRouteStrip';
 import { ApproverEditDialog } from '../components/workspace/ApproverEditDialog';
 import { DeploymentCheckCard } from '../components/workspace/DeploymentCheckCard';
 import { MapFrame, MapLegend } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
-import { OrgContextPanel, type ContextTab } from '../components/workspace/OrgContextPanel';
-import { RequestDrawer } from '../components/workspace/RequestDrawer';
+import { EmptyCentre } from '../components/workspace/EmptyCentre';
+import { FacilityDetails, useFacility } from '../components/workspace/FacilityDetails';
 import { RequestMap } from '../components/workspace/RequestMap';
+import { RequestDocument } from '../components/RequestDocument';
+import { Dialog, DialogHead } from '../components/ui';
+import { BoardFigures, No, RequestsRail, useBoard } from '../components/workspace/RequestsRail';
 import { RS_STATE, StatePill } from '../components/workspace/StatePill';
 import { useApp } from '../lib/app';
-import { fullDate } from '../lib/dates';
+import { since } from '../lib/ago';
+import { fullDate, fullTime } from '../lib/dates';
+import { ACTION_LABEL, fromFacility, fromStationing, type BoardItem } from '../lib/requestsBoard';
 import { formatArea } from '../lib/footprint';
 import { restriction } from '../lib/navigation';
 import { parseRestationingHash } from '../lib/restationingRoute';
@@ -36,6 +39,7 @@ import { isFlowPurpose } from '../lib/deploymentAreasFlow';
 import { PurgeRequest } from '../components/PurgeRequest';
 import { RestationingEditor } from './RestationingEditor';
 import './restationing.css';
+import './requestsBoard.css';
 
 export { RS_STATE, StatePill, RequestMap };
 
@@ -77,11 +81,14 @@ const newFromHash = (): { id: null; unit: string | null; site: string | null; pu
   return r.kind === 'new' ? { id: null, unit: r.unit, site: r.site, purpose: isCreatablePurpose(r.purpose) ? r.purpose : null } : null;
 };
 
+/** On a phone the list is the page: a request is opened, never previewed beside it. */
+const narrow = () => window.matchMedia('(max-width: 760px)').matches;
+
 /**
- * «إعادة التمركز» as one operational workspace (owner brief «FULL APPLICATION UI REBUILD», §6–§18): the action panel
- * and the request drawer on the left, the request on the offline map in the centre with its approval strip, the
- * request's details, the organisation and the linked sites on the right. The new-request editor opens in the same
- * workspace. Every action and check is the server's; nothing here grants or decides anything.
+ * «متابعة الطلبات» (owner, 28 Dec 2026; ADR-139): the requests gathered in one list — stationing, facilities and bookings — in
+ * four tabs with a precise search; the chosen one on the map with its details beside it, numbered; one button for what this
+ * person does with it. Units and the operational posture have their own screens. The request editors open in the same shell.
+ * Every action and check is the server's; nothing here grants or decides anything.
  */
 export function RestationingPage() {
   const app = useApp();
@@ -90,14 +97,12 @@ export function RestationingPage() {
   const [editing, setEditing] = useState<{ id: string | null; unit?: string | null; site?: string | null; purpose?: Purpose | null; part?: string | null } | null>(newFromHash);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  // open beside the map on a desktop; on a tablet or phone it slides over the map only when asked for
-  const [drawerOpen, setDrawerOpen] = useState(() => window.innerWidth > 1180);
-  // the list on «متابعة الطلبات» with no request open: open when the address asks for a filter (the menu, a home tile, a notice)
-  const [listOpen, setListOpen] = useState(() => /[?&]filter=/.test(location.hash));
-  const [tab, setTab] = useState<ContextTab>('request');
-  const [unitId, setUnitId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [fitKey, setFitKey] = useState(0);
+  // the request shown beside the list before it is opened: the one pressed, or the first of the tab
+  const [preview, setPreview] = useState<string | null>(null);
+  const [facilities, setFacilities] = useState<{ items: RequestListItem[]; total: number; toDecide: Set<string> } | null>(null);
+  const [shownDoc, setShownDoc] = useState<BoardItem | null>(null);
+  const [wide, setWide] = useState(() => !narrow());
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
@@ -110,6 +115,29 @@ export function RestationingPage() {
       .catch((e: Error) => setError(e.message));
   }, [tick, app.revision]);
 
+  // the facility and booking requests are gathered here too, for whoever may read them; their own page keeps the older ones
+  const readsFacilities = !restriction('requests', app.can, app.summaryOnly);
+  const decidesFacilities = app.can('REVIEW');
+  useEffect(() => {
+    if (!readsFacilities) return setFacilities({ items: [], total: 0, toDecide: new Set() });
+    Promise.all([api.requests({ size: 100, sort: 'updated', dir: 'desc' }), decidesFacilities ? api.tasks().catch(() => []) : Promise.resolve([])])
+      .then(([p, tasks]) => setFacilities({ items: p.items, total: p.total, toDecide: new Set(tasks.map((t) => t.requestId)) }))
+      // the stationing requests are still shown when these cannot be read
+      .catch((e: Error) => (setFacilities({ items: [], total: 0, toDecide: new Set() }), setError(e.message)));
+  }, [tick, app.revision, readsFacilities, decidesFacilities]);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 760px)');
+    const on = () => setWide(!m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  const mayEdit = app.can('EDIT');
+  const mayCreate = app.can('CREATE');
+  const gathered = useMemo(() => (!items || !facilities ? null
+    : [...items.map(fromStationing), ...facilities.items.map((r) => fromFacility(r, facilities.toDecide, { edit: mayEdit, create: mayCreate }))]),
+  [items, facilities, mayEdit, mayCreate]);
+  const board = useBoard(gathered);
+
   // the address carries the open request: a link, the search or the back button opens it here
   useEffect(() => {
     const onHash = () => {
@@ -121,6 +149,8 @@ export function RestationingPage() {
       }
       const fresh = newFromHash();
       if (fresh) setEditing(fresh);
+      // back to the list (the browser's back button, the menu)
+      if (!id && !fresh) setSelected(null);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -128,58 +158,18 @@ export function RestationingPage() {
   const select = (id: string) => {
     setSelected(id);
     setEditing(null);
-    setTab('request');
-    setUnitId(null);
-    history.replaceState(null, '', '#restationing/' + id);
+    setHistoryOpen(false);
+    // opened from the list: the browser's back button returns to it
+    if (selected || editing) history.replaceState(null, '', '#restationing/' + id);
+    else history.pushState(null, '', '#restationing/' + id);
+  };
+  const toList = () => {
+    setSelected(null);
+    history.replaceState(null, '', '#restationing');
   };
 
   // «طلب إعادة التمركز ومناطق الانتشار» and «طلب اعتماد موقع»: initial stationing is set up in «تهيئة المواقع» (ADR-078)
   const canCreate = (['CREATE_RESTATIONING', 'REQUEST_SITE_REGISTRATION'] as const).some((p) => app.can(p));
-  const canAccess = !restriction('permissions', app.can, app.summaryOnly) || !restriction('audit', app.can, app.summaryOnly);
-  // one action is lit at a time, the view in front: the approval route over the linked sites over the request list (owner, 11 Nov 2026)
-  const current = historyOpen ? 'route' : !editing && tab === 'sites' ? 'links' : drawerOpen ? 'map' : null;
-  const actions: RailAction[] = [
-    {
-      key: 'links',
-      label: 'ربط الوحدات بالمواقع',
-      hint: 'التمركز الحالي وارتباطات المواقع',
-      icon: 'link',
-      active: current === 'links',
-      onClick: () => (setEditing(null), setHistoryOpen(false), setTab('sites')),
-    },
-    {
-      key: 'map',
-      label: 'إعادة التمركز عبر الخريطة',
-      hint: 'الطلبات، وطلب جديد',
-      icon: 'map',
-      active: current === 'map',
-      onClick: () => {
-        setHistoryOpen(false);
-        if (current === 'map') return setDrawerOpen(false);
-        setDrawerOpen(true);
-        if (tab === 'sites') setTab('request');
-      },
-    },
-    {
-      key: 'bounds',
-      label: 'الحدود والمناطق',
-      hint: 'الموقع ومنطقتا الانتشار على الخريطة',
-      icon: 'boundary',
-      onClick: () => (editing ? document.getElementById('rs-step-4')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setFitKey((k) => k + 1)),
-    },
-    { key: 'route', label: 'مسار الاعتماد', hint: 'المراحل والسجل الكامل', icon: 'route', active: current === 'route', onClick: () => setHistoryOpen((o) => !o) },
-    ...(canAccess
-      ? [{ key: 'access', label: 'الصلاحيات والتدقيق', hint: 'حسب صلاحياتك', icon: 'shield', onClick: () => (location.hash = app.can('MANAGE_ACCESS') ? 'permissions' : 'audit') }]
-      : []),
-  ];
-  const rail = (
-    <ActionRail actions={actions}>
-      <RequestDrawer items={items} selected={editing ? null : selected} onSelect={select} open={drawerOpen} setOpen={setDrawerOpen} canCreate={canCreate} onCreate={() => setEditing({ id: null })}
-        accessHref={app.can('REVIEW') ? '#accessInbox' : '#requestAccess'} />
-      {error && <div className="rs-error">{error}</div>}
-    </ActionRail>
-  );
-
   // the one map-first editor (owner brief §4–§5; release closure, 20 Nov 2026): a new «طلب مناطق انتشار» or «طلب إعادة تمركز»,
   // one opened from a site (the site preselected), and every saved draft or returned request of those two purposes.
   // Only a legacy purpose (a site registration, an initial stationing made before ADR-078) still opens the old editor.
@@ -256,64 +246,34 @@ export function RestationingPage() {
       </StationingShell>
     );
   }
-  if (!selected) {
-    // Owner, 20 Nov 2026 (reset): «مساحة التمركز» is the read-only operational posture, not a request workspace. The
-    // StartWorkspace with its drawer, request rail and «طلب جديد» link is retired; request creation and management live in
-    // «＋ إنشاء» and «الطلبات». The old rail is still computed above (no cost) so entering a saved request keeps the shell
-    // and its exit button behaviour unchanged.
-    // «متابعة الطلبات» (bug of 29 Nov 2026): the request list is on this view too — an approver without unit rights had only an
-    // empty units list here and no way to his requests; choosing one opens it in the request workspace
-    // without «متابعة الموقف العملياتي» there are no units and no figures to show around the list: the list takes the page, instead
-    // of a blank map, a strip of zeros and a call the server refuses (16 Dec 2026)
-    if (!app.can('VIEW_OPERATIONAL_POSTURE'))
-      return (
-        <StationingShell mode={null} onExit={null}>
-          <div className="tz-requests-only" data-testid="requests-only">
-            <RequestDrawer items={items} selected={null} onSelect={select} open setOpen={() => undefined} fixed canCreate={canCreate}
-              onCreate={() => setEditing({ id: null })} accessHref={app.can('REVIEW') ? '#accessInbox' : '#requestAccess'} />
-          </div>
-        </StationingShell>
-      );
-    return (
-      <StationingShell mode={null} onExit={null}>
-        <StationingPosture
-          requests={
-            <RequestDrawer items={items} selected={null} onSelect={select} open={listOpen} setOpen={setListOpen} canCreate={canCreate}
-              onCreate={() => setEditing({ id: null })} accessHref={app.can('REVIEW') ? '#accessInbox' : '#requestAccess'} />
-          }
-        />
-      </StationingShell>
-    );
-  }
   return (
-    <StationingShell mode={null} onExit={null}>
-      <RequestWorkspace
-        key={selected}
-        id={selected}
-        rail={rail}
-        tab={tab}
-        setTab={setTab}
-        unitId={unitId}
-        setUnitId={(u) => (setUnitId(u), setTab('sites'))}
-        historyOpen={historyOpen}
-        setHistoryOpen={setHistoryOpen}
-        fitKey={fitKey}
-        onChanged={reload}
-        onDeleted={() => {
-          setSelected(null);
-          history.replaceState(null, '', '#restationing?filter=mine');
-          reload();
-        }}
-        onEdit={(part?: string) => setEditing({ id: selected, part: part ?? null })}
-        onOpen={(x) => {
-          select(x);
-          reload();
-        }}
-      />
-    </StationingShell>
+    <BoardWorkspace
+      board={board}
+      opened={selected}
+      preview={wide ? preview : null}
+      previewFirst={wide}
+      error={error}
+      revision={tick + app.revision}
+      accessHref={!restriction('accessInbox', app.can, app.summaryOnly) ? '#accessInbox' : !restriction('requestAccess', app.can, app.summaryOnly) ? '#requestAccess' : null}
+      moreFacilities={facilities && facilities.total > facilities.items.length ? facilities.total : null}
+      historyOpen={historyOpen}
+      setHistoryOpen={setHistoryOpen}
+      onPreview={(i) => (wide ? setPreview(i.key) : i.source === 'stationing' ? select(i.id) : setShownDoc(i))}
+      onOpen={select}
+      onBack={toList}
+      onEdit={(id, part) => (setSelected(id), setEditing({ id, part: part ?? null }))}
+      onFacility={(i) => {
+        if (i.action === 'edit') app.openWizard({ origin: 'LIST', requestId: i.id });
+        else if (i.action === 'decide') (app.setSelectedRequestId(i.id), app.navigate('review'));
+        else setShownDoc(i);
+      }}
+      onChanged={reload}
+      onDeleted={() => (toList(), reload())}
+      shownDoc={shownDoc}
+      closeDocument={() => setShownDoc(null)}
+    />
   );
 }
-
 
 /**
  * A saved request opened for editing (a draft, or one returned for changes): read once to know its purpose, then the map-first
@@ -363,46 +323,50 @@ function FyiDistribution({ r, busy, act }: { r: RestationingRequest; busy: boole
   );
 }
 
-function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpen, setHistoryOpen, fitKey, onChanged, onDeleted, onEdit, onOpen }: {
-  id: string;
-  rail: ReactNode;
-  tab: ContextTab;
-  setTab: (t: ContextTab) => void;
-  unitId: string | null;
-  setUnitId: (id: string) => void;
-  historyOpen: boolean;
-  setHistoryOpen: (o: boolean) => void;
-  fitKey: number;
-  onChanged: () => void;
-  onDeleted: () => void;
-  onEdit: (part?: string) => void;
-  onOpen: (id: string) => void;
-}) {
+type Act = (what: () => Promise<RestationingRequest>, done: string) => void;
+
+/** One stationing request as the server holds it now, its checks, and the one way every action on it runs. */
+function useStationingRequest(id: string | null, revision: number, onChanged: () => void) {
   const app = useApp();
   const [r, setR] = useState<RestationingRequest | null>(null);
   const [checks, setChecks] = useState<RestationingChecks | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<BasemapMode>('street');
-  const [refit, setRefit] = useState(0);
-
   useEffect(() => {
     setR(null);
     setChecks(null);
     setReason('');
-    api.restationingRequest(id).then(setR).catch((e: Error) => app.toast(e.message));
-    api.restationingChecks(id).then(setChecks).catch(() => setChecks(null));
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const act = async (what: () => Promise<RestationingRequest>, done: string) => {
+    setFailed(null);
+    if (!id) return;
+    // the answer of a request left behind never replaces the one shown now
+    let live = true;
+    api.restationingRequest(id).then((x) => live && setR(x)).catch((e: Error) => live && setFailed(e.message));
+    api.restationingChecks(id).then((x) => live && setChecks(x)).catch(() => live && setChecks(null));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  // something changed elsewhere (another request, a refresh): read again in place, without clearing what is on the screen
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    api.restationingRequest(id).then((x) => live && setR(x)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const edited = (x: RestationingRequest) => {
+    setR(x);
+    api.restationingChecks(x.id).then(setChecks).catch(() => undefined);
+    onChanged();
+  };
+  const act: Act = async (what, done) => {
     setBusy(true);
     try {
-      const next = await what();
-      setR(next);
+      edited(await what());
       setReason('');
-      api.restationingChecks(id).then(setChecks).catch(() => undefined);
       app.toast(done);
-      onChanged();
       app.recount();
     } catch (e) {
       app.toast((e as Error).message);
@@ -410,64 +374,135 @@ function RequestWorkspace({ id, rail, tab, setTab, unitId, setUnitId, historyOpe
       setBusy(false);
     }
   };
+  return { r: r && r.id === id ? r : null, checks, failed, reason, setReason, busy, act, edited };
+}
 
-  if (!r) {
-    return (
-      <OperationalWorkspace
-        rail={rail}
-        context={<aside className="tz-context"><div className="tz-context-body"><div className="tz-card tz-muted">جارٍ التحميل…</div></div></aside>}
-        centre={<section className="tz-mapframe tz-empty"><p>جارٍ تحميل الطلب…</p></section>}
-      />
+const requestTitle = (r: RestationingRequest) =>
+  `${isPurpose(r.purpose) && r.purpose !== 'RESTATIONING' ? PURPOSE_TITLE[r.purpose] : r.requestKind === 'EXTENSION' ? 'تمديد' : r.content.kind === 'TEMPORARY' ? 'إعادة تمركز مؤقتة' : 'إعادة تمركز دائمة'} — ${r.requestingUnit.name}`;
+
+/** The list, the chosen request on the map, and its details: the same three places before and after opening a request. */
+function BoardWorkspace({ board, opened, preview, previewFirst, error, revision, accessHref, moreFacilities, historyOpen, setHistoryOpen, onPreview, onOpen, onBack, onEdit, onFacility, onChanged, onDeleted, shownDoc, closeDocument }: {
+  board: ReturnType<typeof useBoard>;
+  opened: string | null;
+  preview: string | null;
+  previewFirst: boolean;
+  error: string | null;
+  revision: number;
+  accessHref: string | null;
+  moreFacilities: number | null;
+  historyOpen: boolean;
+  setHistoryOpen: (o: boolean) => void;
+  onPreview: (i: BoardItem) => void;
+  onOpen: (id: string) => void;
+  onBack: () => void;
+  onEdit: (id: string, part?: string) => void;
+  onFacility: (i: BoardItem) => void;
+  onChanged: () => void;
+  onDeleted: () => void;
+  shownDoc: BoardItem | null;
+  closeDocument: () => void;
+}) {
+  const app = useApp();
+  const [mode, setMode] = useState<BasemapMode>('street');
+  const [refit, setRefit] = useState(0);
+  const item = opened ? board.items?.find((i) => i.key === 's:' + opened) ?? null
+    : board.shown.find((i) => i.key === preview) ?? (previewFirst ? board.shown[0] ?? null : null);
+  const stationingId = opened ?? (item?.source === 'stationing' ? item.id : null);
+  const facilityId = !opened && item?.source === 'facility' ? item.id : null;
+  const q = useStationingRequest(stationingId, revision, onChanged);
+  const f = useFacility(facilityId, revision);
+  const doc = useFacility(shownDoc?.id ?? null, revision);
+  const { r, checks } = q;
+
+  const act = (i: BoardItem) => (i.source === 'facility' ? onFacility(i) : i.action === 'edit' ? onEdit(i.id) : onOpen(i.id));
+  // «تعديل وإعادة الإرسال»: a new draft with the same content, opened at once in the editor; the rejected one stays as it is
+  const resend = async (id: string) => {
+    try {
+      const made = await api.resendRestationing(id);
+      app.toast('فُتحت نسخة جديدة برقم ' + made.number + ' — عدّلها ثم أرسلها');
+      onChanged();
+      if (made.state === 'DRAFT') onEdit(made.id);
+      else onOpen(made.id);
+    } catch (e) {
+      app.toast((e as Error).message);
+    }
+  };
+
+  const wait = (text: string) => <aside className="tz-context"><div className="tz-context-body"><div className="tz-card tz-muted">{text}</div></div></aside>;
+  const context = !item && !opened ? wait(board.items ? 'اختر طلباً من القائمة لتظهر تفاصيله هنا.' : 'جارٍ التحميل…')
+    : facilityId && item ? <FacilityDetails item={item} detail={f.detail} error={f.error} onAct={() => onFacility(item)} onResend={() => app.openWizard({ origin: 'LIST', copyFrom: item.id })} />
+    : !r ? wait(q.failed ?? 'جارٍ تحميل الطلب…')
+    : (
+      <aside className="tz-context" aria-label="تفاصيل الطلب">
+        <div className="tz-context-body rb-panel">
+          <RequestPanel key={r.id} r={r} item={item} opened={!!opened} checks={checks} busy={q.busy} act={q.act} reason={q.reason} setReason={q.setReason}
+            onAct={() => item && act(item)} onEdit={(part) => onEdit(r.id, part)} onResend={() => resend(r.id)} onOpen={(x) => (onOpen(x), onChanged())} onDeleted={onDeleted} onEdited={q.edited} />
+        </div>
+      </aside>
     );
-  }
-  const c = r.content;
-  const title = isPurpose(r.purpose) && r.purpose !== 'RESTATIONING' ? `${PURPOSE_TITLE[r.purpose]} — ${r.requestingUnit.name}` : `${r.requestKind === 'EXTENSION' ? 'تمديد' : c.kind === 'TEMPORARY' ? 'إعادة تمركز مؤقتة' : 'إعادة تمركز دائمة'} — ${r.requestingUnit.name}`;
+  const centre = !item && !opened ? <EmptyCentre title={board.items ? 'لا يوجد طلب لعرضه' : 'جارٍ تحميل الطلبات…'} hint="يظهر هنا موقع الطلب ومناطقه على الخريطة." />
+    : facilityId && item ? (
+      <MapFrame title={<><No n={3} /><b className="tz-reqno">{item.number}</b><span className="tz-reqtitle">{item.typeLabel} — {item.unit.name}</span></>} mode={mode} setMode={setMode} onFit={() => setRefit((k) => k + 1)}>
+        <RequestMap key={facilityId + ':' + f.sites.length} request={f.onMap} checks={null} mode={mode} fitKey={refit} whole />
+      </MapFrame>
+    ) : !r ? <section className="tz-mapframe tz-empty"><p>{q.failed ?? 'جارٍ تحميل الطلب…'}</p></section>
+    : (
+      <MapFrame
+        title={<><No n={3} /><b className="tz-reqno">{r.number}</b><span className="tz-reqtitle">{requestTitle(r)}</span></>}
+        badge={<StatePill state={r.state} />}
+        mode={mode}
+        setMode={setMode}
+        onFit={() => setRefit((k) => k + 1)}
+        legend={<MapLegend />}
+        strip={<ApprovalRouteStrip request={r} checks={checks} open={historyOpen} setOpen={setHistoryOpen} no={4} />}
+      >
+        <RequestMap request={r} checks={checks} mode={mode} fitKey={refit} whole />
+      </MapFrame>
+    );
   return (
-    <OperationalWorkspace
-      sheetKey={r.id}
-      rail={rail}
-      context={
-        <OrgContextPanel
-          request={r}
-          tab={tab}
-          setTab={setTab}
-          unitId={unitId}
-          setUnitId={setUnitId}
-          requestContent={<RequestPanel r={r} checks={checks} busy={busy} act={act} reason={reason} setReason={setReason} onEdit={onEdit} onOpen={onOpen} onDeleted={onDeleted}
-            onEdited={(x) => { setR(x); api.restationingChecks(id).then(setChecks).catch(() => undefined); onChanged(); }} />}
+    <StationingShell mode={null} onExit={opened ? onBack : null} exitLabel="رجوع إلى الطلبات">
+      <div className={'rb-page' + (opened ? ' is-open' : '')} data-testid={opened ? 'request-open' : 'requests-page'}>
+        <OperationalWorkspace
+          listRail
+          swapSides
+          railLabel="الطلبات"
+          contextLabel="التفاصيل"
+          sheetKey={opened ?? ''}
+          rail={<RequestsRail board={board} chosen={opened ? 's:' + opened : item?.key ?? null} error={error} accessHref={accessHref} moreFacilities={moreFacilities}
+            onSelect={(i) => (opened ? (i.source === 'stationing' ? onOpen(i.id) : (onBack(), onPreview(i))) : onPreview(i))} onAct={act} />}
+          context={context}
+          centre={centre}
         />
-      }
-      centre={
-        <MapFrame
-          title={
-            <>
-              <b className="tz-reqno">{r.number}</b>
-              <span className="tz-reqtitle">{title}</span>
-            </>
-          }
-          badge={<StatePill state={r.state} />}
-          mode={mode}
-          setMode={setMode}
-          onFit={() => setRefit((k) => k + 1)}
-          legend={<MapLegend />}
-          strip={<ApprovalRouteStrip request={r} checks={checks} open={historyOpen} setOpen={setHistoryOpen} />}
-        >
-          <RequestMap request={r} checks={checks} mode={mode} fitKey={fitKey + refit} />
-        </MapFrame>
-      }
-    />
+        {!opened && <BoardFigures board={board} />}
+      </div>
+      <Dialog open={!!shownDoc} onClose={closeDocument} className="detail-dialog">
+        {shownDoc && (
+          <>
+            <DialogHead title="تفاصيل الطلب" onClose={closeDocument} />
+            <div className="dialog-content">
+              {doc.detail ? <RequestDocument request={doc.detail} actions={doc.detail.status === 'APPROVED' || doc.detail.actions.canEditDraft} onChanged={onChanged} /> : <p className="tz-muted">{doc.error ?? 'جارٍ تحميل الطلب…'}</p>}
+            </div>
+          </>
+        )}
+      </Dialog>
+    </StationingShell>
   );
 }
 
 /** The request's details in the context panel: summary and facts, the server's actions, the checks and the lifecycle. */
-function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen, onEdited, onDeleted }: {
+function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, onAct, onEdit, onResend, onOpen, onEdited, onDeleted }: {
   r: RestationingRequest;
+  item: BoardItem | null;
+  /** False while the request is only shown beside the list: its details, and the one button that opens it. */
+  opened: boolean;
   checks: RestationingChecks | null;
   busy: boolean;
   act: (what: () => Promise<RestationingRequest>, done: string) => void;
   reason: string;
   setReason: (s: string) => void;
+  onAct: () => void;
   onEdit: (part?: string) => void;
+  onResend: () => void;
   onOpen: (id: string) => void;
   onEdited: (r: RestationingRequest) => void;
   onDeleted: () => void;
@@ -481,9 +516,21 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
   const excess = excessLines(r);
   return (
     <>
-      {/* the number, kind and state are the map header's; the panel starts with the request's reason */}
+      {/* the numbers follow the request in order (owner, 28 Dec 2026): 1 details, 2 what is asked of this person, 3 the map, 4 the route */}
       <section className="tz-card rs-summary">
+        <h3 className="rb-h"><No n={1} /> تفاصيل الطلب</h3>
         <p className="tz-reason">{c.reason}</p>
+        {item?.waiting && item.tab !== 'done' && item.tab !== 'draft' && (
+          <p className="rb-now" data-testid="request-now">الآن <b>{item.waiting}</b> · {since(item.since)}{item.stage && ` · المرحلة ${item.stage.no} من ${item.stage.count}`}</p>
+        )}
+        {r.state === 'REJECTED' && (
+          <div className="rs-banner red" data-testid="request-rejected">
+            <b>رُفض الطلب{r.rejected?.by ? ` — رفضه ${r.rejected.by}` : ''}</b>{r.rejected?.stage ? ` (${r.rejected.stage})` : ''}{r.rejected?.at ? ` في ${fullTime(r.rejected.at)}` : ''}
+            {r.rejected?.reason && <div>السبب: {r.rejected.reason}</div>}
+            {r.resentAs && <div>أُعيد إعداده بالرقم <button type="button" className="rb-link" onClick={() => onOpen(r.resentAs!.id)}><bdi className="latin">{r.resentAs.number}</bdi></button></div>}
+          </div>
+        )}
+        {r.copiedFrom && <p className="micro tz-muted">أُعدّ من الطلب المرفوض <button type="button" className="rb-link" onClick={() => onOpen(r.copiedFrom!.id)}><bdi className="latin">{r.copiedFrom.number}</bdi></button></p>}
         {r.state === 'PAUSED_HIERARCHY_CHANGED' && (
           <div className="rs-banner red">
             <b>موقوف — تغيّر الهيكل:</b> {HIERARCHY_CHANGED}. المسار السابق محفوظ بقراراته، وبعد التأكيد يُعاد بناء المسار من الوحدة نفسها وتُعاد كل المراحل.
@@ -564,14 +611,29 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
       </section>
 
 
-      {(r.can.edit || r.can.submit || r.can.decide || r.can.deleteDraft || r.can.purge || !hasLifecycle(r)) && (
-      <section className="tz-card rs-actions" aria-label="الإجراءات">
+      {!opened && (
+        <section className="tz-card rs-actions" aria-label="المطلوب منك">
+          <h3 className="rb-h"><No n={2} /> المطلوب منك</h3>
+          {item?.tab !== 'needs' && item?.action === 'open' && !r.can.resend && <p className="tz-muted">{NOTHING_TO_DO}</p>}
+          {item && <button type="button" className={'button' + (item.action === 'open' ? '' : ' primary')} onClick={onAct} data-testid="preview-act">{ACTION_LABEL[item.action]}</button>}
+          {r.can.resend && <button type="button" className="button primary" disabled={busy} onClick={onResend} data-testid="resend-request">تعديل وإعادة الإرسال</button>}
+        </section>
+      )}
+      {opened && (
+      <section className="tz-card rs-actions" aria-label="المطلوب منك">
+        <h3 className="rb-h"><No n={2} /> المطلوب منك</h3>
+        {r.can.resend && (
+          <>
+            <button type="button" className="button primary" disabled={busy} onClick={onResend} data-testid="resend-request">تعديل وإعادة الإرسال</button>
+            <p className="micro tz-muted">تُفتح نسخة جديدة بالمحتوى نفسه لتعدّلها وترسلها، ويبقى الطلب المرفوض في السجل.</p>
+          </>
+        )}
         {r.can.edit && (
           <button className={'button' + (r.state === 'RETURNED_FOR_CHANGES' ? ' primary' : '')} onClick={() => onEdit()} disabled={busy} data-testid="edit-request">
             <Icon name="file" /> {r.state === 'RETURNED_FOR_CHANGES' ? 'فتح الطلب للتعديل' : 'تعديل الطلب'}
           </button>
         )}
-        {r.can.decide && r.can.decideAs && <p className="micro" data-testid="decide-stage">قرارك في مرحلة «{r.can.decideAs}»</p>}
+        {r.can.decide && r.can.decideAs && <p className="micro" data-testid="decide-stage">قرارك في مرحلة «{r.route.find((x) => x.current)?.label ?? r.can.decideAs}»</p>}
         {(r.can.submit || r.can.decide) && (
           <textarea
             className="rs-reason"
@@ -649,19 +711,19 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
                 : 'اعتُمدت الأجزاء')} />
         )}
         {/* ADR-095: activation is part of final approval — no separate activate button in the UI. */}
-        {!r.can.edit && !r.can.submit && !r.can.decide && !hasLifecycle(r) && (
-          <span className="tz-muted">لا إجراء لك على هذا الطلب في حالته الحالية — الخادم يقرر من يرى ويقرر.</span>
+        {!r.can.edit && !r.can.submit && !r.can.decide && !r.can.resend && (
+          <span className="tz-muted" data-testid="nothing-to-do">{hasLifecycle(r) ? 'الإجراء المتاح لك في «دورة حياة الطلب» أسفل الصفحة.' : NOTHING_TO_DO}</span>
         )}
       </section>
       )}
 
-      {r.can.fyi && !r.fyi?.doneAt && <FyiDistribution r={r} busy={busy} act={act} />}
+      {opened && r.can.fyi && !r.fyi?.doneAt && <FyiDistribution r={r} busy={busy} act={act} />}
       {r.readOnlyFyi && (
         <section className="tz-card rs-banner" data-testid="fyi-read-only">
           <b>للعلم:</b> وصلك هذا الطلب للاطلاع فقط. لا يمنحك صلاحية على غيره.
         </section>
       )}
-      {r.fyi?.doneAt && (
+      {opened && r.fyi?.doneAt && (
         <section className="tz-card" data-testid="fyi-done">
           <h4>توزيع للعلم</h4>
           <p className="micro">{r.fyi.units.length ? r.fyi.units.join('، ') : 'لا وحدات'} · {r.fyi.doneBy} · {fullDate(r.fyi.doneAt)}</p>
@@ -670,10 +732,10 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
           ))}
         </section>
       )}
-      <DeploymentCheckCard request={r} checks={checks} />
-      <Lifecycle r={r} busy={busy} act={act} onOpen={onOpen} />
+      {opened && <DeploymentCheckCard request={r} checks={checks} />}
+      {opened && <Lifecycle r={r} busy={busy} act={act} onOpen={onOpen} />}
       {/* «ختم عمليات الوحدة» and «ختم الاعتماد النهائي», as TNQL's (ADR-055) — at the end: the decision comes first (owner, 29 Nov 2026) */}
-      <ApprovalStamps
+      {opened && <ApprovalStamps
         requestId={r.id}
         state={r.state}
         title={isPurpose(r.purpose) ? PURPOSE_TITLE[r.purpose] : PURPOSE_TITLE.RESTATIONING}
@@ -685,10 +747,12 @@ function RequestPanel({ r, checks, busy, act, reason, setReason, onEdit, onOpen,
           ['مقدم الطلب', r.requester.name],
           ['السبب', c.reason],
         ]}
-      />
+      />}
     </>
   );
 }
+
+const NOTHING_TO_DO = 'لا يوجد عمل مطلوب منك في هذا الطلب.';
 
 const hasLifecycle = (r: RestationingRequest) =>
   !!(r.can.askCancellation || r.can.askStartCancellation || r.can.askEarlyReturn || r.can.askExtension || r.can.decideAction);
@@ -807,13 +871,3 @@ function Lifecycle({ r, busy, act, onOpen }: { r: RestationingRequest; busy: boo
     </section>
   );
 }
-
-/**
- * The workspace before a request is open: the sites on the offline map (those with a current stationing coloured), the
- * organisation on the right, and the request list with «طلب إعادة تمركز» on the left. No request opens by itself.
- */
-// Owner 20 Nov 2026 reset: the former StartWorkspace (request drawer idle state) is retired; the operational posture sits
-// in the idle branch of RestationingPage. The function body was removed in this change; the file StationingPosture.tsx is
-// the one source of truth for the idle «مساحة التمركز» surface.
-
-/** The legend of a map that shows only the registered sites. */

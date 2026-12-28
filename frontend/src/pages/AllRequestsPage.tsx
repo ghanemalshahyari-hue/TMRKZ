@@ -53,7 +53,7 @@ export function AllRequestsPage() {
   };
   return (
     <section data-testid="all-requests">
-      <Heading title="متابعة الطلبات" description="طلباتك وما يصلك منها. اضغط طلباً لعرض تفاصيله بجانب القائمة." />
+      <Heading title="طلبات الصلاحيات" description="طلبات الصلاحيات التي تخصك وما يصلك منها. اضغط طلباً لعرض تفاصيله بجانب القائمة." />
       <div className="tz-filters" role="group" aria-label="تصفية الطلبات" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
         {FILTERS.filter(([k]) => k === 'ALL' || k === filter || all?.some(TESTS[k])).map(([k, label]) => (
           <button key={k} data-filter={k} className={'tz-filter' + (filter === k ? ' active' : '')} aria-pressed={filter === k} onClick={() => (setFilter(k), setSelected(null))}>{label}</button>

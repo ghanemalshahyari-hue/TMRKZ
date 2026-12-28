@@ -4037,3 +4037,38 @@ INT-02 (seven causes of the test), INT-03; `WorkflowGraphIT` PAR-01…05; `HrOnD
 `tests/acceptance/access-parity.py` (`ops/local/trial-copy.sh`). Frontend 504. Whole backend suite: 518 of 522; the four that
 fail are the four of ADR-133, ADR-134 and ADR-136 (`MatrixColumnsIT`, `OperationalPostureScaleIT`, `SupportIT.knowledge`, `FyiConfigurationIT`).
 Not tried: the real enterprise Keycloak, the VM.
+
+## ADR-139 «متابعة الطلبات» rebuilt from the owner's answers (28 Dec 2026)
+
+**Asked.** The owner answered 59 points on this screen: not professional, not organised, and it held things that are not about requests.
+
+**Decision.**
+- *One list of requests, in four tabs*: «تحتاج إجراءً منك», «جارية», «منتهية», «مسودات». It opens on the first when something waits, else on the second.
+  Facility and booking requests are gathered in it (read from their own endpoints; their decision stays on their own page). Permission requests keep their
+  own screen; here only a link, for who may open it.
+- *One row, one button*: what, whose, with whom it is now and since when, the stage, and the one thing to do. A refused request says who refused it and why.
+- *The search applies on «بحث» only*, as in the movement programme. The unit list holds only units that have a request.
+- *The open request is numbered*: 1 details, 2 what is asked of you, 3 the map, 4 the route, 5 the checks. The list stays beside it. «طلب جديد», the four
+  side buttons, the unit card and the linked sites have left the screen.
+- *Partial approval*: folded away; every part starts as approved, only the part with a remark is changed, and the result is told in a sentence first.
+- *A refused request is sent again* (`POST /restationing-requests/{id}/resend`): its requester gets a new draft with the same content and its own number; the
+  refused one stays as decided. Asked twice, the same draft is returned. The approval starts from its first stage.
+- *Who sees it*: «معتمد طلبات الصلاحية» no longer does (`APPROVE` alone is not a stationing right in the navigation).
+- *A level without an approver* stays as it was (ADR-062): the request does not stop there.
+
+**Corrected with it.** A cancellation or early return that waits for a person is counted for them; the stage is named only while under review; a date was a day
+early after midnight; the message colours in the light theme; the map frames the current site known by its point, with room for the names.
+
+**Limits.** The newest 100 facility requests are gathered; a link opens the rest. No migration.
+
+**Evidence.** `RestationingWorkflowIT` (`rejectedIsSentAgain`), `RestationingLifecycleIT`, `StationingNextIT`; `requestsBoard.test.ts`, `adminNavigation.test.ts`;
+`tests/acceptance/requests-board.mjs` in Edge on fictional data; Chromium 105 looked at. Not tried: the VM.
+
+## ADR-140 The logo of «تمركز» in the family of the owner's applications (28 Dec 2026)
+
+**Decision.** The hexagon badge, palette, Cairo wordmark and divider of «تنقل» and «موسوعة»; right, a pin holding a camp on its ground; left, a unit and the units
+under it. `ops/brand/gen_tmrkz_logo.py` draws it and writes every place that shows it: the shell and the sign-in page (`brandArt.generated.ts`), the tab icons,
+the desktop notices' icon and the mark of the TMRKZ Keycloak theme. 48 px and less show the pin alone. The letters are outlines (Cairo, OFL 1.1, `ops/brand/fonts`).
+It replaces the three chevrons. The page Keycloak shows by default (`keycloak.v2`) carries no mark of ours, as before.
+
+**Evidence.** Looked at in Edge and Chromium 105, light and dark, desktop and phone; the frontend suite.

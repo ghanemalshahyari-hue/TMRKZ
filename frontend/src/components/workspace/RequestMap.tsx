@@ -99,7 +99,7 @@ function arrow(hex: string) {
 }
 
 /** The request on the offline map: current sites, the proposed site, the deployment areas, their bands and the move. */
-export function RequestMap({ request, checks, mode, view = '2d', terrain3d = null, selected = null, onMap, fitMaxZoom = 15, hideSite = false, fit = true, fitKey = 0, referenceInteractive = true, pick = null, focus = null, fitSites = false, highlight = null, occupied = null, referenceBoundaries = 'ALL', referenceLabels = 'NORMAL', registeredCatalogue = 'load', fullView = true, editing = null }: {
+export function RequestMap({ request, checks, mode, view = '2d', terrain3d = null, selected = null, onMap, fitMaxZoom = 15, hideSite = false, fit = true, fitKey = 0, referenceInteractive = true, pick = null, focus = null, fitSites = false, highlight = null, occupied = null, referenceBoundaries = 'ALL', referenceLabels = 'NORMAL', registeredCatalogue = 'load', fullView = true, editing = null, whole = false }: {
   request: RestationingRequest;
   checks: RestationingChecks | null;
   mode: BasemapMode;
@@ -115,6 +115,8 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
   fit?: boolean;
   /** Changing it frames every site and area of the request again («الحدود والمناطق»). */
   fitKey?: number;
+  /** Frames the whole request for reading (ADR-139): a current site known only by its point too, and room for the names. */
+  whole?: boolean;
   /** The deployment area being placed: its band shows before the area exists (requestFeatures). */
   /** False while the editor places the proposed site or an area: the registered sites then take no click. */
   referenceInteractive?: boolean;
@@ -285,13 +287,15 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
             ? f.geometry.coordinates.flatMap((part) => part[0] as [number, number][])
             : [],
     );
+    if (whole) for (const s of request.currentSites) if (s.geometry?.type === 'Point') pts.push(s.geometry.coordinates as [number, number]);
     // the camera follows a newly opened request once (and on «الحدود والمناطق»); editing never moves it under the hand
     const key = request.id + '#' + fitKey;
     if (fit && pts.length && fitted.current !== key) {
       fitted.current = key;
+      const side = Math.min(150, Math.round(map.getCanvas().clientWidth * 0.22));
       const xs = pts.map((p) => p[0]);
       const ys = pts.map((p) => p[1]);
-      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 60, maxZoom: fitMaxZoom, duration: fitKey ? 400 : 0 });
+      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: whole ? { top: 60, bottom: 90, left: side, right: side } : 60, maxZoom: fitMaxZoom, duration: fitKey ? 400 : 0 });
     }
   }, [map, data, fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 

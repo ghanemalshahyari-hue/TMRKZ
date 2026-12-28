@@ -11,7 +11,8 @@ import { hubWays, mayByRule } from './stationingHub';
 // one right opens re-stationing and deployment-area requests; initial stationing is set up in «تهيئة المواقع» only (ADR-078)
 const STATIONING_REQUEST_RIGHTS: Permission[] = ['CREATE_RESTATIONING', 'REQUEST_SITE_REGISTRATION'];
 // the final approver also decides a request's lifecycle actions and what exceeds the policy (ADR-078): no separate rights
-const STATIONING_RIGHTS: Permission[] = [...STATIONING_REQUEST_RIGHTS, 'VIEW', 'APPROVE', 'APPROVE_HIERARCHY', 'DECIDE_UNIT_OPERATIONS',
+// «اعتماد» alone is the final approval of permission requests: these requests are not his work (owner, 28 Dec 2026, ADR-139)
+const STATIONING_RIGHTS: Permission[] = [...STATIONING_REQUEST_RIGHTS, 'VIEW', 'APPROVE_HIERARCHY', 'DECIDE_UNIT_OPERATIONS',
   'FINAL_APPROVE_STATIONING'];
 
 let supportSeat: string | null = null;
@@ -48,7 +49,9 @@ export function restriction(view: View, can: (p: Permission) => boolean, summary
   if (view === 'posture') return !can('VIEW_OPERATIONAL_POSTURE');
   if (view === 'siteSetup') return !(can('MANAGE_FACILITIES') || can('MANAGE_SITE_LINKS') || can('CORRECT_STATIONING') || mayByRule());
   if (view === 'newRequest') return !STATIONING_REQUEST_RIGHTS.some((p) => can(p)) || (systemAdmin && !otherRequestRights);
-  if (view === 'allRequests') return !STATIONING_RIGHTS.some((p) => can(p)) && !can('REVIEW');
+  // without the stationing rights it is the table of permission requests, for whoever manages access; the approver of permission
+  // requests has them in «الاعتمادات» (ADR-139)
+  if (view === 'allRequests') return !STATIONING_RIGHTS.some((p) => can(p)) && !(can('REVIEW') && can('MANAGE_ACCESS'));
   if (view === 'accessInbox') return !can('REVIEW');
   if (view === 'workflow' && !FLOW_STUDIO_UI_ENABLED) return true;
   if (['workflow', 'forms', 'settings'].includes(view)) return !can('CONFIGURE');
@@ -115,7 +118,8 @@ export function primaryNav(can: (p: Permission) => boolean, summaryOnly: boolean
       continue;
     }
     const view = p.views.find((v) => known(v) && !restriction(v, can, summaryOnly));
-    if (view) out.push({ view, label: p.label, icon: p.icon });
+    // two different pages never share one name (owner, 28 Dec 2026)
+    if (view) out.push({ view, label: view === 'allRequests' ? 'طلبات الصلاحيات' : p.label, icon: p.icon });
   }
   // «مساحة التمركز» for whoever may open the stationing workspace but has no request tab to reach it by — an approver or a
   // reviewer reached it only through a request in «الاعتمادات» (owner, 29 Nov 2026)
@@ -150,7 +154,7 @@ export function createActions(can: (p: Permission) => boolean, summaryOnly: bool
 }
 
 /** Names that would repeat a top-bar entry's name for another page. */
-const MORE_LABEL: Partial<Record<View, string>> = { requests: 'طلبات المرافق والحجوزات', restationing: 'متابعة الطلبات', allRequests: 'متابعة الطلبات' };
+const MORE_LABEL: Partial<Record<View, string>> = { requests: 'طلبات المرافق والحجوزات', restationing: 'متابعة الطلبات', allRequests: 'طلبات الصلاحيات' };
 
 /** Every other view the person may open, in NAV order, for the «المزيد» menu. */
 export function moreNav(can: (p: Permission) => boolean, summaryOnly: boolean): NavLink[] {
@@ -169,7 +173,6 @@ export function moreNav(can: (p: Permission) => boolean, summaryOnly: boolean): 
 export function activeEntry(view: View, links: NavLink[], hash = ''): string {
   const byAddress = links.find((l) => l.href && hash.startsWith(l.href));
   if (byAddress) return byAddress.id ?? byAddress.view;
-  // a request opened by its address (one sent «للعلم») belongs to «متابعة الطلبات», whichever of its two views the bar holds
-  const plain = links.find((l) => !l.href && (l.view === view || (view === 'restationing' && l.view === 'allRequests')));
+  const plain = links.find((l) => !l.href && l.view === view);
   return plain ? plain.id ?? plain.view : 'more';
 }

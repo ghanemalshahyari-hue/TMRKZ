@@ -46,7 +46,8 @@ public class RestationingController {
 
     @GetMapping
     public List<Map<String, Object>> list(Actor actor, @RequestParam(required = false) String state) {
-        return service.list(access.context(actor), state);
+        var ctx = access.context(actor);
+        return lifecycle.markPending(ctx, service.list(ctx, state));
     }
 
     @PostMapping
@@ -91,6 +92,13 @@ public class RestationingController {
     public Map<String, Object> deleteDraft(Actor actor, @PathVariable UUID id) {
         service.deleteDraft(access.context(actor), id, clock.instant());
         return Map.of("deleted", id.toString());
+    }
+
+    /** «تعديل وإعادة الإرسال»: a new draft with the content of a rejected request, which stays in the record (ADR-139). */
+    @PostMapping("/{id}/resend")
+    public Map<String, Object> resend(Actor actor, @PathVariable UUID id) {
+        var ctx = access.context(actor);
+        return view(ctx, service.resend(ctx, id, clock.instant()));
     }
 
     /** «ختم عمليات الوحدة» and «ختم الاعتماد النهائي» of the request (ADR-055): visual stamps from the recorded approvals. */

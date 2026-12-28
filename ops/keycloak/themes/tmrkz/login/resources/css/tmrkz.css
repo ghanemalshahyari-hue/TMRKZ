@@ -150,8 +150,9 @@ html, body { margin: 0; min-height: 100%; }
   color: var(--tm-ink);
   filter: drop-shadow(0 18px 32px var(--tm-shadow));
 }
-.tm-mark { color: var(--tm-gold); display: inline-flex; }
-.tm-mark svg { width: 54px; height: 54px; }
+.tm-mark { display: inline-flex; }
+.tm-mark svg { width: 88px; height: 88px; }
+:root[data-theme='dark'] .tm-mark { --tz-mark-1: #a58b6b; --tz-mark-2: #c29a5b; --tz-mark-3: #1d252f; }
 .tm-word { font: 800 30px/1 Arial, 'Segoe UI', sans-serif; letter-spacing: 6px; direction: ltr; }
 
 .tm-sub { margin: 0; font-size: 13.5px; color: var(--tm-muted); }

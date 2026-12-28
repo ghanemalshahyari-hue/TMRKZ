@@ -17,10 +17,12 @@ export function tabTitle(page?: string | null): string {
 export function pageName(view: View, links: NavLink[], hash = ''): string | null {
   const byAddress = links.find((l) => l.href && hash.startsWith(l.href));
   if (byAddress) return byAddress.label;
-  const plain = links.find((l) => !l.href && (l.view === view || (view === 'restationing' && l.view === 'allRequests')));
+  const plain = links.find((l) => !l.href && l.view === view);
   if (plain) return plain.label;
   if (view === 'home') return 'الرئيسية';
   // «متابعة الطلبات» (owner, 29 Nov 2026), whatever the bar holds
-  if (view === 'restationing' || view === 'allRequests') return 'متابعة الطلبات';
+  if (view === 'restationing') return 'متابعة الطلبات';
+  // the table of permission requests has a name of its own (owner, 28 Dec 2026)
+  if (view === 'allRequests') return 'طلبات الصلاحيات';
   return NAV.find(([id]) => id === view)?.[2] ?? null;
 }

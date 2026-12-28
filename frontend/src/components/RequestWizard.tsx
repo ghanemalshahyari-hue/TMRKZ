@@ -133,10 +133,12 @@ export function RequestWizard({
     setShowOthers(false);
     submitKey.current = newIdempotencyKey();
     const defaultOrg = (me.primaryOrg && creatableOrgs.find((o) => o.id === me.primaryOrg!.id)?.id) || creatableOrgs[0]?.id || '';
-    if (request.requestId) {
+    const from = request.requestId ?? request.copyFrom;
+    if (from) {
       api
-        .request(request.requestId)
-        .then((d) => setW(fromDetail(d)))
+        .request(from)
+        // a copy is a new request on the form in force now; the files stay with the rejected one
+        .then((d) => setW(request.requestId ? fromDetail(d) : { ...fromDetail(d), requestId: null, version: null, status: null, revision: 0, origin: request.origin, attachments: [], pinnedForm: null, resubmissionReason: '' }))
         .catch((e: Error) => {
           app.toast(e.message);
           onClose();

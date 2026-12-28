@@ -249,8 +249,8 @@ try {
 
   // ---- terrain mode and state preservation (request under review: site, both areas, both deployment bands) ---------
   await page.goto(`${BASE}/#restationing`);
-  await page.waitForSelector('.rs-list', { timeout: 30000 });
-  const item = page.locator('.rs-item', { hasText: REQ.review2.n }).first();
+  await page.waitForSelector('.rb-list', { timeout: 30000 });
+  const item = page.locator('.rb-row', { hasText: REQ.review2.n }).first().locator('.rb-act');
   await item.scrollIntoViewIfNeeded();
   perf.openRequest = await timed(page, async () => {
     await item.click();

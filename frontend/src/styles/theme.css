@@ -18,9 +18,11 @@
   --red: #9a2a22;
   --blue: #4a6583;
   --shadow: 0 12px 30px rgba(74, 59, 34, .1);
-  --tz-mark-1: #8b5a2b;
-  --tz-mark-2: #c7a46a;
-  --tz-mark-3: #4b6b47;
+  --tz-mark-1: #6b4a2e;
+  --tz-mark-2: #b0874a;
+  --tz-mark-3: #fbf6ec;
+  --tz-mark-ink: #1e1813;
+  --tz-mark-latin: #6b4a2e;
 
   --tz-bg: #f9f7ed;
   --tz-bg-2: #f4eedf;
@@ -60,9 +62,11 @@
   --red: #ef7d74;
   --blue: #7fb0e6;
   --shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
-  --tz-mark-1: #d4ab6a;
-  --tz-mark-2: #b58a4f;
-  --tz-mark-3: #8a6a3e;
+  --tz-mark-1: #a58b6b;
+  --tz-mark-2: #c29a5b;
+  --tz-mark-3: #2a2620;
+  --tz-mark-ink: #e6e9ee;
+  --tz-mark-latin: #cdb08a;
 
   --tz-bg: #161513;
   --tz-bg-2: #1c1b18;
@@ -156,3 +160,7 @@ body { transition: background-color 0.15s; }
 :root[data-theme] .tz-attn-badge { background: #a3690c; }
 /* «--danger» was used in several places and defined nowhere, so its fixed fallback showed in the dark theme too */
 :root[data-theme] { --danger: var(--red); }
+
+/* a message that must be read: dark with light text in both themes (28 Dec 2026: «اكتب سبب القرار» was cream on cream) */
+:root[data-theme='light'] .toast { background: #3b2412; color: #fffaf0; border: 1px solid #724518; }
+:root[data-theme='dark'] .toast { background: #efe6d5; color: #241a0b; border: 1px solid #d4ab6a; }

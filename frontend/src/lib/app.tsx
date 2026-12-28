@@ -60,6 +60,8 @@ export type WizardRequest = {
   origin: 'MAP' | 'LIST';
   siteId?: string;
   requestId?: string;
+  /** A rejected request asked for again: a new one with its content; nothing of the old one changes (ADR-139). */
+  copyFrom?: string;
   typeCode?: string;
   targetReservationId?: string;
   prefill?: WizardPrefill;

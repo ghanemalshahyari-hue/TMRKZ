@@ -448,6 +448,56 @@ class RestationingWorkflowIT extends RestationingTestBase {
     }
 
     @Test
+    @DisplayName("ADR-139: the list says the stage and its number, a rejected request says who refused it and why, and is asked for again without building it anew")
+    void rejectedIsSentAgain() {
+        String id = create("req", permanent(List.of(sec, team)));
+        assertThat(login("req").post("/restationing-requests/" + id + "/submit", Map.of()).status()).isEqualTo(200);
+        assertThat(login("req").post("/restationing-requests/" + id + "/resend", Map.of()).status()).as("only a rejected one").isEqualTo(400);
+        assertThat(decide("apSec", id, "APPROVE").status()).isEqualTo(200);
+        JsonNode waiting = row("apDept", id);
+        assertThat(waiting.path("stageNo").asInt()).isEqualTo(2);
+        assertThat(waiting.path("stageCount").asInt()).isEqualTo(3);
+        assertThat(waiting.path("myTurn").asBoolean()).isTrue();
+        assertThat(texts(waiting.path("waitingAt"))).containsExactly("وحدة DEPT");
+        assertThat(waiting.path("since").asText()).isNotBlank();
+
+        Res no = login("apDept").post("/restationing-requests/" + id + "/decision", Map.of("decision", "REJECT", "reason", "الموقع غير مناسب"));
+        assertThat(no.body().path("state").asText()).as(no.toString()).isEqualTo("REJECTED");
+        assertThat(no.body().path("can").path("resend").asBoolean()).as("not the approver's to ask for").isFalse();
+        JsonNode refused = row("req", id);
+        assertThat(refused.has("currentStage")).as("it waits for nobody").isFalse();
+        assertThat(refused.path("rejected").path("reason").asText()).isEqualTo("الموقع غير مناسب");
+        assertThat(refused.path("rejected").path("stage").asText()).isEqualTo("اعتماد الإدارة");
+        assertThat(refused.path("rejected").path("by").asText()).isNotBlank();
+        assertThat(refused.path("resend").asBoolean()).isTrue();
+
+        assertThat(login("apDept").post("/restationing-requests/" + id + "/resend", Map.of()).status()).isEqualTo(403);
+        assertThat(login("stranger").post("/restationing-requests/" + id + "/resend", Map.of()).status()).isEqualTo(404);
+        Res again = login("req").post("/restationing-requests/" + id + "/resend", Map.of());
+        assertThat(again.status()).as(again.toString()).isEqualTo(200);
+        String copy = again.body().path("id").asText();
+        assertThat(copy).isNotEqualTo(id);
+        assertThat(again.body().path("state").asText()).isEqualTo("DRAFT");
+        assertThat(again.body().path("copiedFrom").path("id").asText()).isEqualTo(id);
+        assertThat(again.body().path("content")).as("nothing to draw again").isEqualTo(no.body().path("content"));
+        assertThat(login("req").post("/restationing-requests/" + id + "/resend", Map.of()).body().path("id").asText()).as("asked twice: the same draft").isEqualTo(copy);
+        Res old = login("req").get("/restationing-requests/" + id);
+        assertThat(old.body().path("state").asText()).as("the rejected one stays in the record").isEqualTo("REJECTED");
+        assertThat(old.body().path("resentAs").path("id").asText()).isEqualTo(copy);
+        Res sent = login("req").post("/restationing-requests/" + copy + "/submit", Map.of());
+        assertThat(sent.body().path("state").asText()).as(sent.toString()).isEqualTo("UNDER_REVIEW");
+    }
+
+    private JsonNode row(String who, String id) {
+        for (JsonNode n : login(who).get("/restationing-requests").body()) {
+            if (id.equals(n.path("id").asText())) {
+                return n;
+            }
+        }
+        throw new AssertionError("not in the list: " + id);
+    }
+
+    @Test
     @DisplayName("Cross-branch (O-03, O-03b): never moved implicitly; an explicit inclusion adds the other unit's approval")
     void crossBranchInclusion() {
         person("apOsec", seatRole(), otherSec);

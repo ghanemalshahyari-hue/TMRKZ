@@ -1,0 +1,103 @@
+/* «متابعة الطلبات» (owner, 28 Dec 2026; ADR-139). Colours come from the theme's variables only, so both themes follow without
+   generated overrides; nothing here needs a browser newer than the 105 of the owner's machines. */
+.rb-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.rb-page > .tz-console { flex: 1; min-height: 0; height: auto; }
+/* left to right: details, map, list (the console's traded sides) */
+.rb-page > .tz-console.swapped { grid-template-columns: minmax(290px, clamp(320px, 21vw, 420px)) minmax(0, 1fr) minmax(330px, clamp(350px, 25vw, 480px)); }
+.rb-page > .tz-console.swapped.context-closed { grid-template-columns: minmax(0, 1fr) minmax(330px, clamp(350px, 25vw, 480px)); }
+
+/* the list */
+.rb-rail { display: flex; flex-direction: column; height: 100%; min-height: 0; border: 1px solid var(--tz-line-2); border-radius: var(--tz-radius); background: var(--tz-panel); color: var(--tz-text); overflow: hidden; }
+.rb-tabs { display: flex; padding: 0 8px; border-bottom: 1px solid var(--tz-line-2); }
+.rb-tab { flex: 1 1 auto; min-height: 48px; padding: 6px 6px 4px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--tz-text-2); font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.rb-tab b { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--tz-teal-soft); color: var(--tz-text); font-size: 12px; text-align: center; }
+.rb-tab.on { border-bottom-color: var(--tz-teal); color: var(--tz-text); font-weight: 700; }
+.rb-tab.on b { background: var(--tz-teal); color: var(--tz-panel); }
+.rb-search { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-bottom: 1px solid var(--tz-line); }
+.rb-search-row { display: flex; align-items: center; gap: 8px; }
+.rb-search-links { justify-content: space-between; }
+.rb-input, .tz-app.is-console .rb-input { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--tz-line-2); border-radius: 8px; background: var(--tz-panel-2); color: var(--tz-text); font: inherit; font-size: 13px; }
+.rb-search-row .button { flex: none; min-width: 72px; height: 38px; }
+.rb-link { padding: 2px 0; border: 0; background: none; color: var(--tz-teal); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rb-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rb-more > label, .rb-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--tz-text-2); }
+.rb-quick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.rb-chip { padding: 3px 12px; border: 1px solid var(--tz-line-2); border-radius: 99px; background: none; color: var(--tz-text-2); font-size: 12.5px; }
+.rb-chip.on { border-color: var(--tz-teal); background: var(--tz-teal-soft); color: var(--tz-text); font-weight: 700; }
+.rb-pending { margin: 0; font-size: 12.5px; color: var(--tz-amber); }
+.rb-units { position: relative; }
+.rb-units-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: start; }
+.rb-units-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-units-btn .icon { width: 14px; flex: none; }
+.rb-units-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: 330px; max-width: 82vw; padding: 10px; border: 1px solid var(--tz-line-2); border-radius: 10px; background: var(--tz-panel); box-shadow: var(--tz-shadow); color: var(--tz-text); }
+.rb-hint { margin: 0 0 6px; font-size: 12px; color: var(--tz-muted); }
+.rb-check { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-size: 12.5px; }
+.rb-units-acts { display: flex; gap: 8px; }
+.rb-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: thin; }
+.rb-row { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px; border-bottom: 1px solid var(--tz-line); border-inline-start: 4px solid transparent; }
+.rb-row.needs { border-inline-start-color: var(--tz-amber); }
+.rb-row:hover { background: var(--tz-raise); }
+.rb-row.on { background: var(--tz-teal-soft); border-inline-start-color: var(--tz-teal); }
+.rb-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.rb-row-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font-size: 13.5px; }
+.rb-row-title .pill { flex: none; }
+.rb-row-unit { font-size: 13.5px; font-weight: 600; color: var(--tz-text); }
+.rb-row-sub { font-size: 12px; color: var(--tz-muted); }
+.rb-row-now { display: flex; flex-direction: column; font-size: 12.5px; color: var(--tz-text-2); }
+.rb-row-now.is-bad b { color: var(--tz-red); }
+.rb-row .pill.orange[data-exceeds] { align-self: flex-start; }
+.rb-act { flex: none; min-width: 92px; }
+.rb-progress { display: flex; gap: 3px; margin-top: 3px; }
+.rb-progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--tz-line-2); }
+.rb-progress i.done { background: var(--tz-green); }
+.rb-progress i.now { background: var(--tz-amber); }
+.rb-empty { padding: 26px 16px; text-align: center; color: var(--tz-muted); }
+.rb-empty p { margin: 0 0 8px; }
+.rb-empty .rb-link { display: block; margin: 4px auto; }
+.rb-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding: 8px 12px; border-top: 1px solid var(--tz-line); }
+
+/* the numbered parts of a request: 1 details, 2 what is asked of this person, 3 the map, 4 the route; the rest go on from 5 */
+.rb-no, .rb-panel > section.tz-checks h3::before, .rb-panel > section.rs-lifecycle > h3::before, .rb-panel > section.rs-stamps h4::before { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--tz-teal); color: var(--tz-panel); font: 700 13px/1 Arial, sans-serif; }
+.rb-panel { counter-reset: part 4; }
+.rb-panel > section.tz-checks, .rb-panel > section.rs-lifecycle, .rb-panel > section.rs-stamps { counter-increment: part; }
+.rb-panel > section.tz-checks h3::before, .rb-panel > section.rs-lifecycle > h3::before, .rb-panel > section.rs-stamps h4::before { content: counter(part); margin-inline-end: 8px; }
+.rb-panel > section { flex: none; }
+.rb-panel > section h3 { font-size: 14.5px; }
+.rb-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14.5px; color: var(--tz-text); }
+.rb-panel .rs-actions .rb-h { flex: 1 0 100%; margin: 0; }
+.rb-panel .rs-lifecycle > h3 { display: flex; align-items: center; margin: 0; }
+.rb-now { margin: 6px 0 0; padding: 7px 10px; border-radius: 8px; background: var(--tz-teal-soft); color: var(--tz-text); font-size: 13px; }
+.tz-strip-head h3 .rb-no { width: 22px; height: 22px; font-size: 12px; }
+.tz-app.is-console .rb-figures { border-radius: 0; background: var(--tz-panel); }
+.tz-app.is-console .rb-figures b { color: var(--tz-text); }
+.tz-app.is-console .rb-figures small { color: var(--tz-muted); }
+
+/* «الاعتماد الجزئي» */
+.rb-panel .pr-panel { flex: 1 0 100%; padding-top: 10px; border-top: 1px solid var(--tz-line); }
+.pr-open { justify-self: start; }
+.pr-lead { margin: 0; font-size: 13px; }
+.pr-pick { flex: 1; min-height: 38px; padding: 4px 8px; border: 1px solid var(--tz-line-2); border-radius: 8px; background: none; color: var(--tz-text-2); font: inherit; font-size: 13px; }
+.pr-pick.on { font-weight: 700; color: var(--tz-panel); }
+.pr-pick.on.is-approve { background: var(--tz-green); border-color: var(--tz-green); }
+.pr-pick.on.is-changes { background: var(--tz-amber); border-color: var(--tz-amber); }
+.pr-pick.on.is-reject { background: var(--tz-red); border-color: var(--tz-red); }
+.pr-outcome { margin: 0; padding: 8px 10px; border-radius: 8px; border-inline-start: 4px solid var(--tz-green); background: var(--tz-raise); font-size: 13px; }
+.pr-outcome.is-back { border-inline-start-color: var(--tz-amber); }
+.pr-outcome.is-no { border-inline-start-color: var(--tz-red); }
+
+/* a tablet: the details fold away first */
+@media (max-width: 1180px) and (min-width: 761px) {
+  .rb-page > .tz-console.swapped { grid-template-columns: minmax(230px, 260px) minmax(0, 1fr) minmax(280px, 310px); }
+  .rb-page > .tz-console.swapped.context-closed { grid-template-columns: minmax(0, 1fr) minmax(280px, 310px); }
+  .rb-row { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 10px; }
+  .rb-act { align-self: flex-start; }
+}
+/* a phone: the list is the page; an open request is the map with the list and the details as sheets */
+@media (max-width: 760px) {
+  .rb-page:not(.is-open) .tz-col-centre, .rb-page:not(.is-open) .tz-col-context, .rb-page:not(.is-open) .tz-sheet-tabs, .rb-page:not(.is-open) .rb-figures { display: none; }
+  .rb-page:not(.is-open) .tz-col-rail { position: static; transform: none; height: 100%; max-height: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+  .rb-page:not(.is-open) .tz-sheet-close { display: none; }
+  .rb-page:not(.is-open) .rb-rail { border: 0; border-radius: 0; }
+  .rb-tabs { overflow-x: auto; }
+  .rb-units-panel { left: auto; right: 0; }
+}

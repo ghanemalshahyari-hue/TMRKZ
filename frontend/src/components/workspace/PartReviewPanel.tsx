@@ -16,11 +16,24 @@ const TONE: Record<string, string> = { APPROVED: 'ok', REOPENED: 'warn', CHANGES
 /** Which parts still need this stage's decision: those it has not approved, or approved and changed since. */
 export const openParts = (parts: readonly RequestPart[]) => parts.filter((p) => p.current !== 'APPROVED');
 
+const names = (parts: readonly RequestPart[]) => parts.map((p) => p.label).join(' و');
+
+/** What sending these choices does, said before it is sent. */
+export function partsOutcome(all: readonly RequestPart[], choice: Record<string, PartChoice>): { text: string; button: string; tone: 'ok' | 'back' | 'no' } {
+  const open = openParts(all);
+  const changes = open.filter((p) => choice[p.part] === 'CHANGES');
+  const refused = open.filter((p) => choice[p.part] === 'REJECT');
+  if (changes.length) return { text: `يُعاد الطلب إلى مقدمه لتعديل ${names(changes)}، ثم يعود إليك مباشرة. ما اعتمدته يبقى معتمداً.`, button: 'إعادة للتعديل', tone: 'back' };
+  if (refused.length && refused.length === all.length) return { text: 'يُرفض الطلب كاملاً.', button: 'رفض الطلب', tone: 'no' };
+  if (refused.length) return { text: `يُعتمد الطلب من دون ${names(refused)}؛ ولمقدم الطلب أن يطلبها وحدها بطلب جديد.`, button: 'اعتماد الباقي', tone: 'no' };
+  return { text: 'كل الأجزاء معتمدة.', button: 'اعتماد كل الأجزاء', tone: 'ok' };
+}
+
 /**
- * «الاعتماد الجزئي» (owner brief §6, phase 8; ADR-090): the parts of the request — the new site, the main area, the sub-area —
- * each approved or returned for changes by the stage that decides now. A part this stage approved and that has not changed is
- * kept («معتمد») and not decided again. The decision is the server's: RETURN when a part needs changes, APPROVE when all are
- * approved; the route itself is unchanged.
+ * «الاعتماد الجزئي» (ADR-090; made easier for the owner on 28 Dec 2026, ADR-139): folded until it is wanted, since the everyday
+ * answer is on the whole request. Every part starts as approved and the approver marks only the one with a remark; one sentence
+ * says what will happen, and one button does it. A part this stage approved and that has not changed is kept and not decided
+ * again. The decision is the server's: RETURN when a part needs changes, APPROVE when all are approved.
  */
 export function PartReviewPanel({ parts, busy, onDecide, finalStage = false }: {
   parts: readonly RequestPart[];
@@ -29,59 +42,61 @@ export function PartReviewPanel({ parts, busy, onDecide, finalStage = false }: {
   /** The final approval may also refuse an area alone (owner, 29 Nov 2026): the other goes on, the refused one is asked for alone. */
   finalStage?: boolean;
 }) {
-  const [choice, setChoice] = useState<Record<string, PartChoice>>({});
+  const [shown, setShown] = useState(false);
+  const [marked, setMarked] = useState<Record<string, PartChoice>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const open = openParts(parts);
-  const decided = open.every((p) => choice[p.part]);
-  const changes = open.filter((p) => choice[p.part] === 'CHANGES');
-  const refused = open.filter((p) => choice[p.part] === 'REJECT');
-  const allRefused = refused.length > 0 && refused.length === parts.length;
+  const choice = Object.fromEntries(open.map((p) => [p.part, marked[p.part] ?? 'APPROVE'])) as Record<string, PartChoice>;
+  const outcome = partsOutcome(parts, choice);
+  // what is to be changed, or why it is refused, is written where it is marked: its requester reads it on that part
+  const missing = open.filter((p) => choice[p.part] !== 'APPROVE' && (notes[p.part] ?? '').trim().length < 5);
+  if (!open.length) return null;
   return (
-    <section className="tz-card pr-panel" data-testid="part-review" aria-label="الاعتماد الجزئي">
-      <h4>الاعتماد الجزئي</h4>
-      {/* owner, 29 Nov 2026: a part needing changes sends the request back and it returns to this stage; nothing reaches the
-          final approval before every part is approved here */}
-      {finalStage ? (
-        <p className="micro tz-muted">اعتمد كل منطقة، أو أعدها للتعديل، أو ارفضها. المنطقة المعتمدة تُعتمد وتُفعَّل؛ المرفوضة تخرج من الطلب ويطلبها مقدمه وحدها بطلب جديد؛ وإن احتاجت منطقة تعديلاً أُعيد الطلب إليه ثم يعود إليك مباشرة.</p>
-      ) : (
-        <p className="micro tz-muted">اعتمد كل جزء أو أعده للتعديل. إن احتاج جزء تعديلاً أُعيد الطلب إلى مقدمه، ثم يعود إلى هذه المرحلة بعد التعديل — ولا ينتقل إلى الاعتماد النهائي قبل اعتماد كل أجزائه هنا. الجزء المعتمد هنا لا يُقرَّر مرة أخرى ما لم يُعدَّل.</p>
-      )}
-      <ul className="pr-list">
-        {parts.map((p) => {
-          const kept = p.current === 'APPROVED';
-          return (
-            <li key={p.part} className={'pr-row' + (kept ? ' is-kept' : '')} data-part={p.part}>
-              <div className="pr-head">
-                <b>{p.label}</b>
-                <span className={'da-chip is-' + TONE[p.current]} data-testid={`part-state-${p.part}`}>{STATE_TEXT[p.current] ?? p.current}</span>
-              </div>
-              {p.last && p.last.state !== p.current && <small className="tz-muted">آخر قرار: {STATE_TEXT[p.last.state] ?? p.last.state} — {p.last.stageLabel}{p.last.note ? ': ' + p.last.note : ''}</small>}
-              {kept ? (
-                <small className="pr-kept">✓ اعتُمد في هذه المرحلة ولم يتغير.</small>
-              ) : (
-                <div className="pr-choose" role="group" aria-label={'قرار ' + p.label}>
-                  <button type="button" className={'button' + (choice[p.part] === 'APPROVE' ? ' primary' : '')} aria-pressed={choice[p.part] === 'APPROVE'} data-testid={`part-approve-${p.part}`} onClick={() => setChoice({ ...choice, [p.part]: 'APPROVE' })}>اعتماد</button>
-                  <button type="button" className={'button' + (choice[p.part] === 'CHANGES' ? ' danger' : '')} aria-pressed={choice[p.part] === 'CHANGES'} data-testid={`part-changes-${p.part}`} onClick={() => setChoice({ ...choice, [p.part]: 'CHANGES' })}>تعديل مطلوب</button>
-                  {finalStage && p.part !== 'SITE' && (
-                    <button type="button" className={'button' + (choice[p.part] === 'REJECT' ? ' danger' : '')} aria-pressed={choice[p.part] === 'REJECT'} data-testid={`part-reject-${p.part}`} onClick={() => setChoice({ ...choice, [p.part]: 'REJECT' })}>رفض</button>
-                  )}
-                </div>
-              )}
-              {(choice[p.part] === 'CHANGES' || choice[p.part] === 'REJECT') && !kept && (
-                <input className="sw-input" aria-label={(choice[p.part] === 'REJECT' ? 'سبب رفض ' : 'ما المطلوب في ') + p.label}
-                  placeholder={choice[p.part] === 'REJECT' ? 'سبب الرفض (يراه مقدم الطلب)' : 'ما المطلوب تعديله؟'} value={notes[p.part] ?? ''} onChange={(e) => setNotes({ ...notes, [p.part]: e.target.value })} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className={'button ' + (changes.length || allRefused ? 'danger' : 'primary')} data-testid="part-decide" disabled={busy || !decided || open.length === 0}
-        onClick={() => onDecide(Object.fromEntries(open.map((p) => [p.part, choice[p.part]])) as Record<string, PartChoice>, notes)}>
-        {changes.length ? `إعادة للتعديل (${changes.length === 1 ? 'جزء واحد' : changes.length + ' أجزاء'})`
-          : allRefused ? 'رفض الطلب'
-          : refused.length ? 'اعتماد وتفعيل المعتمد ورفض ' + refused.map((p) => p.label).join('، ')
-          : 'اعتماد الأجزاء'}
+    <section className="pr-panel" data-testid="part-review" aria-label="الاعتماد الجزئي">
+      <button type="button" className="button pr-open" aria-expanded={shown} onClick={() => setShown(!shown)} data-testid="part-open">
+        {shown ? 'إغلاق الاعتماد الجزئي' : 'الملاحظة على جزء واحد فقط؟ اعتماد جزئي'}
       </button>
+      {shown && (
+        <>
+          <p className="pr-lead">غيّر الجزء الذي عليه ملاحظة فقط، واترك الباقي معتمداً.</p>
+          <ul className="pr-list">
+            {parts.map((p) => {
+              const kept = p.current === 'APPROVED';
+              const c = choice[p.part];
+              const pick = (to: PartChoice, label: string, id: string) => (
+                <button type="button" className={'pr-pick' + (c === to ? ' on is-' + to.toLowerCase() : '')} aria-pressed={c === to} data-testid={`part-${id}-${p.part}`} onClick={() => setMarked({ ...marked, [p.part]: to })}>{label}</button>
+              );
+              return (
+                <li key={p.part} className={'pr-row' + (kept ? ' is-kept' : '')} data-part={p.part}>
+                  <div className="pr-head">
+                    <b>{p.label}</b>
+                    {p.current !== 'PENDING' && <span className={'da-chip is-' + TONE[p.current]} data-testid={`part-state-${p.part}`}>{STATE_TEXT[p.current] ?? p.current}</span>}
+                  </div>
+                  {p.last && p.last.state !== p.current && <small className="tz-muted">آخر قرار: {STATE_TEXT[p.last.state] ?? p.last.state} — {p.last.stageLabel}{p.last.note ? ': ' + p.last.note : ''}</small>}
+                  {kept ? (
+                    <small className="pr-kept">✓ اعتمدته سابقاً ولم يتغير.</small>
+                  ) : (
+                    <div className="pr-choose" role="group" aria-label={'قرار ' + p.label}>
+                      {pick('APPROVE', 'معتمد', 'approve')}
+                      {pick('CHANGES', 'يحتاج تعديلاً', 'changes')}
+                      {finalStage && p.part !== 'SITE' && pick('REJECT', 'مرفوض', 'reject')}
+                    </div>
+                  )}
+                  {!kept && c !== 'APPROVE' && (
+                    <input className="sw-input" aria-label={(c === 'REJECT' ? 'سبب رفض ' : 'ما المطلوب في ') + p.label} autoFocus
+                      placeholder={c === 'REJECT' ? 'سبب الرفض (يراه مقدم الطلب)' : 'ما المطلوب تعديله؟ (يراه مقدم الطلب)'} value={notes[p.part] ?? ''} onChange={(e) => setNotes({ ...notes, [p.part]: e.target.value })} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className={'pr-outcome is-' + outcome.tone} role="status" data-testid="part-outcome"><b>النتيجة:</b> {outcome.text}</p>
+          <button type="button" className={'button ' + (outcome.tone === 'ok' ? 'primary' : 'danger')} data-testid="part-decide" disabled={busy || missing.length > 0} onClick={() => onDecide(choice, notes)}>
+            {outcome.button}
+          </button>
+          {missing.length > 0 && <p className="micro tz-muted">اكتب ملاحظتك على {names(missing)} أولاً (5 أحرف على الأقل).</p>}
+        </>
+      )}
     </section>
   );
 }

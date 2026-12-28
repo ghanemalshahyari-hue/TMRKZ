@@ -395,7 +395,8 @@ public class RequestHubService {
         // a request returned to its requester is his to correct, not to approve (owner, 29 Nov 2026): a card of its own
         long turn = items.stream().filter(i -> !"ACCESS".equals(i.get("type")) && !"REQUESTER".equals(i.get("currentStageKind"))
                 && Boolean.TRUE.equals(i.get("myTurn"))).count();
-        if (turn > 0 || ctx.has(Permission.APPROVE) || ctx.has(Permission.APPROVE_HIERARCHY)) {
+        // «معتمد طلبات الصلاحية» approves permission requests only: no card of these requests for him (owner, 28 Dec 2026)
+        if (turn > 0 || ctx.has(Permission.APPROVE_HIERARCHY)) {
             card(out, "MY_TURN", "بانتظار اعتمادي", turn, "#allRequests");
         }
         long returned = items.stream().filter(i -> "REQUESTER".equals(i.get("currentStageKind")) && Boolean.TRUE.equals(i.get("myTurn"))).count();

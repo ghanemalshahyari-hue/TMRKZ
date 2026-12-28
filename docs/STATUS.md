@@ -2037,3 +2037,14 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **USB:** `TMRKZ` = signed release 20261218-070122-19a4f37 (commit 19a4f37, 1022 files; 5 changed or added since 3cfea02, none removed);
   every file read back, SHA256SUMS 1,096 files OK; START_HERE names it (`docs/evidence/posture-20261218/usb-refresh.py`). CONNECT_VM.cmd → F sends
   it as it is. The folder before it: `backups/usb-previous-20261217-194209-3cfea02`. Not on the VM yet.
+
+## «متابعة الطلبات» rebuilt (28 Dec 2026; owner; ADR-139)
+- **Done:** four tabs, one row and one button for each request, facility and booking requests in the same list, the search on «بحث», the open request numbered
+  beside its list, partial approval simplified, a refused request edited and sent again, the screen hidden from «معتمد طلبات الصلاحية».
+- **Checks:** three backend classes, the whole frontend suite, and `tests/acceptance/requests-board.mjs` in Edge on the fictional environment; Chromium 105 looked at. The whole backend suite was not run.
+- **Seen, not changed:** on a phone the top bar is about 23 px wider than the screen, on every page.
+- **Open:** on this PC and in git; no signed release, not on the USB nor the VM. The user guide's slides of this screen show the earlier one.
+
+## The new logo (28 Dec 2026; owner; ADR-140)
+- **Done:** the owner's approved logo is on the sign-in page, the top bar, the home page, the browser tab and the desktop notices. No signed release, not on the USB nor the VM.
+- **Not tried:** the TMRKZ Keycloak theme's page (not the one in use) and a real desktop notice. The user guide's slides show the earlier mark.

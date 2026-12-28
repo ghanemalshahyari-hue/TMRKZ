@@ -1335,6 +1335,17 @@ export type RestationingListItem = {
   myTurn?: boolean;
   /** Sent to this person «للعلم». */
   fyi?: boolean;
+  /** Since when it stands where it stands, and the places that decide its current stage (ADR-139). */
+  since?: string;
+  createdAt?: string;
+  waitingAt?: string[];
+  stageNo?: number;
+  stageCount?: number;
+  /** A cancellation or an early return waits for this person's decision. */
+  pendingAction?: boolean;
+  rejected?: { by: string | null; stage: string | null; reason: string | null; at: string };
+  /** Rejected, and this person may ask for it again without building it anew. */
+  resend?: boolean;
   mine: boolean;
   /** A deployment area beyond the policy's range (within its exception margin): flagged on every stage, the final approver decides it (ADR-078). */
   exceedsPolicy?: boolean;
@@ -1389,6 +1400,10 @@ export type RestationingRequest = {
   returned: { byName: string; stageLabel: string; reason: string; at: string; parts?: string[] } | null;
   /** «الاعتماد الجزئي» (ADR-090): each part, what the current stage decided on it, and the latest decision of any stage. */
   parts?: RequestPart[];
+  rejected?: { by: string | null; stage: string | null; reason: string | null; at: string } | null;
+  /** The request made again from this rejected one; and, on that one, the rejected request it came from (ADR-139). */
+  resentAs?: { id: string; number: string } | null;
+  copiedFrom?: { id: string; number: string } | null;
   paused: { at: string; reason: string; from: string } | null;
   finalApprover: Ref | null;
   activation?: { by: Ref; at: string; site: Ref };
@@ -1404,6 +1419,8 @@ export type RestationingRequest = {
     decideAs?: string | null;
     /** The approver may correct an area himself: stages inside the unit only (owner, 29 Nov 2026). */
     editAreas?: boolean;
+    /** «تعديل وإعادة الإرسال» of a rejected request (ADR-139) */
+    resend?: boolean;
     /** «حذف المسودة»: a draft never sent, by whoever may edit it (ADR-125) */
     deleteDraft?: boolean;
     /** «حذف الطلب» for good in any state: the system administrator (ADR-126) */

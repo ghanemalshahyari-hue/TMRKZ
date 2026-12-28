@@ -452,7 +452,7 @@ function DashHeader({ app, role }: { app: ReturnType<typeof useApp>; role: strin
     <header className="tz-dash-hero" aria-label="منصة تمركز">
       <div className="tz-dash-hero-bg" aria-hidden />
       <div className="tz-dash-hero-title">
-        <BrandMark size={44} />
+        <BrandMark size={60} />
         <div>
           <h1>منصة إدارة التمركز والمواقع والاعتمادات</h1>
           <p>{app.me.displayName} · <b data-testid="dashboard-role">{role}</b>{app.me.primaryOrg ? ' · ' + app.me.primaryOrg.name : ''}</p>

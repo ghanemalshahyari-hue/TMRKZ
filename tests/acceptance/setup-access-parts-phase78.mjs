@@ -91,14 +91,15 @@ try {
     if (theme === 'light') {
       ok(shown, 'the stage that decides now sees the request\'s parts');
       if (shown) {
+        await page.getByTestId('part-open').click();
         const rows = await panel.locator('.pr-head b').allInnerTexts();
         ok(rows.join(' | ') === 'موقع التمركز الجديد | منطقة الانتشار الرئيسية | منطقة الانتشار الفرعية', 'the parts: the new site, the main area, the sub-area', rows.join(' | '));
         await page.getByTestId('part-approve-SITE').click();
         await page.getByTestId('part-approve-PRIMARY').click();
         await page.getByTestId('part-changes-ALTERNATIVE').click();
         await page.getByLabel('ما المطلوب في منطقة الانتشار الفرعية').fill('أبعدها عن الطريق');
-        const btn = (await page.getByTestId('part-decide').innerText()).trim();
-        ok(btn.includes('إعادة للتعديل') && btn.includes('جزء واحد'), 'two parts approved and one returned: the stage returns that part only', btn);
+        const btn = (await page.getByTestId('part-decide').innerText()).trim() + ' — ' + (await page.getByTestId('part-outcome').innerText()).trim();
+        ok(btn.includes('إعادة للتعديل') && btn.includes('منطقة الانتشار الفرعية'), 'two parts approved and one returned: the stage returns that part only', btn);
       }
     }
     if (shown) await panel.scrollIntoViewIfNeeded();

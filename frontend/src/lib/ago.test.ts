@@ -6,7 +6,7 @@ const before = (min: number) => since(new Date(now - min * 60_000).toISOString()
 
 describe('since', () => {
   it('gives the noun the form its number asks for', () => {
-    expect(before(0)).toBe('الآن');
+    expect(before(0)).toBe('منذ قليل');
     expect(before(2)).toBe('منذ دقيقتين');
     expect(before(5)).toBe('منذ 5 دقائق');
     expect(before(40)).toBe('منذ 40 دقيقة');
