@@ -2105,3 +2105,7 @@ The nine ideas put to the owner were approved the same day and built (below).
 **Two answers (28 Dec 2026; owner).** Approvers keep seeing a unit's drafts: a request is the unit's, not its maker's. A site named as a registered one shows a warning while it is typed — in «تهيئة المواقع»
 (new and edit), the site registration request and the map's new site — and may still be saved. Spelling variants (alef, ya, ta marbuta, spaces) count as the same name; the warning does not say where the
 other site is, and names in requests not yet approved are not compared.
+- **USB (29 Dec 2026):** `TMRKZ` = signed release 20261229-013336-dcaabda (commit dcaabda, 1062 files; 174 changed or added since 19a4f37, 6 removed);
+  every file read back, SHA256SUMS 1,136 files OK including the image parts; the guides name it (`docs/evidence/usb-20261229/usb-refresh.py`,
+  `usb-verify.py`). Option F was rehearsed in a container without a network: a good start, and a failing start put back. The folder before it:
+  `backups/usb-previous-20261218-070122-19a4f37`. Not on the VM yet: it brings V76 and V77 over 19a4f37, so back up the database first.
