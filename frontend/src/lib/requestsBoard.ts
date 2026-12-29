@@ -49,6 +49,8 @@ export type BoardItem = {
   updatedAt: string;
   stage: { no: number; count: number } | null;
   rejected: { by: string | null; stage: string | null; reason: string | null } | null;
+  /** Areas refused while the rest was activated: «منطقة الانتشار الفرعية: السبب». */
+  refusedParts: string[];
   exceeds: boolean;
   fyi: boolean;
   returned: boolean;
@@ -99,6 +101,7 @@ export function fromStationing(r: RestationingListItem): BoardItem {
     waiting, since: r.since ?? r.updatedAt, updatedAt: r.updatedAt,
     stage: r.stageNo && r.stageCount ? { no: r.stageNo, count: r.stageCount } : null,
     rejected: r.state === 'REJECTED' ? { by: r.rejected?.by ?? null, stage: r.rejected?.stage ?? null, reason: r.rejected?.reason ?? null } : null,
+    refusedParts: (r.partsRefused ?? []).map((p) => p.label + (p.reason ? ': ' + p.reason : '')),
     exceeds: !!r.exceedsPolicy, fyi: !!r.fyi, returned: r.state === 'RETURNED_FOR_CHANGES',
     stageKind: r.state === 'UNDER_REVIEW' ? r.currentStageKind ?? null : null,
     resend: !!r.resend,
@@ -124,7 +127,7 @@ export function fromFacility(r: RequestListItem, toDecide: ReadonlySet<string>, 
     action: mustDecide ? 'decide' : mustCorrect || (draft && r.createdByMe && (may.create || may.edit)) ? 'edit' : 'open',
     waiting, since: r.updatedAt, updatedAt: r.updatedAt, stage: null,
     rejected: r.status === 'REJECTED' ? { by: null, stage: null, reason: null } : null,
-    exceeds: false, fyi: false, returned: r.status === 'RETURNED', stageKind: null, resend: r.status === 'REJECTED' && r.createdByMe && may.create,
+    refusedParts: [], exceeds: false, fyi: false, returned: r.status === 'RETURNED', stageKind: null, resend: r.status === 'REJECTED' && r.createdByMe && may.create,
     text: fold([r.number, r.type.name, r.subject, unit, r.ownerOrg?.code, ...r.resources.map((x) => x.name), label, waiting].filter(Boolean).join(' ')),
     facility: r,
   };

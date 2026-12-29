@@ -16,31 +16,34 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ae.mover.access.AccessContext;
 import ae.mover.access.AccessService;
-import ae.mover.access.DirectoryScope;
 import ae.mover.access.Permission;
 import ae.mover.access.RequestScope;
 import ae.mover.access.SeparationOfDuties;
+import ae.mover.access.StepStatus;
 import ae.mover.audit.AuditService;
 import ae.mover.common.ApiException;
 import ae.mover.common.Db;
 import ae.mover.security.Actor;
 
 /**
- * Open tasks after a transfer or departure (owner brief §5). For every open task that an affected person could act on
- * before and cannot now: when exactly one active person holds the task's role over its scope, the task is assigned to
- * that person; when nobody or several do, the task waits for the organisation's access managers, who assign it to one
- * person chosen from the authorised list. Candidates are read in pages with no cap before the scope check, so a large
- * organisation never loses an authorised person. Past decisions and signatures are never re-attributed.
+ * Open steps of facility and permission requests stay with their unit, never with a person (owner, 28 Dec 2026; ADR-143): whoever
+ * holds the step's role over its unit when they look may take it. After a transfer or departure the step stays with those who
+ * hold the role there now, and they are told; when nobody is left it waits — recorded for the organisation's access managers —
+ * and whoever is appointed later finds it. The system administrator may direct a step to another unit ({@link #direct}).
+ * Candidates are read in pages with no cap before the scope check, so a large organisation never loses an authorised person.
+ * Past decisions and signatures are never re-attributed.
  *
  * <p>Separation of duties (ADR-027): a review task is held only independently of its requester — never by the
- * requester, another record of the same human, or a grant they delegated. A new task that only the requester could take,
- * and a task whose last independent holder left, wait for the access managers (the requester excluded), who choose an
- * independent person; the requester is never a candidate.
+ * requester, another record of the same human, or a grant they delegated — nor by whoever directed it to the unit.
  */
 @Component
 public class TaskRealignment {
 
     static final int PAGE = 500;
+    /** The most people told about one step; the step itself is open to all who hold its role there. */
+    static final int NOTIFIED = 20;
+    /** What an access manager does about a step nobody can take: both ways reach it without choosing a person. */
+    static final String WAY_OUT = "امنح الصفة لشخص مخول فتصل إليه، أو يوجّه مدير النظام الطلب إلى جهة أخرى من «إدارة الطلبات».";
     /** Start of a keyset scan: PostgreSQL orders uuid as unsigned bytes, so the nil UUID precedes every identifier. */
     private static final UUID FIRST = new UUID(0L, 0L);
 
@@ -50,12 +53,10 @@ public class TaskRealignment {
     private final Clock clock;
     private final ae.mover.workflow.PlaceResolver places;
     private final SeparationOfDuties separation;
-    private final DirectoryScope directory;
-
     private final ae.mover.access.AccessRights rights;
 
     public TaskRealignment(JdbcClient jdbc, AccessService access, AuditService audit, Clock clock, SeparationOfDuties separation,
-                           DirectoryScope directory, ae.mover.workflow.PlaceResolver places, ae.mover.access.AccessRights rights) {
+                           ae.mover.workflow.PlaceResolver places, ae.mover.access.AccessRights rights) {
         this.rights = rights;
         this.places = places;
         this.jdbc = jdbc;
@@ -63,12 +64,16 @@ public class TaskRealignment {
         this.audit = audit;
         this.clock = clock;
         this.separation = separation;
-        this.directory = directory;
     }
 
     /** {@code purpose}: the execution step's meaning (ADR-028); null for a review task. */
     record OpenTask(UUID id, String kind, UUID requestId, String roleCode, UUID targetOrgId, boolean finalStage,
-                    UUID assignedPersonId, boolean awaiting, String purpose) {
+                    boolean awaiting, String purpose, UUID directedFrom, UUID directedBy, Instant directedAt) {
+
+        OpenTask at(UUID org, UUID by, Instant when) {
+            return new OpenTask(id, kind, requestId, roleCode, org, finalStage, awaiting, purpose,
+                    directedAt == null ? targetOrgId : directedFrom, by, when);
+        }
 
         String table() {
             return "REVIEW".equals(kind) ? "task_assignment" : "execution_task";
@@ -76,18 +81,24 @@ public class TaskRealignment {
     }
 
     private static final String OPEN_TASKS = """
-            select t.id, 'REVIEW' as kind, t.request_id, t.role_code, t.target_org_id, t.final, t.assigned_person_id, t.awaiting_assignment,
-                   null::text as purpose
+            select t.id, 'REVIEW' as kind, t.request_id, t.role_code, t.target_org_id, t.final, t.awaiting_assignment,
+                   null::text as purpose, t.directed_from, t.directed_by, t.directed_at
             from task_assignment t join request r on r.id = t.request_id where t.status = 'OPEN' and r.status = 'SUBMITTED'
             union all
-            select e.id, 'EXECUTION', e.request_id, e.role_code, e.target_org_id, false, e.assigned_person_id, e.awaiting_assignment, e.purpose
+            select e.id, 'EXECUTION', e.request_id, e.role_code, e.target_org_id, false, e.awaiting_assignment, e.purpose,
+                   e.directed_from, e.directed_by, e.directed_at
             from execution_task e where e.status = 'OPEN'""";
 
     private List<OpenTask> openTasks(String where) {
         return jdbc.sql("select * from (" + OPEN_TASKS + ") x " + where)
-                .query((rs, n) -> new OpenTask(Db.uuid(rs, "id"), rs.getString("kind"), Db.uuid(rs, "request_id"),
-                        rs.getString("role_code"), Db.uuid(rs, "target_org_id"), rs.getBoolean("final"),
-                        Db.uuid(rs, "assigned_person_id"), rs.getBoolean("awaiting_assignment"), rs.getString("purpose"))).list();
+                .query((rs, n) -> openTask(rs)).list();
+    }
+
+    private static OpenTask openTask(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new OpenTask(Db.uuid(rs, "id"), rs.getString("kind"), Db.uuid(rs, "request_id"),
+                rs.getString("role_code"), Db.uuid(rs, "target_org_id"), rs.getBoolean("final"),
+                rs.getBoolean("awaiting_assignment"), rs.getString("purpose"), Db.uuid(rs, "directed_from"),
+                Db.uuid(rs, "directed_by"), Db.instant(rs, "directed_at"));
     }
 
     public int realign(Map<UUID, AccessContext> before, String reason, Instant now) {
@@ -109,29 +120,24 @@ public class TaskRealignment {
             Set<UUID> conflicted = excluded(t, requesterSet);
             List<UUID> departed = new ArrayList<>();
             for (Map.Entry<UUID, AccessContext> e : before.entrySet()) {
-                boolean could = eligible(e.getValue(), t, scope, conflicted)
-                        && (t.assignedPersonId() == null || t.assignedPersonId().equals(e.getKey())) && !t.awaiting();
-                if (could && !eligible(context(contexts, e.getKey(), now), t, scope, conflicted)) {
+                if (eligible(e.getValue(), t, scope, conflicted) && !eligible(context(contexts, e.getKey(), now), t, scope, conflicted)) {
                     departed.add(e.getKey());
                 }
             }
             if (departed.isEmpty()) {
                 continue;
             }
-            List<UUID> holders = holders(t, scope, now, contexts, 2, conflicted);
-            if (holders.size() == 1) {
-                UUID sole = holders.get(0);
-                jdbc.sql("update " + t.table() + " set assigned_person_id = :p, awaiting_assignment = false where id = :id")
-                        .param("p", sole).param("id", t.id()).update();
-                insert(t, reason, departed, holders, "SOLE_SUBSTITUTE", null, sole, now);
-                notify(sole, "TASK_REALIGNED", "أُسندت إليك مهمة مفتوحة",
-                        "أصبحت صاحب الصفة الوحيد لمهمة مفتوحة بعد تغير في الانتماء الوظيفي، فأُسندت إليك.", t.requestId(), now);
+            // the step stays with the unit: those who hold the role there now keep it, and are told; nobody left — it waits
+            List<UUID> holders = takers(t, scope, requesterSet, now, contexts, NOTIFIED).people();
+            if (holders.isEmpty()) {
+                route(t, scope, reason, departed, holders, requesterSet, now, contexts, "مهمة بلا صاحب صفة",
+                        "لم يبق من يملك صفة مهمة مفتوحة، مستقلاً عن مقدم الطلب، بعد تغير في الانتماء الوظيفي؛ " + WAY_OUT);
             } else {
-                route(t, scope, reason, departed, holders, requesterSet, now, contexts,
-                        holders.isEmpty() ? "مهمة بلا صاحب صفة" : "مهمة تحتاج اختيار صاحب الصفة",
-                        holders.isEmpty()
-                                ? "لم يبق من يملك صفة مهمة مفتوحة، مستقلاً عن مقدم الطلب، بعد تغير في الانتماء الوظيفي؛ امنح الصفة لشخص مخول ثم أسند المهمة إليه."
-                                : "يملك أكثر من شخص صفة مهمة مفتوحة بعد تغير في الانتماء الوظيفي؛ اختر من يتولاها.");
+                insert(t, reason, departed, holders, "POOL_CONTINUES", null, now, now);
+                for (UUID person : holders) {
+                    notify(person, "TASK_REALIGNED", "مهمة مفتوحة لدى جهتك",
+                            "تغير من يتولى هذه الخطوة، وبقيت المهمة لدى الجهة؛ يمكنك البت فيها.", t.requestId(), now);
+                }
             }
             recorded++;
         }
@@ -142,8 +148,11 @@ public class TaskRealignment {
     private void route(OpenTask t, RequestScope scope, String reason, List<UUID> departed, List<UUID> holders, Set<UUID> requesters,
                        Instant now, Map<UUID, AccessContext> contexts, String title, String body) {
         UUID routedOrg = t.targetOrgId() != null ? t.targetOrgId() : scope.ownerOrgId();
-        jdbc.sql("update " + t.table() + " set assigned_person_id = null, awaiting_assignment = true where id = :id")
-                .param("id", t.id()).update();
+        jdbc.sql("update " + t.table() + " set awaiting_assignment = true where id = :id").param("id", t.id()).update();
+        if (jdbc.sql("select count(*) from task_reassignment where task_id = :t and outcome = 'ROUTED_TO_ACCESS_MANAGER' and resolved_at is null")
+                .param("t", t.id()).query(Long.class).single() > 0) {
+            return; // it already waits, and they were told
+        }
         insert(t, reason, departed, holders, "ROUTED_TO_ACCESS_MANAGER", routedOrg, null, now);
         for (UUID manager : accessManagers(routedOrg, now, contexts)) {
             if (!requesters.contains(manager)) {
@@ -165,12 +174,11 @@ public class TaskRealignment {
         RequestScope scope = access.requestScope(requestId);
         Map<UUID, AccessContext> contexts = new HashMap<>();
         List<OpenTask> created = jdbc.sql("""
-                select t.id, 'REVIEW' as kind, t.request_id, t.role_code, t.target_org_id, t.final, t.assigned_person_id, t.awaiting_assignment
+                select t.id, 'REVIEW' as kind, t.request_id, t.role_code, t.target_org_id, t.final, t.awaiting_assignment,
+                       null::text as purpose, t.directed_from, t.directed_by, t.directed_at
                 from task_assignment t where t.id = any(string_to_array(:ids, ',')::uuid[]) and t.status = 'OPEN'""")
                 .param("ids", Db.ids(taskIds))
-                .query((rs, n) -> new OpenTask(Db.uuid(rs, "id"), rs.getString("kind"), Db.uuid(rs, "request_id"),
-                        rs.getString("role_code"), Db.uuid(rs, "target_org_id"), rs.getBoolean("final"),
-                        Db.uuid(rs, "assigned_person_id"), rs.getBoolean("awaiting_assignment"), null)).list();
+                .query((rs, n) -> openTask(rs)).list();
         for (OpenTask t : created) {
             // nobody at the unit, nobody whose scope reaches it, or only people who approved earlier: it waits for the access
             // managers rather than for nobody (ADR-042, the movement programme's waiting for an approver)
@@ -185,7 +193,7 @@ public class TaskRealignment {
             }
             if (present != null && present.isEmpty()) {
                 route(t, scope, "NO_HOLDER", List.of(), List.of(), requesters, now, contexts, "مهمة بلا معتمد",
-                        "لا يوجد معتمد لهذه الخطوة؛ امنح الدور لشخص مخول ثم أسند المهمة إليه.");
+                        "لا يوجد معتمد لهذه الخطوة؛ " + WAY_OUT);
                 continue;
             }
             if (Boolean.TRUE.equals(how.get("independent_of_earlier"))) {
@@ -194,7 +202,7 @@ public class TaskRealignment {
                 boolean someone = present != null ? !barred.containsAll(present) : !holders(t, scope, now, contexts, 1, barred).isEmpty();
                 if (!someone) {
                     route(t, scope, "SEPARATION_OF_DUTIES", List.of(), List.of(), requesters, now, contexts, "مهمة بلا صاحب صفة مستقل",
-                            "كل من يملك صفة هذه الخطوة وافق على الطلب قبلها؛ امنحها لشخص آخر مخول ثم أسند المهمة إليه.");
+                            "كل من يملك صفة هذه الخطوة وافق على الطلب قبلها؛ " + WAY_OUT);
                     continue;
                 }
             }
@@ -204,7 +212,7 @@ public class TaskRealignment {
                 // a stage whose role nobody holds at all is not left waiting silently (ADR-028)
                 if (!roleHeld(t.roleCode(), now)) {
                     route(t, scope, "NO_HOLDER", List.of(), List.of(), requesters, now, contexts, "مهمة بلا صاحب صفة",
-                            "لا يملك أحد دور هذه المهمة؛ امنح الدور لشخص مخول ثم أسند المهمة إليه.");
+                            "لا يملك أحد دور هذه المهمة؛ " + WAY_OUT);
                 }
                 continue;
             }
@@ -212,7 +220,7 @@ public class TaskRealignment {
                 continue;
             }
             route(t, scope, "SEPARATION_OF_DUTIES", List.of(), List.of(), requesters, now, contexts, "مهمة بلا صاحب صفة مستقل",
-                    "لا يملك صفة هذه المهمة أحد غير مقدم الطلب، ولا يبت أحد في طلبه؛ امنح الصفة لشخص مستقل ثم أسند المهمة إليه.");
+                    "لا يملك صفة هذه المهمة أحد غير مقدم الطلب، ولا يبت أحد في طلبه؛ " + WAY_OUT);
             audit.system("TASK_ROUTED_SEPARATION_OF_DUTIES", "REQUEST", requestId.toString(), null,
                     Map.of("taskId", t.id().toString(), "roleCode", t.roleCode()));
         }
@@ -242,8 +250,8 @@ public class TaskRealignment {
                     .anyMatch(p -> context(contexts, p, now).executionGrant(t.roleCode(), t.targetOrgId(), scope).isPresent());
             route(t, scope, onlyExcluded ? "SEPARATION_OF_DUTIES" : "NO_HOLDER", List.of(), List.of(), requesters, now, contexts,
                     onlyExcluded ? "خطوة تنفيذ بلا طرف مستقل" : "خطوة تنفيذ بلا طرف مخوّل",
-                    onlyExcluded ? "لا يملك هذه الخطوة إلا مقدم الطلب؛ امنحها لطرف مستقل مخوّل ثم أسندها إليه."
-                            : "لا يملك أحد صفة هذه الخطوة (التسليم أو الاستلام)؛ امنحها لطرف مخوّل ثم أسندها إليه.");
+                    onlyExcluded ? "لا يملك هذه الخطوة إلا مقدم الطلب؛ " + WAY_OUT
+                            : "لا يملك أحد صفة هذه الخطوة (التسليم أو الاستلام)؛ " + WAY_OUT);
         }
     }
 
@@ -254,19 +262,59 @@ public class TaskRealignment {
 
     /** Who may not take the task: the requester (review), or by the step's purpose (execution, ADR-028). */
     private Set<UUID> excluded(OpenTask t, Set<UUID> requesters) {
-        return "REVIEW".equals(t.kind()) ? requesters : separation.step(t.purpose(), t.requestId(), requesters).excluded();
+        Set<UUID> barred = "REVIEW".equals(t.kind()) ? requesters : separation.step(t.purpose(), t.requestId(), requesters).excluded();
+        if (t.directedBy() == null) {
+            return barred;
+        }
+        Set<UUID> out = new java.util.HashSet<>(barred);
+        out.addAll(separation.human(t.directedBy()));
+        return out;
+    }
+
+    /** Who can take a step now; {@code held}: somebody holds it, whether or not separation of duties leaves them out. */
+    private record Takers(List<UUID> people, boolean held) {
+    }
+
+    /**
+     * Everyone who would be allowed to take this step at its unit now, by the rules its decision itself applies: the step's own
+     * place or the nearest scope, the role over it, and independence of the requester, of earlier approvers where the step asks
+     * for it, and of whoever directed it. {@code max} bounds the scan of a step open to every holder in scope.
+     */
+    private Takers takers(OpenTask t, RequestScope scope, Set<UUID> requesters, Instant now, Map<UUID, AccessContext> contexts, int max) {
+        Set<UUID> barred = new java.util.HashSet<>(excluded(t, requesters));
+        Set<UUID> named = null;
+        if ("REVIEW".equals(t.kind())) {
+            Map<String, Object> how = jdbc.sql("""
+                    select strict_place, by_scope, independent_of_earlier, stage_key, target_org_id, array_to_string(scope_orgs, ',') as pinned
+                    from task_assignment where id = :id""").param("id", t.id()).query().singleRow();
+            if (Boolean.TRUE.equals(how.get("independent_of_earlier"))) {
+                barred.addAll(separation.earlierApprovers(t.requestId(), (String) how.get("stage_key")));
+            }
+            if (t.targetOrgId() != null && Boolean.TRUE.equals(how.get("by_scope"))) {
+                String pinned = t.targetOrgId().equals(how.get("target_org_id")) ? (String) how.get("pinned") : null;
+                named = pinned == null ? places.scope(t.roleCode(), t.targetOrgId(), requesters).people()
+                        : places.routedHolders(t.roleCode(), pinned.isBlank() ? List.of()
+                                : java.util.Arrays.stream(pinned.split(",")).map(UUID::fromString).toList());
+            } else if (t.targetOrgId() != null && Boolean.TRUE.equals(how.get("strict_place"))) {
+                named = places.station(t.roleCode(), t.targetOrgId()).people();
+            }
+        }
+        List<UUID> people = named == null ? holders(t, scope, now, contexts, max, barred)
+                : named.stream().filter(p -> !barred.contains(p) && eligible(context(contexts, p, now), t, scope, barred)).toList();
+        boolean held = !people.isEmpty() || (named == null ? !holders(t, scope, now, contexts, 1, Set.of()).isEmpty() : !named.isEmpty());
+        return new Takers(people, held);
     }
 
     private void insert(OpenTask t, String reason, List<UUID> departed, List<UUID> holders, String outcome, UUID routedOrg,
-                        UUID assigned, Instant now) {
+                        Instant resolved, Instant now) {
         jdbc.sql("""
                 insert into task_reassignment(id, task_kind, task_id, request_id, reason, departed, holders, outcome, routed_to_org,
-                                              assigned_person_id, resolved_at, created_at)
+                                              resolved_at, created_at)
                 values (:id, :k, :t, :r, :reason, string_to_array(:d, ',')::uuid[], string_to_array(:h, ',')::uuid[], :o, :org,
-                        :a, :resolved, :now)""")
+                        :resolved, :now)""")
                 .param("id", UUID.randomUUID()).param("k", t.kind()).param("t", t.id()).param("r", t.requestId())
                 .param("reason", reason).param("d", Db.ids(departed)).param("h", Db.ids(holders)).param("o", outcome)
-                .param("org", routedOrg).param("a", assigned).param("resolved", assigned == null ? null : Db.ts(now))
+                .param("org", routedOrg).param("resolved", resolved == null ? null : Db.ts(resolved))
                 .param("now", Db.ts(now)).update();
     }
 
@@ -357,38 +405,35 @@ public class TaskRealignment {
                 .param("r", requestId).param("now", Db.ts(now)).update();
     }
 
-    // ---- the access manager's choice ----------------------------------------------------------------------------
-
-    private Map<String, Object> routed(UUID id) {
-        return jdbc.sql("""
-                select tr.*, r.number from task_reassignment tr join request r on r.id = tr.request_id
-                where tr.id = :id and tr.outcome = 'ROUTED_TO_ACCESS_MANAGER' and tr.resolved_at is null""")
-                .param("id", id).query().listOfRows().stream().findFirst().orElseThrow(ApiException::notFound);
-    }
-
-    private OpenTask taskOf(Map<String, Object> routed) {
-        return openTasks("where x.id = '" + routed.get("task_id") + "'").stream().findFirst()
-                .orElseThrow(() -> ApiException.validation("المهمة لم تعد مفتوحة."));
-    }
+    // ---- what waits, and where ---------------------------------------------------------------------------------
 
     /**
-     * Tasks waiting for a choice, limited to the organisations the access manager covers; a manager never sees the
-     * routing of a request they made.
+     * Steps nobody can take now, limited to the organisations the access manager covers; a manager never sees a request they
+     * made. Granting the role at the unit is all it takes: the step is open to whoever holds it there.
      */
     public List<Map<String, Object>> pending(AccessContext ctx) {
         ctx.require(Permission.MANAGE_ACCESS);
         Map<UUID, Set<UUID>> requesters = separation.requesters(jdbc.sql("""
                 select distinct request_id from task_reassignment where outcome = 'ROUTED_TO_ACCESS_MANAGER' and resolved_at is null""")
                 .query(UUID.class).list());
+        // recorded as waiting, and still so: someone may have come to the role since, by a seat, a delegation or a transfer
+        Instant now = clock.instant();
+        Map<UUID, AccessContext> contexts = new HashMap<>();
+        Set<UUID> waiting = new java.util.HashSet<>();
+        for (OpenTask t : openTasks("where x.awaiting_assignment")) {
+            if (takers(t, access.requestScope(t.requestId()), requesters.getOrDefault(t.requestId(), Set.of()), now, contexts, 1).people().isEmpty()) {
+                waiting.add(t.id());
+            }
+        }
         return jdbc.sql("""
-                select tr.id, tr.task_kind, tr.request_id, tr.reason, tr.created_at, tr.routed_to_org, o.name as org_name, r.number,
+                select tr.id, tr.task_id, tr.task_kind, tr.request_id, tr.reason, tr.created_at, tr.routed_to_org, o.name as org_name, r.number,
                        coalesce(t.stage_name, e.name) as task_name, coalesce(t.role_code, e.role_code) as role_code
                 from task_reassignment tr join request r on r.id = tr.request_id left join organization o on o.id = tr.routed_to_org
                 left join task_assignment t on t.id = tr.task_id left join execution_task e on e.id = tr.task_id
                 where tr.outcome = 'ROUTED_TO_ACCESS_MANAGER' and tr.resolved_at is null order by tr.created_at""")
                 .query((rs, n) -> {
                     UUID org = Db.uuid(rs, "routed_to_org");
-                    if (org == null || !ctx.canFor(Permission.MANAGE_ACCESS, org)
+                    if (org == null || !waiting.contains(Db.uuid(rs, "task_id")) || !rights.can(ctx, ae.mover.access.AccessRights.Right.ROUTING, org)
                             || requesters.getOrDefault(Db.uuid(rs, "request_id"), Set.of()).contains(ctx.personId())) {
                         return null;
                     }
@@ -404,174 +449,141 @@ public class TaskRealignment {
                 }).list().stream().filter(java.util.Objects::nonNull).toList();
     }
 
-    /** Authorised people who could take the task now, searchable and paged (20 per page). */
-    public Map<String, Object> candidates(AccessContext ctx, UUID routedId, String q, int page) {
-        ctx.require(Permission.MANAGE_ACCESS);
-        Map<String, Object> routed = routed(routedId);
-        if (!ctx.canFor(Permission.MANAGE_ACCESS, (UUID) routed.get("routed_to_org"))) {
-            throw ApiException.notFound();
-        }
-        rights.require(ctx, ae.mover.access.AccessRights.Right.ROUTING, (UUID) routed.get("routed_to_org"));
-        OpenTask t = taskOf(routed);
-        Set<UUID> requesters = separation.requester(t.requestId());
-        if (requesters.contains(ctx.personId())) {
-            throw ApiException.notFound();
-        }
-        RequestScope scope = access.requestScope(t.requestId());
-        Set<UUID> excluded = excluded(t, requesters);
-        Instant now = clock.instant();
-        Map<UUID, AccessContext> cache = new HashMap<>();
-        String like = q == null || q.isBlank() ? null : "%" + q.trim().replace("%", "") + "%";
-        int skip = Math.max(0, page) * 20;
-        List<Map<String, Object>> items = new ArrayList<>();
-        boolean more = false;
-        UUID after = FIRST;
-        outer:
-        while (true) {
-            List<UUID> batch = candidatePage(t.roleCode(), like, after, now);
-            for (UUID p : batch) {
-                if (excluded.contains(p) || !eligible(context(cache, p, now), t, scope, excluded)) {
-                    continue;
-                }
-                if (skip > 0) {
-                    skip--;
-                    continue;
-                }
-                if (items.size() == 20) {
-                    more = true;
-                    break outer;
-                }
-                Map<String, Object> person = jdbc.sql("select id, display_name, employee_no from person where id = :id")
-                        .param("id", p).query().singleRow();
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("id", p.toString());
-                item.put("displayName", person.get("display_name"));
-                // the employee number only for people inside the manager's own directory (ADR-027)
-                if (directory.members(ctx, List.of(p)).contains(p)) {
-                    item.put("employeeNo", person.get("employee_no"));
-                }
-                items.add(item);
-            }
-            if (batch.size() < PAGE) {
-                break;
-            }
-            after = batch.get(batch.size() - 1);
-        }
-        return Map.of("items", items, "page", Math.max(0, page), "hasMore", more);
-    }
-
-    public record AssignInput(String personId, String reason) {
-    }
-
-    /** Recorded as the resolution of a task released by an appointment. */
-    static final String RELEASED_ON_APPOINTMENT = "أُطلقت تلقائياً عند تعيين صاحب الصفة";
+    /** Recorded as the resolution of a step that waited for nobody, when someone was appointed to its role. */
+    static final String RELEASED_ON_APPOINTMENT = "عُيّن من يحمل الصفة لدى الجهة فوصلت إليه المهمة تلقائياً";
 
     /**
-     * A task that waits because nobody (independent) held its role is released to the person just appointed to that role
-     * (owner, 29 Nov 2026: «تطلق تلقائياً عند التعيين»), as the access manager would assign it: only when the appointment
-     * makes them able to take it — the role over the task's scope, at its station when the step is strict about its place,
-     * independent of the requester and, where the step asks, of who approved before. A task waiting for a choice between
-     * several holders stays for the access manager. Called in the transaction that writes the grant; returns how many.
+     * A step that waited because nobody held its role reaches whoever is appointed to it (owner, 29 Nov 2026, and 28 Dec 2026:
+     * «إذا تم إضافة معتمد يصل الطلب»). The step is already open to them — it belongs to the unit, not to a person — so this only
+     * ends its waiting and tells them: when the appointment lets them take it, at its place and independently of the requester,
+     * of earlier approvers where the step asks and of whoever directed it. Called in the transaction that writes the grant.
      */
     @Transactional
     public int releaseTo(UUID person, String roleCode, Instant now) {
-        List<Map<String, Object>> waiting = jdbc.sql("""
-                select tr.id, tr.task_id, r.number from task_reassignment tr join request r on r.id = tr.request_id
-                where tr.outcome = 'ROUTED_TO_ACCESS_MANAGER' and tr.resolved_at is null and coalesce(cardinality(tr.holders), 0) = 0
-                order by tr.created_at""").query().listOfRows();
-        if (waiting.isEmpty()) {
-            return 0;
-        }
-        AccessContext ctx = null;
-        Set<UUID> done = new java.util.HashSet<>();
         int released = 0;
-        for (Map<String, Object> w : waiting) {
-            UUID taskId = (UUID) w.get("task_id");
-            if (done.contains(taskId)) {
+        Map<UUID, AccessContext> contexts = new HashMap<>();
+        for (OpenTask t : openTasks("where x.awaiting_assignment")) {
+            if (!roleCode.equals(t.roleCode())
+                    || !takers(t, access.requestScope(t.requestId()), separation.requester(t.requestId()), now, contexts, 0).people().contains(person)) {
                 continue;
             }
-            OpenTask t = openTasks("where x.id = '" + taskId + "'").stream().findFirst().orElse(null);
-            if (t == null || !roleCode.equals(t.roleCode()) || !t.awaiting()) {
-                continue;
-            }
-            Set<UUID> requesters = separation.requester(t.requestId());
-            Set<UUID> excluded = new java.util.HashSet<>(excluded(t, requesters));
-            if ("REVIEW".equals(t.kind())) {
-                Map<String, Object> how = jdbc.sql("select strict_place, by_scope, independent_of_earlier, stage_key from task_assignment where id = :id")
-                        .param("id", t.id()).query().singleRow();
-                if (Boolean.TRUE.equals(how.get("independent_of_earlier"))) {
-                    excluded.addAll(separation.earlierApprovers(t.requestId(), (String) how.get("stage_key")));
-                }
-                if (t.targetOrgId() != null && Boolean.TRUE.equals(how.get("by_scope"))
-                        && !places.scope(t.roleCode(), t.targetOrgId(), requesters).people().contains(person)) {
-                    continue;
-                }
-                if (t.targetOrgId() != null && !Boolean.TRUE.equals(how.get("by_scope")) && Boolean.TRUE.equals(how.get("strict_place"))
-                        && !places.station(t.roleCode(), t.targetOrgId()).people().contains(person)) {
-                    continue;
-                }
-            }
-            if (excluded.contains(person)) {
-                continue;
-            }
-            if (ctx == null) {
-                ctx = access.load(new Actor(person, null, null, null), now);
-            }
-            if (!eligible(ctx, t, access.requestScope(t.requestId()), excluded)) {
-                continue;
-            }
-            jdbc.sql("update " + t.table() + " set assigned_person_id = :p, awaiting_assignment = false where id = :id")
-                    .param("p", person).param("id", t.id()).update();
-            jdbc.sql("""
-                    update task_reassignment set resolved_at = :now, assigned_person_id = :p, resolution_reason = :r
-                    where task_id = :t and outcome = 'ROUTED_TO_ACCESS_MANAGER' and resolved_at is null""")
-                    .param("now", Db.ts(now)).param("p", person).param("r", RELEASED_ON_APPOINTMENT).param("t", t.id()).update();
-            notify(person, "TASK_ASSIGNED", "أُسندت إليك مهمة مفتوحة",
-                    "عُيّنت في صفة كانت مهمة مفتوحة تنتظر من يتولاها، فأُسندت إليك تلقائياً.", t.requestId(), now);
-            audit.system("TASK_RELEASED_ON_APPOINTMENT", "REQUEST", t.requestId().toString(), (String) w.get("number"),
-                    Map.of("taskId", t.id().toString(), "assignedPersonId", person.toString(), "roleCode", roleCode));
-            done.add(taskId);
+            jdbc.sql("update " + t.table() + " set awaiting_assignment = false where id = :id").param("id", t.id()).update();
+            resolve(t, null, RELEASED_ON_APPOINTMENT, now);
+            notify(person, "TASK_ASSIGNED", "مهمة تنتظر قرارك",
+                    "عُيّنت في صفة كانت مهمة مفتوحة تنتظر من يتولاها لدى الجهة، فوصلت إليك.", t.requestId(), now);
+            audit.system("TASK_RELEASED_ON_APPOINTMENT", "REQUEST", t.requestId().toString(), number(t.requestId()),
+                    Map.of("taskId", t.id().toString(), "appointed", person.toString(), "roleCode", roleCode));
             released++;
         }
         return released;
     }
 
-    /** The access manager assigns the task to one authorised person, with a reason (audited, person notified). */
-    @Transactional
-    public void assign(AccessContext ctx, UUID routedId, AssignInput in) {
-        ctx.require(Permission.MANAGE_ACCESS);
-        if (in == null || in.personId() == null || in.reason() == null || in.reason().trim().length() < 5) {
-            throw ApiException.validation("اختر الشخص واذكر سبب الإسناد.");
-        }
-        Map<String, Object> routed = routed(routedId);
-        UUID org = (UUID) routed.get("routed_to_org");
-        if (!ctx.canFor(Permission.MANAGE_ACCESS, org)) {
-            throw ApiException.notFound();
-        }
-        rights.require(ctx, ae.mover.access.AccessRights.Right.ROUTING, org);
-        OpenTask t = taskOf(routed);
-        Set<UUID> requesters = separation.requester(t.requestId());
-        if (requesters.contains(ctx.personId())) {
-            throw ApiException.notFound();
-        }
-        UUID person = UUID.fromString(in.personId());
-        Set<UUID> excluded = excluded(t, requesters);
-        if (excluded.contains(person)) {
-            throw "REVIEW".equals(t.kind()) ? SeparationOfDuties.refusal() : SeparationOfDuties.stepRefusal(t.purpose());
-        }
-        Instant now = clock.instant();
-        if (!eligible(access.load(new Actor(person, null, null, null), now), t, access.requestScope(t.requestId()), excluded)) {
-            throw ApiException.validation("الشخص المختار لا يملك صفة المهمة ونطاقها مستقلاً عن مقدم الطلب؛ امنحه الصفة أولاً.");
-        }
-        jdbc.sql("update " + t.table() + " set assigned_person_id = :p, awaiting_assignment = false where id = :id")
-                .param("p", person).param("id", t.id()).update();
+    private void resolve(OpenTask t, UUID by, String reason, Instant now) {
         jdbc.sql("""
-                update task_reassignment set resolved_at = :now, resolved_by = :by, assigned_person_id = :p, resolution_reason = :r
-                where id = :id""")
-                .param("now", Db.ts(now)).param("by", ctx.personId()).param("p", person).param("r", in.reason().trim())
-                .param("id", routedId).update();
-        notify(person, "TASK_ASSIGNED", "أُسندت إليك مهمة مفتوحة", "أسند مسؤول الصلاحيات إليك مهمة مفتوحة.", t.requestId(), now);
-        audit.recordAs(ctx.actor(), "TASK_ASSIGNED_BY_ACCESS_MANAGER", "REQUEST", t.requestId().toString(), (String) routed.get("number"),
-                Map.of("taskId", t.id().toString(), "assignedPersonId", person.toString()), in.reason().trim());
+                update task_reassignment set resolved_at = :now, resolved_by = :by, resolution_reason = :r
+                where task_id = :t and outcome = 'ROUTED_TO_ACCESS_MANAGER' and resolved_at is null""")
+                .param("now", Db.ts(now)).param("by", by).param("r", reason).param("t", t.id()).update();
+    }
+
+    private String number(UUID request) {
+        return jdbc.sql("select number from request where id = :r").param("r", request).query(String.class).single();
+    }
+
+    // ---- directing a step to another unit (ADR-143) ------------------------------------------------------------------
+
+    /** The open steps of a request as «إدارة الطلبات» shows them: where each waits and who can take it there now. */
+    public List<StepStatus> steps(UUID requestId) {
+        Map<UUID, AccessContext> contexts = new HashMap<>();
+        return openTasks("where x.request_id = '" + requestId + "'").stream().map(t -> status(t, contexts)).toList();
+    }
+
+    /** The same for one step as it would be at {@code unit}, directed there by {@code by}. */
+    public StepStatus preview(UUID requestId, UUID stepId, UUID unit, UUID by) {
+        return status(step(requestId, stepId).at(unit, by, clock.instant()), new HashMap<>());
+    }
+
+    private OpenTask step(UUID requestId, UUID stepId) {
+        return openTasks("where x.request_id = '" + requestId + "'").stream().filter(t -> t.id().equals(stepId)).findFirst()
+                .orElseThrow(() -> ApiException.validation("تغيّر الطلب منذ فتحته، ولم تعد هذه الخطوة مفتوحة؛ حدّث الصفحة."));
+    }
+
+    private StepStatus status(OpenTask t, Map<UUID, AccessContext> contexts) {
+        Instant now = clock.instant();
+        Takers k = takers(t, access.requestScope(t.requestId()), separation.requester(t.requestId()), now, contexts, NOTIFIED);
+        List<UUID> people = k.people();
+        Map<String, Object> row = jdbc.sql("REVIEW".equals(t.kind()) ? """
+                select t.stage_name as name, t.created_at, ty.kind, r.owner_org_id from task_assignment t join request r on r.id = t.request_id
+                join request_type ty on ty.code = r.type_code where t.id = :id""" : """
+                select t.name, t.created_at, ty.kind, r.owner_org_id from execution_task t join request r on r.id = t.request_id
+                join request_type ty on ty.code = r.type_code where t.id = :id""").param("id", t.id()).query().singleRow();
+        String problem = people.isEmpty() ? (k.held() ? StepStatus.ONLY_BARRED : StepStatus.NO_HOLDER) : null;
+        UUID owner = (UUID) row.get("owner_org_id");
+        if (problem == null && "ACCESS".equals(row.get("kind")) && t.finalStage() && t.directedAt() != null) {
+            // the final approval of a permission request writes grants over the person's unit: directing it never widens anyone's authority
+            people = people.stream().filter(p -> context(contexts, p, now).grants().stream()
+                    .anyMatch(g -> g.has(Permission.APPROVE) && g.roleCode().equals(t.roleCode()) && g.actsFor(owner))).toList();
+            problem = people.isEmpty() ? StepStatus.NO_AUTHORITY : null;
+        }
+        return new StepStatus(t.id(), (String) row.get("name"), roleName(t.roleCode()), t.targetOrgId(), t.directedAt() != null,
+                t.directedAt() == null ? t.targetOrgId() : t.directedFrom(), Db.toInstant(row.get("created_at")), people, problem);
+    }
+
+    private String roleName(String code) {
+        return jdbc.sql("select name from role_def where code = :c").param("c", code).query(String.class).optional().orElse(code);
+    }
+
+    /**
+     * The system administrator directs a step to a unit ({@code unit} null: back to where it was). Refused for whoever made the
+     * request, and when nobody at that unit could decide it. The step keeps its role, its deadline and its place in the route.
+     */
+    @Transactional
+    public void direct(AccessContext ctx, UUID requestId, UUID stepId, UUID unit, String reason) {
+        jdbc.sql("select id from request where id = :r for update").param("r", requestId).query().listOfRows();
+        Set<UUID> requesters = separation.requester(requestId);
+        if (requesters.contains(ctx.personId())) {
+            throw new ApiException(ae.mover.common.ErrorCode.SEPARATION_OF_DUTIES, StepStatus.OWN_REQUEST);
+        }
+        OpenTask t = step(requestId, stepId);
+        Instant now = clock.instant();
+        boolean back = unit == null || (t.directedAt() != null && unit.equals(t.directedFrom()));
+        if (back ? t.directedAt() == null : unit.equals(t.targetOrgId())) {
+            throw ApiException.validation(StepStatus.ALREADY_THERE);
+        }
+        UUID to = back ? t.directedFrom() : unit;
+        StepStatus at = back ? null : status(t.at(unit, ctx.personId(), now), new HashMap<>());
+        if (at != null && at.people().isEmpty()) {
+            throw ApiException.validation(at.problemText());
+        }
+        jdbc.sql("update " + t.table() + " set target_org_id = :to, directed_from = :from, directed_by = :by, directed_at = :at, directed_reason = :r,"
+                        + ("REVIEW".equals(t.kind()) ? " scope_orgs = null," : "") + " awaiting_assignment = false where id = :id")
+                .param("to", to).param("from", back ? null : t.directedAt() == null ? t.targetOrgId() : t.directedFrom())
+                .param("by", back ? null : ctx.personId()).param("at", back ? null : Db.ts(now)).param("r", back ? null : reason)
+                .param("id", t.id()).update();
+        resolve(t, ctx.personId(), reason, now);
+        jdbc.sql("update request set updated_at = :now, version = version + 1 where id = :r").param("now", Db.ts(now)).param("r", requestId).update();
+        String number = number(requestId);
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("taskId", t.id().toString());
+        detail.put("from", t.targetOrgId() == null ? null : t.targetOrgId().toString());
+        detail.put("fromName", orgName(t.targetOrgId()));
+        detail.put("to", to == null ? null : to.toString());
+        detail.put("toName", orgName(to));
+        audit.recordAs(ctx.actor(), "TASK_DIRECTED", "REQUEST", requestId.toString(), number, detail, reason);
+        if (back) {
+            // where it was, it may still have nobody: recorded as waiting again, as when it was created
+            if ("REVIEW".equals(t.kind())) {
+                separate(requestId, List.of(t.id()), now);
+            } else {
+                separateExecution(requestId, List.of(t.id()), now);
+            }
+            return;
+        }
+        for (UUID p : at.people()) {
+            notify(p, "TASK_DIRECTED", "وُجّه الطلب " + number + " إلى جهتك", "بانتظار قرار جهتك «" + orgName(to) + "»: " + reason, requestId, now);
+        }
+    }
+
+    private String orgName(UUID org) {
+        return org == null ? null : jdbc.sql("select name from organization where id = :o").param("o", org).query(String.class).optional().orElse(null);
     }
 }

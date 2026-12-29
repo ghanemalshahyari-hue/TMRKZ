@@ -7,6 +7,7 @@ import type { DbMigration, DbMigrationBackup, DbMigrationConnectInput, DbMigrati
   RequestHealthSummary,
   RequestHealthRow,
   RequestHealthDiagnosis,
+  StepDirection,
 } from './types';
 import type {
   StartFreshUnit,
@@ -34,7 +35,7 @@ import type {
   RestationingListItem,
   RestationingRequest,
   RestationingUnit,
-  TaskCandidate,
+  
   TaskRouting,
   AccessExplain,
   ApprovalVerification,
@@ -182,7 +183,7 @@ export function onUnauthorized(fn: Listener): () => void {
   return () => unauthorizedListeners.delete(fn);
 }
 
-type RequestOptions = { body?: unknown; idempotencyKey?: string; form?: FormData; silent401?: boolean; signal?: AbortSignal };
+type RequestOptions = { keepalive?: boolean; body?: unknown; idempotencyKey?: string; form?: FormData; silent401?: boolean; signal?: AbortSignal };
 
 export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -210,7 +211,7 @@ async function call<T>(method: string, path: string, opts: RequestOptions = {}):
   }
   let res: Response;
   try {
-    res = await fetch(API_BASE + path, { method, headers, body, credentials: 'same-origin', signal: opts.signal });
+    res = await fetch(API_BASE + path, { method, headers, body, credentials: 'same-origin', signal: opts.signal, keepalive: (opts.keepalive && typeof body === 'string' && body.length < 20_000) || undefined });
   } catch (e) {
     // A superseded request (newer viewport or period) is cancelled on purpose; callers ignore it.
     if (opts.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e;
@@ -257,7 +258,6 @@ async function conditionalGet<T>(path: string, ifNoneMatch: string | null, signa
 }
 const post = <T>(path: string, body?: unknown, idempotencyKey?: string) => call<T>('POST', path, { body: body ?? {}, idempotencyKey });
 const put = <T>(path: string, body: unknown) => call<T>('PUT', path, { body });
-const patch = <T>(path: string, body: unknown) => call<T>('PATCH', path, { body });
 const del = <T>(path: string) => call<T>('DELETE', path);
 
 /** URL helpers for direct downloads (browser navigation keeps the session cookie). */
@@ -410,7 +410,7 @@ export type SiteSetupCheck = {
   units: { organizationId: string; name: string; ok: boolean; problems: string[]; legs: RestationingLeg[] }[];
 };
 export type SiteSetupResult = { site: Site; units: { organizationId: string; name: string; stationingId: string; areas: { PRIMARY: string | null; ALTERNATIVE: string | null } }[]; policyVersion: number | null; effectiveFrom: string | null };
-export type OverviewItem = { id: string; number: string; type: string; state: string; stateLabel?: string; updatedAt?: string; requestingUnit?: { name: string }; person?: string; mine?: boolean; myTurn?: boolean; currentStage?: string; currentStageKind?: string; fyi?: boolean; fyiPending?: boolean; activatable?: boolean; exceedsPolicy?: boolean };
+export type OverviewItem = { id: string; number: string; type: string; state: string; stateLabel?: string; updatedAt?: string; requestingUnit?: { name: string }; requester?: { name: string }; since?: string; person?: string; mine?: boolean; myTurn?: boolean; currentStage?: string; currentStageKind?: string; fyi?: boolean; fyiPending?: boolean; activatable?: boolean; exceedsPolicy?: boolean };
 export type StationingRouteVersion = { id: string; version: number; routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[] }; stages: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean }; reason: string | null; publishedAt: string | null; publishedBy: string | null };
 export type StationingRouteRow = { purpose: string; published: StationingRouteVersion | null; draft: StationingRouteVersion | null };
 export type StationingRouteTry = { stages: { key: string; kind: string; label: string; unit: string | null; holders: number; inheritedFrom?: string | null; skipped?: boolean }[]; complete: boolean; problems: string[]; mainUnit?: string | null; activators?: number; fyiHolders?: number };
@@ -810,9 +810,6 @@ export const api = {
   identityIssues: () => get<IdentityIssue[]>('/identity-issues'),
   resolveIdentityIssue: (id: string, personId: string | null, reason: string) => post<void>(`/identity-issues/${id}/resolve`, { personId, reason }),
   taskRoutings: () => get<TaskRouting[]>('/task-reassignments'),
-  taskRoutingCandidates: (id: string, q: string, page = 0) =>
-    get<{ items: TaskCandidate[]; page: number; hasMore: boolean }>(`/task-reassignments/${id}/candidates` + query({ q, page })),
-  assignRoutedTask: (id: string, personId: string, reason: string) => post<void>(`/task-reassignments/${id}/assign`, { personId, reason }),
   createMembership: (body: { personId: string; organizationId: string; roleCode: string; positionTitle?: string; siteScopeId?: string | null; validFrom: string; validTo?: string | null }) =>
     post<unknown>('/memberships', body),
   endMembership: (id: string, reason: string, endAt?: string) => post<unknown>(`/memberships/${id}/end`, { reason, endAt }),
@@ -1046,6 +1043,7 @@ export const api = {
     put<Resource>(`/resources/${id}`, body),
   siteTree: (parentId?: string | null) => get<SiteNode[]>('/sites/tree' + query({ parentId: parentId ?? undefined })),
   siteSearch: (q: string, signal?: AbortSignal) => get<SiteNode[]>('/sites/search' + query({ q }), { signal }),
+  siteNameTaken: (name: string, except?: string, signal?: AbortSignal) => get<{ taken: boolean }>('/sites/name-taken' + query({ name, except }), { signal }),
   mapContext: () => get<MapContext>('/map/context'),
   mapPackages: (all = false) => get<MapPackage[]>('/map/packages' + query({ all: all || undefined })),
   mapFeatures: (q: FeatureQuery, signal?: AbortSignal) =>
@@ -1086,8 +1084,9 @@ export const api = {
     get<Page<RequestListItem>>('/requests' + query({ size: 100, ...p }), opts),
   requestCounts: (p: { q?: string; mine?: boolean; type?: string; from?: string; to?: string } = {}) => get<Partial<Record<RequestStatus, number>>>('/requests/counts' + query(p)),
   request: (id: string) => get<RequestDetail>(`/requests/${id}`),
-  createRequest: (body: DraftInput) => post<RequestDetail>('/requests', body),
-  updateDraft: (id: string, body: DraftInput & { expectedVersion: number }) => patch<RequestDetail>(`/requests/${id}/draft`, body),
+  createRequest: (body: DraftInput) => call<RequestDetail>('POST', '/requests', { body, keepalive: true }),
+  updateDraft: (id: string, body: DraftInput & { expectedVersion: number }, auto = false) =>
+    call<RequestDetail>('PATCH', `/requests/${id}/draft` + (auto ? '?auto=true' : ''), { body, keepalive: auto }),
   submit: (id: string, expectedVersion: number, resubmissionReason: string | undefined, key: string) =>
     post<RequestDetail>(`/requests/${id}/submit`, { expectedVersion, resubmissionReason }, key),
   closeRequest: (id: string, body: { statement: string; reference?: string; note?: string }, key: string) =>
@@ -1193,10 +1192,12 @@ export const api = {
   /** ADR-094: the installation's state — empty screens show nothing in the middle (no map, no zeros) */
   systemState: () => get<SystemState>('/system/state'),
   /** ADR-094: the person asks HR for their own record now */
-  /** ADR «صحة الطلبات» (20 Nov 2026): read-only diagnostic of open re-stationing requests for the system administrator. */
+  /** «إدارة الطلبات» (ADR-143): every open request, where it waits and why it is stuck; the administrator may direct its open step to a unit. */
   requestHealthSummary: () => get<RequestHealthSummary>('/system/request-health/summary'),
   requestHealthSearch: (p: { q?: string; health?: string; state?: string }) => get<RequestHealthRow[]>('/system/request-health' + query(p)),
   requestHealthDiagnose: (identifier: string) => get<RequestHealthDiagnosis>('/system/request-health/' + encodeURIComponent(identifier)),
+  requestDirection: (id: string, step: string, unit: string) => get<StepDirection>(`/system/request-health/${encodeURIComponent(id)}/direction` + query({ step, unit })),
+  directRequest: (id: string, body: { stepId: string; unitId: string | null; reason: string }) => post<RequestHealthDiagnosis>(`/system/request-health/${encodeURIComponent(id)}/direct`, body),
 
   // HR source
   hrStatus: () => get<HrStatus>('/hr/status'),
@@ -1289,8 +1290,10 @@ export const api = {
   createRestationingExtension: (id: string, end: string, reason: string) =>
     post<RestationingRequest>(`/restationing-requests/${id}/extensions`, { end, reason }),
   createRestationing: (requestingUnitId: string, content: RestationingContent, purpose?: string) =>
-    post<RestationingRequest>('/restationing-requests', { requestingUnitId, content, purpose }),
-  editRestationing: (id: string, content: RestationingContent) => put<RestationingRequest>(`/restationing-requests/${id}/content`, content),
+    call<RestationingRequest>('POST', '/restationing-requests', { body: { requestingUnitId, content, purpose }, keepalive: true }),
+  /** `auto`: the editor's own save (ADR-141); `version`: what the editor holds, so another person's save is not overwritten. */
+  editRestationing: (id: string, content: RestationingContent, opts: { version?: number | null; auto?: boolean } = {}) =>
+    call<RestationingRequest>('PUT', `/restationing-requests/${id}/content` + query({ version: opts.version, auto: opts.auto || undefined }), { body: content, keepalive: opts.auto }),
   deleteRestationingDraft: (id: string) => del<{ deleted: string }>(`/restationing-requests/${id}`),
   // «البدء من جديد» (ADR-126): the system administrator deletes units with their branches, every request, or one request
   startFreshUnits: () => get<{ units: StartFreshUnit[]; confirm: string; hrSource: StartFreshHrSource }>('/start-fresh/units'),
@@ -1309,8 +1312,8 @@ export const api = {
   /** «تعديل بنفسي» (ADR-117): the current stage's approver corrects a deployment area during review */
   approverEditRestationing: (id: string, part: 'primary' | 'alternative', geometry: unknown, note: string | null) =>
     post<RestationingRequest>(`/restationing-requests/${id}/approver-edit`, { part, geometry, note }),
-  decideRestationing: (id: string, decision: 'APPROVE' | 'RETURN' | 'REJECT' | 'PARTS', reason?: string, parts?: Record<string, 'APPROVE' | 'CHANGES' | 'REJECT'>, partNotes?: Record<string, string>) =>
-    post<RestationingRequest>(`/restationing-requests/${id}/decision`, { decision, reason, parts, partNotes }),
+  decideRestationing: (id: string, decision: 'APPROVE' | 'RETURN' | 'REJECT' | 'PARTS', reason?: string, parts?: Record<string, 'APPROVE' | 'CHANGES' | 'REJECT'>, partNotes?: Record<string, string>, version?: number) =>
+    post<RestationingRequest>(`/restationing-requests/${id}/decision`, { decision, reason, parts, partNotes, version }),
   activateRestationing: (id: string, reason?: string) => post<RestationingRequest>(`/restationing-requests/${id}/activate`, { reason }),
 
   // Stationing V3 policy studio (System Administrator)

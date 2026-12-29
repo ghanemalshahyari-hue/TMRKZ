@@ -118,8 +118,13 @@ public class Stations {
 
     /** The people who would decide such a stage for the unit (the route simulator's count). */
     public Set<UUID> nearestPeople(Permission p, UUID unit) {
+        return nearestPeople(p, unit, Set.of());
+    }
+
+    /** The same, passing over the people who may not decide this request. */
+    public Set<UUID> nearestPeople(Permission p, UUID unit, Set<UUID> excludedPeople) {
         Set<UUID> out = new LinkedHashSet<>();
-        nearest(p, unit, Set.of()).forEach(g -> out.add(g.personId()));
+        nearest(p, unit, excludedPeople).forEach(g -> out.add(g.personId()));
         return out;
     }
 

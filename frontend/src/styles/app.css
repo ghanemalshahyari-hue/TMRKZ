@@ -1123,3 +1123,88 @@ button.text-link:hover { text-decoration: underline; }
 .start-fresh-hr { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .start-fresh-hr input { margin-top: 5px; }
 .large-dialog.start-fresh-dialog { width: min(860px, 94vw); max-width: none; }
+
+/* ---- 28 Dec 2026, a walk through every page as a user ----------------------------------------------------------------- */
+/* nothing waits: said quietly, not in the colour of a warning */
+.tz-attn.calm { border-color: var(--tz-line); background: var(--tz-panel); }
+.tz-attn.calm header { color: var(--muted); }
+.tz-attn.calm header .icon { color: var(--green, #3f7d58); }
+.tz-alerts li a { color: inherit; }
+/* «صحة النظام»: the count and its line side by side, no bullet */
+.tz-attn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tz-attn-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.aw .aw-stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+/* a file chosen in Arabic: the real input lies over its Arabic face, so a click, a drop and the keyboard still reach it */
+.file-pick { position: relative; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 10px; }
+.file-pick input[type='file'] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.file-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.file-pick.off { opacity: 0.6; }
+.file-pick.off input { cursor: default; }
+.file-pick-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; white-space: nowrap; }
+.file-pick-btn .icon { width: 15px; height: 15px; }
+.file-pick-name { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the two floating buttons never lie on the last line: every page and side column scrolls past them */
+.tz-app.is-page .tz-main { padding-bottom: 92px; }
+.tz-dash-details { padding-bottom: 76px; }
+.tz-app.is-console .tz-col-context .tz-context { padding-bottom: 76px; }
+/* a phone: the name stays in the menu of the person, so the bar fits; wide tables scroll inside their card */
+@media (max-width: 760px) {
+  .tz-top .tz-identity-text { display: none; }
+  .tz-top .tz-avatar-btn { padding: 3px; }
+  .org-layout > *, .calendar-layout > *, .calendar-layout .stack > * { min-width: 0; }
+  .tz-app.is-page .tz-main > .card, .tz-app.is-page .tz-main > * > .card { overflow-x: auto; }
+}
+
+/* 28 Dec 2026 (ADR-141): what is saved by itself, and the request left unfinished */
+.save-line { margin: 0 0 10px; padding: 7px 12px; border: 1px solid #a9d3b9; border-radius: 10px; background: #eaf4ec; color: #1f5c38; font-size: 12.5px; line-height: 1.7; }
+.save-line[data-state="offline"] { border-color: #e6cf97; background: #fff6e0; color: #5b4210; }
+.save-line[data-state="bad"] { border-color: #e3a7a7; background: #fdeeee; color: #7c1d1d; }
+:root[data-theme="dark"] .save-line { border-color: #2f5a41; background: #1d3327; color: #bfe5cd; }
+:root[data-theme="dark"] .save-line[data-state="offline"] { border-color: #6b5a34; background: #3a2f1f; color: #f0dcae; }
+:root[data-theme="dark"] .save-line[data-state="bad"] { border-color: #7a3b3b; background: #3b2020; color: #f3c4c4; }
+.unfinished { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-inline-start: 4px solid var(--orange); border-radius: 12px; background: var(--paper); }
+.unfinished p { margin: 0 0 8px; line-height: 1.7; }
+.unfinished small { display: block; margin-top: 8px; color: var(--muted); }
+.arq-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 5px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.arq-tabs button { flex: 1 1 130px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 760px) {
+  .arq-tabs button { flex: 1 1 auto; padding: 0 8px; }
+  /* the page's name first, its buttons under it: they used to cover the name on a phone */
+  .page-heading { flex-wrap: wrap; }
+}
+.arq-tabs button.on { background: var(--accent); color: #fff; }
+.arq-tabs b { min-width: 22px; padding: 1px 7px; border-radius: 99px; background: rgba(128, 128, 128, .22); font-size: 12px; }
+.arq-tabs b.due { background: var(--orange); color: #fff; }
+.arq-search { max-width: 420px; }
+.srep { display: grid; gap: 16px; }
+.srep .stats { margin: 0; }
+.srep-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.srep-head h3 { flex: 1 1 160px; margin: 0; }
+.srep-head input { flex: 0 1 240px; }
+.srep-head select { width: auto; }
+.srep-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.srep-list { display: grid; gap: 10px; margin: 12px 0; padding: 0; list-style: none; }
+.srep-list li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.srep-list small { grid-column: 1 / -1; color: var(--muted); }
+.sp-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 26px; margin-top: 14px; }
+.sp-topics h4 { margin: 0 0 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.sp-topics ul { margin: 0; gap: 4px; }
+
+/* «إدارة الطلبات» (ADR-143) */
+.rq-counts { display: flex; gap: 10px; flex-wrap: wrap; }
+.rq-counts .rh-chip { cursor: pointer; font: inherit; }
+.rq-counts .rh-chip[aria-pressed="true"] { outline: 2px solid var(--home-accent); outline-offset: 1px; }
+.rq-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.rq-filter input { flex: 1 1 220px; }
+.rq-filter select { flex: 0 1 170px; }
+.rq-table { overflow-x: auto; }
+.rq-step { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--tz-panel-2); }
+.rq-step h3 { margin: 0 0 8px; }
+.rq-direct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; align-items: start; }
+.rq-direct-tree .ut-nodes[role="tree"] { max-height: 320px; overflow: auto; }
+:root[data-theme] .rq-dialog .note.red { color: var(--red); border-color: var(--red); }
+.rq-direct-form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.rq-repair { margin: 10px 0 0; }
+@media (max-width: 760px) { .rq-direct { grid-template-columns: minmax(0, 1fr); } }
+/* a site named as another one is: a warning, never a refusal (owner, 28 Dec 2026) */
+.site-name-note { margin: 0; padding: 8px 10px; border: 1px solid var(--orange); border-radius: 9px; color: var(--orange); font-size: 12px; }

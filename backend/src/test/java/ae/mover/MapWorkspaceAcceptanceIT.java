@@ -251,6 +251,19 @@ class MapWorkspaceAcceptanceIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("A site named as a registered one is said, spelling variants included; the site itself is not its own duplicate")
+    void siteNameTaken() {
+        jdbc.sql("update site set name = :n where id = :s").param("n", "معسكر الإدارة " + sub).param("s", sub).update();
+        Api req = login("req");
+        java.util.function.Function<String, String> q = n -> "/sites/name-taken?name=" + java.net.URLEncoder.encode(n, StandardCharsets.UTF_8);
+        assertThat(req.get(q.apply("  معسكر  الاداره " + sub)).body().path("taken").asBoolean()).isTrue();
+        assertThat(req.get(q.apply("معسكر الإدارة " + sub) + "&except=" + sub).body().path("taken").asBoolean()).isFalse();
+        assertThat(req.get(q.apply("معسكر آخر " + sub)).body().path("taken").asBoolean()).isFalse();
+        jdbc.sql("update site set status = 'RETIRED' where id = :s").param("s", sub).update();
+        assertThat(req.get(q.apply("معسكر الإدارة " + sub)).body().path("taken").asBoolean()).as("a retired site frees its name").isFalse();
+    }
+
+    @Test
     @DisplayName("MAP-02: a main site without parent and its sub-site are browsed lazily with path, details and search")
     void siteTreeAndPath() {
         Api req = login("req");

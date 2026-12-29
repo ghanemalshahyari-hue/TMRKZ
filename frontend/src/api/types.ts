@@ -1137,9 +1137,6 @@ export type TaskRouting = {
   createdAt: string;
 };
 
-/** A person who may take a routed task; the employee number only for people inside the manager's directory. */
-export type TaskCandidate = { id: string; displayName: string; employeeNo?: string };
-
 // ---- permissions studio (ADR-018) ----------------------------------------------------------------------------------
 export type PolicyRole = {
   code: string;
@@ -1314,6 +1311,8 @@ export type RestationingStage = {
   decidedAt: string | null;
   /** The place that decides it (owner, 29 Nov 2026): its unit, where it was decided, or the units whose holders decide it now. */
   places?: { id: string | null; name: string; level: number | null }[];
+  /** Directed to another unit by the system administrator (ADR-143): `places` names that unit. */
+  directed?: { unit: string; reason: string | null; at: string | null };
 };
 /** A unit the actor may request a re-stationing for (`GET /restationing-requests/units`), depth-ordered. */
 export type RestationingUnit = { id: string; code: string; name: string; parentId: string | null; depth: number };
@@ -1344,6 +1343,8 @@ export type RestationingListItem = {
   /** A cancellation or an early return waits for this person's decision. */
   pendingAction?: boolean;
   rejected?: { by: string | null; stage: string | null; reason: string | null; at: string };
+  /** The areas the final approval refused while the rest was activated. */
+  partsRefused?: PartRefused[];
   /** Rejected, and this person may ask for it again without building it anew. */
   resend?: boolean;
   mine: boolean;
@@ -1363,6 +1364,7 @@ export type RestationingRevision = {
   routeNo: number;
   policyVersion: number;
 };
+export type PartRefused = { part: 'SITE' | 'PRIMARY' | 'ALTERNATIVE'; label: string; by: string | null; stage: string | null; reason: string | null; at: string };
 export type PartState = 'APPROVED' | 'REOPENED' | 'CHANGES_REQUESTED' | 'EDITED' | 'PENDING' | 'REJECTED';
 export type RequestPart = {
   part: 'SITE' | 'PRIMARY' | 'ALTERNATIVE';
@@ -1372,6 +1374,8 @@ export type RequestPart = {
 };
 export type RestationingRequest = {
   id: string;
+  /** Counts its saves: an editor holding an older one does not write over it (ADR-141). */
+  version?: number;
   number: string;
   state: RestationingState;
   /** INITIAL_STATIONING: a request made before ADR-078, read only (initial stationing is set up in «تهيئة المواقع» now). */
@@ -1400,6 +1404,7 @@ export type RestationingRequest = {
   returned: { byName: string; stageLabel: string; reason: string; at: string; parts?: string[] } | null;
   /** «الاعتماد الجزئي» (ADR-090): each part, what the current stage decided on it, and the latest decision of any stage. */
   parts?: RequestPart[];
+  partsRefused?: PartRefused[];
   rejected?: { by: string | null; stage: string | null; reason: string | null; at: string } | null;
   /** The request made again from this rejected one; and, on that one, the rejected request it came from (ADR-139). */
   resentAs?: { id: string; number: string } | null;
@@ -1700,7 +1705,7 @@ export type DbMigrationListItem = {
 export type DbMigrationDumpInfo = { file: string; size: number; sha256: string; pgdmp: boolean };
 export type DbMigrationInbox = { folder: string; maxUploadBytes: number; files: DbMigrationDumpInfo[] };
 
-/** ADR «صحة الطلبات» (20 Nov 2026): the diagnostic shapes read by the system-administrator page and the home widget. */
+/** «إدارة الطلبات» (20 Nov and 28 Dec 2026; ADR-143): the shapes read by the system-administrator page and the home widget. */
 export type RequestHealthSummary = {
   scannedAt: string | null;
   open: number;
@@ -1712,29 +1717,53 @@ export type RequestHealthSummary = {
   outboxFailed: number;
   peopleWithoutLocalUnit: number;
 };
+export type RequestFamily = 'STATIONING' | 'FACILITY' | 'ACCESS';
 export type RequestHealthRow = {
   id: string;
   number: string;
+  family: RequestFamily;
+  title: string;
   state: string;
   kind: string;
+  /** The unit(s) the open step waits at; null when it waits for its requester or for nobody. */
+  waitingAt: string | null;
+  directed: boolean;
   requestingUnit: string;
   updatedAt: string;
   health: 'HEALTHY' | 'WAITING_REQUESTER' | 'WARNING' | 'STUCK';
   reasonCode: string | null;
   reasonText: string | null;
 };
+/** An open step: the unit it waits at (never a person), who can decide it there now, and why nobody can. */
+export type RequestStep = {
+  id: string;
+  name: string;
+  capacity: string;
+  unit: { id: string; name: string } | null;
+  directed: boolean;
+  home: { id: string; name: string } | null;
+  since: string | null;
+  people: string[];
+  problem: string | null;
+  problemText: string | null;
+};
+export type StepDirection = { unit: { id: string; name: string }; capacity: string; people: string[]; ok: boolean; message: string | null };
 export type RequestHealthDiagnosis = {
   id: string;
   number: string;
+  family: RequestFamily;
+  title: string;
   state: string;
   kind: string;
+  steps: RequestStep[];
+  directable: boolean;
   requestingUnit: string | null;
   createdAt: string;
   updatedAt: string;
   lastDecidedAt: string | null;
   sinceLastHours: number;
   routeNo: number;
-  stages: { position: number; stageKey: string; label: string; permission: string; final: boolean; decided: boolean; mark: 'APPROVED' | 'CARRIED' | null; decidedAt: string | null }[];
+  stages: { position: number; stageKey: string; label: string; permission: string | null; final: boolean; decided: boolean; mark: string | null; decidedAt: string | null }[];
   health: 'HEALTHY' | 'WAITING_REQUESTER' | 'WARNING' | 'STUCK';
   reason: { code: string; message: string };
   repairs: { code: string; label: string; endpoint: string; why: string }[];

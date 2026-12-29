@@ -3,6 +3,7 @@ import { api, type HelpDoc, type HelpHit, type SupportCase, type SupportCaseRow,
 import { Markdown } from '../components/support/Markdown';
 import { Heading, Icon } from '../components/ui';
 import { useApp } from '../lib/app';
+import { byTopic } from '../lib/helpTopics';
 import { CATEGORY_LABEL, PRIORITY_LABEL, STATUS_LABEL, clientInfo, lastView } from '../lib/support';
 import './support.css';
 
@@ -75,7 +76,7 @@ function Hub() {
 }
 
 /** «دليل تمركز»: the server answers from verified documents the person may see; each hit names its source. */
-export function HelpSearch({ onReport }: { onReport: () => void }) {
+export function HelpSearch({ onReport, screen }: { onReport: () => void; screen?: string }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<HelpHit[] | null>(null);
   const [index, setIndex] = useState<HelpHit[]>([]);
@@ -134,14 +135,20 @@ export function HelpSearch({ onReport }: { onReport: () => void }) {
         ))}
       {hits == null && index.length > 0 && (
         <div className="sp-index">
-          <h4>الشروح المتاحة لك</h4>
-          <ul>
-            {index.map((h) => (
-              <li key={h.resource}>
-                <button className="sp-link" onClick={() => void open(h.resource)}>{h.title}</button>
-              </li>
+          <div className="sp-topics" data-testid="help-topics">
+            {byTopic(index, screen).map((t) => (
+              <section key={t.title}>
+                <h4>{t.title}</h4>
+                <ul>
+                  {t.docs.map((h) => (
+                    <li key={h.resource}>
+                      <button className="sp-link" onClick={() => void open(h.resource)}>{h.title}</button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </div>

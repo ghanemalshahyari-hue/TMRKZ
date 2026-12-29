@@ -227,11 +227,11 @@ public class OutboxProcessor {
     private void waiting(long eventId, UUID requestId, String number, Map<String, Object> a, String why) {
         java.util.Set<UUID> requesters = separation.requester(requestId);
         for (Map<String, Object> t : jdbc.sql("""
-                select stage_key, role_code, target_org_id, final, assigned_person_id from task_assignment
+                select stage_key, role_code, target_org_id, final, directed_by from task_assignment
                 where request_id = :r and status = 'OPEN' and target_org_id is not null""").param("r", requestId).query().listOfRows()) {
-            java.util.Set<UUID> people = new java.util.LinkedHashSet<>(t.get("assigned_person_id") != null ? java.util.Set.of((UUID) t.get("assigned_person_id"))
-                    : places.scope((String) t.get("role_code"), (UUID) t.get("target_org_id"), requesters).people());
+            java.util.Set<UUID> people = new java.util.LinkedHashSet<>(places.scope((String) t.get("role_code"), (UUID) t.get("target_org_id"), requesters).people());
             people.removeAll(requesters);
+            people.removeAll(separation.human((UUID) t.get("directed_by")));
             people.removeAll(separation.earlierApprovers(requestId, (String) t.get("stage_key")));
             boolean last = Boolean.TRUE.equals(t.get("final"));
             for (UUID p : people) {

@@ -16,7 +16,7 @@ import { formatArea } from './footprint';
  * - MOVE: the current site → proposed site connection, a neutral line with its distance as information. It has no
  *   range or verdict, because re-stationing has no distance restriction.
  */
-export type RequestMapProps = { role: string; label?: string; siteId?: string; leg?: 'primary' | 'alternative'; rotate?: number; tone?: 'ok' | 'warn' | 'bad' | 'none' };
+export type RequestMapProps = { role: string; label?: string; name?: string; size?: string; short?: string; side?: string; siteId?: string; leg?: 'primary' | 'alternative'; rotate?: number; tone?: 'ok' | 'warn' | 'bad' | 'none' };
 export type RequestMapFeature = GeoJSON.Feature<GeoJSON.Geometry, RequestMapProps>;
 
 /** The roles of the named sites and areas (one label point each). */
@@ -28,6 +28,9 @@ export const LABELS = {
   PRIMARY: 'منطقة الانتشار الرئيسية',
   ALTERNATIVE: 'منطقة الانتشار الفرعية',
 } as const;
+
+/** Once the units have moved, where they came from is no longer where they are. */
+export const startName = (r: Pick<RestationingRequest, 'activation' | 'purpose'>) => (r.activation && r.purpose === 'RESTATIONING' ? 'الموقع قبل النقل' : LABELS.CURRENT);
 
 /** The centre a site or an area is measured from: the shared anchor of every part (a MultiPolygon included). */
 export const centre = (g: SiteGeometry) => anchorOf(partsOf(g));
@@ -45,6 +48,17 @@ export function legText(d: number, l: RestationingLeg | undefined): { text: stri
   return { text: `${kmText(d)} · ${range} · ${tone === 'ok' ? 'ضمن النطاق' : tone === 'warn' ? 'يتجاوز المسموح' : 'خارج النطاق'}`, tone };
 }
 
+/**
+ * Where a name stands beside its shape, best side first («N» above, «S» below, «E», «W»): away from the lines that meet there,
+ * so a name never covers a line or its arrow (owner, 28 Dec 2026).
+ */
+export function sidesFreeOf(lines: number[]): string {
+  const free = (at: number) => Math.min(180, ...lines.map((b) => Math.abs(((b - at + 540) % 360) - 180)));
+  return ([['N', 0, 2], ['S', 180, 1], ['E', 90, 0], ['W', 270, 0]] as const)
+    .map(([k, at, first]) => ({ k, room: Math.min(free(at), 90) + first }))
+    .sort((a, b) => b.room - a.room).map((x) => x.k).join('');
+}
+
 /** {@code editing}: the area an editor draws itself (owner, 29 Nov 2026) — not drawn here, but its distance lines are. */
 export function requestFeatures(r: RestationingRequest, checks: RestationingChecks | null, hideSite = false, editing: 'primary' | 'alternative' | null = null): GeoJSON.FeatureCollection<GeoJSON.Geometry, RequestMapProps> {
   const out: RequestMapFeature[] = [];
@@ -54,17 +68,17 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
     out.push({ type: 'Feature', geometry: g as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role } });
     const p = labelPoint(g);
     const size = siteArea(partsOf(g));
-    point(p.lng, p.lat, { role, label: size > 0 ? `${label} · ${formatArea(size)}` : label, ...(siteId ? { siteId } : {}) });
+    point(p.lng, p.lat, { role, label: size > 0 ? `${label} · ${formatArea(size)}` : label, name: label, size: size > 0 ? formatArea(size) : '', ...(siteId ? { siteId } : {}) });
   };
   const current: SiteGeometry[] = [];
   for (const s of r.currentSites) {
     // a MultiPolygon current site is drawn with every part (owner, 4 Nov 2026); a Point has no footprint to draw
     if (s.geometry?.type === 'Polygon' || s.geometry?.type === 'MultiPolygon') {
-      named(s.geometry as SiteGeometry, 'CURRENT', `${LABELS.CURRENT} · ${s.site.name}`, s.site.id);
+      named(s.geometry as SiteGeometry, 'CURRENT', `${startName(r)} · ${s.site.name}`, s.site.id);
       current.push(s.geometry as SiteGeometry);
     } else if (s.geometry?.type === 'Point') {
       const [lng, lat] = s.geometry.coordinates as [number, number];
-      point(lng, lat, { role: 'CURRENT', label: `${LABELS.CURRENT} · ${s.site.name}`, siteId: s.site.id });
+      point(lng, lat, { role: 'CURRENT', label: `${startName(r)} · ${s.site.name}`, siteId: s.site.id });
     }
   }
   const c = r.content;
@@ -106,7 +120,7 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
       if (d < 1) continue;
       out.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[from.lng, from.lat], [to.lng, to.lat]] }, properties: { role: 'MOVE' } });
       const mid = destination(from, bearing(from, to), d / 2);
-      point(mid.lng, mid.lat, { role: 'MOVE_LABEL', label: `المسافة: ${kmText(d)}` });
+      point(mid.lng, mid.lat, { role: 'MOVE_LABEL', label: `المسافة: ${kmText(d)}`, short: kmText(d) });
       // the head stops short of the proposed site's centre, where its label sits
       const head = destination(from, bearing(from, to), d * 0.92);
       point(head.lng, head.lat, { role: 'MOVE_HEAD', rotate: bearing(from, to) });
@@ -121,7 +135,7 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
     const t = legText(d, checks?.legs?.find((x) => x.leg === leg));
     out.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[a.lng, a.lat], [b.lng, b.lat]] }, properties: { role: 'LEG', leg, tone: t.tone } });
     const mid = destination(a, bearing(a, b), d / 2);
-    point(mid.lng, mid.lat, { role: 'LEG_LABEL', leg, tone: t.tone, label: t.text });
+    point(mid.lng, mid.lat, { role: 'LEG_LABEL', leg, tone: t.tone, label: t.text, short: kmText(d) + (t.tone === 'bad' ? ' · خارج النطاق' : t.tone === 'warn' ? ' · يتجاوز المسموح' : '') });
     // the direction of the leg (owner brief «TRUE OFFLINE 3D TERRAIN», §9–§11): an arrowhead short of the area's centre
     const head = destination(a, bearing(a, b), d * 0.9);
     point(head.lng, head.lat, { role: 'LEG_HEAD', leg, rotate: bearing(a, b) });
@@ -129,5 +143,16 @@ export function requestFeatures(r: RestationingRequest, checks: RestationingChec
   // from the new site, the requested site, or — a deployment-area request, which moves nothing — the current site (owner, 29 Nov 2026)
   legLine(siteShape ?? (isShape(target?.geometry) ? (target!.geometry as unknown as SiteGeometry) : null) ?? current[0] ?? null, c.primary as SiteGeometry | null, 'primary');
   legLine(c.primary as SiteGeometry | null, c.alternative as SiteGeometry | null, 'alternative');
+  // the bearings of the lines at each named place, then the side its name takes
+  const lines = out.filter((f) => f.geometry.type === 'LineString').map((f) => (f.geometry as GeoJSON.LineString).coordinates.map(([lng, lat]) => ({ lng, lat })));
+  for (const f of out) {
+    if (f.geometry.type !== 'Point' || !(SITE_ROLES as readonly string[]).includes(f.properties.role)) continue;
+    const [lng, lat] = f.geometry.coordinates;
+    const at = { lng, lat };
+    f.properties.side = sidesFreeOf(lines.flatMap(([a, b]) => {
+      const near = distanceM(a, b) * 0.1;
+      return distanceM(at, a) < near ? [bearing(a, b)] : distanceM(at, b) < near ? [bearing(b, a)] : [];
+    }));
+  }
   return { type: 'FeatureCollection', features: out };
 }

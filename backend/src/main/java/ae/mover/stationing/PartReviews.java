@@ -233,6 +233,27 @@ public class PartReviews {
         return out;
     }
 
+    /** The areas the final approval refused and the request went on without (ADR-117): its requester reads which, by whom and why. */
+    public List<Map<String, Object>> refused(UUID id, String purpose, RestationingContent c) {
+        List<String> kept = partsOf(purpose, c);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Map<String, Object>> stage : stored(id).values()) {
+            stage.forEach((part, rec) -> {
+                if ("REJECTED".equals(rec.get("state")) && !kept.contains(part)) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("part", part);
+                    m.put("label", LABEL.get(part));
+                    m.put("by", rec.get("byName"));
+                    m.put("stage", rec.get("stageLabel"));
+                    m.put("reason", rec.get("note"));
+                    m.put("at", rec.get("at"));
+                    out.add(m);
+                }
+            });
+        }
+        return out;
+    }
+
     private static String status(Map<String, Object> rec, String fp) {
         if (rec == null) {
             return "PENDING";

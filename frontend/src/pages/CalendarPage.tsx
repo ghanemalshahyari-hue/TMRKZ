@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type { AvailabilityGrid, GridCell, MapFeature, ReservationItem } from '../api/types';
+import { StationingReports } from '../components/StationingReports';
 import { StaticMap } from '../components/map/StaticMap';
 import { WeekPicker } from '../components/WeekPicker';
 import { Heading } from '../components/ui';
@@ -18,7 +19,13 @@ const CELL_LABEL: Record<GridCell, string> = {
 const CELL_CLASS: Record<GridCell, string> = { FREE: 'free', PARTIAL: 'partial', BUSY: '', PENDING: 'pending', NO_RESOURCES: 'none' };
 const CELL_SYMBOL: Record<GridCell, string> = { FREE: '', PARTIAL: '◐', BUSY: '✕', PENDING: '⏳', NO_RESOURCES: '–' };
 
+/** Facilities to book, or, for whoever has none, the stationing reports (owner, 28 Dec 2026; ADR-141). */
 export function CalendarPage() {
+  const { sites } = useApp();
+  return sites.length > 0 && !sites.some((s) => s.resources.length > 0) ? <StationingReports /> : <Bookings />;
+}
+
+function Bookings() {
   const app = useApp();
   const { sites, selectedSiteId, setSelectedSiteId, summaryOnly, revision } = app;
   const [weekStart, setWeekStart] = useState(() => todayDubai());
@@ -66,12 +73,15 @@ export function CalendarPage() {
   return (
     <>
       <Heading
-        title="الإشغال عبر الزمن"
-        description="حالة المرفق تتبع الفترة؛ سجل الموقع يحتفظ بهويته."
+        title="الإشغال والحجوزات"
+        description="المتاح والمحجوز من المرافق خلال سبعة أيام."
         // the seven days are chosen by click: year, month and day (owner, 11 Nov 2026)
         actions={<WeekPicker start={weekStart} onChange={setWeekStart} />}
       />
       {error && <div className="note red" style={{ marginBottom: 15 }}>{error}</div>}
+      {grid && !rows.some((r) => r.cells.some((c) => c !== 'NO_RESOURCES')) && (
+        <div className="note" style={{ marginBottom: 15 }} data-testid="calendar-none">لا توجد في نطاقك مرافق قابلة للحجز، فالجدول أدناه فارغ. طلبات التمركز في «متابعة الطلبات».</div>
+      )}
       <div className="calendar-layout">
         <div className="stack">
           <StaticMap className="calendar-map" features={features} selectedSiteId={selected} onSelect={setSelectedSiteId} label="خريطة إشغال اليوم المختار" />

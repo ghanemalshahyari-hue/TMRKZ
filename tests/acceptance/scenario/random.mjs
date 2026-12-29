@@ -1,0 +1,9 @@
+// Anybody clicking anywhere: random harmless controls on random pages; nothing may break, no page may go blank.
+import { film, rnd } from './ui.mjs';
+const { ok, open, b, done, shot } = await film('random'); const NO = /حذف|إرسال|اعتماد|موافقة|رفض|إرجاع|إنهاء|إيقاف|إلغاء|حفظ|نشر|البدء|تحديث|استعادة|نسخ|تصدير|تنزيل|خروج|تعيين|منح|سحب|تفعيل|مسح|إنشاء|مزامنة|تشغيل|اختبار|توليد|تطبيق|مجموعة|إعادة/;
+const users = 'p05.req p06.h1 p08.ops p09.fin p12.view p14.admin t.admin t.manager t.requester t.facilities'.split(' '); let total = 0;
+await Promise.all(Array.from({ length: 3 }, async () => { for (let u; (u = users.shift());) { const p = await open(u); p.setDefaultTimeout(2500); let k = 0; const path = [];
+  for (let i = 0; i < 40; i++) { const all = p.locator('dialog[open] button:enabled:visible, dialog[open] [role=tab]:visible'); const inDialog = await all.count(); const l = inDialog ? all : p.locator('button:enabled:visible, a[href^="#"]:visible, summary:visible'); const c = await l.count(); if (!c) { await p.keyboard.press('Escape'); continue; } const e = l.nth(Math.floor(rnd() * c)); const t = ((await e.innerText().catch(() => '')) + ' ' + (await e.getAttribute('aria-label').catch(() => '') ?? '')).replace(/\s+/g, ' ').trim(); if (NO.test(t)) continue; try { await e.click({ timeout: 2000 }); } catch { await p.keyboard.press('Escape'); continue; } k++; path.push(t.slice(0, 25)); await p.waitForTimeout(600);
+    const s = await p.evaluate(() => ({ n: document.querySelector('main')?.innerText.trim().length ?? 0, bad: (document.body.innerText.match(/undefined|NaN|\[object|Invalid Date/) ?? [])[0] })); if (s.n < 20 || s.bad || p.trouble.length) { ok(false, `${u}: خلل بعد «${path.slice(-4).join(' ← ')}»`, JSON.stringify({ ...s, t: p.trouble })); p.trouble.length = 0; await shot(p, u); } }
+  total += k; ok(k > 10, `${u}: ${k} نقرة عشوائية`); await p.context().close(); } }));
+ok(true, `المجموع ${total} نقرة`); await done();

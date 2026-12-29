@@ -2042,9 +2042,66 @@ Delivered on the one app (:8088); the fictional environment is recreated with `s
 - **Done:** four tabs, one row and one button for each request, facility and booking requests in the same list, the search on «بحث», the open request numbered
   beside its list, partial approval simplified, a refused request edited and sent again, the screen hidden from «معتمد طلبات الصلاحية».
 - **Checks:** three backend classes, the whole frontend suite, and `tests/acceptance/requests-board.mjs` in Edge on the fictional environment; Chromium 105 looked at. The whole backend suite was not run.
-- **Seen, not changed:** on a phone the top bar is about 23 px wider than the screen, on every page.
+- **Phone:** the top bar was about 23 px wider than the screen; corrected the same day (below).
 - **Open:** on this PC and in git; no signed release, not on the USB nor the VM. The user guide's slides of this screen show the earlier one.
 
 ## The new logo (28 Dec 2026; owner; ADR-140)
 - **Done:** the owner's approved logo is on the sign-in page, the top bar, the home page, the browser tab and the desktop notices. No signed release, not on the USB nor the VM.
 - **Not tried:** the TMRKZ Keycloak theme's page (not the one in use) and a real desktop notice. The user guide's slides show the earlier mark.
+
+## The whole application tried from its screens (28 Dec 2026; owner)
+
+`tests/acceptance/scenario/` works by clicks, keys and the wheel only, on the fictional environment (:8096): 92 checks in five journeys, 23 accounts opening
+every page of their menu, about 1,000 random clicks. Corrected: an activated restationing keeps the site the unit left (`RestationingChecks.sitesBefore`);
+the approval document and the audit log in words and local time; a reply being written on the support desk survives a claim; a deleted draft is not opened
+again; the delegation window says who may choose a person; permission-request types left out of the facility filter; exported file names; double titles.
+Open for the owner: whom an approver may delegate to, others' drafts shown to approvers, the «MV-» prefix, two sites of one name.
+Not tried: the VM, enterprise HR/directory, the assistant's model, certificate signing from the screens, updates and restore, an extension from the screens,
+the whole backend suite (`SupportIT.knowledge` fails as before).
+
+**Names and distances on the request map (28 Dec 2026; owner).** A site or an area is named in its own colour without a plate, on the side its lines leave free
+(`requestMap.sidesFreeOf`); a distance is its number alone on a small plate in the colour of its line, red or amber with a word only when it breaks the policy.
+The allowed range stays in the checks beside the map. The 3D cards are unchanged. Evidence: `requestMap.test.ts`, `scenario/map-names.mjs`.
+
+**Walked through as a user (28 Dec 2026; owner).** Every page of every kind of account, then a phone. Corrected: «متابعة الطلبات» pressed inside a new
+request kept the form on screen; shapes drawn and a reason written were lost without a word on leaving (`lib/unsaved.ts` asks first; the browser's back
+button is not covered); «تهيئة مواقع التمركز» opened first stood unstyled; the shared units tree did not open down to a unit reached by its address
+(`UnitTree`); every page was wider than a phone. Eased: Ctrl+K, a search result opens its own unit or site, «التالي» names its step, an approval says who asked
+and since when, the home without its counts repeated, plain words in «المستخدمون والصلاحيات» and «الوحدات», files chosen in Arabic, the floating buttons
+clear of the last line on pages that scroll. No rule, right or data changed. Evidence: `scenario/kinder.mjs`, `scenario/tree.mjs`, `unsaved.test.ts`.
+The nine ideas put to the owner were approved the same day and built (below).
+
+## Automatic drafts, request numbers and the owner's nine points (28 Dec 2026; owner; ADR-141)
+- **Done:** all nine. V76 adds the number register. Old request numbers and existing site names were not changed.
+- **Checks:** 18 backend classes on what the change touches, all passing but `SupportIT.knowledge` (fails as before); the frontend suite; `tests/acceptance/scenario/nine.mjs` in Edge on the
+  fictional environment, with a lost connection, the dark theme and a phone's width.
+- **Not tried:** the VM and Chromium 105 on the new pages, `/docs/` on :8088 as a signed-in administrator (without sign-in it answers 401), the whole backend suite.
+- **Open:** the VM does not have it yet. The user guide's slides show the earlier screens.
+
+## Every decision of a request tried from the screens (28 Dec 2026; owner; ADR-142)
+- **Tried** (`tests/acceptance/scenario/cycle.mjs`, fictional environment, one browser per person): return of one part, correction, return at a later stage, refusal, preparing again, approval in
+  part, the refused area asked for alone, an approver's own correction, cancellation refused and accepted, cancellation before the start, extension, early return, deletion of a draft and by the
+  administrator; facility requests returned, refused, made again, approved, a booking cancelled; permission requests returned, refused, withdrawn, passed over the unit's reviewer.
+- **Corrected:** an area refused in a partial approval was not said on the request; a draft not finished could not be deleted; a decision from an older screen (ADR-142); the list kept what it
+  showed on coming back to it; advice to refuse a permission was called an approval; a facility refusal's reason was missing beside the list; a booking's cancellation read «دائم»; «0 كم» on an extension.
+- **After an approval** (`scenario/booking.mjs`): a booking extended, its dates changed, vacated with a handover record, handed over, received and closed. Two bookings of one facility on the
+  same dates: the second approval is refused.
+- **Corrected there:** the review desk kept the request read before, with its decision buttons, until the one chosen arrived; «الاعتمادات» said «لا شيء بانتظارك» with facility requests
+  waiting, and opened a finished one first; a cancellation or an evacuation asked for an unused end date and offered other facilities; an extension let a start be typed that was never used.
+- **Not tried from the screens:** certificate signing, a pause after a hierarchy change, a return on HR's word (backend tests cover them); the older browser of the VM.
+
+## Requests wait at the unit; «إدارة الطلبات» directs a stuck one (28 Dec 2026; owner; ADR-143)
+- **Found.** Stationing requests already waited at units. A facility or permission step could be tied to one person after an HR synchronisation, an appointment or the access manager's choice, and a
+  facility request without an approver was refused at sending.
+- **Now.** No step belongs to a person. A request without an approver is sent, waits at its unit, and reaches whoever is given the capacity there. Schema V77 releases what was tied.
+- **«إدارة الطلبات»** (system administrator; «المزيد» or the settings page): open requests of the three kinds, stuck first, the unit each waits at and why. The open step is directed to a unit of the
+  hierarchy, with who would decide there shown first, and can be sent back. Whoever directs does not decide it. Guide: `okf/how-to/manage-requests.md`.
+- **Corrected while trying:** the administrator's opening of a request appeared in its log as the last action; a refusal in the dialog was grey.
+- **Tried from the screens** (`tests/acceptance/scenario/direct.mjs`, fictional environment): a stationing request with its approvers' accounts stopped, directed to another command and decided there,
+  the next level waiting and reaching an approver added afterwards; a permission request directed and sent back; a facility booking directed and its step decided there; dark and phone width.
+- **Limits.** A direction moves the open step only; the route of the type is changed in its own page. A request paused by a hierarchy change is sent again by its requester first.
+  `tests/acceptance/audit/sod-browser.mjs` was adapted and not run (it needs the `tmrkz-test` environment). Not tried in the VM's older browser. The whole backend suite was not run.
+
+**Two answers (28 Dec 2026; owner).** Approvers keep seeing a unit's drafts: a request is the unit's, not its maker's. A site named as a registered one shows a warning while it is typed — in «تهيئة المواقع»
+(new and edit), the site registration request and the map's new site — and may still be saved. Spelling variants (alef, ya, ta marbuta, spaces) count as the same name; the warning does not say where the
+other site is, and names in requests not yet approved are not compared.

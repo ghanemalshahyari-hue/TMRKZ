@@ -1,7 +1,6 @@
 package ae.mover.stationing;
 
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +20,7 @@ import ae.mover.common.ApiException;
 import ae.mover.common.Db;
 import ae.mover.common.ErrorCode;
 import ae.mover.common.Json;
+import ae.mover.common.RequestNumbers;
 import ae.mover.stationing.RestationingService.Req;
 
 /**
@@ -151,8 +151,7 @@ public class RestationingLifecycle {
             RestationingContent c = parent.content();
             RestationingContent ext = new RestationingContent(c.kind(), current, newEnd, c.scope(), c.occupants(), c.site(), c.primary(),
                     c.alternative(), c.exceptions(), reason(in == null ? null : new AskInput(in.reason())));
-            long seq = jdbc.sql("select nextval('restationing_request_no')").query(Long.class).single();
-            String number = "RS-" + now.atZone(ZoneOffset.UTC).getYear() + "-" + String.format("%04d", seq);
+            String number = RequestNumbers.draft(jdbc, RequestNumbers.Series.STATIONING);
             UUID id = UUID.randomUUID();
             jdbc.sql("""
                     insert into restationing_request(id, number, requester_id, requesting_unit_id, state, kind, parent_request_id, start_at, end_at,

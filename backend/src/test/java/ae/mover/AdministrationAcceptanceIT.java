@@ -30,6 +30,16 @@ class AdministrationAcceptanceIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("ADR-141: the documentation files open for the system administrator and the developer only")
+    void documentationForAdministratorAndDeveloper() {
+        person("dev", "DEVELOPER", root);
+        assertThat(login("admin").get("/docs-access").status()).isEqualTo(204);
+        assertThat(login("dev").get("/docs-access").status()).isEqualTo(204);
+        assertThat(login("req").get("/docs-access").status()).isEqualTo(403);
+        assertThat(login("apr").get("/docs-access").status()).isEqualTo(403);
+    }
+
+    @Test
     @DisplayName("AT-27: with PKI selected but no provider connected, approval fails closed and nothing is recorded")
     void signatureProviderUnavailable() {
         String type = requestType("NEW_RESERVATION", finalOnly(), null);

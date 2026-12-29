@@ -1,3 +1,4 @@
+import { FilePick } from '../FilePick';
 import { useEffect, useState } from 'react';
 import { api, urls } from '../../api/client';
 import type { ImportJob, MapPackage } from '../../api/types';
@@ -107,7 +108,7 @@ export function ImportDialog({
         <div className="row">
           <label className="field">
             <span>الملف</span>
-            <input type="file" accept=".geojson,.json,.kml" onChange={(e) => (setFile(e.target.files?.[0] ?? null), setJob(null))} aria-label="ملف الحدود" />
+            <FilePick accept=".geojson,.json,.kml" onChange={(e) => (setFile(e.target.files?.[0] ?? null), setJob(null))} aria-label="ملف الحدود" />
           </label>
           <label className="field">
             <span>نظام الإحداثيات المعلن</span>
@@ -285,7 +286,7 @@ export function PackageManager({ open, onClose, onChanged, onPreview }: { open: 
       <div className="dialog-content">
         <label className="field">
           <span>رفع حزمة (ZIP يحتوي manifest.json وملف الخلفية)</span>
-          <input type="file" accept=".zip" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} aria-label="ملف الحزمة" />
+          <FilePick accept=".zip" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} aria-label="ملف الحزمة" />
           <small>العارض المثبت يدعم SVG وصور PNG/JPEG مسندة بحدود EPSG:4326. حزم PMTiles وMBTiles وXYZ غير مدعومة في هذا الإصدار.</small>
         </label>
         <label className="field">

@@ -137,9 +137,10 @@ public class RequestController {
     }
 
     @PatchMapping("/requests/{id}/draft")
-    public RequestViews.RequestDetail updateDraft(Actor actor, @PathVariable UUID id, @RequestBody DraftInput in) {
+    public RequestViews.RequestDetail updateDraft(Actor actor, @PathVariable UUID id, @RequestBody DraftInput in,
+                                                  @RequestParam(defaultValue = "false") boolean auto) {
         var ctx = access.context(actor);
-        requests.updateDraft(ctx, id, in);
+        requests.updateDraft(ctx, id, in, auto);
         return views.detail(ctx, id);
     }
 

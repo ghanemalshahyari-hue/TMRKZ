@@ -12,6 +12,9 @@ export function fullDate(v: string | null | undefined): string {
     : 'دائم';
 }
 
+/** A cancellation or an evacuation has the day it takes effect and no end: it was shown as «دائم» (28 Dec 2026). */
+export const hasEnd = (kind: string | undefined) => kind !== 'CANCELLATION' && kind !== 'EVACUATION';
+
 export function fullTime(v: string | null | undefined): string {
   return v
     ? new Intl.DateTimeFormat('ar-AE', {

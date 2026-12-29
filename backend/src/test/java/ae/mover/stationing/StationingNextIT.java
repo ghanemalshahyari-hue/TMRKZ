@@ -206,10 +206,10 @@ class StationingNextIT extends RestationingTestBase {
         assertThat(login("apSec").post("/restationing-requests", Map.of("requestingUnitId", sec.toString(), "purpose", "DEPLOYMENT_AREAS",
                 "content", deployment(fresh, 0))).status()).as("its own right").isEqualTo(403);
         String id = request("DEPLOYMENT_AREAS", deployment(fresh, 0), sec);
-        assertThat(login("rq").post("/restationing-requests", Map.of("requestingUnitId", sec.toString(), "purpose", "DEPLOYMENT_AREAS",
-                "content", deployment(fresh, 0.1))).status()).as("one open request per unit").isEqualTo(400);
         Res s = login("rq").post("/restationing-requests/" + id + "/submit", Map.of());
         assertThat(s.status()).as(s.toString()).isEqualTo(200);
+        assertThat(login("rq").post("/restationing-requests", Map.of("requestingUnitId", sec.toString(), "purpose", "DEPLOYMENT_AREAS",
+                "content", deployment(fresh, 0.1))).status()).as("one open request per unit").isEqualTo(400);
         assertThat(keys(s.body().path("route"))).containsExactly("H:" + sec, "H:" + dept, "H:" + top, "O:operations", "F:final");
         assertThat(s.body().path("route").get(2).path("final").asBoolean()).as("the hierarchy no longer closes the route").isFalse();
 
@@ -323,11 +323,18 @@ class StationingNextIT extends RestationingTestBase {
         for (String who : List.of("apSec", "apDept", "apTop", "ops")) {
             assertThat(decide(who, id, "APPROVE").status()).as(who).isEqualTo(200);
         }
+        // a decision taken on an older screen is refused: the request changed since it was read (28 Dec 2026)
+        Res stale = login("fin").post("/restationing-requests/" + id + "/decision", Map.of("decision", "APPROVE", "version", 0));
+        assertThat(stale.status()).as(stale.toString()).isEqualTo(409);
         Res fin = login("fin").post("/restationing-requests/" + id + "/decision", split);
         assertThat(fin.status()).as(fin.toString()).isEqualTo(200);
         assertThat(fin.body().path("state").asText()).isEqualTo("ACTIVATED_PERMANENT");
         assertThat(fin.body().path("content").path("alternative").isNull() || fin.body().path("content").path("alternative").isMissingNode()).isTrue();
         assertThat(activeRoles(fresh)).containsExactly("PRIMARY");
+        // the requester reads on the activated request, and in the list, what was refused and why (28 Dec 2026)
+        assertThat(fin.body().path("partsRefused").path(0).path("part").asText()).isEqualTo("ALTERNATIVE");
+        assertThat(fin.body().path("partsRefused").path(0).path("reason").asText()).isEqualTo("أرض غير مناسبة");
+        assertThat(login("rq").get("/restationing-requests").body().findValues("partsRefused").getFirst().path(0).path("reason").asText()).isEqualTo("أرض غير مناسبة");
         assertThat(jdbc.sql("""
                 select count(*) from notification n join person p on p.id = n.person_id
                  where p.username = :u and n.kind = 'RESTATIONING_PART_REFUSED'""").param("u", "rq-" + sfx).query(Long.class).single()).isEqualTo(1);
@@ -716,10 +723,11 @@ class StationingNextIT extends RestationingTestBase {
         stationed(fresh2, shared);
         assertThat(hubUnit("rq", fresh).path("state").asText()).isEqualTo("DEPLOYMENT_MISSING");
         String first = request("DEPLOYMENT_AREAS", deployment(fresh, 0), sec);
-        assertThat(hubUnit("rq", fresh).path("state").asText()).isEqualTo("DEPLOYMENT_REQUEST_PENDING");
-        assertThat(login("rq").post("/restationing-requests", Map.of("requestingUnitId", sec.toString(), "purpose", "DEPLOYMENT_AREAS", "content", deployment(fresh, 0.1))).status())
-                .as("one open request").isEqualTo(400);
+        assertThat(hubUnit("rq", fresh).path("state").asText()).as("a draft holds nothing back (ADR-141)").isEqualTo("DEPLOYMENT_MISSING");
+        String other2 = request("DEPLOYMENT_AREAS", deployment(fresh, 0.1), sec);
         wholeRoute(first);
+        assertThat(login("rq").post("/restationing-requests/" + other2 + "/submit", Map.of()).status()).as("one open request, decided at sending").isEqualTo(400);
+        assertThat(login("rq").delete("/restationing-requests/" + other2).status()).isEqualTo(200);
         assertThat(hubUnit("rq", fresh).path("state").asText()).isEqualTo("DEPLOYMENT_COMPLETE");
         assertThat(allowed(hubUnit("rq", fresh), "DEPLOYMENT_AREAS")).isFalse();
         String firstPrimary = areaOf(fresh, "PRIMARY");

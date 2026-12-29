@@ -280,6 +280,18 @@ public class SiteService {
         return out;
     }
 
+    /** An active site of the same name, read as people read it: spaces, letter case and the forms of alef, ya and ta marbuta aside. */
+    public boolean nameTaken(String name, UUID except) {
+        String asked = sameName(name);
+        return !asked.isEmpty() && jdbc.sql("select name from site where status = 'ACTIVE' and id is distinct from :except")
+                .param("except", except, java.sql.Types.OTHER).query(String.class).list().stream().anyMatch(n -> sameName(n).equals(asked));
+    }
+
+    static String sameName(String name) {
+        return name == null ? "" : name.replaceAll("[\\u064B-\\u0652\\u0640]", "").replaceAll("[أإآ]", "ا").replace('ى', 'ي').replace('ة', 'ه')
+                .strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
     /** Parent sites from the root down (visible sites and tree context only). */
     public List<Ref> path(AccessContext ctx, UUID id) {
         Map<String, SiteView> byId = new HashMap<>();

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ApiError, api, onUnauthorized } from './api/client';
+import { ApiError, api, newIdempotencyKey, onUnauthorized } from './api/client';
 import type { SystemState, Me, OrgNode, Permission, RequestType, Settings, Site } from './api/types';
 import { RequestWizard } from './components/RequestWizard';
 import { AskHost } from './components/ask';
@@ -10,9 +10,7 @@ import { todayDubai } from './lib/dates';
 import { startVisibilityPoll } from './lib/visibilityPoll';
 import { clearMapContexts } from './lib/mapState';
 import { moreNav, primaryNav, restriction } from './lib/navigation';
-import { AccessInboxPage } from './pages/AccessInboxPage';
-import { AccessRequestPage } from './pages/AccessRequestPage';
-import { AllRequestsPage } from './pages/AllRequestsPage';
+import { AccessRequestsPage } from './pages/AccessRequestsPage';
 import { NewRequestPage } from './pages/NewRequestPage';
 import { AuditPage } from './pages/AuditPage';
 import { CalendarPage } from './pages/CalendarPage';
@@ -30,9 +28,10 @@ import { SitesPage } from './pages/SitesPage';
 import { WorkflowStudio } from './pages/WorkflowStudio';
 import { clearDesktopUser, startDesktopNotifications } from './lib/desktopNotifications';
 import { LAST_VIEW_KEY } from './lib/support';
-import { setGrantFacts, setSupportSeat } from './lib/navigation';
+import { setBookable, setGrantFacts, setSupportSeat } from './lib/navigation';
 import { setSiteSetupRule } from './lib/stationingHub';
 import { pageName, tabTitle } from './lib/title';
+import { LATE_SAVE, recoverUnfinished } from './lib/autosave';
 import { waitingGroups } from './lib/waiting';
 import { SupportConsolePage } from './pages/SupportConsolePage';
 import { SupportPage } from './pages/SupportPage';
@@ -204,9 +203,25 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       /* private window */
     }
   }, [me.id]);
+  // what an interrupted session left on this device becomes a draft in the system (ADR-141)
+  useEffect(() => {
+    if (!me.permissions.length) return undefined;
+    const recover = () => void recoverUnfinished(me.id).then((n) => n > 0 && (toast(n === 1 ? 'حُفظ ما كتبته قبل انقطاع الاتصال: تجده في «مسودات»' : `حُفظت ${n} طلبات كتبتها قبل انقطاع الاتصال: تجدها في «مسودات»`), bump()));
+    const late = () => bump();
+    recover();
+    window.addEventListener('online', recover);
+    window.addEventListener(LATE_SAVE, late);
+    return () => {
+      window.removeEventListener('online', recover);
+      window.removeEventListener(LATE_SAVE, late);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.id]);
+  const wizardKey = useMemo(() => (wizard ? newIdempotencyKey() : 'none'), [wizard]);
   setSupportSeat(me.supportSeat);
   setSiteSetupRule(me.siteSetup);
   setGrantFacts(me.grants);
+  setBookable(!sites.length || sites.some((x) => x.resources.length > 0));
 
   // reference data shared by screens; reloaded after mutations and identity changes
   // each list is asked for only with a right its endpoint accepts (a user holding one single action asks for none)
@@ -299,9 +314,9 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
       </Suspense>
     ),
     newRequest: () => <NewRequestPage />,
-    // «الطلبات» is merged into «متابعة الطلبات» (owner, 29 Nov 2026): its address opens it; only someone without the stationing
-    // workspace (permission requests alone) keeps the list page
-    allRequests: () => (restriction('restationing', can, me.summaryOnly) ? <AllRequestsPage /> : <MovedTo hash="#restationing?filter=mine" />),
+    // «الطلبات» is merged into «متابعة الطلبات» (owner, 29 Nov 2026): its address opens it; someone without the stationing
+    // workspace has the permission requests (ADR-141)
+    allRequests: () => <MovedTo hash={restriction('restationing', can, me.summaryOnly) ? '#accessInbox?tab=all' : '#restationing?filter=mine'} />,
     posture: () => (
       <Suspense fallback={<div className="tz-suspense-pane" aria-busy="true" />}>
         <PosturePage />
@@ -323,8 +338,8 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
     requestHealth: () => <RequestHealthPage />,
     audit: () => <AuditPage />,
     docs: () => <DocsPage />,
-    requestAccess: () => <AccessRequestPage />,
-    accessInbox: () => <AccessInboxPage />,
+    requestAccess: () => <AccessRequestsPage />,
+    accessInbox: () => <AccessRequestsPage />,
     support: () => <SupportPage />,
     supportConsole: () => <SupportConsolePage />,
   };
@@ -368,12 +383,15 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
         <TopNavigation me={me} view={shownView} links={links} more={more} create={create} onLogout={logout} navOpen={navOpen} setNavOpen={setNavOpen} />
         <button id="navShade" className="nav-shade" aria-label="إغلاق القائمة" onClick={() => setNavOpen(false)} hidden={!navOpen} />
         <main id="main" className="tz-main" tabIndex={-1}>
-          <ScreenBoundary resetKey={shownView}>{restriction(shownView, can, me.summaryOnly) ? <NoAccess /> : pages[shownView]()}</ScreenBoundary>
+          <ScreenBoundary resetKey={shownView}>{!restriction(shownView, can, me.summaryOnly) ? pages[shownView]()
+            // an old link to the approver's part, opened by someone who only asks: their own requests, never a refusal
+            : shownView === 'accessInbox' && !restriction('requestAccess', can, me.summaryOnly) ? <MovedTo hash="#requestAccess" /> : <NoAccess />}</ScreenBoundary>
         </main>
       </div>
       {/* TNQL's floating «الدعم» and «المساعد الذكي» on every signed-in screen (ADR-056) */}
       <FloatingAssist view={shownView} />
-      <RequestWizard request={wizard} update={wizardUpdate} onUpdateHandled={() => setWizardUpdate(null)} onClose={() => (setWizard(null), setWizardUpdate(null))} />
+      {/* each request opened has its own form: one left before its last save still saves itself (ADR-141) */}
+      <RequestWizard key={wizardKey} request={wizard} update={wizardUpdate} onUpdateHandled={() => setWizardUpdate(null)} onClose={() => (setWizard(null), setWizardUpdate(null))} />
       <AskHost />
       <div id="toast" className="toast" role="status" hidden={!toastMsg}>
         {toastMsg}

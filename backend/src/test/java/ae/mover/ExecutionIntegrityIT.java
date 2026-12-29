@@ -149,13 +149,11 @@ class ExecutionIntegrityIT extends IntegrationTest {
                 select tr.reason from execution_task e join task_reassignment tr on tr.task_id = e.id
                 where e.request_id = :r and e.key = 'receipt'""").param("r", id).query(String.class).single())
                 .as("nobody holds the receiving role").isEqualTo("NO_HOLDER");
-        // the requester is never offered the handover, even when assigned through the screen
-        String routed = jdbc.sql("""
-                select tr.id::text from execution_task e join task_reassignment tr on tr.task_id = e.id
-                where e.request_id = :r and e.key = 'handover'""").param("r", id).query(String.class).single();
-        Res toRequester = login("admin").post("/task-reassignments/" + routed + "/assign", Map.of("personId", req.toString(),
-                "reason", "محاولة إسناد التسليم لمقدم الطلب"));
-        assertThat(toRequester.status()).as(toRequester.toString()).isEqualTo(403);
+        // the requester is never offered the handover; whoever holds the role later is (ADR-143)
+        String step = jdbc.sql("select id::text from execution_task where request_id = :r and key = 'handover'").param("r", id).query(String.class).single();
+        assertThat(complete(login("req"), step, "سلّمت المرفق لنفسي").status()).isEqualTo(403);
+        person("fac2", fac, orgA);
+        assertThat(complete(login("fac2"), step, "محضر تسليم المرفق").status()).isEqualTo(200);
     }
 
     @Test
@@ -179,7 +177,7 @@ class ExecutionIntegrityIT extends IntegrationTest {
                 select t.assigned_person_id, t.awaiting_assignment, tr.resolved_at is not null as resolved, tr.resolution_reason
                 from task_assignment t join task_reassignment tr on tr.task_id = t.id where t.request_id = :r""")
                 .param("r", id).query().singleRow();
-        assertThat(task.get("assigned_person_id")).isEqualTo(holder);
+        assertThat(task.get("assigned_person_id")).as("the step is the unit's, on nobody's name (ADR-143)").isNull();
         assertThat(task.get("awaiting_assignment")).isEqualTo(false);
         assertThat(task.get("resolved")).isEqualTo(true);
         assertThat((String) task.get("resolution_reason")).contains("تلقائياً");

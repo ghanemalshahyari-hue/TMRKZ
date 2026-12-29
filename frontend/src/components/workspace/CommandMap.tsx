@@ -104,7 +104,7 @@ export default function CommandMap({ sites, current, highlight, warning, inRevie
   }, [map, data]);
 
   // Fit to the highlighted points ONLY when the person explicitly asked for a filter (an attention row or a cluster expand).
-  // Selecting a site, or opening the map for the first time, never moves the camera (owner, 20 Nov 2026: a click on the map must zoom IN, not OUT).
+  // Selecting a site never moves it out (owner, 20 Nov 2026: a click on the map must zoom IN, not OUT).
   useEffect(() => {
     if (!map) return;
     if (!highlight || highlight.length === 0) return; // no filter: do not touch the camera
@@ -118,6 +118,27 @@ export default function CommandMap({ sites, current, highlight, warning, inRevie
     const ys = pts.map((p) => p[1]);
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 48, maxZoom: 14, duration: 500 });
   }, [map, data, highlight]);
+
+  // the map opens on the person's own sites (owner, 28 Dec 2026; ADR-141), once, and not after they moved it or chose something
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!map || opened.current) return undefined;
+    const touched = () => (opened.current = true);
+    map.once('dragstart', touched);
+    map.once('wheel', touched);
+    if (highlight?.length || selection.kind !== 'none') touched();
+    const pts = data.features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number]);
+    if (pts.length && !opened.current) {
+      touched();
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 60, maxZoom: 11, duration: 0 });
+    }
+    return () => {
+      map.off('dragstart', touched);
+      map.off('wheel', touched);
+    };
+  }, [map, data, highlight, selection.kind]);
 
   // Reflect the current selection on the layers (the one «selected-label» layer).
   useEffect(() => {

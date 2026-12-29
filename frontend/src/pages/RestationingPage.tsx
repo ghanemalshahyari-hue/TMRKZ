@@ -1,3 +1,4 @@
+import { startName } from '../lib/requestMap';
 import { PURPOSE_TITLE, isCreatablePurpose, isPurpose, type Purpose } from '../lib/requestPurpose';
 import { PartReviewPanel, ReturnedParts } from '../components/workspace/PartReviewPanel';
 import { flatSource } from '../components/tree/tree';
@@ -38,6 +39,8 @@ import { decidesExcess, excessLines } from '../lib/workspace';
 import { isFlowPurpose } from '../lib/deploymentAreasFlow';
 import { PurgeRequest } from '../components/PurgeRequest';
 import { RestationingEditor } from './RestationingEditor';
+import { mayLeave } from '../lib/unsaved';
+import { recovered } from '../lib/autosave';
 import './restationing.css';
 import './requestsBoard.css';
 
@@ -67,6 +70,10 @@ function proposedSite(r: RestationingRequest): string {
     formatArea(siteArea(parts)), ...(held ? [`الإرسال #${held}`] : [])].join(' · ');
 }
 
+/** What an areas request asks for: both, or the one the unit has not. */
+const areasAsked = (c: { primary?: unknown; alternative?: unknown }) =>
+  c.primary && c.alternative ? 'منطقتا الانتشار فقط' : c.primary ? 'منطقة الانتشار الرئيسية فقط' : c.alternative ? 'منطقة الانتشار الفرعية فقط' : 'منطقتا الانتشار فقط';
+
 const route = () => parseRestationingHash(location.hash);
 const idFromHash = () => {
   const r = route();
@@ -95,6 +102,7 @@ export function RestationingPage() {
   const [items, setItems] = useState<RestationingListItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(idFromHash);
   const [editing, setEditing] = useState<{ id: string | null; unit?: string | null; site?: string | null; purpose?: Purpose | null; part?: string | null } | null>(newFromHash);
+  const [again, setAgain] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -150,11 +158,33 @@ export function RestationingPage() {
       const fresh = newFromHash();
       if (fresh) setEditing(fresh);
       // back to the list (the browser's back button, the menu)
-      if (!id && !fresh) setSelected(null);
+      // — an editor left open there hid the list although the menu said «متابعة الطلبات» (28 Dec 2026)
+      if (!id && !fresh) {
+        setSelected(null);
+        setEditing(null);
+        // what others decided meanwhile is on it
+        reload();
+      }
+    };
+    // «طلب مناطق انتشار» pressed again while such a request is open: another one starts, and what was filled stays a draft (ADR-141)
+    const onSame = (e: MouseEvent) => {
+      const href = (e.target as Element | null)?.closest?.('a[href]')?.getAttribute('href');
+      if (!href || href !== location.hash) return;
+      if (newFromHash()) setAgain((n) => n + 1);
+      // «متابعة الطلبات» pressed while a request opened from the list is on the screen: back to the list
+      else if (!idFromHash()) {
+        setSelected(null);
+        setEditing(null);
+        reload();
+      }
     };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+    document.addEventListener('click', onSame);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      document.removeEventListener('click', onSame);
+    };
+  }, [reload]);
   const select = (id: string) => {
     setSelected(id);
     setEditing(null);
@@ -166,6 +196,14 @@ export function RestationingPage() {
   const toList = () => {
     setSelected(null);
     history.replaceState(null, '', '#restationing');
+  };
+  /** A deleted request leaves the list at once: nothing asks the server for it again. */
+  const gone = (id: string | null) => {
+    setItems((l) => l?.filter((x) => x.id !== id) ?? null);
+    setPreview(null);
+    setEditing(null);
+    toList();
+    reload();
   };
 
   // «طلب إعادة التمركز ومناطق الانتشار» and «طلب اعتماد موقع»: initial stationing is set up in «تهيئة المواقع» (ADR-078)
@@ -206,10 +244,15 @@ export function RestationingPage() {
   if (editing && !editing.id && (editing.purpose === 'DEPLOYMENT_AREAS' || editing.purpose === 'RESTATIONING')) {
     const mode: ShellMode = editing.purpose === 'DEPLOYMENT_AREAS' ? 'deployment' : 'restationing';
     return (
-      <StationingShell mode={mode} onExit={() => closeEditor()}>
+      <StationingShell mode={mode} onExit={() => void mayLeave().then((ok) => ok && closeEditor())}>
         <DeploymentAreasRequest
-          key={editing.purpose + ':' + (editing.unit ?? '') + ':' + (editing.site ?? '')}
+          key={again + ':' + editing.purpose + ':' + (editing.unit ?? '') + ':' + (editing.site ?? '')}
           purpose={editing.purpose}
+          onOpenDraft={(id) => {
+            history.replaceState(null, '', '#restationing/' + id);
+            setSelected(id);
+            setEditing({ id });
+          }}
           preselectUnit={editing.unit ?? null}
           preselectSite={editing.site ?? null}
           onClose={() => closeEditor()}
@@ -219,8 +262,8 @@ export function RestationingPage() {
   }
   if (editing && editing.id) {
     return (
-      <StationingShell mode="view-or-edit" onExit={() => closeEditor()}>
-        <OpenSavedRequest key={editing.id} id={editing.id} part={editing.part ?? null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={closeEditor} />
+      <StationingShell mode="view-or-edit" onExit={() => void mayLeave().then((ok) => ok && closeEditor())}>
+        <OpenSavedRequest key={editing.id} id={editing.id} part={editing.part ?? null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={closeEditor} onDeleted={() => (app.toast('حُذفت المسودة'), gone(editing.id!))} />
       </StationingShell>
     );
   }
@@ -268,7 +311,7 @@ export function RestationingPage() {
         else setShownDoc(i);
       }}
       onChanged={reload}
-      onDeleted={() => (toList(), reload())}
+      onDeleted={() => gone(selected)}
       shownDoc={shownDoc}
       closeDocument={() => setShownDoc(null)}
     />
@@ -280,16 +323,16 @@ export function RestationingPage() {
  * editor for a re-stationing or a deployment-areas request — as saved, nothing changed by opening — and the old editor only
  * for a legacy purpose (a site registration, an initial stationing made before ADR-078). Reading it writes nothing.
  */
-function OpenSavedRequest({ id, part = null, historyOpen, setHistoryOpen, onClose }: { id: string; part?: string | null; historyOpen: boolean; setHistoryOpen: (o: boolean) => void; onClose: (id?: string | null) => void }) {
+function OpenSavedRequest({ id, part = null, historyOpen, setHistoryOpen, onClose, onDeleted }: { onDeleted: () => void; id: string; part?: string | null; historyOpen: boolean; setHistoryOpen: (o: boolean) => void; onClose: (id?: string | null) => void }) {
   const [purpose, setPurpose] = useState<string | null | undefined>(undefined);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    api.restationingRequest(id).then((r) => setPurpose(r.purpose ?? 'RESTATIONING'), (e: Error) => setFailed(e.message));
+    recovered().then(() => api.restationingRequest(id)).then((r) => setPurpose(r.purpose ?? 'RESTATIONING'), (e: Error) => setFailed(e.message));
   }, [id]);
   if (failed) return <section className="tz-mapframe tz-empty" data-testid="open-failed"><p>{failed}</p><button type="button" className="button" onClick={() => onClose()}>رجوع</button></section>;
   if (purpose === undefined) return <section className="tz-mapframe tz-empty"><p>جارٍ فتح الطلب…</p></section>;
   if (isFlowPurpose(purpose)) {
-    return <DeploymentAreasRequest purpose={purpose} requestId={id} openPart={part} onClose={() => onClose(id)} />;
+    return <DeploymentAreasRequest purpose={purpose} requestId={id} openPart={part} onClose={() => onClose(id)} onDeleted={onDeleted} />;
   }
   return <RestationingEditor requestId={id} purpose={isPurpose(purpose) ? purpose : null} preselectUnit={null} preselectSite={null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={(x) => onClose(x)} />;
 }
@@ -370,6 +413,11 @@ function useStationingRequest(id: string | null, revision: number, onChanged: ()
       app.recount();
     } catch (e) {
       app.toast((e as Error).message);
+      // refused because the request moved on elsewhere: show it as it is now, never the buttons of an older one
+      if (id && r) {
+        const now = await api.restationingRequest(id).catch(() => null);
+        if (now && now.version !== r.version) edited(now);
+      }
     } finally {
       setBusy(false);
     }
@@ -419,7 +467,7 @@ function BoardWorkspace({ board, opened, preview, previewFirst, error, revision,
   const resend = async (id: string) => {
     try {
       const made = await api.resendRestationing(id);
-      app.toast('فُتحت نسخة جديدة برقم ' + made.number + ' — عدّلها ثم أرسلها');
+      app.toast(made.state === 'DRAFT' ? 'فُتحت نسخة جديدة «' + made.number + '» — عدّلها ثم أرسلها' : 'أُعيد هذا الطلب من قبل بالرقم «' + made.number + '»، وهذا هو');
       onChanged();
       if (made.state === 'DRAFT') onEdit(made.id);
       else onOpen(made.id);
@@ -530,6 +578,14 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
             {r.resentAs && <div>أُعيد إعداده بالرقم <button type="button" className="rb-link" onClick={() => onOpen(r.resentAs!.id)}><bdi className="latin">{r.resentAs.number}</bdi></button></div>}
           </div>
         )}
+        {!!r.partsRefused?.length && (
+          <div className="rs-banner red" data-testid="parts-refused">
+            {r.partsRefused.map((p) => (
+              <div key={p.part}><b>رُفضت {p.label}{p.by ? ` — رفضها ${p.by}` : ''}</b>{p.stage ? ` (${p.stage})` : ''}{p.reason && <div>السبب: {p.reason}</div>}</div>
+            ))}
+            <div>اعتُمد الباقي ونُفّذ.{item?.mine && app.can('CREATE_RESTATIONING') && <> <a className="rb-link" href={`#restationing/new?purpose=DEPLOYMENT_AREAS&unit=${r.requestingUnit.id}`}>اطلبها وحدها بطلب جديد</a></>}</div>
+          </div>
+        )}
         {r.copiedFrom && <p className="micro tz-muted">أُعدّ من الطلب المرفوض <button type="button" className="rb-link" onClick={() => onOpen(r.copiedFrom!.id)}><bdi className="latin">{r.copiedFrom.number}</bdi></button></p>}
         {r.state === 'PAUSED_HIERARCHY_CHANGED' && (
           <div className="rs-banner red">
@@ -546,7 +602,8 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
                   {e.part === 'primary' ? 'منطقة الانتشار الرئيسية' : 'منطقة الانتشار الفرعية'} — {e.by}
                   {(e.role || e.unit) && ` (${[e.role, e.unit].filter(Boolean).join(' · ')})`}
                   {e.stage && ` في مرحلة «${e.stage}»`}
-                  {e.areaBeforeM2 != null && e.areaAfterM2 != null && ` — المساحة من ${formatArea(e.areaBeforeM2)} إلى ${formatArea(e.areaAfterM2)}`}
+                  {e.areaBeforeM2 != null && e.areaAfterM2 != null && formatArea(e.areaBeforeM2) === formatArea(e.areaAfterM2) && ' — غيّر مكانها، والمساحة كما هي'}
+                  {e.areaBeforeM2 != null && e.areaAfterM2 != null && formatArea(e.areaBeforeM2) !== formatArea(e.areaAfterM2) && ` — المساحة من ${formatArea(e.areaBeforeM2)} إلى ${formatArea(e.areaAfterM2)}`}
                   {e.note && <div className="micro">ملاحظته: {e.note}</div>}
                   {(e.stagesReopened?.length ?? 0) > 0 && <div className="micro">أُعيد للاعتماد من جديد في: {e.stagesReopened!.join('، ')}</div>}
                 </li>
@@ -580,12 +637,12 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
             <dd>{r.units.map((u) => u.name).join('، ') || '—'}</dd>
           </div>
           <div>
-            <dt>الموقع الحالي</dt>
+            <dt>{startName(r)}</dt>
             <dd>{r.currentSites.map((s) => s.site.name).join('، ') || '—'}</dd>
           </div>
           <div>
             <dt>{r.purpose === 'INITIAL_STATIONING' || r.purpose === 'SITE_REGISTRATION' ? 'الموقع المطلوب' : r.purpose === 'DEPLOYMENT_AREAS' ? 'ما يتغير' : 'موقع إعادة التمركز'}</dt>
-            <dd data-testid="proposed-site">{r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? `${c.siteInfo?.name ?? '—'} (${c.siteInfo?.code ?? ''})` : r.purpose === 'DEPLOYMENT_AREAS' ? 'منطقتا الانتشار فقط' : proposedSite(r)}</dd>
+            <dd data-testid="proposed-site">{r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? `${c.siteInfo?.name ?? '—'} (${c.siteInfo?.code ?? ''})` : r.purpose === 'DEPLOYMENT_AREAS' ? areasAsked(c) : proposedSite(r)}</dd>
           </div>
           <div>
             <dt>{c.kind === 'TEMPORARY' ? 'المدة' : 'النفاذ'}</dt>
@@ -681,13 +738,13 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           <>
             {/* the button says what it does — «اعتماد الطلب» — for every stage; the stage is named once above it (owner, 29 Nov 2026) */}
             {editPart && <ApproverEditDialog request={r} part={editPart} onClose={() => setEditPart(null)} onDone={(x) => { setEditPart(null); onEdited(x); }} />}
-            <button className="button primary" data-testid="approve-request" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'APPROVE', reason), 'اعتُمد الطلب في مرحلتك')}>
+            <button className="button primary" data-testid="approve-request" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'APPROVE', reason, undefined, undefined, r.version), 'اعتُمد الطلب في مرحلتك')}>
               اعتماد الطلب
             </button>
-            <button className="button" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'RETURN', reason), 'أُعيد الطلب للتعديل')}>
+            <button className="button" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'RETURN', reason, undefined, undefined, r.version), 'أُعيد الطلب للتعديل')}>
               إرجاع للتعديل
             </button>
-            <button className="button danger" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'REJECT', reason), 'رُفض الطلب')}>
+            <button className="button danger" disabled={busy} onClick={() => act(() => api.decideRestationing(r.id, 'REJECT', reason, undefined, undefined, r.version), 'رُفض الطلب')}>
               رفض
             </button>
             {/* «تعديل بنفسي» (ADR-117): correct an area here instead of returning the whole request */}
@@ -704,7 +761,7 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
         {r.can.decide && !!r.parts?.length && (
           <PartReviewPanel key={r.id + ':' + r.routeNo + ':' + r.route.findIndex((x) => x.current)} parts={r.parts} busy={busy}
             finalStage={!!r.route.find((x) => x.current)?.final}
-            onDecide={(parts, notes) => act(() => api.decideRestationing(r.id, 'PARTS', reason, parts, notes),
+            onDecide={(parts, notes) => act(() => api.decideRestationing(r.id, 'PARTS', reason, parts, notes, r.version),
               Object.values(parts).includes('CHANGES') ? 'أُعيد الطلب لتعديل الأجزاء المطلوبة'
                 : Object.values(parts).every((x) => x === 'REJECT') ? 'رُفض الطلب'
                 : Object.values(parts).includes('REJECT') ? 'اعتُمد المعتمد وفُعِّل، ورُفض الباقي — يطلبه مقدم الطلب وحده'
@@ -741,8 +798,8 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
         title={isPurpose(r.purpose) ? PURPOSE_TITLE[r.purpose] : PURPOSE_TITLE.RESTATIONING}
         facts={[
           ['الوحدات', r.units.map((u) => u.name).join('، ') || '—'],
-          ['الموقع الحالي', r.currentSites.map((x) => x.site.name).join('، ') || '—'],
-          ['الموقع المطلوب', r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? c.siteInfo?.name ?? '—' : r.purpose === 'DEPLOYMENT_AREAS' ? 'منطقتا الانتشار فقط' : proposedSite(r)],
+          [startName(r), r.currentSites.map((x) => x.site.name).join('، ') || '—'],
+          ['الموقع المطلوب', r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? c.siteInfo?.name ?? '—' : r.purpose === 'DEPLOYMENT_AREAS' ? areasAsked(c) : proposedSite(r)],
           [c.kind === 'TEMPORARY' ? 'المدة' : 'النفاذ', c.kind === 'TEMPORARY' ? `${fullDate(c.start ?? '')} ← ${fullDate(c.end ?? '')}` : 'فور الاعتماد النهائي'],
           ['مقدم الطلب', r.requester.name],
           ['السبب', c.reason],

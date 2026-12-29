@@ -113,7 +113,13 @@ function CaseDesk({ id, supervisor, onChanged }: { id: string; supervisor: boole
     setBusy(true);
     api
       .supportAct(id, body)
-      .then(() => (app.toast(done), setText(''), setInternal(false), void load(), onChanged()))
+      .then(() => {
+        app.toast(done);
+        // only what was sent leaves the box: taking a report or changing its priority keeps the reply being written
+        if (body.action === 'REPLY' || body.action === 'RESOLVE') (setText(''), setInternal(false));
+        void load();
+        onChanged();
+      })
       .catch((e: Error) => app.toast(e.message))
       .finally(() => setBusy(false));
   };

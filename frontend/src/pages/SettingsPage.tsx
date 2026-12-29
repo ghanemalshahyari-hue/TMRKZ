@@ -25,16 +25,18 @@ const TOGGLES: [keyof Settings, string, string][] = [
   ['signatureRequired', 'التوقيع مع الاعتماد النهائي', 'إلزام توثيق المعتمد قبل تثبيت القرار والحجز'],
 ];
 
+const FOCUS_KEY = 'tmrkz.settings.group';
 type GroupKey = 'general' | 'identity' | 'admins' | 'hr' | 'data' | 'security' | 'maintenance' | 'fresh';
 type Group = { key: GroupKey; title: string; icon: string; description: string; items: string[]; testid: string; shown: boolean };
 type Tile = { key: GroupKey; title: string; value: string; note: string; tone: '' | 'green' | 'orange' | 'red' };
 
-/** The group the person chose last (this browser only); «الكل» shows every group, as the page always did. */
+/** The group the person chose last (this browser only), at first the first one: the page opened on every group at once, far too long
+ * to read (owner, 28 Dec 2026; ADR-141). A key of its own: «الكل» kept under the old one was never chosen. */
 function rememberedFocus(): GroupKey | 'all' {
   try {
-    return (localStorage.getItem('tmrkz.settings.focus') as GroupKey | 'all' | null) ?? 'all';
+    return (localStorage.getItem(FOCUS_KEY) as GroupKey | 'all' | null) ?? 'general';
   } catch {
-    return 'all';
+    return 'general';
   }
 }
 
@@ -67,7 +69,7 @@ export function SettingsPage() {
   const [csv, setCsv] = useState('code,name,parentCode\n');
   const [preview, setPreview] = useState<OrgImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [focus, setFocus] = useState<GroupKey | 'all'>(rememberedFocus);
+  const [chosen, setFocus] = useState<GroupKey | 'all'>(rememberedFocus);
   const [query, setQuery] = useState('');
   const [certs, setCerts] = useState<{ expired: number; expiring: number } | null>(null);
   const [worker, setWorker] = useState<boolean | null>(null);
@@ -76,6 +78,9 @@ export function SettingsPage() {
   const global = configure && app.can('MANAGE_ACCESS');
   // «البدء من جديد» (ADR-126): the server says who may delete for good; it checks every call again
   const fresh = !!app.me.startFresh;
+  // a group chosen by someone else in this browser may not be this person's
+  const mine: Record<GroupKey | 'all', boolean> = { all: true, general: true, identity: true, data: true, admins: configure, hr: configure, maintenance: configure, security: global, fresh };
+  const focus = mine[chosen] ? chosen : 'general';
 
   useEffect(() => {
     api.policy().then(setPolicy).catch((e: Error) => app.toast(e.message));
@@ -90,7 +95,7 @@ export function SettingsPage() {
   }, [app.revision]);
   useEffect(() => {
     try {
-      localStorage.setItem('tmrkz.settings.focus', focus);
+      localStorage.setItem(FOCUS_KEY, focus);
     } catch {
       /* storage unavailable: the choice lasts for this visit */
     }
@@ -140,7 +145,7 @@ export function SettingsPage() {
 
   const groups: Group[] = useMemo(() => [
     { key: 'general', title: 'السياسات والبيئة', icon: 'filter', description: 'سياسات الطلب، صلاحيات تحديد المواقع، البيئة المستهدفة وحالة التكاملات.',
-      items: ['سياسات الطلب', 'التوقيع', 'المرفقات', 'رموز الوحدات', 'تحديد مواقع التمركز', 'سياسة التمركز', 'التضاريس', 'البيئة', 'التكاملات'], testid: 'settings-group-policies', shown: true },
+      items: ['سياسات الطلب', 'إدارة الطلبات', 'طلب عالق', 'توجيه الطلب', 'التوقيع', 'المرفقات', 'رموز الوحدات', 'تحديد مواقع التمركز', 'سياسة التمركز', 'التضاريس', 'البيئة', 'التكاملات'], testid: 'settings-group-policies', shown: true },
     { key: 'identity', title: 'الهوية والدخول', icon: 'user', description: 'رسائل شاشة الدخول، الدليل المؤسسي وKeycloak والمساعد، واستيراد ملف إعدادات من تطبيق متوافق.',
       items: ['ملاحظات الدخول', 'إعدادات التكامل', 'الدليل المؤسسي', 'LDAP', 'Keycloak', 'المساعد الذكي', 'استيراد ملف إعدادات', '.env'],
       testid: 'settings-group-identity', shown: true },
@@ -300,6 +305,17 @@ export function SettingsPage() {
                 </p>
               )}
             </section>
+            {configure && (
+              <section className="card padding" data-testid="settings-requests-link">
+                <h2>إدارة الطلبات</h2>
+                <p className="micro muted" style={{ margin: '0 0 10px' }}>
+                  كل الطلبات المفتوحة: عند أي جهة تنتظر، ولماذا علق الطلب إن علق، وتوجيهه إلى جهة تختارها من الشجرة الهرمية.
+                </p>
+                <button type="button" className="button" data-testid="settings-open-requests" onClick={() => app.navigate('requestHealth')}>
+                  فتح إدارة الطلبات
+                </button>
+              </section>
+            )}
             {STATIONING_V3_ENABLED && configure && (
               <section className="card padding" data-testid="settings-terrain-link">
                 <h2>سياسة التمركز والتضاريس</h2>

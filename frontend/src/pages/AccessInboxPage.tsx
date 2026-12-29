@@ -3,7 +3,6 @@ import { api, type AccessCard, type AccessFollowing, type AccessInboxItem, type 
 import type { RoleDef } from '../api/types';
 import { branchOnly, grantSpec, startReach, unready, type Reach } from '../lib/accessGrants';
 import { emptyRoleCodes, withoutEmptyRoles } from '../lib/rolePicker';
-import { Heading } from '../components/ui';
 import { askReason } from '../components/ask';
 import { useApp } from '../lib/app';
 import { fullTime } from '../lib/dates';
@@ -248,12 +247,14 @@ function Followed({ r, onDone, bypass = false }: { r: AccessFollowing; onDone: (
   );
 }
 
+type Desk = { items: AccessInboxItem[] | null; following: { advised: AccessFollowing[]; underReview: AccessFollowing[] }; catalogue: RoleDef[] | null; done: () => void };
+
 /**
  * «طلبات الصلاحية» (ADR-044; its sections as the movement programme's, owner 17 Dec 2026): what waits for this person's review, what
  * waits for their final approval, what they advised on and another approver decides, and — for a final approver — what is still with
  * its unit. A reviewer advises; only the final approval gives anything.
  */
-export function AccessInboxPage() {
+export function useAccessDesk(on: boolean): Desk {
   const app = useApp();
   const [items, setItems] = useState<AccessInboxItem[] | null>(null);
   const [following, setFollowing] = useState<{ advised: AccessFollowing[]; underReview: AccessFollowing[] }>({ advised: [], underReview: [] });
@@ -262,11 +263,17 @@ export function AccessInboxPage() {
   const load = () =>
     Promise.all([api.accessInbox().then(setItems), api.accessFollowing().then(setFollowing)]).catch((e: Error) => (setItems((x) => x ?? []), app.toast(e.message)));
   useEffect(() => {
+    if (!on) return;
     void load();
     if ((['VIEW', 'VIEW_SUMMARY', 'MANAGE_ACCESS', 'CONFIGURE'] as const).some((p) => app.can(p))) api.roles().then(setCatalogue).catch(() => setCatalogue(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.revision]);
-  const done = () => (void load(), app.recount());
+  }, [app.revision, on]);
+  return { items, following, catalogue, done: () => (void load(), app.recount()) };
+}
+
+/** One part of the desk: what waits for this person, or what they follow until it is decided (ADR-141). */
+export function AccessDesk({ desk, part }: { desk: Desk; part: 'waiting' | 'following' }) {
+  const { items, following, catalogue, done } = desk;
   const review = items?.filter((i) => !i.final) ?? [];
   const final = items?.filter((i) => i.final) ?? [];
   const sections = [
@@ -274,11 +281,11 @@ export function AccessInboxPage() {
     { id: 'final', title: 'بانتظار اعتمادك النهائي', text: 'لا تصبح أي صلاحية فعّالة إلا بعد «اعتماد وتفعيل».', n: final.length, body: final.map((i) => <Item key={i.taskId} item={i} onDone={done} catalogue={catalogue} />) },
     { id: 'advised', title: 'أوصيت بها — بانتظار معتمد آخر', text: 'من أوصى بالطلب لا يعتمده نهائياً؛ يقرر فيه معتمد آخر.', n: following.advised.length, body: following.advised.map((r) => <Followed key={r.requestId} r={r} onDone={done} />) },
     { id: 'unit', title: 'قيد مراجعة الوحدة', text: 'لم يراجعها مسؤول صلاحيات الوحدة بعد. تتابعها من هنا، أو تنقلها إلى الاعتماد النهائي إن طال الانتظار.', n: following.underReview.length, body: following.underReview.map((r) => <Followed key={r.requestId} r={r} onDone={done} bypass />) },
-  ].filter((s) => s.n);
+  ].filter((s) => s.n && (part === 'waiting') === (s.id === 'review' || s.id === 'final'));
   return (
     <section data-testid="access-inbox">
-      <Heading title="طلبات الصلاحية" description="طلبات الصلاحية التي تنتظرك، والتي تتابعها حتى يصدر القرار فيها." />
-      {items && !sections.length && <div className="empty">لا توجد طلبات تنتظرك.</div>}
+      {!items && <div className="empty">جارٍ التحميل…</div>}
+      {items && !sections.length && <div className="empty">{part === 'waiting' ? 'لا توجد طلبات تنتظر قرارك.' : 'لا توجد طلبات تتابعها الآن.'}</div>}
       {sections.length > 1 && (
         <nav className="ad-counts" aria-label="أقسام طلبات الصلاحية">
           {sections.map((s) => (

@@ -1,3 +1,6 @@
+import { FilePick } from './FilePick';
+import { SaveLine } from './SaveLine';
+import { useAutosave, type Unfinished } from '../lib/autosave';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, api, newIdempotencyKey } from '../api/client';
@@ -13,7 +16,7 @@ import type {
   ReservationItem,
 } from '../api/types';
 import { facilitySites, useApp, type WizardRequest } from '../lib/app';
-import { addDays, dubaiISO, formatBytes, fullDate, fullTime, localDay, localInput, todayDubai } from '../lib/dates';
+import { addDays, dubaiISO, formatBytes, fullDate, fullTime, hasEnd, localDay, localInput, todayDubai } from '../lib/dates';
 import { KIND_ICON } from '../lib/labels';
 import { evaluateRule, type RuleContext } from '../lib/rules';
 import { Dialog, Icon } from './ui';
@@ -224,6 +227,32 @@ export function RequestWizard({
     };
   }
 
+  // saved by itself (ADR-141): once the person changes something in a request whose unit and type are chosen
+  const work = w ? JSON.stringify({ ...w, requestId: null, version: null, status: null, revision: 0, attachments: null, resubmissionReason: '' }) : '';
+  // what the form fills by itself is not the person's work: the draft starts at their first own action
+  const acted = useRef(false);
+  const untouched = useRef('');
+  if (!acted.current) untouched.current = work;
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('.request-drawer, .large-dialog')) acted.current = true;
+    };
+    document.addEventListener('pointerdown', on, true);
+    document.addEventListener('keydown', on, true);
+    return () => {
+      document.removeEventListener('pointerdown', on, true);
+      document.removeEventListener('keydown', on, true);
+    };
+  }, []);
+  // the draft on the server as last saved, also read by a save that runs after the form was closed
+  const heldRef = useRef<{ id: string | null; version: number | null }>({ id: null, version: null });
+  if (w) heldRef.current = { id: w.requestId, version: w.version };
+  const pushRef = useRef<{ push: () => Promise<void>; copy: () => Unfinished }>({ push: async () => undefined, copy: () => ({}) as Unfinished });
+  const autosave = useAutosave({
+    person: me.id, work, ready: !!request && !!w && !!w.ownerOrgId && !!type && !busy && !uploading && work !== untouched.current,
+    push: () => pushRef.current.push(), copy: () => pushRef.current.copy(),
+  });
+
   const set = (patch: Partial<WizardState>) => setW((cur) => (cur ? { ...cur, ...patch } : cur));
   const orgName = (id: string) => orgs.find((o) => o.id === id)?.name ?? '—';
   const form: { version: number; schema: FormSchema } = w?.pinnedForm ?? type?.formVersion ?? EMPTY_FORM;
@@ -242,7 +271,7 @@ export function RequestWizard({
   const focusOptions = focusSite ? resourceOptions.filter((o) => o.site.id === focusSite.id) : [];
   const otherOptions = focusSite ? resourceOptions.filter((o) => o.site.id !== focusSite.id) : resourceOptions;
   const othersOpen = !focusSite || showOthers || w.resourceIds.some((id) => otherOptions.some((o) => o.resource.id === id));
-  const periodText = w.start
+  const periodText = w.start && !hasEnd(kind) ? w.start.replace('T', ' ') : w.start
     ? w.start.replace('T', ' ') + ' ← ' + (w.permanent ? 'مفتوحة المدة' : w.end ? w.end.replace('T', ' ') + ' (غير مشمولة)' : '—')
     : '—';
 
@@ -265,9 +294,9 @@ export function RequestWizard({
     kind === 'EXTENSION'
       ? ['بداية الحجز الحالي', 'النهاية الجديدة — غير مشمولة']
       : kind === 'CANCELLATION'
-        ? ['تاريخ سريان الإلغاء', 'غير مستخدم في الإلغاء']
+        ? ['تاريخ سريان الإلغاء', '']
         : kind === 'EVACUATION'
-          ? ['تاريخ التسليم المخطط', 'غير مستخدم في الإخلاء']
+          ? ['تاريخ التسليم المخطط', '']
           : ['بداية الاستخدام', 'نهاية الاستخدام — غير مشمولة'];
   const needsEnd = kind === 'NEW_RESERVATION' ? !w.permanent : kind === 'EXTENSION' || kind === 'MODIFICATION';
 
@@ -337,14 +366,21 @@ export function RequestWizard({
     };
   }
 
-  async function save(): Promise<RequestDetail> {
+  async function save(auto = false): Promise<RequestDetail> {
     const input = draftInput();
-    const d = w!.requestId
-      ? await api.updateDraft(w!.requestId, { ...input, expectedVersion: w!.version ?? 0 })
+    const at = heldRef.current;
+    const d = at.id
+      ? await api.updateDraft(at.id, { ...input, expectedVersion: at.version ?? 0 }, auto)
       : await api.createRequest({ ...input, typeCode: w!.typeCode });
+    heldRef.current = { id: d.id, version: d.version };
     set({ requestId: d.id, version: d.version, status: d.status, revision: d.revision, attachments: d.attachments ?? w!.attachments });
     return d;
   }
+
+  pushRef.current = {
+    push: () => save(true).then(() => undefined),
+    copy: () => ({ kind: 'facility', id: heldRef.current.id, version: heldRef.current.version, typeCode: w.typeCode, input: draftInput(), at: Date.now() }),
+  };
 
   function explain(e: unknown): string {
     const err = e as ApiError;
@@ -356,8 +392,10 @@ export function RequestWizard({
     setBusy(true);
     setError('');
     try {
+      await autosave.flush();
       await save();
-      app.toast('حُفظت المسودة في الخادم');
+      autosave.stop();
+      app.toast('حُفظت المسودة');
       app.bump();
       onClose();
       if (request?.layout !== 'drawer') location.hash = 'requests';
@@ -374,9 +412,11 @@ export function RequestWizard({
     setBusy(true);
     setError('');
     try {
+      await autosave.flush();
       const d = await save();
       const submitted = await api.submit(d.id, d.version, w!.status === 'RETURNED' ? w!.resubmissionReason.trim() : undefined, submitKey.current);
-      app.toast('أُرسل الطلب ' + submitted.number + ' للمراجعة — لم ينشأ حجز نهائي');
+      autosave.stop();
+      app.toast('أُرسل الطلب ' + submitted.number + ' للمراجعة — ' + (kind === 'NEW_RESERVATION' ? 'لم ينشأ حجز نهائي' : 'يبقى الحجز كما هو حتى الاعتماد'));
       app.setSelectedRequestId(submitted.id);
       app.bump();
       onClose();
@@ -468,9 +508,9 @@ export function RequestWizard({
       const files = w!.attachments.filter((a) => a.fieldId === f.id);
       control = (
         <>
-          <input type="file" multiple disabled={uploading} onChange={(e) => upload(f.id, e.target.files)} />
+          <FilePick multiple disabled={uploading} onChange={(e) => upload(f.id, e.target.files)} />
           <small>
-            تُرفع الملفات إلى الخادم وتُفحص قبل إتاحتها
+            تُفحص الملفات قبل إتاحتها
             {settings ? ' · الحد ' + formatBytes(settings.attachmentMaxBytes) : ''}
             {uploading ? ' · جارٍ الرفع…' : ''}
           </small>
@@ -635,7 +675,10 @@ export function RequestWizard({
             )}
           </>
         )}
-        {othersOpen && (multiSites || !focusSite) && <div className="site-pick-grid">{otherOptions.map(pick)}</div>}
+        {othersOpen && (multiSites || !focusSite) && (
+          // a request about a booking is about its facility and no other
+          <div className="site-pick-grid">{(target ? otherOptions.filter((o) => o.resource.id === target.resource.id) : otherOptions).map(pick)}</div>
+        )}
         <div className="selected-count">
           {w.resourceIds.length} مرفق محدد · {multiSites ? 'اختيار متعدد مفعّل' : 'مرفق واحد فقط'}
         </div>
@@ -649,17 +692,19 @@ export function RequestWizard({
         <div className="row">
           <label className="field">
             <span>{periodLabels[0]}</span>
-            <input type={w.unit === 'HOURS' ? 'datetime-local' : 'date'} value={w.start} onChange={(e) => (setCheck(null), set({ start: e.target.value }))} />
+            <input type={w.unit === 'HOURS' ? 'datetime-local' : 'date'} value={w.start} disabled={kind === 'EXTENSION'} onChange={(e) => (setCheck(null), set({ start: e.target.value }))} />
           </label>
-          <label className="field">
-            <span>{periodLabels[1]}</span>
-            <input
-              type={w.unit === 'HOURS' ? 'datetime-local' : 'date'}
-              value={w.permanent ? '' : w.end}
-              disabled={!needsEnd}
-              onChange={(e) => (setCheck(null), set({ end: e.target.value }))}
-            />
-          </label>
+          {hasEnd(kind) && (
+            <label className="field">
+              <span>{periodLabels[1]}</span>
+              <input
+                type={w.unit === 'HOURS' ? 'datetime-local' : 'date'}
+                value={w.permanent ? '' : w.end}
+                disabled={!needsEnd}
+                onChange={(e) => (setCheck(null), set({ end: e.target.value }))}
+              />
+            </label>
+          )}
         </div>
         {kind === 'NEW_RESERVATION' && type?.openEndAllowed !== false && (
           <label className="check-label">
@@ -667,22 +712,26 @@ export function RequestWizard({
             استخدام دائم — فترة مفتوحة النهاية بقرار موثق
           </label>
         )}
-        <p className="micro muted">الأوقات حسب الإمارات. نهاية الفترة حد غير مشمول؛ حجز 1 إلى 4 نوفمبر ينتهي عند بداية يوم 4.</p>
-        <div className="flex" style={{ marginTop: 12, gap: 10, flexWrap: 'wrap' }}>
-          <button className="button compact" onClick={checkAvailability} disabled={!w.resourceIds.length || !w.start}>
-            فحص الإتاحة — معاينة
-          </button>
-          {check && (
-            <span className={'pill ' + (check.available ? 'green' : 'red')}>
-              {check.available ? 'متاح حالياً' : 'متعارض: ' + check.conflicts.map((c) => c.resourceName).join('، ')}
-              {check.pendingRequests ? ' · طلبات معلّقة: ' + check.pendingRequests : ''}
-            </span>
-          )}
-        </div>
-        {check && <p className="micro muted" style={{ marginTop: 6 }}>{check.note}</p>}
-        <div className="note orange" style={{ marginTop: 15 }}>
-          الحجز النهائي لا ينشأ عند إرسال الطلب. يظهر الطلب بالبرتقالي أثناء المراجعة، ويُعاد فحص الإتاحة ذرياً عند الاعتماد.
-        </div>
+        {hasEnd(kind) && (
+          <>
+            <p className="micro muted">الأوقات حسب الإمارات. نهاية الفترة حد غير مشمول؛ حجز 1 إلى 4 نوفمبر ينتهي عند بداية يوم 4.</p>
+            <div className="flex" style={{ marginTop: 12, gap: 10, flexWrap: 'wrap' }}>
+              <button className="button compact" onClick={checkAvailability} disabled={!w.resourceIds.length || !w.start}>
+                فحص الإتاحة — معاينة
+              </button>
+              {check && (
+                <span className={'pill ' + (check.available ? 'green' : 'red')}>
+                  {check.available ? 'متاح حالياً' : 'متعارض: ' + check.conflicts.map((c) => c.resourceName).join('، ')}
+                  {check.pendingRequests ? ' · طلبات معلّقة: ' + check.pendingRequests : ''}
+                </span>
+              )}
+            </div>
+            {check && <p className="micro muted" style={{ marginTop: 6 }}>{check.note}</p>}
+            <div className="note orange" style={{ marginTop: 15 }}>
+              الحجز النهائي لا ينشأ عند إرسال الطلب. يظهر الطلب بالبرتقالي أثناء المراجعة، ويُعاد فحص الإتاحة ذرياً عند الاعتماد.
+            </div>
+          </>
+        )}
       </>
     );
   } else if (step === 3)
@@ -701,7 +750,7 @@ export function RequestWizard({
       <>
         <div className="wizard-title">
           <h3>راجع الطلب قبل الإرسال</h3>
-          <p>لا يُنشأ حجز نهائي قبل اكتمال الاعتماد.</p>
+          <p>{kind === 'NEW_RESERVATION' ? 'لا يُنشأ حجز نهائي قبل اكتمال الاعتماد.' : 'يبقى الحجز كما هو حتى يكتمل الاعتماد.'}</p>
         </div>
         <div className="wizard-summary">
           {(
@@ -710,7 +759,7 @@ export function RequestWizard({
               ['الموقع', focusSite?.name ?? request.prefill?.siteName ?? '—'],
               ['الجهة', orgName(w.ownerOrgId)],
               ['المرافق', w.resourceIds.map(resourceLabel).join('، ')],
-              ['الفترة', fullTime(startISO) + ' ← ' + (endISO ? fullTime(endISO) : needsEnd ? '—' : 'دون نهاية')],
+              hasEnd(kind) ? ['الفترة', fullTime(startISO) + ' ← ' + (endISO ? fullTime(endISO) : needsEnd ? '—' : 'دون نهاية')] : ['تاريخ النفاذ', fullTime(startISO)],
               ['المبرر', String(w.values.reason ?? '')],
               ['الإصدارات', 'النموذج ' + form.version + ' / التدفق ' + (type?.workflowVersion?.version ?? '—')],
               ['نسخ الحدود', 'تُثبَّت نسخ حدود المواقع السارية عند الإرسال، ويراجعها أصحاب القرار كما هي'],
@@ -830,9 +879,9 @@ export function RequestWizard({
     <>
       <div className="dialog-head">
         <div>
-          <span className="eyebrow">طلب إداري جديد</span>
+          {w.requestId && <span className="eyebrow">طلب إداري</span>}
           <h2>{w.requestId && w.status !== 'DRAFT' ? 'تعديل وإعادة تقديم' : w.requestId ? 'استكمال مسودة' : 'طلب إداري جديد'}</h2>
-          <small>{w.requestId ? 'مراجعة ' + w.revision + ' · تحفظ في قاعدة بيانات الخادم' : 'يحفظ في قاعدة بيانات الخادم عند المسودة أو الإرسال'}</small>
+          <small>{w.requestId ? 'مراجعة ' + w.revision + ' · تُحفظ تلقائياً' : 'يُحفظ ما تعبئه تلقائياً كمسودة، حتى ترسله'}</small>
         </div>
         <span className="drawer-buttons">
           {request.layout === 'drawer' && (
@@ -849,7 +898,7 @@ export function RequestWizard({
               )}
             </>
           )}
-          <button className="icon-button" onClick={onClose} aria-label="إغلاق الطلب دون حفظ">
+          <button className="icon-button" onClick={onClose} aria-label="إغلاق الطلب">
             <Icon name="close" />
           </button>
         </span>
@@ -873,6 +922,7 @@ export function RequestWizard({
           <b>{periodText}</b>
         </span>
       </div>
+      {(acted.current || w.requestId) && <SaveLine state={autosave.state} returned={w.status === 'RETURNED'} />}
       <div className="wizard-steps">
         {STEPS.map((n, i) => (
           <div key={n} className={'wizard-step ' + (step === i + 1 ? 'active' : step > i + 1 ? 'done' : '')}>

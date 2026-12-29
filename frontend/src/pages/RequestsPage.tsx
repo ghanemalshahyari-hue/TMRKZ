@@ -4,7 +4,7 @@ import type { RequestDetail, RequestListItem, RequestStatus, RequestType } from 
 import { RequestDocument } from '../components/RequestDocument';
 import { Dialog, DialogHead, Heading, Icon, StatusPill } from '../components/ui';
 import { useApp } from '../lib/app';
-import { fullDate } from '../lib/dates';
+import { hasEnd, fullDate } from '../lib/dates';
 import { STATUS } from '../lib/labels';
 import { PAGE_SIZES, activeFilters, dayEnd, dayStart, loadListState, pageInfo, saveListState, sinceText, type ListState, type SortKey } from '../lib/requestsList';
 import { PurgeRequest } from '../components/PurgeRequest';
@@ -151,7 +151,8 @@ export function RequestsPage() {
             النوع
             <select value={state.type} onChange={(e) => change({ type: e.target.value })}>
               <option value="">كل الأنواع</option>
-              {types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
+              {/* one permission-request type exists per approval path, all with the same name; they have their own page */}
+              {types.filter((t) => t.kind !== 'ACCESS').map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
             </select>
           </label>
           <label>
@@ -221,7 +222,7 @@ export function RequestsPage() {
                       <td><span className="rq-clip">{r.view === 'SUMMARY' || !r.ownerOrg ? 'مقيد' : r.ownerOrg.name}</span></td>
                       <td>
                         {fullDate(r.period.start)}
-                        <span className="rq-sub">{r.period.end ? fullDate(r.period.end) : 'دائم'}</span>
+                        <span className="rq-sub">{hasEnd(r.type.kind) ? fullDate(r.period.end) : 'تاريخ النفاذ'}</span>
                       </td>
                       <td><StatusPill status={r.status} /></td>
                       <td title={fullDate(r.updatedAt)}>{sinceText(r.updatedAt)}</td>

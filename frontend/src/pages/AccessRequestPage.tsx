@@ -87,7 +87,7 @@ function IdentityCard({ who, overall, title }: { who: NonNullable<AccessMine['id
  * Asking for permissions (ADR-044): the only page of a person who has none, and open to anyone asking for more. A request is not a
  * grant: a reviewer advises, and only the final approval gives anything.
  */
-export function AccessRequestPage() {
+export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) {
   const app = useApp();
   const [mine, setMine] = useState<AccessMine | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
@@ -149,7 +149,7 @@ export function AccessRequestPage() {
   };
   return (
     <section data-testid="access-request">
-      <Heading title="طلب صلاحية" description={none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />
+      {!embedded && <Heading title="طلب صلاحية" description={none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />}
       {none && mine && !mine.identity && (
         <section className="card padding" data-testid="my-details" style={{ marginBottom: 12 }}>
           <h2>بياناتي</h2>

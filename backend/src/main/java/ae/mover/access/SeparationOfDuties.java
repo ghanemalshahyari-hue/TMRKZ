@@ -71,6 +71,18 @@ public class SeparationOfDuties {
         return out;
     }
 
+    /** Every record of the same human, or none. */
+    public Set<UUID> human(UUID person) {
+        return person == null ? Set.of() : Set.copyOf(keys.samePeople(Set.of(person)).get(person));
+    }
+
+    public static final String DIRECTOR_REFUSAL = "أنت من وجّه هذا الطلب إلى هذه الجهة، فلا تبت في هذه الخطوة؛ يبت فيها معتمد الجهة.";
+
+    /** Whoever directed a step to a unit does not decide it (ADR-143): choosing the decider and deciding are two people's work. */
+    public boolean directed(AccessContext ctx, UUID directedBy) {
+        return directedBy != null && human(directedBy).contains(ctx.personId());
+    }
+
     public static final String EARLIER_REFUSAL = "لا يبت في هذه الخطوة من وافق على الطلب في خطوة سابقة؛ يبت فيها شخص آخر مخوّل.";
 
     public Set<UUID> requester(UUID requestId) {

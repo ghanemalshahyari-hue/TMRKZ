@@ -112,7 +112,7 @@ class ExecutionInFlightIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("IF-2 (gap): an in-progress handover assigned to its requester cannot be completed by anyone")
+    @DisplayName("IF-2: an in-progress handover once assigned to its requester is the unit's: the requester is refused, an independent holder completes it (ADR-143)")
     void legacyHandoverAssignedToRequester() {
         String type = type(List.of(step("handover", fac, "RESOURCE_ORG", true)));
         UUID req = person("req", "REQUESTER", orgA);
@@ -126,8 +126,7 @@ class ExecutionInFlightIT extends IntegrationTest {
         assertThat(own.status()).as(own.toString()).isEqualTo(403);
         assertThat(own.code()).isEqualTo("SEPARATION_OF_DUTIES");
         Res independent = complete(login("fac2"), handover);
-        assertThat(independent.status()).as("assigned to someone else: " + independent).isEqualTo(403);
-        assertThat(pendingForAccessManagers(handover)).as("no screen offers a reassignment").isFalse();
+        assertThat(independent.status()).as(independent.toString()).isEqualTo(200);
     }
 
     @Test

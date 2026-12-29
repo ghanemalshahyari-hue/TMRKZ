@@ -14,6 +14,8 @@ import { SiteSymbolPicker, SymbolArt } from '../components/stationing/SiteSymbol
 import { Icon } from '../components/ui';
 import { MapFrame, MapLegend } from '../components/workspace/MapFrame';
 import { StationingShell } from '../components/workspace/StationingShell';
+// the shell's own look: without it the page opened first, before «متابعة الطلبات», stood unstyled
+import './restationing.css';
 import { EmptyCentre } from '../components/workspace/EmptyCentre';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
 import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
@@ -21,6 +23,7 @@ import { LABEL_FONT } from '../components/map/maplibre/offlineStyle';
 import { occupiedFeatures, occupiedFor, overlapsOccupied, pointOnOccupied, useOccupiedGround, type OccupiedSite } from '../lib/occupied';
 import { useAreaInsight } from '../components/workspace/TerrainPanel';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
+import { SiteNameNote } from '../components/SiteNameNote';
 import { askReason } from '../components/ask';
 import { useApp } from '../lib/app';
 import { formatIn, type FormatKey } from '../lib/coordFormats';
@@ -983,6 +986,7 @@ export function SiteSetupPage() {
       <label className="sw-f"><span className="sw-l">اسم الموقع</span>
         <input className="sw-input" aria-label="اسم الموقع" placeholder="مثال: معسكر صحة 1أ" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
       </label>
+      <SiteNameNote name={form.name} />
       <label className="sw-f"><span className="sw-l">نوع الموقع</span>
         <select className="sw-input" aria-label="نوع الموقع" value={otherKind ? '__other' : form.kind} onChange={(e) => {
           if (e.target.value === '__other') { setOtherKind(true); setForm({ ...form, kind: '' }); } else { setOtherKind(false); setForm({ ...form, kind: e.target.value }); }
@@ -1236,6 +1240,7 @@ export function SiteSetupPage() {
         {cardEdit && detail && (
           <div className="sw-form sc-edit" data-testid="site-edit">
             <label className="sw-f"><span className="sw-l">اسم الموقع</span><input className="sw-input" aria-label="اسم الموقع" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+            <SiteNameNote name={edit.name} except={site?.siteId} />
             <label className="sw-f"><span className="sw-l">نوع الموقع</span><input className="sw-input" aria-label="تصنيف الموقع" value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value })} /></label>
             <label className="sw-f"><span className="sw-l">يقع داخل</span>
               <select className="sw-input" aria-label="الموقع الرئيسي" value={edit.parentId} onChange={(e) => setEdit({ ...edit, parentId: e.target.value })}>

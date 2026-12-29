@@ -1,3 +1,4 @@
+import { FilePick } from './FilePick';
 import { Fragment, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { DbMigration, DbMigrationBackup, DbMigrationDecisions, DbMigrationInbox, DbMigrationListItem, DbMigrationTable } from '../api/types';
@@ -202,7 +203,7 @@ export function DbMigrationCenter() {
           <div className="form-grid">
             <label className="field">
               <span>رفع ملف نسخة (pg_dump -Fc){inbox ? ' — حتى ' + formatBytes(inbox.maxUploadBytes) : ''}</span>
-              <input type="file" accept=".dump,.backup,.pgdump,application/octet-stream" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} aria-label="ملف النسخة" />
+              <FilePick accept=".dump,.backup,.pgdump,application/octet-stream" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} aria-label="ملف النسخة" />
             </label>
             <label className="field">
               <span>أو ملف موجود في مجلد الترحيل {inbox ? <code dir="ltr" className="tiny">{inbox.folder}</code> : null}</span>

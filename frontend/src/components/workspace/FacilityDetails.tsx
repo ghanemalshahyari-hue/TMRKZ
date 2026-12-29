@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { MapFeature, RequestDetail, RestationingRequest } from '../../api/types';
-import { fullDate, fullTime } from '../../lib/dates';
+import { hasEnd, fullDate, fullTime } from '../../lib/dates';
 import { ACTION_LABEL, type BoardItem } from '../../lib/requestsBoard';
 import { StatusPill } from '../ui';
 import { No } from './RequestsRail';
@@ -50,11 +50,16 @@ export function FacilityDetails({ item, detail, error, onAct, onResend }: { item
           <h3 className="rb-h"><No n={1} /> تفاصيل الطلب</h3>
           {detail?.subject && <p className="tz-reason">{detail.subject}</p>}
           {error && <p className="rs-error">{error}</p>}
+          {detail?.lastNote && (detail.status === 'REJECTED' || detail.status === 'RETURNED') && (
+            <div className={'rs-banner ' + (detail.status === 'REJECTED' ? 'red' : 'orange')} data-testid="facility-reason">
+              <b>{detail.status === 'REJECTED' ? 'رُفض الطلب' : 'أُعيد للتعديل'}</b><div>السبب: {detail.lastNote}</div>
+            </div>
+          )}
           <dl className="rs-facts">
             <div><dt>النوع</dt><dd>{item.typeLabel}</dd></div>
             <div><dt>الجهة</dt><dd>{item.unit.name}</dd></div>
             <div><dt>المرافق</dt><dd>{item.facility?.resources.map((x) => x.name).join('، ') || '—'}</dd></div>
-            <div><dt>الفترة</dt><dd>{when ? `${fullDate(when.start)} ← ${fullDate(when.end)}` : '—'}</dd></div>
+            <div><dt>{hasEnd(item.facility?.type.kind) ? 'الفترة' : 'تاريخ النفاذ'}</dt><dd>{!when ? '—' : hasEnd(item.facility?.type.kind) ? `${fullDate(when.start)} ← ${fullDate(when.end)}` : fullDate(when.start)}</dd></div>
             <div><dt>الحالة</dt><dd>{item.facility && <StatusPill status={item.facility.status} />}</dd></div>
             <div><dt>آخر تحديث</dt><dd>{fullTime(item.updatedAt)}</dd></div>
           </dl>

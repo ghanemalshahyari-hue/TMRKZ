@@ -27,11 +27,20 @@ export function setSupportSeat(seat: string | null | undefined) {
  * started from «إعادة التمركز». A request right from any other grant keeps «طلب جديد».
  */
 let systemAdmin = false;
+let readsDocs = false;
 let otherRequestRights = false;
 export function setGrantFacts(grants: { roleCode: string; permissions: Permission[] }[] | null | undefined) {
   const list = grants ?? [];
   systemAdmin = list.some((g) => g.roleCode === 'SYSTEM_ADMIN');
+  // «التوثيق والتشغيل» is for «مدير النظام» and «مطور النظام» only (owner, 28 Dec 2026; the server checks the files too)
+  readsDocs = list.some((g) => g.roleCode === 'SYSTEM_ADMIN' || g.roleCode === 'DEVELOPER');
   otherRequestRights = list.some((g) => g.roleCode !== 'SYSTEM_ADMIN' && g.permissions.some((p) => STATIONING_REQUEST_RIGHTS.includes(p)));
+}
+
+let bookable = true;
+/** Whether any site this person reads has something to book: without one, «التقارير» are the stationing's (ADR-141). */
+export function setBookable(any: boolean) {
+  bookable = any;
 }
 
 /** Where «＋ طلب جديد» goes: «طلب جديد», or straight to the re-stationing editor for a system administrator who does not see it. */
@@ -42,7 +51,8 @@ export function newRequestHref(): string {
 /** Server-enforced permissions decide what each screen shows; this mirrors them for navigation only. */
 export function restriction(view: View, can: (p: Permission) => boolean, summaryOnly: boolean): boolean {
   if (view === 'requestAccess') return systemAdmin;
-  if (view === 'docs' || view === 'home' || view === 'support') return false;
+  if (view === 'docs') return !readsDocs;
+  if (view === 'home' || view === 'support') return false;
   // a configuration administrator opens it to give the first seats; the queue itself answers seat holders only
   if (view === 'supportConsole') return !supportSeat && !can('CONFIGURE');
   // the read-only posture opens with its own right, and that right opens nothing else
@@ -89,7 +99,7 @@ const PRIMARY: { label: string; icon: string; views: View[]; wayKey?: 'SITE_SETU
   { label: 'طلب مناطق انتشار', icon: 'layers', views: ['restationing'], wayKey: 'DEPLOYMENT_AREAS' },
   { label: 'طلب إعادة تمركز', icon: 'swap', views: ['restationing'], wayKey: 'RESTATIONING' },
   // «متابعة الطلبات» (owner, 29 Nov 2026): the stationing workspace and the former «الطلبات» page are one page
-  { label: 'متابعة الطلبات', icon: 'file', views: ['restationing', 'allRequests', 'requests'] },
+  { label: 'متابعة الطلبات', icon: 'file', views: ['restationing', 'requests'] },
   // Owner, 20 Nov 2026: «المواقع» is merged into «الموقف العملياتي» — the posture map already shows every site this person
   // may see. The SitesPage view stays reachable from «المزيد» for people who want the list view.
   { label: 'الوحدات', icon: 'tree', views: ['org'] },
@@ -118,14 +128,18 @@ export function primaryNav(can: (p: Permission) => boolean, summaryOnly: boolean
       continue;
     }
     const view = p.views.find((v) => known(v) && !restriction(v, can, summaryOnly));
-    // two different pages never share one name (owner, 28 Dec 2026)
-    if (view) out.push({ view, label: view === 'allRequests' ? 'طلبات الصلاحيات' : p.label, icon: p.icon });
+    if (view) out.push({ view, label: p.label, icon: p.icon });
   }
   // «مساحة التمركز» for whoever may open the stationing workspace but has no request tab to reach it by — an approver or a
   // reviewer reached it only through a request in «الاعتمادات» (owner, 29 Nov 2026)
   if (known('restationing') && !restriction('restationing', can, summaryOnly) && !out.some((l) => l.view === 'restationing')) {
     const at = out.findIndex((l) => l.view === 'posture');
     out.splice(at >= 0 ? at + 1 : Math.min(1, out.length), 0, { view: 'restationing', label: 'متابعة الطلبات', icon: 'file', href: '#restationing' });
+  }
+  // whoever manages access and follows no stationing requests has the permission requests on the bar itself
+  if (can('REVIEW') && can('MANAGE_ACCESS') && !out.some((l) => l.view === 'restationing')) {
+    const at = out.findIndex((l) => l.view === 'review');
+    out.splice(at >= 0 ? at + 1 : out.length, 0, { view: 'accessInbox', label: 'طلبات الصلاحيات', icon: 'shield' });
   }
   return out;
 }
@@ -154,16 +168,18 @@ export function createActions(can: (p: Permission) => boolean, summaryOnly: bool
 }
 
 /** Names that would repeat a top-bar entry's name for another page. */
-const MORE_LABEL: Partial<Record<View, string>> = { requests: 'طلبات المرافق والحجوزات', restationing: 'متابعة الطلبات', allRequests: 'طلبات الصلاحيات' };
+const MORE_LABEL: Partial<Record<View, string>> = { requests: 'طلبات المرافق والحجوزات', restationing: 'متابعة الطلبات', accessInbox: 'طلبات الصلاحيات' };
 
 /** Every other view the person may open, in NAV order, for the «المزيد» menu. */
 export function moreNav(can: (p: Permission) => boolean, summaryOnly: boolean): NavLink[] {
   // every view already reachable from the top bar — way tabs included — stays out of «المزيد» (owner, 20 Nov 2026): no
   // duplicate entries, and «تهيئة المواقع والتمركز» in particular is not shown twice (its primary entry on top is enough).
   const primary = new Set<View>(primaryNav(can, summaryOnly).map((l) => l.view));
-  // «متابعة الطلبات» on the bar is the former «الطلبات» page too (owner, 29 Nov 2026): not listed again here
-  if (primary.has('restationing')) primary.add('allRequests');
-  return NAV.filter(([id]) => !primary.has(id) && !restriction(id, can, summaryOnly)).map(([view, icon, label]) => ({ view, icon, label: MORE_LABEL[view] ?? label }));
+  // «متابعة الطلبات» is the former «الطلبات» page too (owner, 29 Nov 2026), and «طلبات الصلاحيات» is one page (ADR-141): neither
+  // is listed under a second name
+  primary.add('allRequests');
+  if (!restriction('accessInbox', can, summaryOnly)) primary.add('requestAccess');
+  return NAV.filter(([id]) => !primary.has(id) && !restriction(id, can, summaryOnly)).map(([view, icon, label]) => ({ view, icon, label: view === 'calendar' && !bookable ? 'تقارير التمركز' : MORE_LABEL[view] ?? label }));
 }
 
 /**

@@ -137,6 +137,7 @@ function Row({ item, chosen, onSelect, onAct }: { item: BoardItem; chosen: boole
             {item.rejected.reason && <span>السبب: {item.rejected.reason}</span>}
           </span>
         )}
+        {item.refusedParts.map((t) => <span key={t} className="rb-row-now is-bad"><b>رُفضت {t}</b></span>)}
         {wait && item.waiting && <span className="rb-row-now"><b>الآن {item.waiting}</b></span>}
         <span className="rb-row-sub">
           {wait ? since(item.since) : fullDate(item.since)}{item.stage && ` · المرحلة ${item.stage.no} من ${item.stage.count}`}

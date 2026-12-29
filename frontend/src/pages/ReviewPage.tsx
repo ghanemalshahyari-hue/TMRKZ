@@ -8,11 +8,12 @@ import { Heading, StatusPill } from '../components/ui';
 import { useApp } from '../lib/app';
 import { localDay } from '../lib/dates';
 
-export function ReviewPage() {
+/** The desk of the facility and booking requests; {@code embedded} under «الاعتمادات», which has the page's title. */
+export function ReviewPage({ embedded = false }: { embedded?: boolean }) {
   const app = useApp();
   const { selectedRequestId, setSelectedRequestId, revision } = app;
   const [list, setList] = useState<RequestListItem[] | null>(null);
-  const [detail, setDetail] = useState<RequestDetail | null>(null);
+  const [loaded, setDetail] = useState<RequestDetail | null>(null);
   const [features, setFeatures] = useState<MapFeature[]>([]);
   const [pinned, setPinned] = useState<RequestBoundaries | null>(null);
   const [decision, setDecision] = useState<DecisionTarget | null>(null);
@@ -21,6 +22,8 @@ export function ReviewPage() {
   // an item is opened, so a reviewer never acts on a state another person has already changed (the server refuses stale
   // decisions anyway). A tab in the background asks nothing: each reload is the list, the request and its map.
   const [tick, setTick] = useState(0);
+  // the requests with a review of this person open: they stand first and say so, as the count on the bar does
+  const [waiting, setWaiting] = useState<string[]>([]);
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
     const timer = window.setInterval(() => document.visibilityState === 'visible' && bump(), 30_000);
@@ -32,13 +35,19 @@ export function ReviewPage() {
   }, []);
 
   useEffect(() => {
-    api
-      .requests({ excludeDrafts: true, size: 200 })
-      .then((p) => setList(p.items))
+    Promise.all([api.requests({ excludeDrafts: true, size: 200 }), app.can('REVIEW') ? api.tasks().catch(() => []) : []])
+      .then(([p, tasks]) => {
+        const mine = [...new Set(tasks.map((t) => t.requestId))];
+        setWaiting(mine);
+        setList([...p.items.filter((x) => mine.includes(x.id)), ...p.items.filter((x) => !mine.includes(x.id))]);
+      })
       .catch((e: Error) => setError(e.message));
-  }, [revision, tick]);
+  }, [revision, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = useMemo(() => list?.find((x) => x.id === selectedRequestId) ?? list?.[0], [list, selectedRequestId]);
+
+  // only the request chosen in the list: the one read before it must never stand here with its decision buttons
+  const detail = loaded && loaded.id === current?.id ? loaded : null;
 
   useEffect(() => {
     if (!current) {
@@ -86,14 +95,12 @@ export function ReviewPage() {
   }, [detail]);
   const changed = (pinned?.boundaries ?? []).filter((b) => b.version != null && b.currentVersion != null && b.currentVersion !== b.version);
 
-  const submitted = list?.filter((r) => r.status === 'SUBMITTED').length ?? 0;
-
   return (
     <>
       <Heading
-        title="مكتب المراجعة"
+        title={embedded ? 'طلبات المرافق والحجوزات' : 'مكتب المراجعة'}
         description="البيانات، ومهام المراجعة، وسجل القرار، في مساحة واحدة."
-        actions={<span className="pill orange">{submitted} طلب قيد المراجعة</span>}
+        actions={embedded ? undefined : <span className={'pill' + (waiting.length ? ' orange' : '')} data-testid="facility-waiting">{waiting.length ? waiting.length + ' بانتظار قرارك' : 'لا شيء بانتظارك'}</span>}
       />
       {error && <div className="note red" style={{ marginBottom: 15 }}>{error}</div>}
       <div className="review-layout">
@@ -115,13 +122,13 @@ export function ReviewPage() {
                 <b>{x.type.name}</b>
                 <small>{x.ownerOrg?.name ?? 'جهة مقيدة'}</small>
                 <div style={{ marginTop: 10 }}>
-                  <StatusPill status={x.status} />
+                  {waiting.includes(x.id) ? <span className="pill orange">بانتظار قرارك</span> : <StatusPill status={x.status} />}
                 </div>
               </button>
             ))}
           </div>
           <p className="micro muted" style={{ marginTop: 12 }}>
-            تظهر أزرار القرار للمهام المسندة إلى دورك ونطاقك فقط؛ يُتحقق من الإسناد في الخادم وقت القرار.
+            تظهر أزرار القرار في الطلبات التي تنتظر قرار جهتك فقط.
           </p>
         </aside>
         <div className="stack">
@@ -162,7 +169,7 @@ export function ReviewPage() {
               )}
             </>
           ) : (
-            <section className="card empty">{list === null ? 'جارٍ التحميل…' : 'لا توجد طلبات ضمن النطاق'}</section>
+            <section className="card empty">{list === null || current ? 'جارٍ التحميل…' : 'لا توجد طلبات ضمن النطاق'}</section>
           )}
         </div>
       </div>

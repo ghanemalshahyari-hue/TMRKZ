@@ -34,10 +34,10 @@ export const NAV: [View, string, string][] = [
   ...(FLOW_STUDIO_UI_ENABLED ? ([['workflow', 'layers', 'مسار الموافقات']] as [View, string, string][]) : []),
   ['forms', 'grid', 'نماذج الطلبات'],
   ['permissions', 'shield', 'مركز الصلاحيات'],
-  ['accessInbox', 'check', 'طلبات الصلاحية'],
+  ['accessInbox', 'shield', 'طلبات الصلاحيات'],
   ['requestAccess', 'shield', 'طلب صلاحية'],
   ['settings', 'filter', 'إعدادات النظام'],
-  ['requestHealth', 'shield', 'صحة الطلبات'],
+  ['requestHealth', 'shield', 'إدارة الطلبات'],
   ['audit', 'clock', 'سجل الإجراءات'],
   ['docs', 'download', 'التوثيق والتشغيل'],
   // «مركز الدعم» for everyone, «لوحة الدعم» for support seats (ADR-053)

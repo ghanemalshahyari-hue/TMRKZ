@@ -66,7 +66,7 @@ export const unitCount = (n: number) => (n === 1 ? 'وحدة واحدة' : n ===
  * {@code currentIds}: the sites a request draws itself as its current site. Each stays ONE object on the map: the request
  * draws its boundary, and this layer its symbol and its one name, saying «الموقع الحالي».
  */
-export function siteReferenceFeatures(sites: RefSite[], selectedId: string | null = null, units: Map<string, number> = new Map(), currentIds: ReadonlySet<string> = new Set()): GeoJSON.FeatureCollection<GeoJSON.Geometry, SiteRefProps> {
+export function siteReferenceFeatures(sites: RefSite[], selectedId: string | null = null, units: Map<string, number> = new Map(), currentIds: ReadonlySet<string> = new Set(), currentName = 'الموقع الحالي'): GeoJSON.FeatureCollection<GeoJSON.Geometry, SiteRefProps> {
   const out: SiteRefFeature[] = [];
   // the selected site's family (the site it belongs to and its sub-sites) is marked on the map with it
   const family = selectedId ? familyOf(sites, selectedId) : null;
@@ -75,8 +75,8 @@ export function siteReferenceFeatures(sites: RefSite[], selectedId: string | nul
     if (!s.onMap) continue;
     const n = units.get(s.siteId) ?? 0;
     const isCurrent = currentIds.has(s.siteId);
-    const sub = [isCurrent ? 'الموقع الحالي' : '', n ? unitCount(n) : ''].filter(Boolean).join(' · ');
-    const props = { siteId: s.siteId, name: s.name, label: n ? `${s.name} · ${unitCount(n)}` : s.name, sub, selected: s.siteId === selectedId, related: related.has(s.siteId), sym: s.symbol ? SYMBOL_IMAGE + s.symbol : '' };
+    const sub = [isCurrent ? currentName : '', n ? unitCount(n) : ''].filter(Boolean).join(' · ');
+    const props = { siteId: s.siteId, name: s.name, label: n ? `${s.name} · ${unitCount(n)}` : s.name, sub, selected: s.siteId === selectedId, related: related.has(s.siteId), current: isCurrent, sym: s.symbol ? SYMBOL_IMAGE + s.symbol : '' };
     if (shape(s.geometry)) {
       const g = s.geometry as unknown as SiteGeometry;
       if (!isCurrent) out.push({ type: 'Feature', geometry: g as GeoJSON.Polygon | GeoJSON.MultiPolygon, properties: { role: 'REF_SITE', ...props } });

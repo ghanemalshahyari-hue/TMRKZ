@@ -1,0 +1,5 @@
+// The request map: names without plates, a distance on a small coloured plate; light and dark.
+import { film } from './ui.mjs'; const F = await film('mapnames'); const { ok, open, nav, shot, scene, done } = F;
+const look = async (u, tab, num, name, dark) => { const p = await open(u); if (dark) await p.locator('header.tz-top').getByRole('button', { name: /المظهر|الداكن|داكن|ليلي|فاتح/ }).first().click(); await nav(p, 'متابعة الطلبات'); await p.locator(`[data-tab=${tab}]`).click(); await p.waitForTimeout(900); const r = num ? p.locator('.rb-row', { hasText: num }) : p.locator('.rb-row'); await r.first().locator('.rb-act').click(); await p.waitForTimeout(5000); ok(await p.locator('.maplibregl-canvas').count(), name); await shot(p, name); };
+await scene('فاتح', () => look('p01.new', 'done', 'RS-2026-0036', 'move-light')); await scene('داكن', () => look('p01.new', 'done', 'RS-2026-0036', 'move-dark', true)); await scene('مناطق', () => look('p05.req', 'running', null, 'areas-light'));
+await done();

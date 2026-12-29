@@ -17,6 +17,7 @@ import { UnitTree } from '../components/tree/UnitTree';
 import { Dialog, DialogHead, Heading } from '../components/ui';
 import { useApp } from '../lib/app';
 import { addDays, dubaiISO, fullDate, todayDubai } from '../lib/dates';
+import { counted } from '../lib/ago';
 import { stationingSiteHash } from '../lib/stationingLink';
 
 type DelegationForm = { membership: Member; delegateId: string; validFrom: string; validTo: string; reason: string };
@@ -24,12 +25,14 @@ type UnitForm = { code: string; name: string; parentId: string };
 type UnitEditForm = { name: string; parentId: string };
 type LevelItem = { level: number; name: string; unitCount: number };
 
+const unitInHash = () => /^#org\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
+
 export function OrgPage() {
   const app = useApp();
   const { orgs, revision } = app;
   const canConfigure = app.can('MANAGE_ACCESS');
   const canAdmin = app.can('CONFIGURE');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(unitInHash);
   const [loaded, setLoaded] = useState<OrgDetail | null>(null);
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [adding, setAdding] = useState(false);
@@ -43,6 +46,12 @@ export function OrgPage() {
   const [levelName, setLevelName] = useState('');
   const [levelNum, setLevelNum] = useState(1);
   const [formError, setFormError] = useState('');
+  // the search on the bar opens the unit it found: #org/<id>
+  useEffect(() => {
+    const on = () => unitInHash() && setSelected(unitInHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   const current = selected ?? orgs[0]?.id ?? null;
   // only the chosen unit's own data: while another loads, nothing on the page may name or act on the one before
   const detail = loaded?.org.id === current ? loaded : null;
@@ -179,13 +188,13 @@ export function OrgPage() {
             openSingleRoot
             onSelect={(o) => setSelected(o.id)}
             icon={(o) => <OrgSymbol orgId={o.id} size={18} />}
-            meta={(o) => (o.siteCount ? o.siteCount + ' موقع' : null)}
+            meta={(o) => (o.siteCount ? counted(o.siteCount, 'موقع واحد', 'موقعان', 'مواقع', 'موقعاً') : null)}
             testId="org-page-tree"
           />
         </aside>
         <div className="stack">
           <section className="card org-summary">
-            <span className="eyebrow">الوحدة / {detail?.org.code ?? 'الملف'}</span>
+            <span className="eyebrow" dir="rtl">الوحدة{detail?.org.code ? <> · <bdi>{detail.org.code}</bdi></> : null}</span>
             <div className="org-identity">
               <OrgSymbol orgId={current} size={44} withText />
               <h2>{name}</h2>
@@ -214,27 +223,13 @@ export function OrgPage() {
             <SymbolLegend />
             {app.can('CONFIGURE') && current && <SymbolAssignment key={current} orgId={current} orgName={name} />}
             <p className="micro muted" style={{ marginTop: 7 }}>
-              العضويات مؤرخة؛ انتهاء العضوية يسحب صلاحية الجهة فوراً في الخادم.
+              عند انتهاء عضوية شخص تتوقف صلاحياته في هذه الوحدة فوراً.
             </p>
-            <div className="org-members">
-              {(detail?.members ?? [])
-                .filter((m) => m.active)
-                .slice(0, 8)
-                .map((m, i) => (
-                  <div key={m.membershipId} className="member">
-                    <span className="avatar">{String(i + 1).padStart(2, '0')}</span>
-                    <span>
-                      <b>{m.person.displayName}</b>
-                      <small>{m.positionTitle || m.role.name}</small>
-                    </span>
-                  </div>
-                ))}
-              {detail && !detail.members.some((m) => m.active) && <p className="micro muted">لا توجد عضويات نشطة في هذه الجهة.</p>}
-            </div>
+            {detail && !detail.members.some((m) => m.active) && <p className="micro muted">لا أفراد نشطين في هذه الوحدة.</p>}
           </section>
           <section className="card">
             <div className="column-heading flex spread">
-              <h3>العضويات المؤرخة</h3>
+              <h3>أفراد الوحدة</h3>
               {canConfigure && current && (
                 <button
                   className="button compact primary"
@@ -440,7 +435,10 @@ export function OrgPage() {
             <div className="dialog-content">
               <label className="field">
                 <span>المفوَّض إليه</span>
-                <PersonPicker value={delegationForm.delegateId} onChange={(delegateId) => setDelegationForm({ ...delegationForm, delegateId })} />
+                {/* the directory opens only to an access manager (ADR-027): say so instead of an empty list */}
+                {canConfigure
+                  ? <PersonPicker value={delegationForm.delegateId} onChange={(delegateId) => setDelegationForm({ ...delegationForm, delegateId })} />
+                  : <p className="micro muted" role="status" data-testid="delegate-by-manager">اختيار الأشخاص متاح لمدير صلاحيات الوحدة. اطلب منه إضافة الصلاحية لمن ينوب عنك في هذه الفترة.</p>}
               </label>
               <div className="row">
                 <label className="field">
@@ -461,7 +459,7 @@ export function OrgPage() {
               </div>
             </div>
             <div className="dialog-actions">
-              <button className="button primary" onClick={saveDelegation}>
+              <button className="button primary" disabled={!canConfigure} onClick={saveDelegation}>
                 تسجيل التفويض
               </button>
               <button className="button" onClick={() => setDelegationForm(null)}>
@@ -476,7 +474,7 @@ export function OrgPage() {
       <Dialog open={!!createUnitForm} onClose={() => setCreateUnitForm(null)} className="small-dialog">
         {createUnitForm && (
           <>
-            <DialogHead eyebrow="وحدة جديدة" title="وحدة جديدة" onClose={() => setCreateUnitForm(null)} />
+            <DialogHead title="وحدة جديدة" onClose={() => setCreateUnitForm(null)} />
             <div className="dialog-content">
               <label className="field"><span>رمز الوحدة</span><input dir="ltr" value={createUnitForm.code} onChange={(e) => setCreateUnitForm({ ...createUnitForm, code: e.target.value })} /></label>
               <label className="field"><span>اسم الوحدة</span><input value={createUnitForm.name} onChange={(e) => setCreateUnitForm({ ...createUnitForm, name: e.target.value })} /></label>

@@ -109,9 +109,9 @@ public class Authorization implements AccessContext.Confirmer {
         }
         boolean ok = ctx.remember("view:" + level + ":" + r.requestId(), () -> {
             if (level == ViewLevel.FULL) {
-                return checkRequest(ctx, r, null, "view_full", "");
+                return checkRequest(ctx, r, null, "view_full", "", r.readingOrgs());
             }
-            if (checkRequest(ctx, r, null, "view_any", "")) {
+            if (checkRequest(ctx, r, null, "view_any", "", r.readingOrgs())) {
                 return true;
             }
             UUID myFyi = r.fyi().get(ctx.personId());
@@ -160,13 +160,17 @@ public class Authorization implements AccessContext.Confirmer {
     }
 
     private boolean checkRequest(AccessContext ctx, RequestScope r, UUID targetOrgId, String relation, String role) {
+        return checkRequest(ctx, r, targetOrgId, relation, role, r.relatedOrgs());
+    }
+
+    private boolean checkRequest(AccessContext ctx, RequestScope r, UUID targetOrgId, String relation, String role, Set<UUID> related) {
         String object = "request:" + r.requestId();
         List<FgaClient.Tuple> tuples = new ArrayList<>();
         tuples.add(new FgaClient.Tuple(object, "creator", "user:" + r.createdBy(), null));
         Map<String, Object> c = base(ctx);
         c.put("required_role", role == null ? "" : role);
         if (!"DRAFT".equals(r.status())) {
-            Set<UUID> orgs = targetOrgId == null ? r.relatedOrgs() : Set.of(targetOrgId);
+            Set<UUID> orgs = targetOrgId == null ? related : Set.of(targetOrgId);
             orgs.stream().filter(java.util.Objects::nonNull)
                     .forEach(o -> tuples.add(new FgaClient.Tuple(object, "related_org", "organization:" + o, null)));
             r.siteIds().forEach(s -> tuples.add(new FgaClient.Tuple(object, "site", "site:" + s, null)));

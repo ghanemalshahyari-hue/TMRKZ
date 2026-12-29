@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RestationingChecks, RestationingRequest, SiteGeometry } from '../api/types';
 import { pointInRing } from './footprint';
 import { distanceM } from './geo';
-import { LABELS, SITE_ROLES, centre, legText, requestFeatures } from './requestMap';
+import { LABELS, SITE_ROLES, centre, legText, requestFeatures, sidesFreeOf } from './requestMap';
 import { anchorOf, labelPoint, partArea, partsOf } from './siteGeometry';
 
 const square = (lng: number, lat: number, d = 0.002): number[][] => [[lng, lat], [lng + d, lat], [lng + d, lat + d], [lng, lat + d], [lng, lat]];
@@ -124,5 +124,15 @@ describe('the arrows meet the middle of each shape, where its name and pin stand
     const p = labelPoint(l);
     expect(p).not.toEqual(c);
     expect(p.lng < 55.01 || p.lat < 25.01).toBe(true);
+  });
+});
+
+describe('a name stands clear of the lines that meet at its shape (owner, 28 Dec 2026)', () => {
+  it('takes the free side first: above or below when both are free, never on a line', () => {
+    expect(sidesFreeOf([])[0]).toBe('N');
+    expect(sidesFreeOf([180])[0]).toBe('N'); // a line going down
+    expect(sidesFreeOf([0])[0]).toBe('S'); // a line coming from above
+    expect(sidesFreeOf([0, 270])[0]).toBe('S');
+    expect('EW').toContain(sidesFreeOf([0, 180])[0]);
   });
 });

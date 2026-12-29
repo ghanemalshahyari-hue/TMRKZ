@@ -35,7 +35,7 @@ public class AccessRights {
         DELEGATE("تفويض إدارة الصلاحيات", false),
         FINALIZE("اعتماد نهائي لطلبات الصلاحيات", false),
         DUTY("إدارة صلاحية المناوبة", true),
-        ROUTING("توجيه المهام بانتظار الإسناد", true),
+        ROUTING("متابعة الخطوات بلا معتمد", true),
         UNIT_OPERATIONS("إدارة اعتماد عمليات الوحدة حسب الوقت", false),
         ATTACH("إلحاق الوحدات وتعيين مهام التوفير", false);
 

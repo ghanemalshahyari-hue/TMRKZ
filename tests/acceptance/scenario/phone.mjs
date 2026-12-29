@@ -1,0 +1,7 @@
+// Which pages are wider than a phone, and by what.
+import { film } from './ui.mjs'; const F = await film('ux'); const { open, scene, done } = F;
+for (const [u, hs] of [['p05.req', ['home', 'newRequest', 'restationing', 'stationing', 'org', 'support', 'requestAccess', 'calendar', 'review']], ['p06.h1', ['home', 'restationing', 'review', 'posture']], ['p12.view', ['posture']], ['p14.admin', ['home', 'settings', 'permissions', 'siteSetup', 'audit', 'requestHealth', 'stationingPolicy', 'forms', 'workflow']]])
+  await scene(u, async () => { const p = await open(u, { viewport: { width: 390, height: 844 } }); for (const h of hs) { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(2200);
+    const r = await p.evaluate(() => { const W = innerWidth; const wide = [...document.querySelectorAll('body *')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < -3 || b.right > W + 3) && getComputedStyle(e).position !== 'fixed'; }); let s = null; for (const e of wide) { let a = e.parentElement, clip = false; while (a && a !== document.body) { const o = getComputedStyle(a).overflowX; if (o !== 'visible') { clip = true; break; } a = a.parentElement; } if (!clip) { s = s ?? []; s.push(e.tagName + '.' + String(e.className).slice(0, 50) + ' ' + Math.round(e.getBoundingClientRect().left) + '..' + Math.round(e.getBoundingClientRect().right)); } } return { sw: document.documentElement.scrollWidth, W, s: (s ?? []).slice(0, 5) }; });
+    console.log(u, h, r.sw, r.W, r.s.join(' | ')); } });
+await done();

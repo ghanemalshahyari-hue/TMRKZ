@@ -2,7 +2,6 @@ package ae.mover.requests;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,6 +26,7 @@ import ae.mover.common.Db;
 import ae.mover.common.ErrorCode;
 import ae.mover.common.Hashing;
 import ae.mover.common.Json;
+import ae.mover.common.RequestNumbers;
 import ae.mover.forms.FormService;
 import ae.mover.outbox.OutboxService;
 import ae.mover.policy.PolicyService;
@@ -619,8 +619,7 @@ public class AccessRequestService {
         requireAllowedScope(roles, in.scope());
         UUID id = UUID.randomUUID();
         Instant now = clock.instant();
-        long seq = jdbc.sql("select nextval('request_number_seq')").query(Long.class).single();
-        String number = "MV-" + now.atZone(ZoneOffset.UTC).getYear() + "-" + String.format("%04d", seq);
+        String number = RequestNumbers.official(jdbc, RequestNumbers.Series.ACCESS, now);
         UUID form = forms.latestPublished(type).id();
         UUID policy = policies.current().id();
         Map<String, Object> values = new LinkedHashMap<>();
@@ -963,7 +962,8 @@ public class AccessRequestService {
             String state = String.valueOf(s.get("state"));
             boolean never = closed && List.of("CURRENT", "UPCOMING").contains(state);
             Object detail = never ? null : switch (state) {
-                case "DONE" -> "اعتمدها: " + s.get("by");
+                // the unit's reviewer advises, only the final one approves: an advice to refuse is not shown as an approval
+                case "DONE" -> (s == route.getLast() ? "اعتمدها: " : Boolean.TRUE.equals(r.get("recommend_reject")) ? "أوصى بالرفض: " : "أوصى بالموافقة: ") + s.get("by");
                 case "REJECTED" -> "رفضها: " + s.get("by");
                 case "RETURNED" -> "أعادها للتعديل: " + s.get("by");
                 case "SKIPPED" -> s.get("skipReason");

@@ -34,6 +34,14 @@ export const labelPillLayout = {
   'icon-text-fit-padding': [1, 4, 1, 4] as [number, number, number, number],
   'icon-allow-overlap': false,
 };
+/** The places a name may take around its point, in the order its feature gives (`side`, `sidesFreeOf`), {@code gap} ems away. */
+export function namePlaces(gap: number) {
+  const place: Record<string, unknown[]> = { N: ['bottom', [0, -gap]], S: ['top', [0, gap]], E: ['left', [gap, 0]], W: ['right', [-gap, 0]] };
+  const orders = ['N', 'S', 'E', 'W'].flatMap((a) => ['N', 'S', 'E', 'W'].flatMap((b) => ['N', 'S', 'E', 'W'].flatMap((c) => ['N', 'S', 'E', 'W'].map((d) => a + b + c + d))))
+    .filter((o) => new Set(o).size === 4);
+  const list = (o: string) => ['literal', [...o].flatMap((k) => place[k])];
+  return ['match', ['coalesce', ['get', 'side'], ''], ...orders.flatMap((o) => [o, list(o)]), list('SNEW')];
+}
 const SITE_GLYPH = 'tz-site-glyph';
 
 const canvas2d = (w: number, h: number) => {
@@ -45,22 +53,27 @@ const canvas2d = (w: number, h: number) => {
 
 /** The plate: rounded, white, a thin slate border and a soft edge; only its middle stretches. At pixel ratio 2. */
 function addLabelPill(m: MlMap): void {
-  if (m.hasImage(LABEL_PILL)) return;
+  addPlate(m, LABEL_PILL, 'rgba(255, 255, 255, 0.96)', 'rgba(47, 79, 111, 0.45)');
+}
+
+/** The same plate in any colour: a filled one carries a distance on its line (owner, 28 Dec 2026: names have no plate). */
+export function addPlate(m: MlMap, id: string, fill: string, stroke: string): void {
+  if (m.hasImage(id)) return;
   const n = 32;
   const r = 8;
   const g = canvas2d(n, n);
   g.beginPath();
   g.roundRect(2, 2, n - 4, n - 4, r);
-  g.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  g.fillStyle = fill;
   g.shadowColor = 'rgba(15, 35, 55, 0.28)';
   g.shadowBlur = 3;
   g.fill();
   g.shadowBlur = 0;
   g.lineWidth = 1.5;
-  g.strokeStyle = 'rgba(47, 79, 111, 0.45)';
+  g.strokeStyle = stroke;
   g.stroke();
   const edge = r + 2;
-  m.addImage(LABEL_PILL, g.getImageData(0, 0, n, n), { pixelRatio: 2, stretchX: [[edge, n - edge]], stretchY: [[edge, n - edge]], content: [edge, edge, n - edge, n - edge] });
+  m.addImage(id, g.getImageData(0, 0, n, n), { pixelRatio: 2, stretchX: [[edge, n - edge]], stretchY: [[edge, n - edge]], content: [edge, edge, n - edge, n - edge] });
 }
 
 /** The symbol of a site: a white location pin, drawn here (no sprite file), standing on the site's round marker. */
@@ -116,15 +129,16 @@ const nameLayout = {
   'text-line-height': 1.25,
   'text-max-width': 30,
   // around the marker, wherever there is room; names never pile on each other
-  'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
-  'text-radial-offset': 1.6,
+  'text-variable-anchor-offset': namePlaces(1.6),
   'text-justify': 'auto',
   'text-allow-overlap': false,
   'text-optional': true,
   'symbol-sort-key': sel(0, 1),
   ...labelPillLayout,
+  // the request's own site is named like its areas, without a plate
+  'icon-image': ['case', ['coalesce', ['get', 'current'], false], '', LABEL_PILL],
 } as never;
-const namePaint = { 'text-color': sel('#7a4f00', '#14304d') } as never;
+const namePaint = { 'text-color': sel('#7a4f00', '#14304d'), 'text-halo-color': '#ffffff', 'text-halo-width': ['case', ['coalesce', ['get', 'current'], false], 2.2, 0] } as never;
 
 /**
  * A group bubble sized for its two lines — the count, and under it a smaller word — on every map (owner, 30 Nov 2026: «3 مواقع»

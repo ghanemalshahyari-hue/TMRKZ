@@ -31,6 +31,7 @@ import { canOpen as flowCanOpen, completed, deriveRequesting, firstOpen, unitsAt
 import { occupiedFeatures, occupiedFor, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
 import type { RefSite } from '../lib/sitesLayer';
 import { readyShape, type ShapeKind } from '../lib/shapeTransform';
+import { SiteNameNote } from '../components/SiteNameNote';
 import { ToolGlyph } from '../components/stationing/ToolGlyph';
 import { PointerGuide } from '../components/map/maplibre/PointerGuide';
 import { kmChip, verdictOf } from '../lib/deploymentAreasFlow';
@@ -896,6 +897,7 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
             {point && !isShape(content.site?.geometry) && <p className="tz-muted micro">نقطة: {point.lat.toFixed(5)}، {point.lng.toFixed(5)}</p>}
             {!!occupiedHits.length && <p className="rs-bad" data-testid="reg-overlap">يتداخل مع: {occupiedHits.join('، ')} — استخدم الموقع المسجل بدل تسجيله مرة أخرى.</p>}
             <label className="field"><span>اسم الموقع</span><input aria-label="اسم الموقع" value={content.siteInfo?.name ?? ''} onChange={(e) => set({ siteInfo: { name: e.target.value, code: content.siteInfo?.code ?? '', kind: content.siteInfo?.kind ?? 'موقع', parentId: content.siteInfo?.parentId ?? null, notes: content.siteInfo?.notes ?? null } })} /></label>
+            <SiteNameNote name={content.siteInfo?.name ?? ''} />
             <label className="field"><span>رمز الموقع (قصير ولا يتكرر)</span><input aria-label="رمز الموقع" value={content.siteInfo?.code ?? ''} onChange={(e) => set({ siteInfo: { name: content.siteInfo?.name ?? '', code: e.target.value, kind: content.siteInfo?.kind ?? 'موقع', parentId: content.siteInfo?.parentId ?? null, notes: content.siteInfo?.notes ?? null } })} /></label>
             <label className="field"><span>الموقع الرئيسي (إن كان فرعياً)</span>
               <select aria-label="الموقع الرئيسي" value={content.siteInfo?.parentId ?? ''} onChange={(e) => set({ siteInfo: { name: content.siteInfo?.name ?? '', code: content.siteInfo?.code ?? '', kind: content.siteInfo?.kind ?? 'موقع', parentId: e.target.value || null, notes: content.siteInfo?.notes ?? null } })}>

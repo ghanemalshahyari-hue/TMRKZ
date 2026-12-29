@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -65,21 +66,33 @@ public class TaskSync {
             boolean independent = def.graph() != null && (byScope || stage.finalStage());
             // the routed units are pinned here: a later edit of the periods affects new requests only
             List<UUID> routed = byScope && targetOrg != null ? places.scope(parts[0], targetOrg).routed() : null;
-            String pinned = routed == null ? null : Db.ids(routed);
+            // no period covers this time: nothing to pin — whoever a later period or grant names receives it (ADR-143)
+            String pinned = routed == null || routed.isEmpty() ? null : Db.ids(routed);
+            // directed to another unit in an earlier revision: the request comes back to where it was directed (ADR-143)
+            Map<String, Object> directed = jdbc.sql("""
+                    select target_org_id, directed_by, directed_at, directed_reason from task_assignment
+                    where request_id = :req and stage_key = :sk and role_code = :role and status <> 'CANCELLED'
+                      and case when directed_at is null then target_org_id else directed_from end is not distinct from cast(:org as uuid)
+                    order by created_at desc limit 1""")
+                    .param("req", requestId).param("sk", stageKey).param("role", parts[0]).param("org", targetOrg)
+                    .query().listOfRows().stream().filter(m -> m.get("directed_at") != null && m.get("target_org_id") != null).findFirst().orElse(null);
             UUID id = UUID.randomUUID();
             created.add(id);
             jdbc.sql("""
                     insert into task_assignment(id, request_id, revision, flowable_task_id, process_instance_id, stage_key,
                         stage_name, role_code, target_org_id, final, requires_signature, status, created_at, due_at, strict_place,
-                        by_scope, independent_of_earlier, scope_orgs)
+                        by_scope, independent_of_earlier, scope_orgs, directed_from, directed_by, directed_at, directed_reason)
                     values (:id, :req, :rev, :tid, :pid, :sk, :sn, :role, :org, :fin, :sig, 'OPEN', :now, :due, :strict, :scope, :indep,
-                            string_to_array(:pinned, ',')::uuid[])""")
+                            string_to_array(:pinned, ',')::uuid[], :dfrom, :dby, :dat, :dwhy)""")
                     .param("id", id).param("req", requestId).param("rev", revision).param("tid", t.getId())
                     .param("pid", processInstanceId).param("sk", stageKey).param("sn", stage.name()).param("role", parts[0])
-                    .param("org", targetOrg).param("fin", stage.finalStage()).param("sig", stage.requiresSignature())
+                    .param("org", directed == null ? targetOrg : (UUID) directed.get("target_org_id"))
+                    .param("dfrom", directed == null ? null : targetOrg).param("dby", directed == null ? null : directed.get("directed_by"))
+                    .param("dat", directed == null ? null : directed.get("directed_at")).param("dwhy", directed == null ? null : directed.get("directed_reason"))
+                    .param("fin", stage.finalStage()).param("sig", stage.requiresSignature())
                     .param("now", Db.ts(now)).param("due", Db.ts(now.plus(Duration.ofDays(stage.slaDays()))))
                     .param("strict", def.graph() != null && targetOrg != null && !byScope)
-                    .param("scope", byScope).param("indep", independent).param("pinned", pinned)
+                    .param("scope", byScope).param("indep", independent).param("pinned", directed == null ? pinned : null)
                     .update();
         }
         // Tasks Flowable removed (e.g. remaining instances of an "ANY" stage) are closed by policy.

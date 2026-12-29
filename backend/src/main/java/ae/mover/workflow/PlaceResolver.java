@@ -172,12 +172,6 @@ public class PlaceResolver {
         }).toList();
     }
 
-    /** A unit on the climb that nobody approves, not even from above, for refusing a request before it is sent. */
-    public java.util.Optional<OrgUnit> chainGap(String role, com.fasterxml.jackson.databind.JsonNode chain, UUID requestOrg) {
-        return chain.path("skipEmpty").asBoolean(false) ? java.util.Optional.empty()
-                : chain(chain, requestOrg).stream().filter(u -> station(role, u.id()).empty()).findFirst();
-    }
-
     /** Who approves a step going to this unit (ADR-058): its own approvers, else the nearest covering approver above. */
     public ae.mover.access.Stations.Station station(String role, UUID unit) {
         return stations.of(role, unit);

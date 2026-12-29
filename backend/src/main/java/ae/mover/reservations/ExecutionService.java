@@ -111,7 +111,7 @@ public class ExecutionService {
         RequestScope scope = access.requestScope(requestId);
         String purpose = (String) t.get("purpose");
         boolean holds = ctx.executionGrant((String) t.get("role_code"), (UUID) t.get("target_org_id"), scope).isPresent()
-                && ctx.assignedToMe((UUID) t.get("assigned_person_id"), (Boolean) t.get("awaiting_assignment"));
+                && !separation.directed(ctx, (UUID) t.get("directed_by"));
         if (!holds) {
             if (ctx.viewLevel(scope) == ae.mover.access.ViewLevel.NONE) {
                 throw ApiException.notFound();

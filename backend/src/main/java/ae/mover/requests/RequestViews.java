@@ -404,7 +404,7 @@ public class RequestViews {
                     .param("id", id).query((rs, n) -> {
                         UUID target = Db.uuid(rs, "target_org_id");
                         if (independent.taskGrant(rs.getString("role_code"), target, scope, rs.getBoolean("final"), requesters).isPresent()
-                                && ctx.assignedToMe(Db.uuid(rs, "assigned_person_id"), rs.getBoolean("awaiting_assignment"))) {
+                                && !separation.directed(ctx, Db.uuid(rs, "directed_by"))) {
                             myTasks.add(new MyTask(rs.getString("id"), rs.getString("stage_key"), rs.getString("stage_name"),
                                     rs.getString("role_name"), rs.getBoolean("final"), rs.getBoolean("requires_signature")));
                         }
@@ -539,7 +539,7 @@ public class RequestViews {
         return jdbc.sql("""
                 select action, actor_name, actor_role, occurred_at, reason, detail->>'note' as note,
                        coalesce((detail->>'byRequester')::boolean, false) as by_requester from audit_event
-                where entity_type = 'REQUEST' and entity_id = :id order by id""")
+                where entity_type = 'REQUEST' and entity_id = :id and action <> 'SYSTEM_REQUEST_HEALTH_READ' order by id""")
                 .param("id", requestId.toString())
                 .query((rs, n) -> new HistoryItem(AuditService.label(rs.getString("action")),
                         (rs.getString("actor_role") == null ? rs.getString("actor_name") : rs.getString("actor_name") + " — " + rs.getString("actor_role"))
@@ -638,7 +638,7 @@ public class RequestViews {
                     SeparationOfDuties.StepRule rule = open ? separation.step(rs.getString("purpose"), requestId, requesters) : null;
                     boolean can = open && rule.waiting() == null
                             && independent.executionGrant(rs.getString("role_code"), Db.uuid(rs, "target_org_id"), scope, rule.excluded()).isPresent()
-                            && ctx.assignedToMe(Db.uuid(rs, "assigned_person_id"), rs.getBoolean("awaiting_assignment"));
+                            && !separation.directed(ctx, Db.uuid(rs, "directed_by"));
                     return new ExecutionTaskView(rs.getString("id"), rs.getString("key"), rs.getString("name"),
                             rs.getString("role_name"), rs.getString("org_name"), due.toString(), rs.getString("status"),
                             rs.getBoolean("evidence_required"), rs.getString("completer"), Db.iso(rs, "completed_at"),

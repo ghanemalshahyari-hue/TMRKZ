@@ -1,0 +1,22 @@
+import { film } from './film.mjs'; import { jump, at, spot, click } from './map.mjs';
+const { open, shot, tap, type, go, nav, scene, done } = await film('a6'); const T = (p, i) => p.getByTestId(i);
+const centre = (p) => p.evaluate(`(()=>{const m=Array.from(document.querySelectorAll('div')).find((d)=>d.tmrkzMap).tmrkzMap;const c=m.getCenter();return [c.lng,c.lat]})()`);
+await scene('move', async () => {
+  const p = await open('p05.req'); await tap(p, '01-nav', p.locator('[data-nav=RESTATIONING]'), 4000); await shot(p, '02-start', T(p, 'area-camps'));
+  const camp = p.locator('[data-camp]', { hasText: /RS-2026-0001|شعبة أ2|الموقع الجديد/ }); const names = await p.locator('[data-camp-pick]').allTextContents(); console.log(names);
+  const tw = p.locator('[data-camp] > .da-camprow .rs-twisty'); for (let i = 0; i < await tw.count(); i++) if (await tw.nth(i).getAttribute('aria-expanded') === 'false') await tw.nth(i).click(); await p.waitForTimeout(500);
+  await shot(p, '03-open', T(p, 'area-camps')); const u = p.locator('.da-unit[data-unit="شعبة أ2"]'); await tap(p, '04-unit', u, 1800); await shot(p, '05-scope', T(p, 'restation-scope'));
+  await shot(p, '06-permanent', T(p, 'kind-permanent')); await tap(p, '07-temporary', T(p, 'kind-temporary'), 700); await shot(p, '08-dates', T(p, 'temporary-dates'));
+  await p.getByLabel('بداية التمركز المؤقت').fill('2027-01-10'); await p.getByLabel('نهاية التمركز المؤقت').fill('2027-02-10'); await p.waitForTimeout(300); await shot(p, '09-filled', T(p, 'temporary-dates'));
+  const [x, y] = await centre(p); console.log('site', x, y); await tap(p, '10-next', T(p, 'areas-next'), 1500);
+  const nx = x + 0.03, ny = y + 0.0; await p.getByRole('button', { name: 'الشوارع' }).click(); await jump(p, nx, ny, 14); await shot(p, '11-newsite');
+  await tap(p, '12-draw', T(p, 'draw-site'), 600); const d = 0.0032; const c = [[nx - d, ny + d], [nx + d, ny + d], [nx + d, ny - d], [nx - d, ny - d]];
+  for (let i = 0; i < 4; i++) { const q = await at(p, ...c[i]); if (i < 3) await click(p, q, 350); else await p.mouse.dblclick(q.x, q.y); } await p.waitForTimeout(1200);
+  await shot(p, '13-toobig', T(p, 'site-over')); await tap(p, '14-fit', T(p, 'fit-site'), 1200); await shot(p, '15-fitted', T(p, 'chips-site')); await tap(p, '16-next', T(p, 'areas-next'), 1500);
+  await jump(p, nx + 0.045, ny - 0.012, 11.9); const m = await at(p, nx + 0.093, ny); await T(p, 'place-primary').click(); await click(p, m, 1000); await shot(p, '17-far', T(p, 'chips-primary')); await tap(p, '18-next', T(p, 'areas-next'), 1500);
+  await jump(p, nx + 0.045, ny - 0.012, 11.9); await T(p, 'copy-alternative').click(); const s = await at(p, nx + 0.055, ny); await click(p, s, 1000); await shot(p, '19-sub', T(p, 'chips-alternative')); await tap(p, '20-next', T(p, 'areas-next'), 1500);
+  await shot(p, '21-review', T(p, 'areas-summary')); await type(p, '22-reason', p.getByLabel('سبب الطلب'), 'أعمال صيانة في الموقع الحالي'); await tap(p, '23-send', T(p, 'send-areas'), 3500); if (await T(p, 'send-error').count()) console.log('ERR', await T(p, 'send-error').textContent());
+  await shot(p, '24-sent', T(p, 'areas-sent')); await T(p, 'areas-sent').getByText('فتح الطلب').click(); await p.waitForTimeout(4000); await shot(p, '25-request'); console.log('URL', p.url());
+  await tap(p, '26-log', p.getByText('السجل الكامل'), 900); await shot(p, '27-skipped');
+});
+await done();

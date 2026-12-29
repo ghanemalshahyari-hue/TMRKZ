@@ -3,10 +3,10 @@ import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import type { RestationingChecks, RestationingRequest } from '../../api/types';
 import { BASEMAP_URL, HILLSHADE, OfflineMapLibre, addOverlayLayer, setView3d, type MapView } from '../map/maplibre';
 import { LABEL_FONT, type BasemapMode, type Terrain3dSource } from '../map/maplibre/offlineStyle';
-import { centre, requestFeatures } from '../../lib/requestMap';
+import { centre, requestFeatures, startName } from '../../lib/requestMap';
 import { siteReferenceFeatures, sitesExtent } from '../../lib/sitesLayer';
 import { SiteInfoCard } from './SiteInfoCard';
-import { addSiteLayers, labelPillLayout, bindSiteClicks, setSiteData, OCCUPIED_FROM_ZOOM } from './siteLayers';
+import { addPlate, addSiteLayers, namePlaces, labelPillLayout, bindSiteClicks, setSiteData, OCCUPIED_FROM_ZOOM } from './siteLayers';
 import { useRegisteredSites } from './useRegisteredSites';
 
 /**
@@ -55,6 +55,7 @@ function lookFor(m: MlMap, view: MapView, selected: string | null) {
   if (m.getLayer('rs-glow')) m.setFilter('rs-glow', ['==', ['get', 'role'], selected ?? '']);
   // names and distances stand on the ground as cards and chips in 3D (TerrainCards); the flat labels stay in 2D
   show('rs-label', !on);
+  show('rs-distance', !on);
   show('rs-edit-glow', on);
 }
 
@@ -177,7 +178,14 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
   const highlighted = pick ? pick.selectedId : (info ?? highlight);
   // a request's current site is one object: the request draws its boundary, the registered layer its symbol and one name
   const currentIds = useMemo(() => new Set(request.currentSites.filter((s) => s.geometry?.type === 'Polygon' || s.geometry?.type === 'MultiPolygon').map((s) => s.site.id)), [request.currentSites]);
-  const refData = useMemo(() => siteReferenceFeatures(registered.all, highlighted, registered.counts, currentIds), [registered.all, highlighted, registered.counts, currentIds]);
+  const currentName = startName(request);
+  const refData = useMemo(() => {
+    const fc = siteReferenceFeatures(registered.all, highlighted, registered.counts, currentIds, currentName);
+    // the request's own site is named on the side its lines leave free
+    const side = new Map(requestFeatures(request, null).features.filter((f) => f.properties.siteId && f.properties.side).map((f) => [f.properties.siteId, f.properties.side]));
+    if (side.size) for (const f of fc.features) if (side.has(f.properties.siteId)) (f.properties as { side?: string }).side = side.get(f.properties.siteId);
+    return fc;
+  }, [registered.all, highlighted, registered.counts, currentIds, currentName, request]);
   const interactive = useRef(referenceInteractive);
   interactive.current = referenceInteractive;
   const onSite = useRef<(id: string | null, here?: string[]) => void>(setInfo);
@@ -441,26 +449,51 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
             type: 'symbol',
             source: 'rs',
             // only the label points carry a label: one per site or area, a MultiPolygon included (requestFeatures)
-            filter: ['has', 'label'],
+            filter: ['all', ['has', 'label'], ['!', ['in', ['get', 'role'], ['literal', ['LEG_LABEL', 'MOVE_LABEL']]]]],
             // labels never overlap (owner, 4 Nov 2026): each may move around its point; when none fits at this zoom the
             // least important waits for a closer zoom (proposed site first, then the areas, the current site, the bands)
             layout: {
-              'text-field': ['get', 'label'],
+              // the name and its size, in the colour of its outline and without a plate; beside the shape, never over it: only a
+              // distance has a plate, so the two are told apart at a glance (owner, 28 Dec 2026)
+              'text-field': ['format', ['coalesce', ['get', 'name'], ['get', 'label']], {}, ['case', ['==', ['coalesce', ['get', 'size'], ''], ''], '', ['concat', '\n', ['get', 'size']]], { 'font-scale': 0.85 }],
               'text-font': [LABEL_FONT],
-              'text-size': ['match', ['get', 'role'], 'BAND_LABEL', 11.5, 'MOVE_LABEL', 12, 13],
+              'text-size': 14.5,
+              'text-line-height': 1.25,
               // one line: a mixed Arabic/Latin name («موقع RS-2026-0012») must not wrap inside its number
               'text-max-width': 40,
               'text-allow-overlap': false,
-              'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
-              'text-radial-offset': 1.2,
+              'text-variable-anchor-offset': namePlaces(1.3) as never,
               'text-justify': 'auto',
               'text-padding': 4,
-              ...labelPillLayout,
-              'symbol-sort-key': ['match', ['get', 'role'], 'SITE', 0, 'PRIMARY', 1, 'ALTERNATIVE', 2, 'CURRENT', 3, 'MOVE_LABEL', 4, 5],
+              'symbol-sort-key': ['match', ['get', 'role'], 'SITE', 0, 'PRIMARY', 1, 'ALTERNATIVE', 2, 3],
             },
             paint: {
-              'text-color': ['match', ['get', 'role'], 'CURRENT', '#2f6db0', 'SITE', '#05634f', 'PRIMARY', '#9a5212', 'ALTERNATIVE', '#5b3896', 'LEG_LABEL', ['match', ['get', 'tone'], 'ok', '#1d6a39', 'warn', '#9a6212', 'bad', '#a3322a', '#1d2733'], '#1d2733'],
+              'text-color': ['match', ['get', 'role'], 'CURRENT', '#173f6d', 'SITE', '#033a2e', 'PRIMARY', '#5c2b00', 'ALTERNATIVE', '#351466', '#1d2733'],
+              'text-halo-color': '#ffffff',
+              'text-halo-width': 2.2,
             },
+          },
+          'top',
+        );
+        // a distance: its number alone on a small plate in the colour of its line; red or amber only when it breaks the policy
+        // (the allowed range is in the request's checks beside the map)
+        for (const [id, colour] of Object.entries({ move: MAP_COLOURS.MOVE, primary: '#9a5212', alternative: '#5b3896', bad: '#b3261e', warn: '#8a5a00' })) addPlate(m, 'tz-km-' + id, colour, '#ffffff');
+        addOverlayLayer(
+          m,
+          {
+            id: 'rs-distance',
+            type: 'symbol',
+            source: 'rs',
+            filter: ['in', ['get', 'role'], ['literal', ['LEG_LABEL', 'MOVE_LABEL']]],
+            layout: {
+              'text-field': ['get', 'short'],
+              'text-font': [LABEL_FONT],
+              'text-size': 12.5,
+              'text-max-width': 40,
+              ...labelPillLayout,
+              'icon-image': ['concat', 'tz-km-', ['match', ['get', 'tone'], 'bad', 'bad', 'warn', 'warn', ['coalesce', ['get', 'leg'], 'move']]] as never,
+            },
+            paint: { 'text-color': '#ffffff' },
           },
           'top',
         );

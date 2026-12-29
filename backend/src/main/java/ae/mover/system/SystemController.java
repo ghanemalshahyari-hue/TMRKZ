@@ -76,6 +76,15 @@ public class SystemController {
     // ---- policies -----------------------------------------------------------------------------------
 
     /** Readable by every signed-in user: the request wizard needs the effective request policies. */
+    /** Asked by the web server before it gives a file of «التوثيق والتشغيل» (ADR-141): the system administrator and the developer only. */
+    @GetMapping("/docs-access")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void docsAccess(Actor actor) {
+        if (access.context(actor).grants().stream().noneMatch(g -> "SYSTEM_ADMIN".equals(g.roleCode()) || "DEVELOPER".equals(g.roleCode()))) {
+            throw ApiException.forbidden("التوثيق والتشغيل لمدير النظام ومطور النظام.");
+        }
+    }
+
     @GetMapping("/policies/current")
     public PolicyService.PolicyVersion currentPolicy(Actor actor) {
         return policies.current();
@@ -163,7 +172,7 @@ public class SystemController {
     }
 
     private static final Map<String, String> DETAIL_KEYS = Map.ofEntries(
-            Map.entry("stage", "المرحلة"), Map.entry("reasonCode", "رمز السبب"), Map.entry("type", "النوع"),
+            Map.entry("stage", "المرحلة"), Map.entry("reasonCode", "سبب القرار"), Map.entry("type", "النوع"),
             Map.entry("origin", "المصدر"), Map.entry("fileName", "الملف"), Map.entry("signatureMode", "نمط التوثيق"),
             Map.entry("kind", "النوع"), Map.entry("period", "الفترة"), Map.entry("formVersion", "إصدار النموذج"),
             Map.entry("workflowVersion", "إصدار التدفق"), Map.entry("rows", "الصفوف"), Map.entry("role", "الدور"),
@@ -172,14 +181,27 @@ public class SystemController {
             Map.entry("errors", "الأخطاء"), Map.entry("valid", "صالح"), Map.entry("locked", "إيقاف مؤقت"),
             Map.entry("note", "ملاحظة"), Map.entry("releasedAt", "وقت الإخلاء"));
 
-    private static final Map<String, String> DETAIL_WORDS = Map.of("PERMANENT", "دائم", "TEMPORARY", "مؤقت", "EXTENSION", "تمديد",
-            "ACCESS", "طلب صلاحية", "Polygon", "منطقة لها حدود", "MultiPolygon", "منطقة من عدة أجزاء", "Point", "نقطة واحدة",
-            "INTERNAL_ATTESTATION", "توثيق داخلي", "true", "نعم", "false", "لا");
+    private static final Map<String, String> DETAIL_WORDS = Map.ofEntries(
+            Map.entry("PERMANENT", "دائم"), Map.entry("TEMPORARY", "مؤقت"), Map.entry("ACCESS", "طلب صلاحية"),
+            Map.entry("NEW_RESERVATION", "حجز جديد"), Map.entry("EXTENSION", "تمديد"), Map.entry("MODIFICATION", "تعديل"),
+            Map.entry("CANCELLATION", "إلغاء"), Map.entry("EVACUATION", "إخلاء"), Map.entry("RELOCATION", "نقل"),
+            Map.entry("INCOMPLETE_DATA", "بيانات غير مكتملة"), Map.entry("PERIOD_CONFLICT", "تعارض في الفترة"),
+            Map.entry("WRONG_FACILITY", "المرفق غير مناسب"), Map.entry("MISSING_ATTACHMENT", "مرفق ناقص"), Map.entry("OTHER", "سبب آخر"),
+            Map.entry("MAP", "الخريطة"), Map.entry("LIST", "القائمة"), Map.entry("AGENT", "موظف دعم"), Map.entry("SUPERVISOR", "مشرف دعم"),
+            Map.entry("Polygon", "منطقة لها حدود"), Map.entry("MultiPolygon", "منطقة من عدة أجزاء"), Map.entry("Point", "نقطة واحدة"),
+            Map.entry("INTERNAL_ATTESTATION", "توثيق داخلي"), Map.entry("true", "نعم"), Map.entry("false", "لا"));
+
+    private static final java.util.regex.Pattern INSTANT = java.util.regex.Pattern.compile("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d[\\d:.]*Z");
+
+    /** The times inside a detail in the reader's local time, and nothing where there is no time. */
+    private static String localTimes(String value) {
+        return INSTANT.matcher(value).replaceAll(m -> ae.mover.common.Times.display(java.time.Instant.parse(m.group()))).replace("→", "إلى");
+    }
 
     /** A value as the page says it: a role by its name, a stage by what is decided there — never their codes (ADR-133). */
     private static String word(String key, String value, Map<String, String> roles) {
         if ("role".equals(key)) {
-            return roles.getOrDefault(value, value);
+            return roles.getOrDefault(value, DETAIL_WORDS.getOrDefault(value, value));
         }
         if ("stage".equals(key) && value.length() > 2 && value.charAt(1) == ':') {
             return switch (value.charAt(0)) {
@@ -189,7 +211,7 @@ public class SystemController {
                 default -> value;
             };
         }
-        return DETAIL_WORDS.getOrDefault(value, value);
+        return localTimes(DETAIL_WORDS.getOrDefault(value, value));
     }
 
     /** Human-readable Arabic summary of an audit event's structured detail (the raw data is returned separately). */
@@ -197,7 +219,7 @@ public class SystemController {
         StringBuilder sb = new StringBuilder(label == null ? "" : label);
         data.forEach((k, v) -> {
             String name = DETAIL_KEYS.get(k);
-            if (name == null || v == null) {
+            if (name == null || v == null || String.valueOf(v).startsWith("null")) {
                 return;
             }
             String value = v instanceof java.util.Collection<?> c ? c.size() + " عنصر" : word(k, String.valueOf(v), roles);
@@ -239,7 +261,7 @@ public class SystemController {
     public ResponseEntity<byte[]> exportContent(Actor actor, @PathVariable UUID id) {
         byte[] bytes = reports.exportContent(access.context(actor), id);
         return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("mover-requests-" + id + ".csv").build().toString())
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("tmrkz-requests-" + id + ".csv").build().toString())
                 .body(bytes);
     }
 

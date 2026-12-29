@@ -15,7 +15,7 @@ export function waitingGroups(items: OverviewItem[]): Waiting {
   return out;
 }
 
-/** Where it is decided: a permission request in «طلبات الصلاحية», a stationing request in its own workspace. */
+/** Where it is decided: a permission request in «طلبات الصلاحيات», a stationing request in its own workspace. */
 export const waitingHref = (i: OverviewItem): string => (i.type === 'ACCESS' ? (i.mine ? '#requestAccess' : '#accessInbox') : '#restationing/' + i.id);
 
 export const waitingType = (i: OverviewItem): string => (i.type === 'ACCESS' ? 'طلب صلاحية' : isPurpose(i.type) ? PURPOSE_TITLE[i.type] : 'طلب');

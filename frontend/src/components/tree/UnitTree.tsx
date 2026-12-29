@@ -78,14 +78,16 @@ export function UnitTree<T extends TreeItem>(p: Props<T>) {
       .roots()
       .then(async (r) => {
         if (!live) return;
-        setRoots(r);
-        setError(null);
         const ids = new Set(openRef.current);
         if (first.current && p.openSingleRoot && r.length === 1 && r[0].childCount) ids.add(r[0].id);
         if (first.current) for (const id of p.initialOpen ?? []) ids.add(id);
         first.current = false;
         const loaded = await Promise.all([...ids].map((id) => p.source.children(id).then((c) => [id, c] as const).catch(() => null)));
         if (!live) return;
+        // the top units and their branches together: shown first, the way to the chosen unit was opened below them and then
+        // wiped by the branches arriving here, so a unit reached by its address was not in sight (28 Dec 2026)
+        setRoots(r);
+        setError(null);
         const next: Record<string, T[]> = {};
         for (const x of loaded) if (x) next[x[0]] = x[1];
         setKids(next);

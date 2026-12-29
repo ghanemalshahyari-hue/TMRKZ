@@ -3,7 +3,6 @@ package ae.mover.requests;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -33,6 +32,7 @@ import ae.mover.common.Db;
 import ae.mover.common.ErrorCode;
 import ae.mover.common.Hashing;
 import ae.mover.common.Json;
+import ae.mover.common.RequestNumbers;
 import ae.mover.common.Times;
 import ae.mover.facilities.BoundaryService;
 import ae.mover.forms.FormSchemas;
@@ -175,8 +175,7 @@ public class RequestService {
         draft = merge(ctx, draft, in, type, target);
         FormService.PublishedForm form = forms.latestPublished(type.code());
         UUID id = UUID.randomUUID();
-        long seq = jdbc.sql("select nextval('request_number_seq')").query(Long.class).single();
-        String number = "MV-" + clock.instant().atZone(ZoneOffset.UTC).getYear() + "-" + String.format("%04d", seq);
+        String number = RequestNumbers.draft(jdbc, RequestNumbers.Series.FACILITY);
         Instant now = clock.instant();
         jdbc.sql("""
                 insert into request(id, number, type_code, status, origin, owner_org_id, created_by, created_at, updated_at,
@@ -208,6 +207,12 @@ public class RequestService {
 
     @Transactional
     public void updateDraft(AccessContext ctx, UUID id, DraftInput in) {
+        updateDraft(ctx, id, in, false);
+    }
+
+    /** {@code auto}: a save the form makes by itself adds no audit row; the submitted revision keeps the content (ADR-141). */
+    @Transactional
+    public void updateDraft(AccessContext ctx, UUID id, DraftInput in, Boolean auto) {
         Map<String, Object> row = lockRow(id);
         requireEditable(ctx, row);
         if (in.expectedVersion() == null || in.expectedVersion() != ((Number) row.get("version")).intValue()) {
@@ -235,7 +240,9 @@ public class RequestService {
                 .param("d", json.write(draft.toJson())).param("owner", owner).param("s", Db.ts(draft.start()))
                 .param("e", Db.ts(draft.end())).param("now", Db.ts(clock.instant())).param("id", id).update();
         writeRelations(id, draft);
-        audit.recordAs(ctx.actor(), "DRAFT_SAVED", "REQUEST", id.toString(), (String) row.get("number"), Map.of(), null);
+        if (!Boolean.TRUE.equals(auto)) {
+            audit.recordAs(ctx.actor(), "DRAFT_SAVED", "REQUEST", id.toString(), (String) row.get("number"), Map.of(), null);
+        }
     }
 
     private Map<String, Object> lockRow(UUID id) {
@@ -465,10 +472,6 @@ public class RequestService {
         }
         String processDefinitionId = workflows.processDefinitionId(wfVersion);
         WorkflowDefinition def = workflows.definition(wfVersion);
-        var noApprover = workflows.scopeProblem(def, (UUID) row.get("owner_org_id"), cleanValues, facts);
-        if (noApprover.isPresent()) {
-            throw ApiException.validation(noApprover.get());
-        }
         int revision = ((Number) row.get("current_revision")).intValue() + 1;
         Instant now = clock.instant();
 
@@ -498,6 +501,11 @@ public class RequestService {
         // Boundary versions the reviewers decide on; a later edit of the site record does not change this revision.
         data.put("boundaries", boundaries.snapshot(d.resourceIds()));
         String sha = Hashing.sha256(json.canonical(data));
+        // the official number is given on the first sending that passes the checks (ADR-141)
+        if (RequestNumbers.isDraft((String) row.get("number"))) {
+            row.put("number", RequestNumbers.official(jdbc, RequestNumbers.Series.FACILITY, now));
+            jdbc.sql("update request set number = :n where id = :id").param("n", row.get("number")).param("id", id).update();
+        }
 
         // D-06: on resubmission decide which earlier stage approvals remain valid.
         List<String> carried = revision > 1 ? carriedStages(id, revision - 1, data, schema, def) : List.of();

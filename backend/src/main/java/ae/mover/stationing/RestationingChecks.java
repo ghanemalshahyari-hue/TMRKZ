@@ -567,6 +567,15 @@ public class RestationingChecks {
 
     /** The site each unit is stationed at now (an active temporary overlays the permanent base, V2 D7). */
     public Map<UUID, UUID> currentSites(List<UUID> units, Instant now) {
+        return sitesAt(units, now, null);
+    }
+
+    /** Where each unit stood just before a request took effect: an activated request keeps telling where the move started. */
+    public Map<UUID, UUID> sitesBefore(List<UUID> units, Instant activated, UUID request) {
+        return sitesAt(units, activated.minusMillis(1), request);
+    }
+
+    private Map<UUID, UUID> sitesAt(List<UUID> units, Instant now, UUID exceptRequest) {
         Map<UUID, UUID> out = new LinkedHashMap<>();
         if (units.isEmpty()) {
             return out;
@@ -575,8 +584,9 @@ public class RestationingChecks {
                 select distinct on (s.organization_id) s.organization_id, s.site_id from org_stationing s
                  where s.organization_id = any(string_to_array(:ids, ',')::uuid[])
                    and s.valid_from <= :now and (s.valid_to is null or s.valid_to > :now) and s.start_held_at is null
+                   and (cast(:except as uuid) is null or s.request_id is distinct from cast(:except as uuid))
                  order by s.organization_id, case s.kind when 'TEMPORARY' then 0 else 1 end""")
-                .param("ids", Db.ids(units)).param("now", Db.ts(now))
+                .param("ids", Db.ids(units)).param("now", Db.ts(now)).param("except", exceptRequest == null ? null : exceptRequest.toString())
                 .query((rs, n) -> out.put(Db.uuid(rs, "organization_id"), Db.uuid(rs, "site_id"))).list();
         return out;
     }

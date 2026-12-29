@@ -8,7 +8,9 @@ import { deploymentRows, movementInfo } from '../../lib/workspace';
  * as information: re-stationing has no distance restriction.
  */
 export function DeploymentCheckCard({ request, checks, compact = false }: { request: RestationingRequest; checks: RestationingChecks | null; compact?: boolean }) {
-  const rows = deploymentRows(checks);
+  // an area the final approval refused is no longer part of the request
+  const gone = new Set((request.partsRefused ?? []).map((p) => p.part.toLowerCase()));
+  const rows = deploymentRows(checks).filter((r) => !gone.has(r.leg.toLowerCase()));
   const moves = movementInfo(request);
   return (
     <section className={'tz-card tz-checks' + (compact ? ' compact' : '')} aria-label="الفحوص">

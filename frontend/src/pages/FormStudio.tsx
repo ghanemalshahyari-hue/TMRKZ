@@ -1,3 +1,4 @@
+import { FilePick } from '../components/FilePick';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { ChangePolicy, FieldKind, FormField, FormSchema, FormVersion, StudioItem } from '../api/types';
@@ -16,8 +17,8 @@ function PreviewField({ f }: { f: FormField }) {
   else if (f.kind === 'files')
     control = (
       <>
-        <input type="file" multiple disabled />
-        <small>تُرفع الملفات إلى الخادم وتُفحص قبل إتاحتها.</small>
+        <FilePick multiple disabled />
+        <small>تُفحص الملفات قبل إتاحتها.</small>
       </>
     );
   else if (f.kind === 'select')

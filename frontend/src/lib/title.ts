@@ -22,7 +22,6 @@ export function pageName(view: View, links: NavLink[], hash = ''): string | null
   if (view === 'home') return 'الرئيسية';
   // «متابعة الطلبات» (owner, 29 Nov 2026), whatever the bar holds
   if (view === 'restationing') return 'متابعة الطلبات';
-  // the table of permission requests has a name of its own (owner, 28 Dec 2026)
-  if (view === 'allRequests') return 'طلبات الصلاحيات';
+  if (view === 'accessInbox') return 'طلبات الصلاحيات';
   return NAV.find(([id]) => id === view)?.[2] ?? null;
 }

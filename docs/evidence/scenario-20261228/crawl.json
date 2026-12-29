@@ -1,0 +1,2665 @@
+{
+ "p01.new": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 926,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing/new?purpose=DEPLOYMENT_AREAS": {
+   "title": "طلب مناطق انتشار — تمركز",
+   "chars": 771,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing/new?purpose=RESTATIONING": {
+   "title": "طلب إعادة تمركز — تمركز",
+   "chars": 938,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 938,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 771,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 669,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 962,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  }
+ },
+ "p02.access": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 446,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#allRequests": {
+   "title": "طلبات الصلاحيات — تمركز",
+   "chars": 124,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1737,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 164,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 737,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#permissions": {
+   "title": "مركز الصلاحيات — تمركز",
+   "chars": 736,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 637,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "access"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p03.final": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 301,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 164,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 645,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 611,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "final"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p05.req": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 1008,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing/new?purpose=DEPLOYMENT_AREAS": {
+   "title": "طلب مناطق انتشار — تمركز",
+   "chars": 917,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#restationing/new?purpose=RESTATIONING": {
+   "title": "طلب إعادة تمركز — تمركز",
+   "chars": 1084,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1084,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1182,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 746,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 744,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 734,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#newRequest": {
+   "title": "طلب جديد — تمركز",
+   "chars": 971,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 530,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p04.sites": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 890,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#siteSetup": {
+   "title": "تحديد مواقع التمركز المبدئية — تمركز",
+   "chars": 1588,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "SITE",
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 2087,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1663,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 1193,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 734,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1693,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 1211,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 610,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "sites"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p06.h1": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 917,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1266,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1154,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 288,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 746,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 746,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 734,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 627,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p07.h2": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 925,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1502,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 828,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 164,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 771,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 746,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 819,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 632,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p08.ops": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 927,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#siteSetup": {
+   "title": "تحديد مواقع التمركز المبدئية — تمركز",
+   "chars": 1079,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "SITE",
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1502,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1595,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 164,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 824,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 800,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 938,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 609,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p09.fin": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 916,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1197,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1595,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 216,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 824,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 746,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 938,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 610,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p10.fyi": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 896,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1502,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1554,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 849,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 680,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1036,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 622,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p11.act": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 896,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1504,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1595,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 824,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 680,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 938,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 349,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 625,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p12.view": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 264,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#posture": {
+   "title": "الموقف العملياتي — تمركز",
+   "chars": 1105,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "produced",
+    "using",
+    "Copernicus",
+    "WorldDEM",
+    "Airbus",
+    "Defence",
+    "Space",
+    "GmbH"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 622,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 535,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "view"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p13.other": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 280,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#posture": {
+   "title": "الموقف العملياتي — تمركز",
+   "chars": 954,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "produced",
+    "using",
+    "Copernicus",
+    "WorldDEM",
+    "Airbus",
+    "Defence",
+    "Space",
+    "GmbH"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 622,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 548,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "other"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "p16.branch": {
+  "#home": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 698,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "branch"
+   ]
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 698,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "branch"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 622,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  }
+ },
+ "p14.admin": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 898,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#siteSetup": {
+   "title": "تحديد مواقع التمركز المبدئية — تمركز",
+   "chars": 1588,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "SITE",
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing/new?purpose=DEPLOYMENT_AREAS": {
+   "title": "طلب مناطق انتشار — تمركز",
+   "chars": 1037,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#restationing/new?purpose=RESTATIONING": {
+   "title": "طلب إعادة تمركز — تمركز",
+   "chars": 1204,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1204,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 2793,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "MAIN",
+    "UNIT",
+    "milsymbol"
+   ]
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 164,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 1193,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#settings": {
+   "title": "إدارة النظام — تمركز",
+   "chars": 17957,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "Oracle",
+    "https",
+    "Keycloak",
+    "STANAG",
+    "JPEG",
+    "Word",
+    "Excel",
+    "Docker",
+    "LDAP",
+    "PKCS",
+    "DIRECTORY",
+    "EICAR"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 1229,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1416,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#stationingPolicy": {
+   "title": "سياسة التمركز — تمركز",
+   "chars": 4000,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "JSON",
+    "TRAINING",
+    "FICTIONAL",
+    "Oracle"
+   ]
+  },
+  "#forms": {
+   "title": "نماذج الطلبات — تمركز",
+   "chars": 1112,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#permissions": {
+   "title": "مركز الصلاحيات — تمركز",
+   "chars": 778,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestHealth": {
+   "title": "صحة الطلبات — تمركز",
+   "chars": 582,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  },
+  "#supportConsole": {
+   "title": "لوحة الدعم — تمركز",
+   "chars": 919,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  }
+ },
+ "t.admin": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 923,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#siteSetup": {
+   "title": "تحديد مواقع التمركز المبدئية — تمركز",
+   "chars": 1588,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "SITE",
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing/new?purpose=DEPLOYMENT_AREAS": {
+   "title": "طلب مناطق انتشار — تمركز",
+   "chars": 1037,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#restationing/new?purpose=RESTATIONING": {
+   "title": "طلب إعادة تمركز — تمركز",
+   "chars": 1204,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1204,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 2788,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "MAIN",
+    "UNIT",
+    "milsymbol"
+   ]
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 164,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 1193,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#settings": {
+   "title": "إدارة النظام — تمركز",
+   "chars": 17957,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "Oracle",
+    "https",
+    "Keycloak",
+    "STANAG",
+    "JPEG",
+    "Word",
+    "Excel",
+    "Docker",
+    "LDAP",
+    "PKCS",
+    "DIRECTORY",
+    "EICAR"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 1229,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1416,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#stationingPolicy": {
+   "title": "سياسة التمركز — تمركز",
+   "chars": 4000,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "JSON",
+    "TRAINING",
+    "FICTIONAL",
+    "Oracle"
+   ]
+  },
+  "#forms": {
+   "title": "نماذج الطلبات — تمركز",
+   "chars": 1112,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#permissions": {
+   "title": "مركز الصلاحيات — تمركز",
+   "chars": 778,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestHealth": {
+   "title": "صحة الطلبات — تمركز",
+   "chars": 582,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  },
+  "#supportConsole": {
+   "title": "لوحة الدعم — تمركز",
+   "chars": 919,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  }
+ },
+ "t.approver": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 943,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 2089,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1658,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 3496,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 1193,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 703,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1693,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 1207,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 611,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "approver"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "t.auditor": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 1021,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 2089,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1658,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#audit": {
+   "title": "التقارير — تمركز",
+   "chars": 5960,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 727,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1693,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 1207,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "الإشغال والحجوزات — تمركز",
+   "chars": 1193,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 600,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "auditor"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  },
+  "#supportConsole": {
+   "title": "لوحة الدعم — تمركز",
+   "chars": 295,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  }
+ },
+ "t.facilities": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 939,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 798,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1658,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 3502,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 1193,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 703,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 1693,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps",
+    "SITE"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 1207,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 617,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "facilities"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "t.limited": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 265,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 699,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 650,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 529,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 610,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "limited"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "t.requester": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 859,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1238,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1621,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 714,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 680,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 566,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 1207,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 609,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "requester"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "t.manager": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 827,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 1238,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1781,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#review": {
+   "title": "الاعتمادات — تمركز",
+   "chars": 3496,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 714,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 765,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 566,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 1207,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#permissions": {
+   "title": "مركز الصلاحيات — تمركز",
+   "chars": 672,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#accessInbox": {
+   "title": "طلبات الصلاحية — تمركز",
+   "chars": 102,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 613,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "manager"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ },
+ "t.requester2": {
+  "#home": {
+   "title": "الرئيسية — تمركز",
+   "chars": 756,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#restationing": {
+   "title": "متابعة الطلبات — تمركز",
+   "chars": 937,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#org": {
+   "title": "الوحدات — تمركز",
+   "chars": 1176,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#calendar": {
+   "title": "التقارير — تمركز",
+   "chars": 683,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#support": {
+   "title": "مركز الدعم — تمركز",
+   "chars": 680,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#stationing": {
+   "title": "المواقع — تمركز",
+   "chars": 518,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "OpenStreetMap",
+    "contributors",
+    "ODbL",
+    "Protomaps"
+   ]
+  },
+  "#requests": {
+   "title": "الطلبات الإدارية — تمركز",
+   "chars": 760,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": []
+  },
+  "#requestAccess": {
+   "title": "طلب صلاحية — تمركز",
+   "chars": 607,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "requester"
+   ]
+  },
+  "#docs": {
+   "title": "التوثيق والتشغيل — تمركز",
+   "chars": 2273,
+   "denied": false,
+   "wide": 0,
+   "bad": "",
+   "latin": [
+    "TMRKZ",
+    "STATUS",
+    "TRACEABILITY",
+    "ARCHITECTURE",
+    "DECISIONS",
+    "INSTALL",
+    "AIRGAPPED",
+    "OPERATIONS",
+    "PERFORMANCE",
+    "LICENSES",
+    "OpenAPI",
+    "openapi"
+   ]
+  }
+ }
+}

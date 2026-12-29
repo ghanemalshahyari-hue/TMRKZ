@@ -170,7 +170,7 @@ public class WorkflowService {
                 var m = places.scope(a.role(), org);
                 List<String> at = finalStep && m.people().isEmpty() ? List.of("لا يوجد من يعتمد بعد: لا يكتمل الطلب حتى يُمنح هذا الدور")
                         : !m.required() ? List.of("لا يوجد هذا الدور في هذه الوحدة الرئيسية، فتُتخطى الخطوة")
-                        : m.people().isEmpty() ? List.of("لا يوجد معتمد يشمل نطاقه هذه الوحدة، فيُرفض الإرسال")
+                        : m.people().isEmpty() ? List.of("لا يوجد معتمد يشمل نطاقه هذه الوحدة، فينتظر الطلب حتى يُعيَّن أو يُوجَّه إلى جهة أخرى")
                         : m.anchor() == null ? List.of() : jdbc.sql("select name from organization where id = :id").param("id", m.anchor()).query(String.class).list();
                 out.add(new SimulatedPlace(a.role(), at, m.everywhere(), false, m.people().size(), false));
                 continue;
@@ -181,45 +181,6 @@ public class WorkflowService {
             out.add(new SimulatedPlace(a.role(), names, p.anyOrg(), p.unresolved(), places.peopleAt(a.role(), p).size(), false));
         }
         return out;
-    }
-
-    /**
-     * Before a request is sent: a step on its route found by scope with nobody reaching this unit. It is refused with a clear
-     * message rather than left waiting for nobody or given to a guess (ADR-042, as in the movement programme).
-     */
-    public Optional<String> scopeProblem(WorkflowDefinition def, UUID org, Map<String, Object> values, Map<String, Object> facts) {
-        if (def.graph() == null) {
-            return Optional.empty();
-        }
-        Map<String, Object> f = new HashMap<>(facts);
-        f.putAll(places.unitFacts(org));
-        for (RouteStep step : route(def, org, values, f, Set.of(), new String[1])) {
-            if (!WorkflowDefinition.APPROVAL.equals(step.type())) {
-                continue;
-            }
-            var node = def.graph().node(step.node()).orElseThrow();
-            var list = WorkflowDefinition.assignees(node.raw().path("assignees"));
-            if (node.raw().hasNonNull("chain")) {
-                var gap = places.chainGap(list.get(0).role(), node.raw().path("chain"), org);
-                if (gap.isPresent()) {
-                    return Optional.of("لا يوجد معتمد في «" + gap.get().name() + "» لخطوة «" + step.name() + "»؛ يحدده مسؤول الصلاحيات قبل الإرسال.");
-                }
-                continue;
-            }
-            boolean isFinal = node.raw().path("final").asBoolean(false);
-            for (var a : list) {
-                if ("BY_SCOPE".equals(a.orgFrom())) {
-                    var m = places.scope(a.role(), org);
-                    if (m.routed() != null && m.routed().isEmpty()) {
-                        return Optional.of("لا توجد فترة تغطي هذا الوقت لخطوة «" + step.name() + "»؛ يحددها مسؤول الصلاحيات قبل الإرسال.");
-                    }
-                    if (m.people().isEmpty() && (m.required() || isFinal)) {
-                        return Optional.of("لا يوجد معتمد يشمل نطاقه وحدتك لخطوة «" + step.name() + "»؛ يحدده مسؤول الصلاحيات قبل الإرسال.");
-                    }
-                }
-            }
-        }
-        return Optional.empty();
     }
 
     private List<CoverageItem> coverage(WorkflowDefinition def) {

@@ -150,7 +150,7 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
     setBusy(true);
     try {
       const r = await api.approverEditRestationing(request.id, part, geometry, note.trim() || null);
-      app.toast('حُفظ تعديلك على ' + PART_NAME[part] + ' — يظهر لمقدم الطلب، وتعيد المراحل السابقة الاعتماد');
+      app.toast('حُفظ تعديلك على ' + PART_NAME[part] + ' — يظهر لمقدم الطلب' + (request.route.some((x) => x.mark === 'APPROVED') ? '، وتعيد المراحل السابقة الاعتماد' : ''));
       onDone(r);
     } catch (e) {
       app.toast((e as Error).message);

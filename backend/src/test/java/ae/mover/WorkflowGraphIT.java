@@ -367,7 +367,7 @@ class WorkflowGraphIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("Climbing: a level with nobody is refused before sending; the requester alone on a level is passed; skipping is the flow's choice")
+    @DisplayName("Climbing: a request waits at a level with nobody and reaches whoever is added there (ADR-143); the requester alone on a level is passed; skipping is the flow's choice")
     void gapsInTheClimb() {
         hierarchy();
         // neither the section nor the main unit above it has anyone: the main unit's holder would cover it (ADR-132)
@@ -380,14 +380,16 @@ class WorkflowGraphIT extends IntegrationTest {
         Api req = login("rSquad");
         UUID id = req.draft(type, "LIST", squad, List.of(resource("RGP", site("SGP", site("MGP", null, squad), squad), null, 0)), day("2029-05-01"), day("2029-05-03"), Map.of("reason", "مبرر اختبار كافٍ للطلب هنا"));
         assertThat(req.upload(id, "attachments", "plan.txt", "خطة".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(200);
-        Res refused = req.submit(id);
-        assertThat(refused.status()).isEqualTo(400);
-        assertThat(String.valueOf(refused.body())).contains("وحدة SECC");
+        assertThat(req.submit(id).status()).as("sent, though the section has nobody").isEqualTo(200);
+        Api first = login("mTeam");
+        assertThat(first.approve(first.taskFor(id), 1).status()).isEqualTo(200);
+        assertThat(openTarget(id)).as("it waits at the unit").isEqualTo(section);
         // the requester is also the only holder on the first level above them: that level is passed
         UUID both = jdbc.sql("select id from person where username = 'rSquad-" + sfx + "'").query(UUID.class).single();
         jdbc.sql("update membership set valid_to = now() where person_id = (select id from person where username = 'mTeam-" + sfx + "')").update();
         membership(both, "ORG_MANAGER", team, null);
         person("mSec2", "ORG_MANAGER", section);
+        assertThat(login("mSec2").taskFor(id)).as("added to the unit later, and the request reached them").isNotNull();
         UUID passed = submittedBy("rSquad", squad, withClimb(climbing("chain2", "ORG_MANAGER", "stop", "MAIN_UNIT")));
         assertThat(openTarget(passed)).isEqualTo(section);
     }
@@ -807,9 +809,10 @@ class WorkflowGraphIT extends IntegrationTest {
         Api rTeam = login("rTeam");
         UUID fromTeam = rTeam.draft(type, "LIST", team, List.of(resource("RLV", site("SLV", site("MLV", null, team), team), null, 0)), day("2029-05-01"), day("2029-05-03"), Map.of("reason", "مبرر اختبار كافٍ للطلب هنا"));
         assertThat(rTeam.upload(fromTeam, "attachments", "plan.txt", "خطة".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(200);
-        Res refused = rTeam.submit(fromTeam);
-        assertThat(refused.status()).as("level 6 is not, and nobody else reaches it: refused before sending, with a clear reason").isEqualTo(400);
-        assertThat(String.valueOf(refused.body())).contains("لا يوجد معتمد");
+        assertThat(rTeam.submit(fromTeam).status()).as("level 6 is not, and nobody else reaches it: it waits (ADR-143)").isEqualTo(200);
+        assertThat(login("uoL").taskFor(fromTeam)).isNull();
+        scoped("uoL6", "ORG_MANAGER", other, unitTarget(main, true, 6));
+        assertThat(login("uoL6").taskFor(fromTeam)).as("a grant reaching the level is given later").isNotNull();
         String text = login("admin").get("/access/grants?organizationId=" + other).body().toString();
         assertThat(text).as("the scope in words").contains("المستوى 7");
         Res preview = login("admin").get("/access/scope-preview?organizationId=" + main + "&descendants=true&levels=7");
@@ -992,19 +995,20 @@ class WorkflowGraphIT extends IntegrationTest {
         assertThat(uoDay.approve(uoDay.taskFor(id), 1).status()).as("pinned").isEqualTo(200);
         assertThat(login("uoNight").taskFor(submittedBy("rSquad", squad, type))).as("a new request follows the new period").isNotNull();
 
-        // a schedule exists and no period covers now: refused before sending
+        // a schedule exists and no period covers now: the request is sent and waits for one (ADR-143)
         List<Integer> notToday = everyDay.stream().filter(d -> d != today).toList();
         assertThat(admin.put("/access/unit-ops-routes?commandId=" + main, List.of(Map.of("name", "ليس اليوم", "from", "00:00", "to", "23:59:59", "days", notToday, "targets", List.of(dayUnit.toString())))).status()).isEqualTo(200);
         Api req = login("rSquad");
         UUID draft = req.draft(type, "LIST", squad, List.of(resource("RTM", site("STM", site("MTM", null, squad), squad), null, 0)), day("2029-05-01"), day("2029-05-03"), Map.of("reason", "مبرر اختبار كافٍ للطلب هنا"));
         assertThat(req.upload(draft, "attachments", "plan.txt", "خطة".getBytes(StandardCharsets.UTF_8)).status()).isEqualTo(200);
-        Res refused = req.submit(draft);
-        assertThat(refused.status()).isEqualTo(400);
-        assertThat(String.valueOf(refused.body())).contains("لا توجد فترة");
+        assertThat(req.submit(draft).status()).isEqualTo(200);
+        assertThat(login("uoDay").taskFor(draft)).isNull();
 
         assertThat(admin.put("/access/unit-ops-routes?commandId=" + main, List.of(Map.of("name", "خارجها", "from", "08:00", "to", "15:00", "days", everyDay, "targets", List.of(other.toString())))).status())
                 .as("a receiving unit outside the command is refused").isEqualTo(400);
         assertThat(admin.get("/access/unit-ops-routes?commandId=" + main).body().get(0).path("name").asText()).as("and nothing changed").isEqualTo("ليس اليوم");
+        assertThat(admin.put("/access/unit-ops-routes?commandId=" + main, List.of(allDay)).status()).isEqualTo(200);
+        assertThat(login("uoDay").taskFor(draft)).as("a period covers now: its unit receives what was waiting").isNotNull();
         assertThat(admin.put("/access/unit-ops-routes?commandId=" + main, List.of()).status()).isEqualTo(200);
     }
 
@@ -1246,6 +1250,8 @@ class WorkflowGraphIT extends IntegrationTest {
         JsonNode second = inboxItem(mgr.get("/access-requests/inbox").body(), id);
         assertThat(mgr.post("/access-requests/" + id + "/decision", Map.of("taskId", second.path("taskId").asText(), "decision", "APPROVE", "roles", List.of(), "recommendReject", true, "note", "لا يحتاجها في عمله الحالي")).status()).isEqualTo(200);
         assertThat(me.get("/access-requests/mine").body().path("requests").get(0).path("statusLabel").asText()).startsWith("موصى بالرفض");
+        assertThat(me.get("/access-requests/mine").body().path("requests").get(0).path("trail").toString()).as("advice to refuse is not called an approval")
+                .contains("أوصى بالرفض: ").doesNotContain("اعتمدها: ");
         assertThat(jdbc.sql("select count(*) from membership where person_id = :p").param("p", asker).query(Long.class).single()).as("advice grants nothing").isZero();
         assertThat(jdbc.sql("select recommended_scope is not null and granted_scope is null from access_request where request_id = :r").param("r", id).query(Boolean.class).single())
                 .as("the advised scope is kept apart from the granted one (V43)").isTrue();

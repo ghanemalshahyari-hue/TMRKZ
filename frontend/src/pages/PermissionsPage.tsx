@@ -18,7 +18,7 @@ const TABS: [Tab, string][] = [
   ['explain', 'المعاينة والاختبار'],
   ['service', 'خدمة القرار'],
   ['identity', 'قضايا الربط'],
-  ['tasks', 'مهام بانتظار الإسناد'],
+  ['tasks', 'خطوات بلا معتمد'],
 ];
 
 /** The studio tab named in the address, or null for the workspace. */

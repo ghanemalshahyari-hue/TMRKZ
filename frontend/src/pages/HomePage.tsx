@@ -8,6 +8,7 @@ import { Icon } from '../components/ui';
 import { StatePill } from '../components/workspace/StatePill';
 import { useApp } from '../lib/app';
 import { since } from '../lib/ago';
+import { fromStationing } from '../lib/requestsBoard';
 import { homeActions, type HomeAction } from '../lib/homeActions';
 import { restriction } from '../lib/navigation';
 import { rememberReturn } from '../lib/returnContext';
@@ -270,15 +271,15 @@ export function HomePage() {
     <div className="tz-dash tz-dash-v2" data-testid="home-dashboard" data-role={role.title}>
       <DashHeader app={app} role={role.title} />
 
-      {stats.length > 0 && <section className={'tz-dash-stats' + (stats.length < 5 ? ' few' : '')} aria-label="مؤشرات رئيسية">{stats}</section>}
+      {stats.length > 0 && <section className={'tz-dash-stats' + (stats.length < 6 ? ' few' : '')} aria-label="مؤشرات رئيسية">{stats}</section>}
 
       <div className={'tz-dash-grid tz-dash-grid-wide' + (canMap ? '' : ' no-map')}>
         {/* ---- LEFT: what needs attention, then latest requests, then latest alerts ------------ */}
         <aside className="tz-dash-side tz-dash-attention" aria-label="ما يحتاج انتباهك">
-          <div className="tz-dash-card tz-attn" data-testid="attention-panel">
-            <header><Icon name="alert" /> ما يحتاج انتباهك الآن</header>
+          <div className={'tz-dash-card tz-attn' + (attention.length ? '' : ' calm')} data-testid="attention-panel">
+            <header><Icon name={attention.length ? 'alert' : 'check'} /> ما يحتاج انتباهك الآن</header>
             <ul>
-              {attention.length === 0 && <li className="muted">لا يوجد ما يحتاج انتباهك.</li>}
+              {attention.length === 0 && <li className="muted">لا شيء ينتظرك الآن.</li>}
               {attention.map((a, i) => {
                 const active = a.ids && a.ids.length > 0 && a.ids.every((x) => highlight.includes(x)) && a.ids.length === highlight.length;
                 const common = <><em className="tz-attn-badge">{ar(a.count)}</em> <span>{a.label}</span></>;
@@ -297,11 +298,11 @@ export function HomePage() {
           {role.isConfig && healthSummary && (
             <div className="tz-dash-card" data-testid="system-health-widget">
               <header className="tz-dash-card-head">
-                <h3>صحة النظام</h3>
+                <h3>الطلبات المفتوحة</h3>
                 <a className="tz-link" href="#requestHealth">فتح ←</a>
               </header>
               <ul className="tz-attn-list">
-                {healthSummary.stuck > 0 && <li><em className="tz-attn-badge" style={{ background: '#9a2a22' }}>{ar(healthSummary.stuck)}</em> <a className="tz-attn-row" href="#requestHealth">طلبات متوقفة بشكل غير طبيعي</a></li>}
+                {healthSummary.stuck > 0 && <li><em className="tz-attn-badge" style={{ background: '#9a2a22' }}>{ar(healthSummary.stuck)}</em> <a className="tz-attn-row" href="#requestHealth">طلبات عالقة لا يستطيع أحد البت فيها</a></li>}
                 {healthSummary.warning > 0 && <li><em className="tz-attn-badge">{ar(healthSummary.warning)}</em> <a className="tz-attn-row" href="#requestHealth">طلبات تحتاج انتباه</a></li>}
                 {healthSummary.outboxFailed > 0 && <li><em className="tz-attn-badge" style={{ background: '#9a2a22' }}>{ar(healthSummary.outboxFailed)}</em> <a className="tz-attn-row" href="#requestHealth">حدث تمركز فشل تسليمه</a></li>}
                 {healthSummary.peopleWithoutLocalUnit > 0 && <li><em className="tz-attn-badge">{ar(healthSummary.peopleWithoutLocalUnit)}</em> <span className="tz-attn-row">أشخاص بلا وحدة محلية</span></li>}
@@ -321,8 +322,8 @@ export function HomePage() {
                   <li key={r.id}>
                     <button type="button" data-testid="recent-request" className={'tz-req-row' + (selection.kind === 'request' && selection.requestId === r.id ? ' is-active' : '')} onClick={() => pickRequest(r)}>
                       <div className="tz-req-head"><StatePill state={r.state} /><small className="muted">{since(r.updatedAt)}</small></div>
-                      <b>{r.number}</b>
-                      <small className="muted">{r.requestingUnit.name}</small>
+                      <b>{fromStationing(r).typeLabel}</b>
+                      <small className="muted">{r.requestingUnit.name} · <bdi>{r.number}</bdi></small>
                     </button>
                   </li>
                 ))}
@@ -335,7 +336,7 @@ export function HomePage() {
             <ul className="tz-alerts">
               {alerts.length === 0 && <li className="muted">لا تنبيهات جديدة.</li>}
               {alerts.map((n) => (
-                <li key={n.id}><Icon name="bell" /><div><b>{n.title}</b><small className="muted">{since(n.createdAt)}</small></div></li>
+                <li key={n.id}><Icon name="bell" /><div>{n.link?.startsWith('#') ? <a href={n.link}><b>{n.title}</b></a> : <b>{n.title}</b>}{n.body && <small>{n.body}</small>}<small className="muted">{since(n.createdAt)}</small></div></li>
               ))}
             </ul>
           </div>
@@ -425,11 +426,7 @@ export function HomePage() {
             stationedUnits={stationedUnits.size}
             review={countOf(REVIEW)}
             temporary={temporary.length}
-            sitesCount={app.sites.length}
-            needsAttentionSites={needsAttentionSites}
             role={role}
-            deciding={role.isReviewer ? deciding : null}
-            toDo={role.isRequester && !role.isConfig ? toDo : null}
             seesStationed={seesStationed}
             actions={actions}
             onExpandCluster={expandCluster}
@@ -465,7 +462,7 @@ function DashHeader({ app, role }: { app: ReturnType<typeof useApp>; role: strin
 type DashSel = Selection | { kind: 'request'; requestId: string };
 
 /** The right panel that answers «what is it» and «what may I do about it» (owner §17–§21). */
-function ContextualPanel({ selection, siteById, requests, current, stationedUnits, review, temporary, sitesCount, needsAttentionSites, role, deciding, toDo, seesStationed, actions, onExpandCluster, onClear, onFilter, activeHighlight, permanentSiteIds, temporarySiteIds, reviewSiteIds, onShowOnMap }: {
+function ContextualPanel({ selection, siteById, requests, current, stationedUnits, review, temporary, role, seesStationed, actions, onExpandCluster, onClear, onFilter, activeHighlight, permanentSiteIds, temporarySiteIds, reviewSiteIds, onShowOnMap }: {
   selection: DashSel;
   siteById: Map<string, Site>;
   requests: RestationingListItem[];
@@ -473,13 +470,7 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
   stationedUnits: number;
   review: number;
   temporary: number;
-  sitesCount: number;
-  needsAttentionSites: Set<string>;
   role: ReturnType<typeof useRoleData>;
-  /** Waiting for this person's decision, or null for who decides nothing. */
-  deciding: number | null;
-  /** Returned, ready to activate or sent «للعلم»: the requester's own work, or null. */
-  toDo: number | null;
   /** Without it the numbers of stationed units are not shown: the server tells this person none. */
   seesStationed: boolean;
   actions: HomeAction[];
@@ -624,12 +615,13 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
     <>
       <h3 className="tz-dash-side-head"><Icon name="target" /> ملخص الوضع الحالي</h3>
       <div className="tz-dash-card tz-site">
-        <div className="tz-site-chips">
-          <span><b>{ar(sitesCount)}</b><small>المواقع</small></span>
-          {seesStationed && <span><b>{ar(stationedUnits)}</b><small>وحدات متمركزة</small></span>}
-          {seesStationed && <span><b>{ar(needsAttentionSites.size)}</b><small>تحتاج انتباه</small></span>}
-        </div>
-        <section><h4>ملخص الحالة</h4>
+        {/* the counts stand in the strip above; here is what one may start, then what narrows the map (28 Dec 2026) */}
+        <section><h4>إجراءات سريعة</h4>
+          <div className="tz-site-actions">
+            {actions.slice(0, 5).map((a, i) => <a key={a.id} className={'button' + (i === 0 ? ' primary' : '')} href={a.href} data-action={a.id}>{a.label}</a>)}
+          </div>
+        </section>
+        <section><h4>التمركز على الخريطة</h4>
           <ul className="tz-site-rows">
             {seesStationed && <li>
               <button type="button" className={'tz-summary-row' + (filterActive(permanentSiteIds) ? ' is-active' : '')} data-testid="summary-permanent" onClick={() => onFilter(permanentSiteIds)} disabled={permanentSiteIds.length === 0} title="تصفية الخريطة على مواقع التمركز الدائم">
@@ -654,15 +646,8 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
                 <span className="tz-summary-row is-plain"><span>طلبات قيد الاعتماد</span><span className="pill">لا توجد</span></span>
               )}
             </li>
-            {deciding != null && <li><a className="tz-summary-row" href="#review" data-testid="summary-deciding"><span>بانتظار قرارك</span><span className="pill">{ar(deciding)}</span></a></li>}
-            {toDo != null && <li><a className="tz-summary-row" href="#restationing?filter=mine"><span>تنتظر إجراءً منك</span><span className="pill">{ar(toDo)}</span></a></li>}
             {activeHighlight.length > 0 && <li><button type="button" className="tz-summary-clear" onClick={onClear}>إلغاء التصفية على الخريطة</button></li>}
           </ul>
-        </section>
-        <section><h4>إجراءات سريعة</h4>
-          <div className="tz-site-actions">
-            {actions.slice(0, 5).map((a, i) => <a key={a.id} className={'button' + (i === 0 ? ' primary' : '')} href={a.href} data-action={a.id}>{a.label}</a>)}
-          </div>
         </section>
       </div>
     </>

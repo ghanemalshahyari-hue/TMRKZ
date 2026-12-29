@@ -69,7 +69,7 @@ class SupportIT extends IntegrationTest {
         Res created = u.post("/support/cases", open);
         assertThat(created.status()).as(String.valueOf(created.body())).isEqualTo(200);
         String id = created.body().path("id").asText();
-        assertThat(created.body().path("number").asText()).matches("SUP-\\d{4}-\\d{4}");
+        assertThat(created.body().path("number").asText()).matches("ب-\\d{4}/\\d{4}");
         assertThat(jdbc.sql("select client_info::text from support_case where id = cast(:id as uuid)").param("id", id).query(String.class).single())
                 .contains("Edge 140").doesNotContain("secret");
         assertThat(notes(agent, "SUPPORT_NEW")).isEqualTo(1);
@@ -117,7 +117,7 @@ class SupportIT extends IntegrationTest {
         jdbc.sql("update notification set read_at = null where person_id = :p").param("p", user).update();
         JsonNode feed = u.get("/notifications/desktop-feed?since=0").body();
         assertThat(first.path("items").size()).isZero();
-        assertThat(feed.toString()).contains("/#support/" + id).doesNotContain("لا تظهر الخريطة").doesNotContain("SUP-");
+        assertThat(feed.toString()).contains("/#support/" + id).doesNotContain("لا تظهر الخريطة").doesNotContain("ب-2");
         assertThat(u.get("/notifications").body().toString()).contains("\"link\":\"#support/" + id + "\"");
     }
 

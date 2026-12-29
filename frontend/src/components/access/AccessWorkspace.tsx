@@ -120,16 +120,15 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
     <div className="aw" data-testid="access-workspace">
       <section className="aw-hero">
         <div>
-          <span className="aw-eyebrow">إدارة الصلاحيات والوحدات</span>
-          <h1>ابحث أولاً، ثم اعمل داخل نطاق صغير</h1>
-          <p>واجهة واحدة تجمع البحث، مساحة الوحدة، دليل التغيير ومصفوفة التدقيق — دون تحميل المؤسسة كاملة.</p>
+          <h1>المستخدمون والصلاحيات</h1>
+          <p>ابحث عن شخص أو وحدة، ثم امنح الصلاحية أو عدّلها.</p>
         </div>
         <div className="aw-hero-acts">
           <button className="button primary" onClick={() => setAdding('ANY')} data-testid="add-user-top">
             <Icon name="user-plus" /> إضافة مستخدم
           </button>
           <button className="button aw-studio" onClick={onStudio} data-testid="aw-studio">
-            <Icon name="external" /> مركز الإدارة الحالي
+            <Icon name="external" /> الإعدادات المتقدمة للصلاحيات
           </button>
         </div>
       </section>
@@ -138,7 +137,6 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
         <Stat value={summary?.units} label="وحدة ضمن نطاقك" />
         <Stat value={summary?.people} label="مستخدم" />
         <Stat value={summary?.active} label="مستخدم نشط" />
-        <Stat value={summary?.pageSize ?? 25} label="صفًا فقط في كل صفحة" />
       </div>
 
       <TaskSearch
@@ -156,7 +154,7 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
             <span className="aw-num">03</span>
             <div className="aw-title">
               <h2>{unit ? unit.name : 'اختر وحدة'}</h2>
-              <small>{unit && matrix ? n(matrix.total) + ' مستخدم · عرض ' + n(matrix.pageSize) + ' فقط في الصفحة' : 'سيظهر مستخدمو وحدة واحدة فقط.'}</small>
+              <small>{unit && matrix ? n(matrix.total) + ' مستخدم' : 'يظهر هنا مستخدمو الوحدة التي تختارها.'}</small>
             </div>
             <div className="aw-tabs" role="tablist" aria-label="أقسام الوحدة">
               {(
@@ -178,7 +176,7 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
             <div className="aw-empty">
               <Icon name="units" />
               <b>اختر وحدة للبدء</b>
-              <span>لن تُحمّل أي قائمة مستخدمين قبل اختيار نطاق واضح.</span>
+              <span>اخترها من الشجرة، أو ابحث باسمها أو باسم أحد أفرادها.</span>
             </div>
           ) : tab === 'audit' ? (
             <AuditTab unit={unit} revision={app.revision + reloadKey} />
@@ -310,8 +308,8 @@ function TaskSearch({ total, onUnit, onPerson }: { total: number | undefined; on
     <section className="aw-card aw-find" aria-label="مركز المهام والبحث">
       <header className="aw-head">
         <span className="aw-num">01</span>
-        <h2>مركز المهام والبحث</h2>
-        <small className="aw-hint">لا تبدأ من شجرة فيها {total ? n(total) : 'آلاف'} وحدة. ابحث باسم الوحدة أو الشخص.</small>
+        <h2>البحث</h2>
+        <small className="aw-hint">أسرع طريق{total ? ' بين ' + n(total) + ' وحدة' : ''}: اسم الوحدة، أو اسم الشخص أو رقمه.</small>
       </header>
       <div className="aw-find-row">
         <div className="aw-seg" role="radiogroup" aria-label="نوع البحث">

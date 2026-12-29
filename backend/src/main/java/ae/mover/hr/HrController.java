@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import ae.mover.access.AccessService;
@@ -126,18 +126,6 @@ public class HrController {
     @GetMapping("/task-reassignments")
     public List<Map<String, Object>> pendingReassignments(Actor actor) {
         return realignment.pending(access.context(actor));
-    }
-
-    @GetMapping("/task-reassignments/{id}/candidates")
-    public Map<String, Object> reassignmentCandidates(Actor actor, @PathVariable UUID id, @RequestParam(required = false) String q,
-                                                      @RequestParam(required = false) Integer page) {
-        return realignment.candidates(access.context(actor), id, q, page == null ? 0 : page);
-    }
-
-    @PostMapping("/task-reassignments/{id}/assign")
-    public ResponseEntity<Void> assignTask(Actor actor, @PathVariable UUID id, @RequestBody TaskRealignment.AssignInput in) {
-        realignment.assign(access.context(actor), id, in);
-        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/organizations/{id}/local")

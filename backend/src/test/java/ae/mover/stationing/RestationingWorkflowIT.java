@@ -47,6 +47,37 @@ class RestationingWorkflowIT extends RestationingTestBase {
     }
 
     @Test
+    @DisplayName("ADR-141: a draft has no official number; the number is given at the first accepted sending, in order and without gaps; the editor's own saves are one audit row and never overwrite another's")
+    void numbersAndAutomaticSaves() {
+        Map<String, Object> c = permanent(List.of(sec));
+        String id = create("req", c);
+        JsonNode draft = login("req").get("/restationing-requests/" + id).body();
+        assertThat(draft.path("number").asText()).startsWith("مسودة ");
+        int version = draft.path("version").asInt();
+        for (int i = 1; i <= 3; i++) {
+            Map<String, Object> next = new LinkedHashMap<>(c);
+            next.put("reason", "سبب يكتبه المستخدم " + i);
+            Res saved = login("req").put("/restationing-requests/" + id + "/content?auto=true&version=" + version, next);
+            assertThat(saved.status()).as(saved.toString()).isEqualTo(200);
+            assertThat(saved.body().path("version").asInt()).isGreaterThan(version);
+            version = saved.body().path("version").asInt();
+        }
+        assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :id and action = 'RESTATIONING_EDITED'").param("id", id).query(Long.class).single()).isEqualTo(1);
+        assertThat(login("req").put("/restationing-requests/" + id + "/content?auto=true&version=" + (version - 1), c).code()).isEqualTo("STALE_REVISION");
+
+        Map<String, Object> incomplete = new LinkedHashMap<>(c);
+        incomplete.put("primary", null);
+        String bad = create("req", incomplete);
+        String first = login("req").post("/restationing-requests/" + id + "/submit", Map.of()).body().path("number").asText();
+        assertThat(first).matches("ت-\\d{4}/\\d{4}");
+        assertThat(login("req").post("/restationing-requests/" + bad + "/submit", Map.of()).status()).isEqualTo(400);
+        assertThat(login("req").get("/restationing-requests/" + bad).body().path("number").asText()).as("a refused sending takes no number").startsWith("مسودة ");
+        int n = Integer.parseInt(first.substring(first.indexOf('/') + 1));
+        assertThat(jdbc.sql("select max(last) from number_register where series = 'STATIONING'").query(Integer.class).single()).isEqualTo(n);
+        assertThat(jdbc.sql("select entity_label from audit_event where entity_id = :id and action = 'RESTATIONING_SUBMITTED'").param("id", id).query(String.class).single()).isEqualTo(first);
+    }
+
+    @Test
     @DisplayName("Permanent: route from the requesting unit, seat decisions, separation of duties, independent activation")
     void permanentJourney() {
         UUID link = UUID.randomUUID();
@@ -104,7 +135,7 @@ class RestationingWorkflowIT extends RestationingTestBase {
             List<Map<String, Object>> events = jdbc.sql("select event_type, payload::text as p from stationing_outbox where organization_id = :o")
                     .param("o", unit).query().listOfRows();
             assertThat(events).extracting(e -> e.get("event_type")).containsExactly("STATIONING_ACTIVATED");
-            assertThat(events.get(0).get("p").toString()).contains("policy-").contains("/rev-1").contains("restationing:RS-");
+            assertThat(events.get(0).get("p").toString()).contains("policy-").contains("/rev-1").contains("restationing:ت-");
         }
         assertThat(jdbc.sql("select count(*) from site_geometry_version where site_id = :s and version = 1").param("s", site).query(Long.class).single())
                 .isEqualTo(1);

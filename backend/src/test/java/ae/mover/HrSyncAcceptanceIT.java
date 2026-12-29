@@ -505,12 +505,12 @@ class HrSyncAcceptanceIT extends IntegrationTest {
         assertThat(status(run("SCHEDULED", null))).isEqualTo("SUCCEEDED");
         Map<String, Object> moved = jdbc.sql("select outcome, holders::text as h from task_reassignment where task_id = :t order by created_at")
                 .param("t", task).query().listOfRows().get(0);
-        assertThat(moved.get("outcome")).isEqualTo("SOLE_SUBSTITUTE");
+        assertThat(moved.get("outcome")).as("the step stays with the position, on nobody's name (ADR-143)").isEqualTo("POOL_CONTINUES");
         assertThat((String) moved.get("h")).contains(personOf("B").toString());
         assertThat(jdbc.sql("select count(*) from notification where person_id = :p and kind = 'TASK_REALIGNED'").param("p", personOf("B"))
                 .query(Long.class).single()).isEqualTo(1);
-        assertThat(jdbc.sql("select assigned_person_id from task_assignment where id = :t").param("t", task).query(UUID.class).single())
-                .isEqualTo(personOf("B"));
+        assertThat(jdbc.sql("select count(*) from task_assignment where id = :t and assigned_person_id is null and not awaiting_assignment").param("t", task)
+                .query(Long.class).single()).isEqualTo(1);
 
         // B leaves the service: nobody holds the position, so the access managers receive the task to resolve.
         jdbc.sql("update " + schema + ".people_t set status_desc = 'منتهية خدمته' where person_id = :p").param("p", p("B")).update();
@@ -528,27 +528,13 @@ class HrSyncAcceptanceIT extends IntegrationTest {
         assertThat(jdbc.sql("select awaiting_assignment from task_assignment where id = :t").param("t", task).query(Boolean.class).single())
                 .isTrue();
 
-        // The access manager gives the role to C, finds C among the authorised candidates and assigns the task, with a reason.
-        UUID c = person("cc", seatRole, root);
-        UUID d = person("dd", seatRole, root);
-        assertThat(login("dd").taskFor(request)).isNull();
-        JsonNode pending = admin.get("/task-reassignments").body();
-        String routedId = null;
-        for (JsonNode r : pending) {
-            if (r.path("requestNumber").asText().equals(jdbc.sql("select number from request where id = :r").param("r", request)
-                    .query(String.class).single())) {
-                routedId = r.path("id").asText();
-            }
-        }
-        assertThat(routedId).isNotNull();
-        // by C's employee number prefix: a bare "cc" also matched D whenever the random suffix contained "cc"
-        JsonNode candidates = admin.get("/task-reassignments/" + routedId + "/candidates?q=T-cc-").body();
-        assertThat(candidates.path("items").toString()).contains(c.toString()).doesNotContain(d.toString());
-        assertThat(admin.post("/task-reassignments/" + routedId + "/assign", Map.of("personId", c.toString(), "reason", "أُسندت للمكلف الجديد"))
-                .status()).isEqualTo(204);
-        assertThat(login("cc").taskFor(request)).isNotNull();
-        assertThat(login("dd").taskFor(request)).isNull();
-        assertThat(login("dd").approve(task.toString(), 1).status()).isEqualTo(403);
+        // Whoever is given the role finds the waiting step: nobody chooses a person for it.
+        String number = jdbc.sql("select number from request where id = :r").param("r", request).query(String.class).single();
+        assertThat(admin.get("/task-reassignments").body().toString()).contains(number);
+        person("cc", seatRole, root);
+        person("dd", seatRole, root);
+        assertThat(admin.get("/task-reassignments").body().toString()).doesNotContain(number);
+        assertThat(login("dd").taskFor(request)).isNotNull();
         assertThat(login("cc").approve(task.toString(), 1).status()).isEqualTo(200);
         person("plainmgr", "REQUESTER", root);
         assertThat(login("plainmgr").get("/task-reassignments").status()).isEqualTo(403);
@@ -599,7 +585,7 @@ class HrSyncAcceptanceIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("PA-09: with more than 2,000 role holders outside the scope, the one authorised substitute is still found and assigned")
+    @DisplayName("PA-09: with more than 2,000 role holders outside the scope, the one authorised substitute is still found and told")
     void soleSubstituteAmongManyCandidates() {
         Departure f = departureFixture();
         bulkHolders(f.role(), 2100);
@@ -607,36 +593,27 @@ class HrSyncAcceptanceIT extends IntegrationTest {
         UUID e = localHolder("ee", f.role(), f.unit2(), UUID.fromString("ffffffff-ffff-4fff-bfff-fffffffffff0"));
         jdbc.sql("update " + schema + ".people_t set unit_id = :u where person_id = :p").param("u", u("3")).param("p", p("A")).update();
         assertThat(status(run("SCHEDULED", null))).isEqualTo("SUCCEEDED");
-        Map<String, Object> r = jdbc.sql("select outcome, assigned_person_id from task_reassignment where task_id = :t").param("t", f.task())
-                .query().singleRow();
-        assertThat(r.get("outcome")).isEqualTo("SOLE_SUBSTITUTE");
-        assertThat(r.get("assigned_person_id")).isEqualTo(e);
-        assertThat(jdbc.sql("select assigned_person_id from task_assignment where id = :t").param("t", f.task()).query(UUID.class).single())
-                .isEqualTo(e);
+        assertThat(jdbc.sql("select outcome from task_reassignment where task_id = :t").param("t", f.task()).query(String.class).single())
+                .isEqualTo("POOL_CONTINUES");
+        assertThat(jdbc.sql("select count(*) from notification where person_id = :p and kind = 'TASK_REALIGNED'").param("p", e)
+                .query(Long.class).single()).isEqualTo(1);
         assertThat(login("ee").taskFor(f.request())).isNotNull();
     }
 
     @Test
-    @DisplayName("PA-09: with several authorised substitutes the task waits for the access manager, who assigns one")
-    void severalCandidatesGoToAccessManager() {
+    @DisplayName("PA-09: with several authorised substitutes the step stays with the unit and each of them may take it")
+    void severalCandidatesKeepTheStep() {
         Departure f = departureFixture();
-        UUID e = localHolder("e2", f.role(), f.unit2(), UUID.randomUUID());
-        UUID g = localHolder("g2", f.role(), f.unit2(), UUID.randomUUID());
+        localHolder("e2", f.role(), f.unit2(), UUID.randomUUID());
+        localHolder("g2", f.role(), f.unit2(), UUID.randomUUID());
         jdbc.sql("update " + schema + ".people_t set unit_id = :u where person_id = :p").param("u", u("3")).param("p", p("A")).update();
         assertThat(status(run("SCHEDULED", null))).isEqualTo("SUCCEEDED");
         assertThat(jdbc.sql("select outcome from task_reassignment where task_id = :t").param("t", f.task()).query(String.class).single())
-                .isEqualTo("ROUTED_TO_ACCESS_MANAGER");
-        assertThat(login("e2").taskFor(f.request())).isNull();
-        assertThat(login("g2").taskFor(f.request())).isNull();
-        String routedId = jdbc.sql("select id::text from task_reassignment where task_id = :t").param("t", f.task()).query(String.class).single();
-        JsonNode candidates = admin.get("/task-reassignments/" + routedId + "/candidates").body();
-        assertThat(candidates.path("items").toString()).contains(e.toString(), g.toString());
-        assertThat(admin.post("/task-reassignments/" + routedId + "/assign", Map.of("personId", g.toString(), "reason", "الأقرب لموقع المرفق"))
-                .status()).isEqualTo(204);
+                .isEqualTo("POOL_CONTINUES");
+        assertThat(login("e2").taskFor(f.request())).isNotNull();
         assertThat(login("g2").taskFor(f.request())).isNotNull();
-        assertThat(login("e2").taskFor(f.request())).isNull();
-        assertThat(jdbc.sql("select count(*) from audit_event where action = 'TASK_ASSIGNED_BY_ACCESS_MANAGER' and entity_id = :r")
-                .param("r", f.request().toString()).query(Long.class).single()).isEqualTo(1);
+        assertThat(login("g2").approve(f.task().toString(), 1).status()).isEqualTo(200);
+        assertThat(login("e2").taskFor(f.request())).as("decided once").isNull();
     }
 
     @Test

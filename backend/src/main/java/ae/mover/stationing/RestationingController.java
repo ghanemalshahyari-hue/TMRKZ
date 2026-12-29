@@ -81,9 +81,10 @@ public class RestationingController {
     }
 
     @PutMapping("/{id}/content")
-    public Map<String, Object> edit(Actor actor, @PathVariable UUID id, @RequestBody RestationingService.ContentInput in) {
+    public Map<String, Object> edit(Actor actor, @PathVariable UUID id, @RequestBody RestationingService.ContentInput in,
+                                    @RequestParam(required = false) Integer version, @RequestParam(defaultValue = "false") boolean auto) {
         var ctx = access.context(actor);
-        service.edit(ctx, id, in, clock.instant());
+        service.edit(ctx, id, in, version, auto, clock.instant());
         return view(ctx, id);
     }
 

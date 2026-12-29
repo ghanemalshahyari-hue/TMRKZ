@@ -64,7 +64,7 @@ final class DbMigrationCatalog {
         put("APPROVALS", "decision", "decision_communication", "approval_document", "signature_evidence", "signing_job", "audit_event");
         put("ATTACHMENTS", "attachment", "export_job");
         put("SUPPORT", "support_case", "support_event", "support_message", "support_seat");
-        put("OTHER", "integration_run", "oracle_unit_import_run");
+        put("OTHER", "integration_run", "oracle_unit_import_run", "number_register");
     }
 
     private DbMigrationCatalog() {

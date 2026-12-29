@@ -1,0 +1,23 @@
+import { film } from './film.mjs'; import { jump, at, spot, click } from './map.mjs';
+const { open, shot, tap, type, go, nav, scene, done } = await film('a3'); const T = (p, i) => p.getByTestId(i);
+await scene('areas', async () => {
+  const p = await open('p01.new'); await shot(p, '01-home');
+  await tap(p, '02-nav', p.locator('[data-nav=DEPLOYMENT_AREAS]'), 4000); await shot(p, '03-start'); 
+  await tap(p, '05-step1', p.locator('.sw-steps li').first().locator('button'), 1500); await p.locator('.rs-twisty').first().click().catch(() => {}); await p.waitForTimeout(500); await shot(p, '06-camps', T(p, 'area-camps'));
+  const pick = p.locator('[data-camp-pick]').first(); await tap(p, '07-pick', pick, 700); await shot(p, '08-picked', T(p, 'area-camps')); await tap(p, '09-next', T(p, 'areas-next'), 1500);
+  await p.getByRole('button',{name:'الشوارع'}).click(); await jump(p, 56.045, 24.69, 11.9); await shot(p, '10-main'); await shot(p, '11-why', T(p, 'next-why'));
+  await tap(p, '12-square', T(p, 'place-primary'), 500);
+  const near = await at(p, 56.025, 24.70), far = await at(p, 56.095, 24.70), good = await at(p, 56.065, 24.70);
+  await p.mouse.move(good.x - 20, good.y); await p.mouse.move(good.x, good.y, { steps: 4 }); await p.waitForTimeout(400); await shot(p, '13-hover', spot(good, 34));
+  await click(p, near, 900); await shot(p, '14-near', T(p, 'chips-primary'));
+  await T(p, 'place-primary').click(); await click(p, far, 900); await shot(p, '15-far', T(p, 'chips-primary'));
+  await T(p, 'place-primary').click(); await click(p, good, 900); await shot(p, '16-good', T(p, 'chips-primary')); await shot(p, '17-goodmap', spot(good, 60));
+  await shot(p, '18-undo', p.locator('[data-tool=undo]')); await shot(p, '19-delete', p.locator('[data-tool=delete]')); await shot(p, '20-move', p.locator('[data-tool=move]'));
+  await tap(p, '21-info', T(p, 'info-primary'), 500); await shot(p, '22-details', T(p, 'details-primary')); await T(p, 'info-primary').click();
+  await tap(p, '23-next', T(p, 'areas-next'), 1500); await jump(p, 56.045, 24.69, 11.9); await shot(p, '24-sub');
+  await tap(p, '25-copy', T(p, 'copy-alternative'), 500); const sub = await at(p, 56.065, 24.664); await shot(p, '26-place', spot(sub, 34)); await click(p, sub, 900); await shot(p, '27-placed', T(p, 'chips-alternative'));
+  await tap(p, '28-next', T(p, 'areas-next'), 1500); await shot(p, '29-review', T(p, 'areas-summary'));
+  await type(p, '30-reason', p.getByLabel('سبب الطلب'), 'تحديد مناطق انتشار شعبتي'); await tap(p, '31-draft', T(p, 'save-draft'), 1800); await shot(p, '32-saved', T(p, 'draft-saved')); await shot(p, '33-dropdraft', T(p, 'delete-draft'));
+  await tap(p, '34-send', T(p, 'send-areas'), 3500); await shot(p, '35-sent', T(p, 'areas-sent')); await tap(p, '36-open', T(p, 'areas-sent').getByText('فتح الطلب'), 4000); await shot(p, '37-request'); await shot(p, '38-route', p.locator('.tz-strip, .tz-route, [class*=route-strip]')); console.log('URL', p.url());
+});
+await done();

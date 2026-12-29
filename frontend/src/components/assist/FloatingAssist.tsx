@@ -71,66 +71,70 @@ function useMovable(key: string) {
 
 const viewName = (v: string) => (v === 'home' ? 'الرئيسية' : NAV.find(([id]) => id === v)?.[2] ?? v);
 
+type Part = 'ask' | 'guide' | 'report';
+const PARTS: [Part, string][] = [['ask', 'اسأل'], ['guide', 'دليل تمركز'], ['report', 'أبلغ عن مشكلة']];
+
 /**
- * The two floating buttons of every signed-in screen, as TNQL's: «الدعم» (a drawer: the guide, a quick report, the support
- * centre) and «المساعد الذكي» (a dock answering from the verified guides, through the site's own model when it is on; ADR-056).
+ * One floating button on every signed-in screen (owner, 28 Dec 2026; ADR-141; two before, ADR-056): it opens one panel with the
+ * assistant, which answers from the verified guides, the guides themselves with those of this screen first, and a report to the
+ * support. Without a model there is nothing to ask: it opens on the guides.
  */
 export function FloatingAssist({ view }: { view: string }) {
-  const [open, setOpen] = useState<'support' | 'assistant' | null>(null);
-  const support = useMovable('support');
-  const assistant = useMovable('assistant');
+  const [open, setOpen] = useState(false);
+  const fab = useMovable('help');
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
   return (
     <>
       <button
-        ref={support.ref}
-        className={'fa-fab fa-support' + (open === 'support' ? ' on' : '')}
-        style={support.style}
-        {...support.handlers}
-        onClick={() => !support.wasDrag() && setOpen((o) => (o === 'support' ? null : 'support'))}
-        onDoubleClick={support.reset}
-        aria-label="الدعم"
-        title="الدعم — اسحبه لتغيير مكانه"
-        data-testid="fab-support"
+        ref={fab.ref}
+        className={'fa-fab fa-help' + (open ? ' on' : '')}
+        style={fab.style}
+        {...fab.handlers}
+        onClick={() => !fab.wasDrag() && setOpen((o) => !o)}
+        onDoubleClick={fab.reset}
+        aria-label="المساعدة والدعم"
+        aria-expanded={open}
+        title="المساعدة والدعم — اسحبه لتغيير مكانه"
+        data-testid="fab-help"
       >
         <Icon name="headset" />
       </button>
-      <button
-        ref={assistant.ref}
-        className={'fa-fab fa-assistant' + (open === 'assistant' ? ' on' : '')}
-        style={assistant.style}
-        {...assistant.handlers}
-        onClick={() => !assistant.wasDrag() && setOpen((o) => (o === 'assistant' ? null : 'assistant'))}
-        onDoubleClick={assistant.reset}
-        aria-label="المساعد الذكي"
-        title="المساعد الذكي — اسحبه لتغيير مكانه"
-        data-testid="fab-assistant"
-      >
-        <Icon name="robot" />
-      </button>
-      {open === 'support' && <SupportDrawer onClose={() => setOpen(null)} />}
-      {open === 'assistant' && <AssistantDock view={view} onClose={() => setOpen(null)} onReport={() => setOpen('support')} />}
+      {open && <HelpPanel view={view} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function SupportDrawer({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<'guide' | 'report'>('guide');
+type Status = { enabled: boolean; model: string | null; reachable: boolean };
+
+function HelpPanel({ view, onClose }: { view: string; onClose: () => void }) {
+  const [chosen, setPart] = useState<Part | null>(null);
+  const [status, setStatus] = useState<Status | null | undefined>(undefined);
+  useEffect(() => {
+    api.assistantStatus().then(setStatus).catch(() => setStatus(null));
+  }, []);
+  const part = chosen ?? (status === undefined ? null : status?.enabled ? 'ask' : 'guide');
+  const badge = !status ? '…' : !status.enabled ? 'غير مُفعَّل' : status.reachable ? status.model ?? 'متصل' : 'النموذج غير متاح';
   return (
-    <aside className="fa-panel fa-drawer" role="dialog" aria-label="الدعم" data-testid="support-drawer">
+    <aside className="fa-panel" role="dialog" aria-label="المساعدة والدعم" data-testid="help-panel">
       <header>
-        <b>الدعم</b>
+        <b><Icon name="headset" /> المساعدة والدعم</b>
+        {part === 'ask' && <span className={'fa-badge' + (status?.enabled && status.reachable ? ' ok' : '')} title="حالة النموذج">{badge}</span>}
         <button className="icon-button" aria-label="إغلاق" onClick={onClose}><Icon name="close" /></button>
       </header>
+      <small className="fa-screen">الشاشة: {viewName(view)}</small>
       <div className="fa-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'guide'} className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}>دليل تمركز</button>
-        <button role="tab" aria-selected={tab === 'report'} className={tab === 'report' ? 'on' : ''} onClick={() => setTab('report')}>أبلغ عن مشكلة</button>
+        {PARTS.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={part === id} className={part === id ? 'on' : ''} data-part={id} onClick={() => setPart(id)}>{label}</button>
+        ))}
       </div>
-      <div className="fa-body">{tab === 'guide' ? <HelpSearch onReport={() => setTab('report')} /> : <ReportForm onSent={onClose} />}</div>
+      {/* kept while the person looks at a guide: the conversation is not lost */}
+      {part && <div className="fa-part" hidden={part !== 'ask'}><Assistant view={view} /></div>}
+      {part === 'guide' && <div className="fa-body"><HelpSearch screen={view} onReport={() => setPart('report')} /></div>}
+      {part === 'report' && <div className="fa-body"><ReportForm onSent={onClose} /></div>}
       <footer>
         <a href="#support" onClick={onClose}>مركز الدعم و«بلاغاتي» ←</a>
       </footer>
@@ -140,27 +144,19 @@ function SupportDrawer({ onClose }: { onClose: () => void }) {
 
 type Turn = { q: string; a: AssistantAnswer | null; error?: string };
 
-function AssistantDock({ view, onClose, onReport }: { view: string; onClose: () => void; onReport: () => void }) {
+function Assistant({ view }: { view: string }) {
   const app = useApp();
-  const [status, setStatus] = useState<{ enabled: boolean; model: string | null; reachable: boolean } | null>(null);
-  const [tab, setTab] = useState<'ask' | 'screen'>('ask');
   const [q, setQ] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [doc, setDoc] = useState<HelpDoc | null>(null);
-  const [screenDocs, setScreenDocs] = useState<{ resource: string; title: string }[] | null>(null);
   // suggestions come from «دليل تمركز» itself (ADR-130): the guides of this screen first, never questions written in the code
   const [guides, setGuides] = useState<{ resource: string; title: string; screen: string | null; type: string }[]>([]);
   const list = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    api.assistantStatus().then(setStatus).catch(() => setStatus(null));
     api.helpIndex().then(setGuides).catch(() => setGuides([]));
   }, []);
   const suggested = [...guides.filter((g) => g.screen === view), ...guides.filter((g) => g.screen !== view && g.type === 'how-to')].slice(0, 3);
-  useEffect(() => {
-    if (tab !== 'screen') return;
-    api.helpIndex().then((all) => setScreenDocs(all.filter((d) => d.screen === view))).catch(() => setScreenDocs([]));
-  }, [tab, view]);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' });
   }, [turns]);
@@ -178,38 +174,13 @@ function AssistantDock({ view, onClose, onReport }: { view: string; onClose: () 
       .finally(() => setBusy(false));
   }, [q, busy, view]);
   const open = (resource: string) => api.helpDoc(resource).then(setDoc).catch((e: Error) => app.toast(e.message));
-  const badge = !status ? '…' : !status.enabled ? 'غير مُفعَّل' : status.reachable ? status.model ?? 'متصل' : 'النموذج غير متاح';
   return (
-    <aside className="fa-panel fa-dock" role="dialog" aria-label="المساعد الذكي" data-testid="assistant-dock">
-      <header>
-        <b><Icon name="robot" /> المساعد الذكي</b>
-        <span className={'fa-badge' + (status?.enabled && status.reachable ? ' ok' : '')} title="حالة النموذج">{badge}</span>
-        <button className="icon-button" aria-label="إغلاق" onClick={onClose}><Icon name="close" /></button>
-      </header>
-      <small className="fa-screen">الشاشة: {viewName(view)}</small>
-      <div className="fa-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'ask'} className={tab === 'ask' ? 'on' : ''} onClick={() => (setTab('ask'), setDoc(null))}>اسأل</button>
-        <button role="tab" aria-selected={tab === 'screen'} className={tab === 'screen' ? 'on' : ''} onClick={() => (setTab('screen'), setDoc(null))}>شرح الشاشة</button>
-      </div>
+    <>
       {doc ? (
         <div className="fa-body">
           <button className="button compact" onClick={() => setDoc(null)}>→ رجوع</button>
           <Markdown source={doc.body} />
           <p className="sp-cite">المصدر: <span className="latin">{doc.resource}</span></p>
-        </div>
-      ) : tab === 'screen' ? (
-        <div className="fa-body">
-          {screenDocs == null ? (
-            <div className="empty">جارٍ التحميل…</div>
-          ) : screenDocs.length === 0 ? (
-            <p className="muted">لا شرح لهذه الشاشة في الدليل بعد. اسأل سؤالك في «اسأل».</p>
-          ) : (
-            <ul className="sp-hits">
-              {screenDocs.map((d) => (
-                <li key={d.resource}><button className="sp-hit" onClick={() => void open(d.resource)}><b>{d.title}</b><small className="latin">{d.resource}</small></button></li>
-              ))}
-            </ul>
-          )}
         </div>
       ) : (
         <>
@@ -269,9 +240,6 @@ function AssistantDock({ view, onClose, onReport }: { view: string; onClose: () 
           </form>
         </>
       )}
-      <footer>
-        <button className="sp-link" onClick={onReport}>لم تُحل؟ افتح بلاغاً للدعم</button>
-      </footer>
-    </aside>
+    </>
   );
 }

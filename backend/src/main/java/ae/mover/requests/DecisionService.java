@@ -1,6 +1,7 @@
 package ae.mover.requests;
 
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -133,7 +134,7 @@ public class DecisionService {
 
     record TaskRow(UUID id, UUID requestId, int revision, String flowableTaskId, String stageKey, String stageName,
                    String roleCode, String roleName, UUID targetOrgId, boolean finalStage, boolean requiresSignature,
-                   String status, Instant createdAt, Instant dueAt, UUID assignedPersonId, boolean awaitingAssignment, boolean strictPlace,
+                   String status, Instant createdAt, Instant dueAt, UUID directedBy, boolean strictPlace,
                    boolean byScope, boolean independentOfEarlier, List<UUID> pinned) {
 
         /**
@@ -176,8 +177,8 @@ public class DecisionService {
                         rs.getString("flowable_task_id"), rs.getString("stage_key"), rs.getString("stage_name"),
                         rs.getString("role_code"), rs.getString("role_name"), Db.uuid(rs, "target_org_id"),
                         rs.getBoolean("final"), rs.getBoolean("requires_signature"), rs.getString("status"),
-                        Db.instant(rs, "created_at"), Db.instant(rs, "due_at"), Db.uuid(rs, "assigned_person_id"),
-                        rs.getBoolean("awaiting_assignment"), rs.getBoolean("strict_place"),
+                        Db.instant(rs, "created_at"), Db.instant(rs, "due_at"), Db.uuid(rs, "directed_by"),
+                        rs.getBoolean("strict_place"),
                         rs.getBoolean("by_scope"), rs.getBoolean("independent_of_earlier"), pinned(rs.getObject("scope_orgs"))))
                 .optional().orElseThrow(ApiException::notFound);
     }
@@ -221,7 +222,7 @@ public class DecisionService {
         if (t == null || !"SUBMITTED".equals(req.get("status"))) {
             throw new ApiException(ErrorCode.TASK_ALREADY_COMPLETED, "هذا الطلب لم يعد بانتظار مراجعة الوحدة.");
         }
-        if (nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), requesters) && ctx.assignedToMe(t.assignedPersonId(), t.awaitingAssignment())) {
+        if (nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), requesters) && !separation.directed(ctx, t.directedBy())) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, "أنت المراجع المحلي لهذا الطلب: قدّم توصيتك أو ارفضه. من راجع الطلب لا يعتمده نهائياً.");
         }
         String why = "تجاوز " + ctx.actor().displayName() + " مراجعة الوحدة" + (reason == null || reason.isBlank() ? "" : ": " + reason.trim());
@@ -256,7 +257,7 @@ public class DecisionService {
         List<Map<String, Object>> rows = jdbc.sql("""
                 select t.id, t.request_id, r.number, ty.name as type_name, t.stage_key, t.stage_name, t.role_code,
                        rd.name as role_name, o.name as org_name, t.target_org_id, t.strict_place, t.by_scope, t.independent_of_earlier, t.scope_orgs, t.created_at, t.due_at, t.final, t.requires_signature,
-                       t.assigned_person_id, t.awaiting_assignment
+                       t.directed_by
                 from task_assignment t join request r on r.id = t.request_id join request_type ty on ty.code = r.type_code
                 join role_def rd on rd.code = t.role_code left join organization o on o.id = t.target_org_id
                 where t.status = 'OPEN' and r.status = 'SUBMITTED' and t.role_code = any(string_to_array(:roles, ','))
@@ -280,7 +281,7 @@ public class DecisionService {
             if (independent.taskGrant((String) m.get("role_code"), (UUID) m.get("target_org_id"), scope, fin, excluded).isEmpty()
                     || ((Boolean) m.get("by_scope") && !nearest(ctx, (String) m.get("role_code"), (UUID) m.get("target_org_id"), pinned(m.get("scope_orgs")),
                         requesters.getOrDefault(requestId, Set.of())))
-                    || !ctx.assignedToMe((UUID) m.get("assigned_person_id"), (Boolean) m.get("awaiting_assignment"))
+                    || separation.directed(ctx, (UUID) m.get("directed_by"))
                     || ((Boolean) m.get("strict_place") && m.get("target_org_id") != null
                         && !stationsSeen.computeIfAbsent(m.get("role_code") + "|" + m.get("target_org_id"),
                                 k -> places.station((String) m.get("role_code"), (UUID) m.get("target_org_id"))).allows(ctx.personId()))) {
@@ -343,11 +344,23 @@ public class DecisionService {
                 new DocumentLine("المراجعة", String.valueOf(revision)),
                 new DocumentLine("الجهة", (String) rev.get("owner_name")),
                 new DocumentLine("المرافق", String.join("، ", resourceNames)),
-                new DocumentLine("بداية الفترة", data.path("period").path("start").asText("")),
-                new DocumentLine("نهاية الفترة", data.path("period").path("end").isTextual() ? data.path("period").path("end").asText() : "مفتوحة"),
+                new DocumentLine("بداية الفترة", day(data.path("period").path("start"), "")),
+                new DocumentLine("نهاية الفترة", day(data.path("period").path("end"), "مفتوحة")),
                 new DocumentLine("نسخ الحدود", boundaryLine.isEmpty() ? "غير مسجلة في هذه المراجعة" : boundaryLine.toString()),
                 new DocumentLine("بصمة المراجعة SHA-256", (String) rev.get("content_sha256")));
         return new Canonical(doc, sha, lines);
+    }
+
+    /** What the approver reads is local time; the hashed document keeps the exact instant. */
+    static String day(JsonNode value, String none) {
+        if (!value.isTextual()) {
+            return none;
+        }
+        try {
+            return Times.display(Instant.parse(value.asText()));
+        } catch (DateTimeException e) {
+            return value.asText();
+        }
     }
 
     public ApprovalDocumentPreview approvalDocument(AccessContext ctx, UUID taskId) {
@@ -360,7 +373,7 @@ public class DecisionService {
         }
         Set<UUID> excluded = t.independentOfEarlier() ? plus(requesters, separation.earlierApprovers(t.requestId(), t.stageKey())) : requesters;
         if (independent.taskGrant(t.roleCode(), t.targetOrgId(), scope, t.finalStage(), excluded).isEmpty()
-                || !ctx.assignedToMe(t.assignedPersonId(), t.awaitingAssignment()) || !t.placeAllows(ctx, places)
+                || separation.directed(ctx, t.directedBy()) || !t.placeAllows(ctx, places)
                 || (t.byScope() && !nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), requesters))) {
             throw ApiException.notFound();
         }
@@ -406,8 +419,8 @@ public class DecisionService {
                 separation.earlierApprovers(t.requestId(), t.stageKey())).isEmpty()) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, SeparationOfDuties.EARLIER_REFUSAL);
         }
-        if (!ctx.assignedToMe(t.assignedPersonId(), t.awaitingAssignment())) {
-            throw ApiException.forbidden("المهمة مسندة إلى شخص آخر أو بانتظار الإسناد.");
+        if (separation.directed(ctx, t.directedBy())) {
+            throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, SeparationOfDuties.DIRECTOR_REFUSAL);
         }
         ctx.confirmTask(t.roleCode(), t.targetOrgId(), scope, Permission.REVIEW, Permission.APPROVE);
         int current = ((Number) req.get("current_revision")).intValue();
@@ -523,10 +536,8 @@ public class DecisionService {
                 separation.earlierApprovers(t.requestId(), t.stageKey())).isEmpty()) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, SeparationOfDuties.EARLIER_REFUSAL);
         }
-        if (!ctx.assignedToMe(t.assignedPersonId(), t.awaitingAssignment())) {
-            throw ApiException.forbidden(t.awaitingAssignment()
-                    ? "المهمة بانتظار أن يسندها مسؤول الصلاحيات إلى شخص مخول."
-                    : "المهمة مسندة إلى شخص آخر.");
+        if (separation.directed(ctx, t.directedBy())) {
+            throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, SeparationOfDuties.DIRECTOR_REFUSAL);
         }
         ctx.confirmTask(t.roleCode(), t.targetOrgId(), scope,
                 t.finalStage() ? new Permission[] {Permission.REVIEW, Permission.APPROVE} : new Permission[] {Permission.REVIEW});

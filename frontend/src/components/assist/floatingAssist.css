@@ -1,10 +1,11 @@
-/* TNQL's floating «الدعم» and «المساعد الذكي» (ADR-056): bottom corner, movable, above the maps but below dialogs. */
+/* The floating help button, one since ADR-141 (two before, ADR-056): bottom corner, movable, above the maps but below dialogs. */
 .fa-fab { position: fixed; z-index: 1200; width: 52px; height: 52px; display: grid; place-items: center; padding: 0; border-radius: 50%;
   border: 1px solid var(--line); background: var(--paper); color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); cursor: pointer;
   touch-action: none; }
 .fa-fab .icon { width: 24px; height: 24px; }
-.fa-fab.fa-assistant { bottom: 18px; left: 18px; background: var(--accent); color: #fff; border-color: transparent; }
-.fa-fab.fa-support { bottom: 18px; left: 80px; }
+.fa-fab.fa-help { bottom: 18px; left: 18px; background: var(--accent); color: #fff; border-color: transparent; }
+.fa-part { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fa-part[hidden] { display: none; }
 /* ADR-105 (UI regression): on phones a work page shows its sheet tabs along the bottom (58 px, shell.css); the buttons then sit
    above them instead of half under them. A button the person dragged keeps the place they chose (inline style). */
 @media (max-width: 760px) { body:has(.tz-sheet-tabs) .fa-fab { bottom: 76px; } }

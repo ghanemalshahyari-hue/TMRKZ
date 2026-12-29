@@ -1,5 +1,10 @@
 import { localDay } from '../lib/dates';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../lib/app';
+import { mayLeave, useUnsaved } from '../lib/unsaved';
+import { useAutosave } from '../lib/autosave';
+import { SaveLine } from '../components/SaveLine';
+import { Unfinished } from '../components/Unfinished';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import { api, type HubUnit } from '../api/client';
 import type { GeoPolygon, RestationingChecks, RestationingRequest, SiteGeometry, StationingPolicyValues } from '../api/types';
@@ -66,6 +71,10 @@ const SITE_NAME = 'موقع التمركز الجديد';
  * Each shape is placed ready-made by one click (circle, ellipse, square, rectangle, or a copy) or drawn (a double click
  * finishes), then handled like a shape in Word (§7). Its numbers are small chips with «ⓘ» for the details (§8).
  */
+type Draft = { id: string; number: string; sent: boolean; requester: string; version: number | null };
+/** «ما الذي عدّلته» of a returned request, kept in this tab until it is sent: it is not part of the request's content. */
+const NOTE_KEY = 'tmrkz.note.';
+
 /** A date input's day of an ISO instant, and the instant a chosen day starts at (the application's time zone, as before). */
 // the day in Dubai, not in UTC: midnight there is still the day before in UTC, and the field showed it (28 Dec 2026)
 const isoDay = localDay;
@@ -77,11 +86,12 @@ const dayStart = (d: string) => (d ? new Date(d + 'T00:00:00+04:00').toISOString
  * (`requestId`: loaded as saved, nothing changed by opening it; content this screen has no control for is carried back
  * unchanged and named). A temporary move keeps the same lifecycle: its dates are asked here when the kind is TEMPORARY.
  */
-export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', preselectUnit = null, preselectSite = null, requestId = null, openPart = null }: {
-  onClose: () => void; purpose?: FlowPurpose; preselectUnit?: string | null; preselectSite?: string | null; requestId?: string | null;
+export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDraft, purpose = 'DEPLOYMENT_AREAS', preselectUnit = null, preselectSite = null, requestId = null, openPart = null }: {
+  onClose: () => void; onDeleted?: () => void; onOpenDraft?: (id: string) => void; purpose?: FlowPurpose; preselectUnit?: string | null; preselectSite?: string | null; requestId?: string | null;
   /** The part to open on (SITE, PRIMARY, ALTERNATIVE): «✎ عدّل …» on a returned request (owner, 29 Nov 2026). */
   openPart?: string | null;
 }) {
+  const app = useApp();
   const isRS = purpose === 'RESTATIONING';
   const stages = FLOW_STAGES[purpose];
   const steps = FLOW_STEPS[purpose];
@@ -117,7 +127,13 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   const [loaded, setLoaded] = useState<RestationingRequest | null | undefined>(requestId ? undefined : null);
   const [legacy, setLegacy] = useState<string[]>([]);
   // the request on the server: a draft, then sent through its route
-  const [draft, setDraft] = useState<{ id: string; number: string; sent: boolean; requester: string } | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  // read by a save that runs after this screen was left, when no state is set any more
+  const draftRef = useRef<Draft | null>(null);
+  const setDraft = (d: Draft | null) => {
+    draftRef.current = d;
+    setDraftState(d);
+  };
   const [dropAsk, setDropAsk] = useState(false);
   // «حُفظت المسودة» is said for a save made here, not for a saved request merely opened
   const [savedHere, setSavedHere] = useState(false);
@@ -165,7 +181,8 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
       setAreas({ primary: f.primary as GeoPolygon | null, alternative: f.alternative as GeoPolygon | null });
       setNewSite(isRS && f.site && isShape(f.site as SiteGeometry) ? (f.site as SiteGeometry) : null);
       setCopied(f.copiedFrom ? { id: f.copiedFrom, area: r.currentSites.find((c) => c.site.id === f.copiedFrom)?.geometry && isShape(r.currentSites.find((c) => c.site.id === f.copiedFrom)!.geometry as SiteGeometry) ? areaOf(r.currentSites.find((c) => c.site.id === f.copiedFrom)!.geometry as SiteGeometry) : 0 } : null);
-      setDraft({ id: r.id, number: r.number, sent: false, requester: r.requestingUnit.id });
+      setDraft({ id: r.id, number: r.number, sent: false, requester: r.requestingUnit.id, version: r.version ?? null });
+      setChangeNote(sessionStorage.getItem(NOTE_KEY + r.id) ?? '');
     }, (e: Error) => setErr(e.message));
   }, [requestId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => editor.current?.destroy(), []);
@@ -687,19 +704,56 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
   /** «حفظ كمسودة» and «إرسال للاعتماد»: the draft is made once and its content kept current; sending submits it (the server checks again). */
   // a request returned for changes (or paused) is sent again with what was changed; a new one or a draft is sent the first time
   const resending = !!loaded && (loaded.state === 'RETURNED_FOR_CHANGES' || loaded.state === 'PAUSED_HIERARCHY_CHANGED');
+  // what would be lost by leaving now: shapes drawn or a reason written since the last save (nothing else takes work to redo)
+  const work = JSON.stringify([scopeIds, kind, start, end, newSite, areas, reason.trim(), changeNote.trim()]);
+  const touched = loaded
+    ? changedStages.length > 0 || !!changeNote.trim() || reason.trim() !== (loaded.content.reason ?? '').trim()
+    : step > 1 || !!(newSite || areas.primary || areas.alternative || reason.trim());
+  // saved by itself (owner, 28 Dec 2026: «حفظ المسودة يتم بشكل تلقائي»; ADR-141): a new request becomes a draft once its unit is
+  // chosen and the person moved on; a draft and a returned request keep what is changed in them
+  const editDraft = async (auto: boolean) => {
+    const content = contentOf() as unknown as Parameters<typeof api.createRestationing>[1];
+    const d = draftRef.current;
+    const moved = !!d && d.requester !== requester!.id;
+    // another unit asks now: an unsent draft starts again under it, a request already sent once does not change its unit
+    if (moved && resending) throw new Error('لا تتغير الوحدة الطالبة بعد الإرسال: أعد اختيار الوحدة نفسها، أو ابدأ طلباً جديداً.');
+    const r = d && !moved ? await api.editRestationing(d.id, content, { version: d.version, auto }) : await api.createRestationing(requester!.id, content, purpose);
+    setDraft({ id: r.id, number: r.number, sent: false, requester: requester!.id, version: r.version ?? null });
+    if (moved) await api.deleteRestationingDraft(d.id).catch(() => undefined);
+    return r;
+  };
+  const autosave = useAutosave({
+    person: app.me.id, work, ready: touched && !!requester && !draft?.sent && !drawing && !busy,
+    push: () => editDraft(true).then(() => undefined),
+    copy: () => ({ kind: 'stationing', id: draftRef.current?.requester === requester!.id ? draftRef.current.id : null, version: draftRef.current?.version ?? null, requester: requester!.id, purpose, content: contentOf() as never, at: Date.now() }),
+  });
+  useEffect(() => {
+    if (resending && draft && !draft.sent) sessionStorage.setItem(NOTE_KEY + draft.id, changeNote);
+  }, [changeNote, resending, draft?.id, draft?.sent]); // eslint-disable-line react-hooks/exhaustive-deps
+  // only what cannot be saved is asked about before leaving
+  useUnsaved(autosave.state.kind === 'bad' && !draft?.sent);
+  const onClose = () => void mayLeave().then(async (ok) => {
+    if (!ok) return;
+    await Promise.race([autosave.flush(), new Promise((r) => window.setTimeout(r, 3000))]);
+    closeNow();
+  });
   const save = async (send: boolean) => {
     if (!requester) return;
     if (send && reason.trim().length < 5) return setSendErr('اكتب سبب الطلب (5 أحرف على الأقل).');
     if (send && resending && changeNote.trim().length < 5) return setSendErr('اكتب ما الذي عدّلته (5 أحرف على الأقل).');
-    if (draft && draft.requester !== requester.id) return setSendErr('تغيّرت الوحدة الطالبة بعد حفظ المسودة: افتح المسودة من «متابعة الطلبات» أو ابدأ طلباً جديداً.');
     setSendErr('');
     setBusy(true);
     try {
-      const content = contentOf() as unknown as Parameters<typeof api.createRestationing>[1];
-      const r = draft ? await api.editRestationing(draft.id, content) : await api.createRestationing(requester.id, content, purpose);
+      // a save of its own still on its way is waited for, so the two do not cross
+      await autosave.flush();
+      const r = await editDraft(false);
       const sent = send ? await api.submitRestationing(r.id, resending ? changeNote.trim() : undefined) : r;
-      setDraft({ id: r.id, number: sent.number ?? r.number, sent: send, requester: requester.id });
+      setDraft({ id: r.id, number: sent.number ?? r.number, sent: send, requester: requester.id, version: sent.version ?? r.version ?? null });
       setSavedHere(true);
+      if (send) {
+        autosave.stop();
+        sessionStorage.removeItem(NOTE_KEY + r.id);
+      } else autosave.markSaved(work);
     } catch (e) {
       setSendErr((e as Error).message);
     } finally {
@@ -1029,34 +1083,18 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
         <>
           <button type="button" className="sw-go" data-testid="send-areas" disabled={busy || drawing} onClick={() => void save(true)}>{busy ? 'جارٍ الإرسال…' : 'إرسال للاعتماد'}</button>
           <button type="button" className="button da-draft" data-testid="save-draft" disabled={busy || drawing} onClick={() => void save(false)}>حفظ كمسودة</button>
-          {draft && !draft.sent && savedHere && <p className="sw-hint" role="status" data-testid="draft-saved">✓ حُفظت المسودة <bdi>{draft.number}</bdi>. تُرسل من هنا أو من «متابعة الطلبات».</p>}
-          {/* «حذف المسودة» (owner, 29 Nov 2026; ADR-125): only a draft never sent, after a confirming click */}
-          {draft && !draft.sent && (!loaded || loaded.state === 'DRAFT') && (
-            dropAsk ? (
-              <p className="sw-hint" role="alert" data-testid="delete-draft-confirm">
-                حذف المسودة <bdi>{draft.number}</bdi> نهائياً؟{' '}
-                <button type="button" className="sw-link" disabled={busy} onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await api.deleteRestationingDraft(draft.id);
-                    onClose();
-                  } catch (e) {
-                    setSendErr((e as Error).message);
-                    setBusy(false);
-                  }
-                }}>تأكيد الحذف</button>{' · '}
-                <button type="button" className="sw-link" onClick={() => setDropAsk(false)}>تراجع</button>
-              </p>
-            ) : (
-              <button type="button" className="sw-link sw-cancel" data-testid="delete-draft" disabled={busy || drawing} onClick={() => setDropAsk(true)}>حذف المسودة</button>
-            )
-          )}
+          {draft && !draft.sent && savedHere && <p className="sw-hint" role="status" data-testid="draft-saved">✓ حُفظت <bdi>{draft.number}</bdi>. تُرسل من هنا أو من «متابعة الطلبات».</p>}
         </>
       )}
       {sendErr && <p className="sw-err" role="alert" data-testid="send-error">{sendErr}</p>}
     </div>
   );
 
+  // the button says where it goes (a step whose area is in force is passed over, as goStep does)
+  let nextStep = step + 1;
+  while (nextStep < last && inForce[stages[nextStep - 1] as AreaRole]) nextStep++;
+  const nextStage = stages[nextStep - 1];
+  const nextName = nextStage === 'primary' || nextStage === 'alternative' ? AREA_NAME[nextStage] : steps[nextStep - 1];
   const nextProblem = step < last ? problemFor(step + 1) : '';
   const title = (isRS ? 'طلب إعادة تمركز' : 'طلب مناطق انتشار') + (loaded ? ' ' + loaded.number : '');
   const panel = (
@@ -1065,6 +1103,8 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
         <button type="button" className="sw-back" onClick={onClose}>→ رجوع</button>
         <h3 className="sw-title">{title}</h3>
       </div>
+      {!requestId && step === 1 && !draft && onOpenDraft && <Unfinished purpose={purpose} onOpen={onOpenDraft} />}
+      {(touched || !!draft) && !draft?.sent && <SaveLine state={autosave.state} returned={resending} />}
       {contextLine}
       {/* five steps in a narrow column: the numbers, and the current step's name in full (each name in its title) */}
       <ol className={'sw-steps' + (last > 4 ? ' many' : '')} aria-label={`الخطوة ${step} من ${last}`}>
@@ -1079,12 +1119,35 @@ export function DeploymentAreasRequest({ onClose, purpose = 'DEPLOYMENT_AREAS', 
       {err && <p className="sw-err" role="alert">{err}</p>}
       {stage === 'pick' ? step1 : stage === 'site' ? siteStep : role ? areaStep(role) : review}
       <div className="sw-nav">
-        {step < last && <button type="button" className="sw-go" data-testid="areas-next" disabled={drawing || !!nextProblem} onClick={() => goStep(step + 1)}>التالي ←</button>}
+        {step < last && <button type="button" className="sw-go" data-testid="areas-next" disabled={drawing || !!nextProblem} onClick={() => goStep(step + 1)}>التالي: {nextName} ←</button>}
         {step < last && nextProblem && <p className="sw-hint" data-testid="next-why">{nextProblem}</p>}
         <div className="sw-nav2">
           {step > 1 ? <button type="button" className="sw-link" onClick={() => goStep(step - 1)}>→ السابق</button> : <span />}
           <button type="button" className="sw-link sw-cancel" onClick={onClose}>إلغاء</button>
         </div>
+        {/* «حذف المسودة» (owner, 29 Nov 2026; ADR-125): only a draft never sent, after a confirming click — from every step: a draft
+            saves itself, so one left half-way must go as easily (28 Dec 2026) */}
+        {draft && !draft.sent && (!loaded || loaded.state === 'DRAFT') && (
+          dropAsk ? (
+            <p className="sw-hint" role="alert" data-testid="delete-draft-confirm">
+              حذف <bdi>{draft.number}</bdi> نهائياً؟{' '}
+              <button type="button" className="sw-link" disabled={busy} onClick={async () => {
+                setBusy(true);
+                try {
+                  autosave.stop();
+                  await api.deleteRestationingDraft(draft.id);
+                  (onDeleted ?? closeNow)();
+                } catch (e) {
+                  setErr((e as Error).message);
+                  setBusy(false);
+                }
+              }}>تأكيد الحذف</button>{' · '}
+              <button type="button" className="sw-link" onClick={() => setDropAsk(false)}>تراجع</button>
+            </p>
+          ) : (
+            <button type="button" className="sw-link sw-cancel" data-testid="delete-draft" disabled={busy || drawing} onClick={() => setDropAsk(true)}>حذف المسودة</button>
+          )
+        )}
       </div>
     </section>
   );

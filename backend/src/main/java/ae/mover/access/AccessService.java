@@ -131,7 +131,7 @@ public class AccessService {
         Map<String, Object> row = jdbc.sql("select id, created_by, status, owner_org_id from request where id = :id")
                 .param("id", requestId).query().listOfRows().stream().findFirst().orElseThrow(ApiException::notFound);
         return scopes(List.of(requestId)).getOrDefault(requestId, new RequestScope(requestId, (UUID) row.get("created_by"),
-                (String) row.get("status"), (UUID) row.get("owner_org_id"), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), Map.of()));
+                (String) row.get("status"), (UUID) row.get("owner_org_id"), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), Map.of(), Set.of()));
     }
 
     /** Batch-loads request scopes (owner, participants, info recipients, resource sites and their administrators). */
@@ -168,6 +168,14 @@ public class AccessService {
                     }
                     return null;
                 }).list();
+        Map<UUID, Set<UUID>> directed = new HashMap<>();
+        jdbc.sql("""
+                select request_id, target_org_id from task_assignment
+                where directed_at is not null and target_org_id is not null and request_id = any(string_to_array(:ids, ',')::uuid[])
+                union select request_id, target_org_id from execution_task
+                where directed_at is not null and target_org_id is not null and request_id = any(string_to_array(:ids, ',')::uuid[])""")
+                .param("ids", ids).query((rs, n) -> directed.computeIfAbsent(Db.uuid(rs, "request_id"), k -> new LinkedHashSet<>())
+                        .add(Db.uuid(rs, "target_org_id"))).list();
         Map<UUID, Map<UUID, UUID>> fyi = new HashMap<>();
         jdbc.sql("select request_id, person_id, organization_id from request_fyi where request_id = any(string_to_array(:ids, ',')::uuid[])")
                 .param("ids", ids).query((rs, n) -> fyi.computeIfAbsent(Db.uuid(rs, "request_id"), k -> new HashMap<>())
@@ -178,7 +186,8 @@ public class AccessService {
                     out.put(rid, new RequestScope(rid, Db.uuid(rs, "created_by"), rs.getString("status"),
                             Db.uuid(rs, "owner_org_id"), participants.getOrDefault(rid, Set.of()),
                             info.getOrDefault(rid, Set.of()), resourceOrgs.getOrDefault(rid, Set.of()),
-                            sites.getOrDefault(rid, Set.of()), resources.getOrDefault(rid, Set.of()), fyi.getOrDefault(rid, Map.of())));
+                            sites.getOrDefault(rid, Set.of()), resources.getOrDefault(rid, Set.of()), fyi.getOrDefault(rid, Map.of()),
+                            directed.getOrDefault(rid, Set.of())));
                     return null;
                 }).list();
         return out;
@@ -247,7 +256,10 @@ public class AccessService {
                 + " or exists (select 1 from request_participant pp where pp.request_id = r.id and pp.relation = 'PARTICIPANT' and pp.organization_id = any(" + k + "))"
                 + " or exists (select 1 from request_resource rr join resource res on res.id = rr.resource_id"
                 + " join site_responsibility sr on sr.site_id = res.site_id and sr.valid_to is null"
-                + " where rr.request_id = r.id and sr.organization_id = any(" + k + ")))";
+                + " where rr.request_id = r.id and sr.organization_id = any(" + k + "))"
+                // a unit one of its steps was directed to reads it (ADR-143), as RequestScope.readingOrgs says
+                + " or exists (select 1 from task_assignment dt where dt.request_id = r.id and dt.directed_at is not null and dt.target_org_id = any(" + k + "))"
+                + " or exists (select 1 from execution_task de where de.request_id = r.id and de.directed_at is not null and de.target_org_id = any(" + k + ")))";
     }
 
     private static String resourcePredicate(String key) {

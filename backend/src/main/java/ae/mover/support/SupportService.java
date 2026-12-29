@@ -3,7 +3,6 @@ package ae.mover.support;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +19,7 @@ import ae.mover.audit.AuditService;
 import ae.mover.common.ApiException;
 import ae.mover.common.Db;
 import ae.mover.common.Json;
+import ae.mover.common.RequestNumbers;
 
 /**
  * «مركز الدعم», as in TNQL's support centre (owner, 11 Nov 2026; ADR-053). A person reports a problem («أبلغ عن مشكلة») and
@@ -158,8 +158,7 @@ public class SupportService {
         String priority = RESPONSE.containsKey(in.priority()) ? in.priority() : "NORMAL";
         String screen = in.screen() != null && in.screen().matches("^[A-Za-z]{1,40}$") ? in.screen() : null;
         Instant now = clock.instant();
-        long seq = jdbc.sql("select nextval('support_case_no')").query(Long.class).single();
-        String number = "SUP-" + now.atZone(ZoneOffset.UTC).getYear() + "-" + String.format("%04d", seq);
+        String number = RequestNumbers.official(jdbc, RequestNumbers.Series.SUPPORT, now);
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 insert into support_case(id, number, requester_id, category, priority, status, title, screen, client_info,

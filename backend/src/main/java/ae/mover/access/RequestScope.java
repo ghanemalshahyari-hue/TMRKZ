@@ -17,7 +17,19 @@ public record RequestScope(
         Set<UUID> resourceOrgs,
         Set<UUID> siteIds,
         Set<UUID> resourceIds,
-        java.util.Map<UUID, UUID> fyi) {
+        java.util.Map<UUID, UUID> fyi,
+        Set<UUID> directedOrgs) {
+
+    /**
+     * Whom the request's reading reaches: its own organisations, and the units one of its steps was directed to (ADR-143). The
+     * latter read it and decide that step only: {@link #relatedOrgs} — which the other steps and the closing rest on — leaves
+     * them out.
+     */
+    public Set<UUID> readingOrgs() {
+        java.util.HashSet<UUID> all = new java.util.HashSet<>(relatedOrgs());
+        all.addAll(directedOrgs);
+        return all;
+    }
 
     public Set<UUID> relatedOrgs() {
         java.util.HashSet<UUID> all = new java.util.HashSet<>();

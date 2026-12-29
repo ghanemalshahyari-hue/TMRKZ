@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ae.mover.access.AccessService;
 import ae.mover.security.Actor;
 
-/** «صحة الطلبات» (owner, 20 Nov 2026): the three read-only endpoints that drive the diagnostic page and the Home widget. */
+/** «إدارة الطلبات» (owner, 20 Nov and 28 Dec 2026; ADR-143): the page of open requests, the Home widget, and directing one to a unit. */
 @RestController
 @RequestMapping("/api/v1/system/request-health")
 public class RequestHealthController {
@@ -42,5 +44,15 @@ public class RequestHealthController {
     @GetMapping("/{id}")
     public Map<String, Object> diagnose(Actor actor, @PathVariable String id) {
         return health.diagnose(access.context(actor), id);
+    }
+
+    @GetMapping("/{id}/direction")
+    public Map<String, Object> direction(Actor actor, @PathVariable String id, @RequestParam String step, @RequestParam String unit) {
+        return health.preview(access.context(actor), id, step, unit);
+    }
+
+    @PostMapping("/{id}/direct")
+    public Map<String, Object> direct(Actor actor, @PathVariable String id, @RequestBody RequestHealthService.DirectInput in) {
+        return health.direct(access.context(actor), id, in);
     }
 }

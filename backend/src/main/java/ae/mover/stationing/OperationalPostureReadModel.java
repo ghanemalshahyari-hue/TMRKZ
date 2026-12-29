@@ -45,12 +45,11 @@ public class OperationalPostureReadModel {
             "APPROVED_NOT_ACTIVATED", "CANCELLATION_PENDING");
 
     /**
-     * «طلب جديد» cares about DRAFT too: an in-progress draft blocks the right to start another request for the
-     * same unit, so {@link RequestHubService#hub} includes DRAFT in the open-request slot even though the posture
-     * view does not.
+     * What keeps «طلب جديد» from asking again for the same unit: a request sent and still open. A draft does not (ADR-141):
+     * drafts are kept by themselves, and one left behind must not stop the unit's next request; sending checks again.
      */
     static final List<String> HUB_OPEN_STATES = List.of(
-            "DRAFT", "UNDER_REVIEW", "RETURNED_FOR_CHANGES", "PAUSED_HIERARCHY_CHANGED",
+            "UNDER_REVIEW", "RETURNED_FOR_CHANGES", "PAUSED_HIERARCHY_CHANGED",
             "APPROVED_NOT_ACTIVATED", "CANCELLATION_PENDING");
 
     /** One row of the bulk unit-state query, enough to answer posture, hub and home-card counts for a single unit. */

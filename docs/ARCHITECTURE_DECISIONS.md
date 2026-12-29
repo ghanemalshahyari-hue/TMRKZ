@@ -4072,3 +4072,57 @@ the desktop notices' icon and the mark of the TMRKZ Keycloak theme. 48 px and le
 It replaces the three chevrons. The page Keycloak shows by default (`keycloak.v2`) carries no mark of ours, as before.
 
 **Evidence.** Looked at in Edge and Chromium 105, light and dark, desktop and phone; the frontend suite.
+
+## ADR-141 Automatic drafts, one register of numbers and the owner's nine points (28 Dec 2026)
+
+**Context.** The owner approved nine improvements: drafts kept to the last action as «تنقل» does, ordered request numbers, the home map on the person's own sites,
+«التوثيق والتشغيل» for the system administrator and the developer, one page for permission requests, stationing reports for whoever does not book, settings
+opening on one group, one floating button, the guides by topic.
+
+**Decisions.**
+- *Drafts.* A form saves itself after a change once a unit is chosen (`lib/autosave.ts`); a copy stays on the device only until the server has it, per person and form,
+  at most seven days. An automatic save adds one audit row per run by the same person, and is refused (`STALE_REVISION`) when someone else saved since. A draft no longer blocks another request of its unit: the
+  rule of one open request is checked at sending.
+- *Numbers.* `number_register` (V76) counts per kind and UAE year under a row lock, in the transaction of the sending: «ت-2026/0001» stationing, «م» facility, «ص» permission, «ب» support report. A stationing or
+  facility request is «مسودة N» until first sent, so a deleted draft leaves no gap. Numbers given before stay as they are. A new site is «موقع <unit>», not named from the request's number; existing sites are not renamed.
+- *Documentation files.* nginx asks `GET /api/v1/docs-access` before serving `/docs/`; hiding the link alone would have left the files open.
+- *Permission requests.* `#accessInbox` holds the four parts as tabs; the older addresses lead there. No right changed.
+
+**Alternatives.** A database sequence was not used: it leaves gaps when a transaction is undone. Drafts kept in the browser alone would not follow the person to another computer.
+
+**Evidence.** `RequestNumbersTest`, `RestationingWorkflowIT.numbersAndAutomaticSaves`, `AdministrationAcceptanceIT.documentationForAdministratorAndDeveloper`, the frontend suite, `tests/acceptance/scenario/nine.mjs`.
+
+## ADR-142 A decision is on the request as it was read (28 Dec 2026)
+
+**Context.** Every decision a request can meet was tried from the screens at the owner's request. A final approver with the request open in two windows kept the
+buttons of the older one after deciding in the other; a request returned, changed and sent again could have been approved from a screen that showed the areas before the change.
+
+**Decision.** `POST /restationing-requests/{id}/decision` takes the optional `version` the screen shows; a request that changed since is answered 409 `STALE_REVISION` and the
+screen reads it again. Without `version` the endpoint works as before. `partsRefused` on the request and in the list says which areas the final approval refused, by whom and why:
+the request was shown as activated and the refusal was only in a notification.
+
+**Evidence.** `StationingNextIT.finalRefusesOneArea`; `tests/acceptance/scenario/cycle.mjs`.
+
+## ADR-143 A request waits at a unit, and a stuck one is directed from the hierarchy (28 Dec 2026)
+
+**Context.** The owner: requests belong to the unit and never to a person; one without an approver must reach whoever is added later; the administration needs a page of requests where a
+stuck one is directed to a unit chosen from the hierarchy, and the route is put right afterwards. Stationing requests already waited at units. Facility tasks could be tied to one person after
+an HR synchronisation, an appointment or the access manager's choice (ADR-027, ADR-125), and a facility request whose route had nobody was refused at sending (ADR-042).
+
+**Decision.**
+- No step is assigned to a person. After a transfer or a departure it stays with its unit and the remaining holders are told; with none it waits, and is open to whoever holds the capacity there
+  from the moment it is given. The assignment screen and its endpoints are gone; «خطوات بلا معتمد» lists what waits. This replaces the assignment of ADR-027 and the release to a person of ADR-125.
+- A facility request is sent even when its route has nobody yet, and waits (replaces the refusal of ADR-042). The simulation says so.
+- «إدارة الطلبات» (`#requestHealth`, CONFIGURE; first «صحة الطلبات») lists the open requests of the three families, stuck first, with the unit each waits at and the reason. `POST
+  /system/request-health/{id}/direct` moves the **open step** to a unit, or back; `GET …/direction` says beforehand who would decide there. A unit where nobody can decide is refused. The route of
+  the request and of its type do not change.
+- The direction is kept on the step (V77: from, by, at, reason), told to the unit's approvers and the requester, audited, and kept when the request is returned and sent again on the same route.
+  The unit it was directed to may read the request and decide that step only.
+- Whoever directs a request does not decide the step they directed, and nobody directs their own. The final approval of a permission request goes only where the approver's scope covers the applicant.
+- A unit without an approver of its own is covered by the nearest one above it, for a directed step as for an ordinary one.
+- The access manager's right `ROUTING` now governs who sees «خطوات بلا معتمد»; its label is «متابعة الخطوات بلا معتمد».
+
+**Consequences.** Sending no longer tells the requester that a level has nobody: the request shows it, and it stands first in «إدارة الطلبات». V77 releases the steps that were tied to a person.
+
+**Evidence.** `RequestDirectionIT` DIR-1…5; `WorkflowGraphIT.gapsInTheClimb`, `levelsOfAScope`, `routesByTime`; `SeparationOfDutiesIT`, `ExecutionIntegrityIT`, `HrSyncAcceptanceIT`;
+`tests/acceptance/scenario/direct.mjs`.

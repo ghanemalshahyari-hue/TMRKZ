@@ -138,13 +138,8 @@ class SeparationOfDutiesIT extends IntegrationTest {
         refusedForSeparation(login("req").approve(task2, 1));
         assertThat(login("other").approve(task2, 1).status()).as("the delegator's own authority").isEqualTo(200);
 
-        // (c) the deputy of (a) with an approval grant of their own is independent once an access manager assigns the task
+        // (c) the deputy of (a) with an approval grant of their own is independent: the step is the unit's, so it is open to them (ADR-143)
         membership(deputy, apr, root, null);
-        String routed = jdbc.sql("select id::text from task_reassignment where task_id = cast(:t as uuid) and resolved_at is null")
-                .param("t", task).query(String.class).single();
-        Res assigned = login("admin").post("/task-reassignments/" + routed + "/assign",
-                Map.of("personId", deputy.toString(), "reason", "صاحب صفة مستقل عن مقدم الطلب"));
-        assertThat(assigned.status()).as(assigned.toString()).isEqualTo(204);
         assertThat(dep.approve(task, 1).status()).isEqualTo(200);
         assertThat(jdbc.sql("select via_delegation_id is null from decision where request_id = :r").param("r", id)
                 .query(Boolean.class).single()).as("decided through the deputy's own grant").isTrue();
@@ -194,7 +189,7 @@ class SeparationOfDutiesIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("SOD-5: with no independent holder the task waits for an access manager, who cannot give it to the requester")
+    @DisplayName("SOD-5: with no independent holder the step waits at its unit, is shown to the access managers but never to the requester, and reaches whoever is appointed later")
     void noIndependentApprover() {
         String type = finalBy(apr);
         UUID req = person("req", "REQUESTER", orgA);
@@ -222,20 +217,11 @@ class SeparationOfDutiesIT extends IntegrationTest {
         Api self = login("req");
         refusedForSeparation(self.approve(task, 1));
         assertThat(self.get("/task-reassignments").body().toString()).doesNotContain(routed);
-        assertThat(self.get("/task-reassignments/" + routed + "/candidates").status()).isIn(403, 404);
-        assertThat(self.post("/task-reassignments/" + routed + "/assign", Map.of("personId", req.toString(),
-                "reason", "إسناد الطلب لنفسي")).status()).isIn(403, 404);
 
         Api m = login("admin");
         assertThat(m.get("/task-reassignments").body().toString()).contains(routed).contains("SEPARATION_OF_DUTIES");
-        assertThat(m.get("/task-reassignments/" + routed + "/candidates").body().path("items").toString())
-                .as("the requester is not a candidate").doesNotContain(req.toString());
-        refusedForSeparation(m.post("/task-reassignments/" + routed + "/assign", Map.of("personId", req.toString(),
-                "reason", "محاولة إسناد لمقدم الطلب")));
-        UUID apr2 = person("apr2", apr, root);
-        assertThat(m.get("/task-reassignments/" + routed + "/candidates").body().path("items").toString()).contains(apr2.toString());
-        assertThat(m.post("/task-reassignments/" + routed + "/assign", Map.of("personId", apr2.toString(),
-                "reason", "صاحب اعتماد مستقل")).status()).isEqualTo(204);
+        person("apr2", apr, root);
+        assertThat(m.get("/task-reassignments").body().toString()).as("someone can take it now").doesNotContain(routed);
         assertThat(login("apr2").approve(task, 1).status()).isEqualTo(200);
         assertThat(activeReservations(resA)).isEqualTo(1);
     }
@@ -313,7 +299,7 @@ class SeparationOfDutiesIT extends IntegrationTest {
     }
 
     @Test
-    @DisplayName("SEAT-01: a task assigned to a person whose grant ends leaves them and goes back to the responsibility's current holders (owner, 16 Nov 2026)")
+    @DisplayName("SEAT-01: a step stays with its unit when one holder's grant ends: he no longer sees it, the other holder still decides it (owner, 16 Nov and 28 Dec 2026)")
     void endedGrantReleasesAssignedTask() {
         String type = finalBy(apr);
         person("reqSeat", "REQUESTER", orgA);
@@ -321,11 +307,12 @@ class SeparationOfDutiesIT extends IntegrationTest {
         person("aprNew", apr, root);
         UUID id = login("reqSeat").submitted(type, orgA, List.of(resA), day("2029-08-01"), day("2029-08-02"));
         String task = openTask(id);
-        jdbc.sql("update task_assignment set assigned_person_id = :p, awaiting_assignment = false where id = cast(:t as uuid)").param("p", old).param("t", task).update();
         Res ended = login("admin").post("/memberships/" + membershipOf(old, apr) + "/end", Map.of("reason", "انتهى تكليفه بالاعتماد"));
         assertThat(ended.status()).as(ended.toString()).isEqualTo(200);
-        UUID now = jdbc.sql("select assigned_person_id from task_assignment where id = cast(:t as uuid)").param("t", task).query(UUID.class).optional().orElse(null);
-        assertThat(now).as("the one who no longer holds it keeps nothing").isNotEqualTo(old);
+        assertThat(awaiting(task)).as("the unit still has a holder").isFalse();
+        assertThat(jdbc.sql("select count(*) from task_assignment where request_id = :r and assigned_person_id is not null").param("r", id).query(Long.class).single())
+                .as("on nobody's name").isZero();
+        assertThat(login("aprNew").taskFor(id)).isEqualTo(task);
         assertThat(login("aprOld").taskFor(id)).as("and no longer sees it").isNull();
     }
 }

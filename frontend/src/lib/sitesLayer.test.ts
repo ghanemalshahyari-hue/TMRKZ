@@ -54,7 +54,7 @@ describe('registered sites as a reference layer (owner decisions of 5 Nov 2026)'
   it('is reference only: identity and display state, no ranking, recommendation or validity, the server\'s order', () => {
     const fc = siteReferenceFeatures(sites);
     // `sym`: the site's own map symbol (V32, ADR-048) — display state too
-    for (const f of fc.features) expect(Object.keys(f.properties).sort()).toEqual(['label', 'name', 'related', 'role', 'selected', 'siteId', 'sub', 'sym']);
+    for (const f of fc.features) expect(Object.keys(f.properties).sort()).toEqual(['current', 'label', 'name', 'related', 'role', 'selected', 'siteId', 'sub', 'sym']);
     expect(fc.features.map((f) => f.properties.siteId)).toEqual(['b', 'b', 'm', 'later']);
   });
 

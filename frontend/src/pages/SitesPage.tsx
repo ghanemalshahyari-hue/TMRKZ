@@ -196,7 +196,7 @@ function SiteDetailsPanel({ site, sites, stationedAt, stationedShown, hidden }: 
             <p className="tz-muted">اختر موقعاً من القائمة أو من الخريطة لعرض بياناته.</p>
             {hidden.length > 0 && (
               <p className="tz-muted" data-testid="hidden-stationing">
-                {hidden.length} سجل تمركز حالي في مواقع لا يعرضها لك سجل المواقع: {hidden.map((c) => `${c.orgName} (${c.siteName})`).join('، ')}.
+                وحدات متمركزة في مواقع ليست ضمن قائمتك: {hidden.map((c) => `${c.orgName} (${c.siteName})`).join('، ')}.
               </p>
             )}
           </section>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, newIdempotencyKey, urls } from '../api/client';
 import type { ApprovalVerification, DecisionKind, ExecutionTask, MyTask, RequestDetail } from '../api/types';
 import { useApp } from '../lib/app';
-import { fullDate, fullTime } from '../lib/dates';
+import { fullDate, fullTime, hasEnd } from '../lib/dates';
 import { RESERVATION_STATUS, SIGNATURE_DISCLAIMER } from '../lib/labels';
 import { ClosureForm, CommunicationLog, RecordSummary, RelocationBlock, RevisionChangesBlock } from './RequestRecord';
 import { StatusPill } from './ui';
@@ -124,11 +124,10 @@ export function RequestDocument({
           <dd>{r.resources.map((x) => x.name).join('، ') || '—'}</dd>
         </div>
         <div>
-          <dt>الفترة</dt>
+          <dt>{hasEnd(r.type.kind) ? 'الفترة' : 'تاريخ النفاذ'}</dt>
           <dd>
             {fullTime(r.period.start)}
-            <br />
-            {fullTime(r.period.end)}
+            {hasEnd(r.type.kind) && <><br />{fullTime(r.period.end)}</>}
           </dd>
         </div>
         <div>
@@ -290,7 +289,7 @@ export function RequestDocument({
                   {t.final ? (t.requiresSignature ? 'اعتماد وتوقيع' : 'اعتماد') : 'إحالة للدراسة'} — {t.stageName}
                 </button>
               ))}
-              {!r.actions.myTasks.length && <span className="micro muted">لا توجد مهمة مسندة إليك في المرحلة الحالية.</span>}
+              {!r.actions.myTasks.length && <span className="micro muted">لا يوجد قرار مطلوب منك في المرحلة الحالية.</span>}
               <button className="button" disabled={!r.actions.myTasks.length} onClick={() => onDecision?.(r.actions.myTasks[0], 'RETURN')}>
                 {r.actions.myTasks[0]?.final ? 'طلب تصحيح' : 'إرجاع للتصحيح'}
               </button>

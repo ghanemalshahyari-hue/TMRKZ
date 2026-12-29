@@ -1,0 +1,141 @@
+{"chain":"journey1","ok":true,"what":"الطلب وصل إلى مدير صلاحيات الوحدة","extra":""}
+{"chain":"journey1","ok":true,"what":"السبب ظاهر للمراجع","extra":""}
+{"chain":"journey1","ok":true,"what":"اختفى من قائمته بعد القرار","extra":""}
+{"chain":"journey1","ok":true,"what":"ظهر «طلب مناطق انتشار» للمستخدم الجديد","extra":""}
+{"chain":"journey1","ok":true,"what":"وصله إشعار بالقبول","extra":"رير المزيد 2 الإشعارات 2 تعليم الكل كمقروء مسح الكل اعتُمد طلب صلاحيتك MV-2026-0034 فُعِّل: مقدم الطلب. 28 ديسمبر 2026، 18:08 ✕ أُوصي بطلب صلاحيتك MV-2026-0034 راجعه ناصر؛ الطلب الآن بانتظار الاعتماد النهائي. 28 ديسمبر 2026، 18:08 ✕ خ خالد مقدم الطلب"}
+{"chain":"journey1","ok":true,"what":"منطقة أقرب من المسموح يظهر عليها تنبيه","extra":"2.6 كم 90,238 م² 300 م × 300 م ✗ أقرب من المسموح ⓘ"}
+{"chain":"journey1","ok":true,"what":"المنطقة الرئيسية ضمن المسموح","extra":"6.4 كم 90,238 م² 300 م × 300 م ✓ ضمن المسموح ⓘ"}
+{"chain":"journey1","ok":true,"what":"المنطقة الفرعية ضمن المسموح","extra":"3.6 كم 90,238 م² 300 م × 300 م ✓ ضمن المسموح ⓘ"}
+{"chain":"journey1","ok":true,"what":"حُفظت المسودة","extra":""}
+{"chain":"journey1","ok":true,"what":"المسودة موجودة بعد خروج ودخول جديد","extra":""}
+{"chain":"journey1","ok":true,"what":"المحتوى والمناطق كما حُفظت","extra":""}
+{"chain":"journey1","ok":true,"what":"أُرسل الطلب","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب وصل إلى معتمد القسم","extra":""}
+{"chain":"journey1","ok":true,"what":"الإرجاع بلا سبب لا يُقبل","extra":""}
+{"chain":"journey1","ok":true,"what":"الحالة «معاد للتعديل» محفوظة","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب المعاد في «تحتاج إجراءً منك» ومعه السبب","extra":""}
+{"chain":"journey1","ok":true,"what":"أُعيد الإرسال","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب وصل إلى معتمد القسم","extra":""}
+{"chain":"journey1","ok":true,"what":"قرار معتمد القسم محفوظ","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب وصل إلى معتمد الإدارة","extra":""}
+{"chain":"journey1","ok":true,"what":"قرار معتمد الإدارة محفوظ","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب وصل إلى معتمد عمليات الوحدة","extra":""}
+{"chain":"journey1","ok":true,"what":"قرار معتمد عمليات الوحدة محفوظ","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب وصل إلى المعتمد النهائي","extra":""}
+{"chain":"journey1","ok":true,"what":"قرار المعتمد النهائي محفوظ","extra":""}
+{"chain":"journey1","ok":true,"what":"الطلب مفعّل بعد الاعتماد النهائي","extra":""}
+{"chain":"journey1","ok":true,"what":"مقدم الطلب يراه في «منتهية» مفعّلاً","extra":""}
+{"chain":"journey1","ok":true,"what":"الموقع الجديد ظاهر في «الموقف العملياتي»","extra":""}
+{"chain":"journey2","ok":false,"what":"أنواع الطلبات في القائمة بلا تكرار","extra":"كل الأنواع، إشغال مؤقت، نقل إداري، تمديد، تعديل، إلغاء، إخلاء، نقل مقر جهة، طلب صلاحيات، طلب صلاحيات، طلب صلاحيات، طلب صلاحيات، 25، 50، 100"}
+{"chain":"journey3","ok":false,"what":"وحدة جديدة — توقف","extra":"locator.fill: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('[role=dialog] label.field, [role=dialog] label').filter({ hasText: 'رمز الوحدة' }).locator('input, select, textarea').first()\u001b[22m | "}
+{"chain":"journey2","ok":false,"what":"طلب مرفق — توقف","extra":"locator.innerText: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('[role=dialog]')\u001b[22m | "}
+{"chain":"journey2","ok":true,"what":"مقعد الدعم محفوظ","extra":""}
+{"chain":"journey3","ok":false,"what":"منح صلاحية — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('add-user-save')\u001b[22m | \u001b[2m    - locator resolved to <button disabled class=\"button primary\" data-testid=\"add-user-save\">إضافة</button>\u001b[22m"}
+{"chain":"journey2","ok":true,"what":"البلاغ محفوظ في «بلاغاتي»","extra":""}
+{"chain":"journey3","ok":false,"what":"إنهاء الصلاحية — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main tr, main li').filter({ hasText: 'مريم' }).last().getByRole('button', { name: 'إنهاء', exact: true })\u001b[22m | "}
+{"chain":"journey2","ok":true,"what":"رد الدعم وصل لصاحب البلاغ","extra":""}
+{"chain":"journey2","ok":false,"what":"البلاغ مغلق ومحفوظ","extra":""}
+{"chain":"journey3","ok":true,"what":"تعديل إرشادات الدخول ظهر في صفحة الدخول","extra":""}
+{"chain":"journey3","ok":true,"what":"وأُعيد كما كان","extra":"نظام المواقع والمرافق والإجراءات الإدارية"}
+{"chain":"journey3","ok":false,"what":"السجل — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('more-menu').getByText('سجل الإجراءات', { exact: true })\u001b[22m | "}
+{"chain":"journey2","ok":false,"what":"أنواع الطلبات في القائمة بلا تكرار","extra":"كل الأنواع، إشغال مؤقت، نقل إداري، تمديد، تعديل، إلغاء، إخلاء، نقل مقر جهة، طلب صلاحيات، طلب صلاحيات، طلب صلاحيات، طلب صلاحيات، 25، 50، 100"}
+{"chain":"journey2","ok":true,"what":"لا ينتقل قبل اختيار النوع","extra":""}
+{"chain":"journey2","ok":true,"what":"صفحة المراجعة","extra":""}
+{"chain":"journey3","ok":true,"what":"الوحدة الجديدة محفوظة بعد التحديث","extra":"فرع التجربة 100"}
+{"chain":"journey2","ok":true,"what":"الطلب محفوظ في القائمة","extra":""}
+{"chain":"journey2","ok":true,"what":"حالته قيد المراجعة","extra":"MV-2026-0035"}
+{"chain":"journey3","ok":true,"what":"الاسم المعدّل محفوظ","extra":""}
+{"chain":"journey2","ok":true,"what":"مراجعة المرافق: الطلب وصل","extra":""}
+{"chain":"journey3","ok":false,"what":"وحدة جديدة — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('dialog[open]').locator('button.primary, button.danger').last()\u001b[22m | \u001b[2m    - locator resolved to <button disabled type=\"submit\" data-testid=\"ask-ok\" class=\"button danger\">إيقاف الوحدة</button>\u001b[22m"}
+{"chain":"journey2","ok":false,"what":"مراجعة المرافق — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main').getByRole('button', { name: /^(موافقة|اعتماد)/ }).first()\u001b[22m | "}
+{"chain":"journey2","ok":true,"what":"إرجاع من المدير: الطلب وصل","extra":""}
+{"chain":"journey3","ok":false,"what":"منح صلاحية — توقف","extra":"locator.fill: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('add-user-unit').getByLabel('بحث عن وحدة')\u001b[22m | "}
+{"chain":"journey2","ok":false,"what":"إرجاع من المدير — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main').getByRole('button', { name: /إرجاع/ }).first()\u001b[22m | \u001b[2m    - locator resolved to <button disabled class=\"button\">إرجاع للتصحيح</button>\u001b[22m"}
+{"chain":"journey2","ok":false,"what":"الطلب المعاد يظهر لصاحبه في «متابعة الطلبات»","extra":""}
+{"chain":"journey3","ok":false,"what":"إنهاء الصلاحية — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main tr, main li').filter({ hasText: 'مريم' }).last().getByRole('button', { name: 'إنهاء', exact: true })\u001b[22m | "}
+{"chain":"journey2","ok":false,"what":"تعديل الطلب المعاد — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('dialog[open]').getByRole('button', { name: 'إرسال الطلب' })\u001b[22m | "}
+{"chain":"journey2","ok":true,"what":"موافقة المدير: الطلب وصل","extra":""}
+{"chain":"journey3","ok":true,"what":"تعديل إرشادات الدخول ظهر في صفحة الدخول","extra":""}
+{"chain":"journey3","ok":true,"what":"وأُعيد كما كان","extra":"نظام المواقع والمرافق والإجراءات الإدارية"}
+{"chain":"journey2","ok":false,"what":"موافقة المدير — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main').getByRole('button', { name: /^(موافقة|اعتماد)/ }).first()\u001b[22m | "}
+{"chain":"journey3","ok":false,"what":"السجل — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('more-menu').getByText('سجل التدقيق', { exact: true })\u001b[22m | "}
+{"chain":"journey2","ok":true,"what":"الاعتماد النهائي للمرفق: الطلب وصل","extra":""}
+{"chain":"journey2","ok":false,"what":"الاعتماد النهائي للمرفق — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main').getByRole('button', { name: /^(موافقة|اعتماد)/ }).first()\u001b[22m | "}
+{"chain":"journey2","ok":false,"what":"الطلب معتمد عند صاحبه","extra":"MV-2026-0035 دورة تعريفية 565 إشغال مؤقت مركز التدريب الإداري الخدمات المشتركة 12 مارس 2044 15 مارس 2044 قيد المراجعة قبل دقيقتين تفاصيل"}
+{"chain":"journey2","ok":true,"what":"مقعد الدعم محفوظ","extra":""}
+{"chain":"journey2","ok":true,"what":"البلاغ محفوظ في «بلاغاتي»","extra":""}
+{"chain":"journey2","ok":true,"what":"رد الدعم وصل لصاحب البلاغ","extra":""}
+{"chain":"journey2","ok":true,"what":"البلاغ مغلق ومحفوظ","extra":""}
+{"chain":"journey2","ok":false,"what":"أنواع الطلبات في القائمة بلا تكرار","extra":"كل الأنواع، إشغال مؤقت، نقل إداري، تمديد، تعديل، إلغاء، إخلاء، نقل مقر جهة، طلب صلاحيات، طلب صلاحيات، طلب صلاحيات، طلب صلاحيات، 25، 50، 100"}
+{"chain":"journey2","ok":true,"what":"لا ينتقل قبل اختيار النوع","extra":""}
+{"chain":"journey2","ok":true,"what":"صفحة المراجعة","extra":""}
+{"chain":"journey2","ok":true,"what":"الطلب محفوظ في القائمة","extra":""}
+{"chain":"journey2","ok":true,"what":"حالته قيد المراجعة","extra":"MV-2026-0036"}
+{"chain":"journey2","ok":true,"what":"مراجعة المرافق: الطلب وصل","extra":""}
+{"chain":"journey2","ok":true,"what":"إرجاع من المدير: الطلب وصل","extra":""}
+{"chain":"journey2","ok":true,"what":"الطلب المعاد يظهر لصاحبه في «متابعة الطلبات»","extra":""}
+{"chain":"journey2","ok":false,"what":"تعديل الطلب المعاد — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('[data-tab=active]')\u001b[22m | "}
+{"chain":"journey2","ok":true,"what":"موافقة المدير: الطلب وصل","extra":""}
+{"chain":"journey2","ok":true,"what":"الاعتماد النهائي للمرفق: الطلب وصل","extra":""}
+{"chain":"journey2","ok":true,"what":"الطلب معتمد عند صاحبه","extra":"MV-2026-0036 دورة تعريفية 565 إشغال مؤقت مركز التدريب الإداري الخدمات المشتركة 12 مارس 2044 15 مارس 2044 معتمد — بانتظار الإنجاز الإداري هذه الدقيقة تفاصيل"}
+{"chain":"journey2","ok":true,"what":"مقعد الدعم محفوظ","extra":""}
+{"chain":"journey2","ok":true,"what":"البلاغ محفوظ في «بلاغاتي»","extra":""}
+{"chain":"journey2","ok":false,"what":"بلاغ دعم — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('support-desk').locator('button').filter({ hasText: /حل/ }).last()\u001b[22m | \u001b[2m    - locator resolved to <button disabled class=\"button\" title=\"اكتب للمستخدم ما الذي حل المشكلة\">حل البلاغ</button>\u001b[22m"}
+{"chain":"journey2","ok":true,"what":"أنواع الطلبات في القائمة بلا تكرار","extra":"كل الأنواع، إشغال مؤقت، نقل إداري، تمديد، تعديل، إلغاء، إخلاء، نقل مقر جهة، 25، 50، 100"}
+{"chain":"journey2","ok":true,"what":"لا ينتقل قبل اختيار النوع","extra":""}
+{"chain":"journey2","ok":true,"what":"صفحة المراجعة","extra":""}
+{"chain":"journey3","ok":true,"what":"الوحدة الجديدة محفوظة بعد التحديث","extra":"فرع التجربة 600"}
+{"chain":"journey2","ok":true,"what":"الطلب محفوظ في القائمة","extra":""}
+{"chain":"journey2","ok":true,"what":"حالته قيد المراجعة","extra":"MV-2026-0037"}
+{"chain":"journey2","ok":false,"what":"طلب مرفق: خطأ في الصفحة (t.requester)","extra":"502 GET /api/v1/me <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a pad || 404 GET /assets/RequestMap-CwsTnO6S.js  || 404 GET /assets/CommandMap-B54aZZ58.js  || 404 GET /assets/terrainRgb-oeHP"}
+{"chain":"journey3","ok":true,"what":"الاسم المعدّل محفوظ","extra":""}
+{"chain":"journey2","ok":true,"what":"مراجعة المرافق: الطلب وصل","extra":""}
+{"chain":"journey3","ok":true,"what":"إيقاف الوحدة محفوظ","extra":""}
+{"chain":"journey3","ok":false,"what":"وحدة جديدة: خطأ في الصفحة (p14.admin)","extra":"502 GET /api/v1/me <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a pad || 404 GET /assets/CommandMap-B54aZZ58.js  || 404 GET /assets/terrainRgb-oeHP0try.js  || 404 GET /assets/RequestMap-CwsT"}
+{"chain":"journey2","ok":true,"what":"إرجاع من المدير: الطلب وصل","extra":""}
+{"chain":"journey2","ok":true,"what":"الطلب المعاد يظهر لصاحبه في «متابعة الطلبات»","extra":""}
+{"chain":"journey3","ok":true,"what":"حُفظت الصلاحية","extra":""}
+{"chain":"journey3","ok":true,"what":"الصلاحية ظهرت لصاحبتها عند الدخول","extra":"تمركز TMRKZ الرئيسية الموقف العملياتي المزيد م مريم متابعة الموقف العملياتي"}
+{"chain":"journey2","ok":true,"what":"أُعيد إرساله وصار في «جارية»","extra":""}
+{"chain":"journey2","ok":true,"what":"موافقة المدير: الطلب وصل","extra":""}
+{"chain":"journey3","ok":true,"what":"اختفت الصلاحية بعد إنهائها","extra":""}
+{"chain":"journey2","ok":true,"what":"الاعتماد النهائي للمرفق: الطلب وصل","extra":""}
+{"chain":"journey3","ok":true,"what":"تعديل إرشادات الدخول ظهر في صفحة الدخول","extra":""}
+{"chain":"journey3","ok":true,"what":"وأُعيد كما كان","extra":"نظام المواقع والمرافق والإجراءات الإدارية"}
+{"chain":"journey3","ok":true,"what":"سجل الإجراءات يعرض ما جرى","extra":""}
+{"chain":"journey3","ok":false,"what":"السجل بلا رموز برمجية","extra":"NEW_RESERVATION,INCOMPLETE_DATA"}
+{"chain":"journey2","ok":true,"what":"الطلب معتمد عند صاحبه","extra":"MV-2026-0037 استقبال موظفين جدد 872 إشغال مؤقت استخدام المبنى المشترك الخدمات المشتركة 15 مارس 2052 18 مارس 2052 معتمد — بانتظار الإنجاز الإداري هذه الدقيقة تفاصيل"}
+{"chain":"journey3","ok":true,"what":"تصدير الصفحة يعمل","extra":"mover-audit-page-1.json"}
+{"chain":"journey2","ok":true,"what":"مقعد الدعم محفوظ","extra":""}
+{"chain":"journey2","ok":true,"what":"البلاغ محفوظ في «بلاغاتي»","extra":""}
+{"chain":"journey2","ok":true,"what":"رد الدعم وصل لصاحب البلاغ","extra":""}
+{"chain":"journey2","ok":true,"what":"البلاغ مغلق ومحفوظ","extra":""}
+{"chain":"random","ok":false,"what":"p08.ops: خلل بعد «تحتاج إجراءً منك 0 ← مسودات 2 ← الوحدات ← تفويض»","extra":"{\"n\":1748,\"t\":[\"403 GET /api/v1/people?size=50 {\\\"code\\\":\\\"FORBIDDEN\\\",\\\"message\\\":\\\"لا تملك صلاحية تنفيذ هذا الإجراء.\\\",\\\"details\\\":{},\\\"traceId\\\":\\\"17f4b57e-9f0c\\\"}\"]}"}
+{"chain":"journey4","ok":true,"what":"صُحّح الطلب المعاد وأُرسل","extra":"RS-2026-0004"}
+{"chain":"journey4","ok":true,"what":"نقص عدد «تحتاج إجراءً منك» بعد الإرسال","extra":""}
+{"chain":"journey4","ok":true,"what":"الطلب في «جارية» بعد التحديث","extra":"RS-2026-0004"}
+{"chain":"journey4","ok":true,"what":"الطلب وصل إلى معتمد القسم","extra":""}
+{"chain":"random","ok":true,"what":"p08.ops: 36 نقرة عشوائية","extra":""}
+{"chain":"random","ok":true,"what":"p06.h1: 32 نقرة عشوائية","extra":""}
+{"chain":"random","ok":true,"what":"p05.req: 34 نقرة عشوائية","extra":""}
+{"chain":"journey4","ok":true,"what":"الرفض محفوظ","extra":""}
+{"chain":"journey4","ok":true,"what":"يظهر مرفوضاً في «منتهية»","extra":""}
+{"chain":"journey4","ok":true,"what":"سبب الرفض ظاهر لصاحب الطلب","extra":""}
+{"chain":"random","ok":true,"what":"p09.fin: 32 نقرة عشوائية","extra":""}
+{"chain":"random","ok":true,"what":"p14.admin: 27 نقرة عشوائية","extra":""}
+{"chain":"journey4","ok":true,"what":"أُعد طلب جديد من المرفوض وأُرسل","extra":""}
+{"chain":"journey4","ok":true,"what":"الطلب المرفوض باقٍ في السجل","extra":""}
+{"chain":"random","ok":true,"what":"p12.view: 32 نقرة عشوائية","extra":""}
+{"chain":"random","ok":true,"what":"t.manager: 28 نقرة عشوائية","extra":""}
+{"chain":"random","ok":true,"what":"t.admin: 39 نقرة عشوائية","extra":""}
+{"chain":"journey4","ok":false,"what":"حذف مسودة — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('delete-draft-yes').or(locator('dialog[open] button.danger')).or(locator('main').getByRole('button', { name: 'حذف المسودة' })).last()\u001b[22m | "}
+{"chain":"journey4","ok":true,"what":"صفحة طلب الصلاحية تفتح","extra":"1 صلاحيات"}
+{"chain":"random","ok":true,"what":"t.requester: 34 نقرة عشوائية","extra":""}
+{"chain":"journey4","ok":true,"what":"أُلغي طلب الصلاحية وبقي في السجل","extra":"ملغى"}
+{"chain":"random","ok":true,"what":"t.facilities: 35 نقرة عشوائية","extra":""}
+{"chain":"random","ok":true,"what":"المجموع 329 نقرة","extra":""}
+{"chain":"journey4","ok":false,"what":"البحث برقم الطلب يجده","extra":"RS-2026-0004"}
+{"chain":"journey4","ok":true,"what":"البحث بلا نتيجة يعرض قائمة فارغة","extra":""}
+{"chain":"journey4","ok":true,"what":"الإشعارات بقيت مقروءة بعد التحديث","extra":"الإشعارات"}
+{"chain":"journey4","ok":true,"what":"المظهر الداكن يبقى بعد التحديث","extra":""}
+{"chain":"journey4","ok":true,"what":"المساعد يرد","extra":"ة كيف أقدّم طلب مناطق انتشار؟ لا إجابة: خادم النموذج لم يستجب. أقرب ما في «دليل تمركز»: طلب مناطق انتشار الأرض المشغولة ومسافات الانتشار وطبيعة الأرض حالات طلب التمركز إرسال لم تُحل؟ افتح بلاغاً للدعم"}

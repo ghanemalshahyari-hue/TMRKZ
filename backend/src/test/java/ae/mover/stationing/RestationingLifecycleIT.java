@@ -226,6 +226,21 @@ class RestationingLifecycleIT extends RestationingTestBase {
                 .param("id", id).query(String.class).single()).isEqualTo(end.toString());
     }
 
+    @Test
+    @DisplayName("After activation the request still names the site the unit left, not the one it moved to (UI scenario, 28 Dec 2026)")
+    void activatedRequestKeepsItsStart() {
+        String id = create("req", permanent(List.of(team)));
+        String left = login("req").get("/restationing-requests/" + id).body().path("currentSites").path(0).path("site").path("id").asText();
+        assertThat(login("req").post("/restationing-requests/" + id + "/submit", Map.of()).status()).isEqualTo(200);
+        decide("apSec", id, "APPROVE");
+        decide("apDept", id, "APPROVE");
+        assertThat(decide("apTop", id, "APPROVE").status()).isEqualTo(200);
+        assertThat(state(id)).isEqualTo("ACTIVATED_PERMANENT");
+        com.fasterxml.jackson.databind.JsonNode seen = login("req").get("/restationing-requests/" + id).body();
+        assertThat(seen.path("activation").path("site").path("id").asText()).isNotEqualTo(left);
+        assertThat(seen.path("currentSites").path(0).path("site").path("id").asText()).isEqualTo(left);
+    }
+
     // ---- extension (D10, A5) --------------------------------------------------------------------------------
 
     @Test

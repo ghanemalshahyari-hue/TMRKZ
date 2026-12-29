@@ -236,6 +236,16 @@ function GlobalSearch() {
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, []);
+  // Ctrl+K puts the cursor in the search from any page
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyK' || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      box.current?.querySelector('input')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const hits = useMemo<Hit[]>(() => {
     const t = q.trim().toLowerCase();
     if (t.length < 2) return [];
@@ -253,12 +263,12 @@ function GlobalSearch() {
     if (h.kind === 'request') location.hash = 'restationing/' + h.id;
     else if (h.kind === 'site') {
       app.setSelectedSiteId(h.id);
-      location.hash = 'stationing';
-    } else location.hash = 'org';
+      location.hash = 'stationing/site/' + h.id;
+    } else location.hash = 'org/' + h.id;
   };
   const KIND = { request: 'طلب', unit: 'وحدة', site: 'موقع' };
   return (
-    <div className="tz-search" ref={box}>
+    <div className="tz-search" ref={box} title="البحث (Ctrl+K)">
       <Icon name="search" />
       <input
         type="search"
@@ -370,6 +380,7 @@ function Notifications() {
 
 /** The signed-in identity and logout (which also ends the identity provider's session). */
 function IdentityMenu({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const app = useApp();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -392,10 +403,12 @@ function IdentityMenu({ me, onLogout }: { me: Me; onLogout: () => void }) {
           <small>{me.primaryRole?.name ?? 'المستخدم'}</small>
           {me.primaryOrg && <small>{me.primaryOrg.name}</small>}
           <small className="tz-muted">المنطقة الزمنية: {me.timezone}</small>
-          <a role="menuitem" className="tz-menu-item" href="#docs">
-            <Icon name="download" />
-            <span>التوثيق والتشغيل</span>
-          </a>
+          {!restriction('docs', app.can, app.summaryOnly) && (
+            <a role="menuitem" className="tz-menu-item" href="#docs">
+              <Icon name="download" />
+              <span>التوثيق والتشغيل</span>
+            </a>
+          )}
           <button role="menuitem" className="tz-menu-item danger" onClick={onLogout}>
             <Icon name="logout" />
             <span>خروج</span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from '../../lib/leaflet';
 import { api, type ApiError } from '../../api/client';
 import type { Site, SiteDetail } from '../../api/types';
+import { SiteNameNote } from '../SiteNameNote';
 import { useApp } from '../../lib/app';
 import { parseCoordinates } from '../../lib/coords';
 
@@ -215,6 +216,7 @@ export function SiteMarkerEditor({
             <span>اسم الموقع</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="مثال: المبنى الإداري" />
           </label>
+          <SiteNameNote name={name} />
           <label className="field">
             <span>الجهة المسؤولة</span>
             <select value={orgId} onChange={(e) => setOrgId(e.target.value)} aria-label="الجهة المسؤولة">

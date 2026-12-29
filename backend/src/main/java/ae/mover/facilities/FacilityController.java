@@ -70,6 +70,13 @@ public class FacilityController {
         return sites.search(ctx, q, limit == null ? 30 : limit);
     }
 
+    /** Whether a registered site already has this name, for a warning while one is named; yes or no only, wherever that site is. */
+    @GetMapping("/sites/name-taken")
+    public Map<String, Boolean> siteNameTaken(Actor actor, @RequestParam String name, @RequestParam(required = false) UUID except) {
+        access.context(actor).requireAny(Permission.VIEW, Permission.VIEW_SUMMARY, Permission.MANAGE_FACILITIES, Permission.REQUEST_SITE_REGISTRATION);
+        return Map.of("taken", sites.nameTaken(name, except));
+    }
+
     @GetMapping("/sites/{id}")
     public Map<String, Object> site(Actor actor, @PathVariable UUID id) {
         var ctx = access.context(actor);

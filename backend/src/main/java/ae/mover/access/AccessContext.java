@@ -185,7 +185,7 @@ public final class AccessContext {
             if (!g.viewer() || g.fyiOnly()) {
                 continue;
             }
-            if (g.coversRequest(r)) {
+            if (g.readsRequest(r)) {
                 if (g.fullViewer()) {
                     return ViewLevel.FULL;
                 }
@@ -235,14 +235,6 @@ public final class AccessContext {
                         ? g.coversRequest(r)
                         : g.covers(Set.of(targetOrgId), r.siteIds(), r.resourceIds()))
                 .findFirst();
-    }
-
-    /**
-     * A task assigned to a person is theirs alone; a task waiting for the access manager's choice belongs to nobody until
-     * then. Combined with {@link #taskGrant} / {@link #executionGrant}, which still require the role and scope.
-     */
-    public boolean assignedToMe(UUID assignedPersonId, boolean awaitingAssignment) {
-        return !awaitingAssignment && (assignedPersonId == null || assignedPersonId.equals(actor.personId()));
     }
 
     /** Grant that lets this actor complete an execution task (role + EXECUTE + scope over the target). */

@@ -16,7 +16,7 @@ function Kpi({ kpis, from, to }: { kpis: Kpis | null; from: string; to: string }
     <>
       <div className="stats">
         <Stat value={hours(kpis.reviewTime.avgHours)} label="متوسط زمن المراجعة (ساعة)" icon="clock" />
-        <Stat value={hours(kpis.reviewTime.p95Hours)} label="زمن المراجعة P95 (ساعة)" icon="clock" />
+        <Stat value={hours(kpis.reviewTime.p95Hours)} label="أطول زمن مراجعة في 95% من القرارات (ساعة)" icon="clock" />
         <Stat value={kpis.overdueReview.count} label="مهام مراجعة متأخرة" icon="bell" />
         <Stat value={kpis.overdueExecution.count} label="مهام تنفيذ متأخرة" icon="check" />
       </div>
@@ -126,7 +126,7 @@ export function AuditPage() {
               <Icon name="download" />
               تصدير الطلبات
             </button>
-            <button className="button" disabled={!events} onClick={() => events && download('mover-audit-page-' + (page + 1) + '.json', JSON.stringify(events.items, null, 2))}>
+            <button className="button" disabled={!events} onClick={() => events && download('tmrkz-audit-page-' + (page + 1) + '.json', JSON.stringify(events.items, null, 2))}>
               <Icon name="download" />
               تصدير الصفحة
             </button>

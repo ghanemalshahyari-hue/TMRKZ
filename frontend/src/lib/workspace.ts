@@ -79,7 +79,7 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
         person: s.decidedBy?.name ?? null,
         at: s.decidedAt,
         status,
-        note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : null,
+        note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : s.directed ? 'وُجّه إلى هذه الجهة' + (s.directed.reason ? ': ' + s.directed.reason : '') : null,
         final: s.final,
         places: stagePlaces(s),
         role: STAGE_KIND_ROLE[s.kind] ?? null,
@@ -133,6 +133,7 @@ export const ROUTE_ACTION: Record<string, string> = {
   RESTATIONING_RETURNED: 'أُعيد للتعديل',
   RESTATIONING_REJECTED: 'رُفض',
   RESTATIONING_PAUSED: 'أُوقف مؤقتاً (تغيّر الهيكل)',
+  RESTATIONING_DIRECTED: 'وُجّه إلى جهة أخرى',
   RESTATIONING_RECONFIRMED: 'أُعيد التأكيد بعد تغيّر الهيكل',
   RESTATIONING_ACTIVATED: 'فُعّل',
   DEPLOYMENT_AREAS_ACTIVATED: 'فُعّلت مناطق الانتشار',
@@ -320,8 +321,8 @@ export function deploymentRows(checks: RestationingChecks | null): DeploymentRow
 export type MovementInfo = { from: string; km: string };
 export function movementInfo(r: RestationingRequest): MovementInfo[] {
   const to = r.content.site?.geometry;
-  // registering a site moves nobody
-  if (!to || r.purpose === 'SITE_REGISTRATION') return [];
+  // registering a site, or staying longer where the unit already is, moves nobody
+  if (!to || r.purpose === 'SITE_REGISTRATION' || r.requestKind === 'EXTENSION') return [];
   const b = centre(to);
   return r.currentSites
     .filter((s) => s.geometry?.type === 'Polygon' || s.geometry?.type === 'MultiPolygon')

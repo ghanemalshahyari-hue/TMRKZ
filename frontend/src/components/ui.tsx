@@ -74,7 +74,7 @@ export function NoAccess({ message }: { message?: string }) {
     <section className="card permission-denied">
       <Icon name="shield" />
       <h2>هذا القسم خارج صلاحياتك الحالية</h2>
-      <p>{message ?? 'تُحدد الصلاحيات في الخادم حسب عضويتك ودورك ونطاقك. تواصل مع مدير النظام إذا احتجت الوصول.'}</p>
+      <p>{message ?? 'إن احتاج عملك هذه الصفحة فاطلب صلاحيتها من «طلب صلاحية»، أو تواصل مع مدير النظام.'}</p>
       <a className="button primary" href="#home">
         العودة إلى الرئيسية
       </a>

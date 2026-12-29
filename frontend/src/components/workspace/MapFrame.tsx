@@ -87,7 +87,7 @@ export function MapLegend({ bands = true, move = true, stage = 'full', fold = fa
         {site && <li><i className="sw occupied" /> أرض مشغولة (وحدات أخرى)</li>}
         {full && <li><i className="sw primary" /> {LABELS.PRIMARY}</li>}
         {full && <li><i className="sw alternative" /> {LABELS.ALTERNATIVE}</li>}
-        {full && bands && <li><i className="sw leg" /> مسافة الانتشار من مركز إلى مركز (مع النطاق المسموح)</li>}
+        {full && bands && <li><i className="sw leg" /> مسافة الانتشار من مركز إلى مركز: الرقم في الشارة الملوّنة</li>}
         {site && move && <li><i className="sw move" /> الانتقال إلى موقع إعادة التمركز (المسافة للعلم — لا قيد)</li>}
       </ul>
     </div>

@@ -46,6 +46,14 @@ public class Times {
         return day.atStartOfDay(DISPLAY_ZONE).toInstant();
     }
 
+    private static final java.time.format.DateTimeFormatter DISPLAY = java.time.format.DateTimeFormatter
+            .ofPattern("d MMMM yyyy، HH:mm", java.util.Locale.forLanguageTag("ar")).withZone(DISPLAY_ZONE);
+
+    /** A time as a person reads it: Arabic month, local time. */
+    public static String display(Instant value) {
+        return DISPLAY.format(value);
+    }
+
     public static String iso(Instant value) {
         return value == null ? null : value.toString();
     }

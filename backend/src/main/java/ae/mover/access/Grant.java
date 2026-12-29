@@ -101,6 +101,11 @@ public record Grant(
         return covers(r.relatedOrgs(), r.siteIds(), r.resourceIds());
     }
 
+    /** {@link #coversRequest}, or a unit one of its steps was directed to: reading only (ADR-143). */
+    public boolean readsRequest(RequestScope r) {
+        return covers(r.readingOrgs(), r.siteIds(), r.resourceIds());
+    }
+
     /**
      * Site-level reach (the site record, its geometry and occupancy): through the site limit, the organisation that
      * administers the site, or a resource target located at the site.
