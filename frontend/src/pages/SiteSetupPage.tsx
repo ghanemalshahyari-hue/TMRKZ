@@ -392,14 +392,6 @@ export function SiteSetupPage() {
     // one key per new site: a save sent twice (a double click, a retry after a lost answer) registers it once
     idemKey.current = newIdempotencyKey();
   };
-  // the tab «تحديد مواقع التمركز المبدئية» opens on the work (owner, 17 Nov 2026: "you can click, that's it"): the steps start at once
-  const opened = useRef(false);
-  useEffect(() => {
-    if (opened.current || !mapReady || !canSites || selected || adding) return;
-    opened.current = true;
-    startAdd();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady]);
   // the new site's name and symbol on the map, on its boundary or its point (owner's reference): it follows the shape and the data
   const labelRef = useRef<Marker | null>(null);
   const labelAt = adding && !made ? (shape === 'POINT' ? point : geometry ? anchorOf(partsOf(geometry)) : null) : null;
@@ -891,20 +883,44 @@ export function SiteSetupPage() {
       </section>
     </div>
   );
+  // «موقع مسجل»: the person is taken to the search of the list, opened first when it is folded or, on a phone, behind its tab
+  const findSite = () => {
+    const box = () => document.querySelector<HTMLInputElement>('.tz-site-list input[type=search]');
+    if (!box()?.offsetParent) (document.querySelector<HTMLElement>('.tz-panelbar.folded[data-panel=context] .tz-panelbar-title') ?? document.querySelector<HTMLElement>('.tz-sheet-tabs button:last-child'))?.click();
+    setTimeout(() => box()?.focus(), 80);
+  };
   const workPanel = () => (
     <div className="tz-rail">
       <section className="tz-drawer open tz-site-work" aria-label="موقع تمركز مبدئي">
         <div className="tz-drawer-head">
           <span className="tz-drawer-toggle"><Icon name="tent" /><span>موقع تمركز مبدئي</span></span>
-          {canSites && <button className="button primary compact tz-new" data-testid="add-site" aria-pressed={adding && !made} disabled={adding && !made} onClick={() => startAdd()}>＋ موقع جديد</button>}
-          {canSites && !adding && <a className="button compact" data-testid="from-file" href="#siteSetup/files">من ملف</a>}
+          {canSites && (adding ? !!made : !!site) && <button className="button primary compact tz-new" data-testid="add-site" onClick={() => startAdd()}>＋ موقع جديد</button>}
+          {canSites && !adding && site && <a className="button compact" data-testid="from-file" href="#siteSetup/files">من ملف</a>}
         </div>
         {/* «موقع جديد» right under its button, the whole height of the panel (owner, 10 Nov 2026) */}
         <div className="sw-fill" data-testid="setup-context">
           {adding ? addPanel : sitePanel ?? (
-            <section className="tz-card">
-              <h3>تحديد مواقع التمركز المبدئية</h3>
-              <p className="tz-muted">اختر الوحدة، ثم أنشئ موقعها وارسم حدوده: يصبح تمركزها المبدئي. اختر موقعاً من قائمة «المواقع»، أو اضغط «＋ موقع جديد».</p>
+            // the tab opens here, never inside the form (owner, 30 Dec 2026): the person chooses what to do first
+            <section className="tz-card" data-testid="setup-start">
+              <h3>{canSites ? 'ماذا تريد أن تفعل؟' : 'تحديد مواقع التمركز المبدئية'}</h3>
+              <div className="ss-ways">
+                {canSites && (
+                  <>
+                    <button type="button" className="ss-way is-first" data-testid="add-site" onClick={() => startAdd()}>
+                      <Icon name="tent" /><span><b>＋ موقع جديد</b><small>موقع واحد تضيفه بنفسك: تختار وحدته، ثم ترسم حدوده على الخريطة.</small></span><i aria-hidden="true">←</i>
+                    </button>
+                    <a className="ss-way" data-testid="from-file" href="#siteSetup/files">
+                      <Icon name="file" /><span><b>من ملف</b><small>المواقع مكتوبة عندك في ملف (PDF أو Word أو Excel أو صورة): يقرؤها البرنامج، ثم تراجعها وتحفظها.</small></span><i aria-hidden="true">←</i>
+                    </a>
+                  </>
+                )}
+                {sites.length > 0 && (
+                  <button type="button" className="ss-way" data-testid="find-site" onClick={findSite}>
+                    <Icon name="pin" /><span><b>موقع مسجل</b><small>{canSites ? 'لعرض بياناته أو تعديلها' : 'لعرض بياناته'}: تختاره من قائمة «المواقع» أو من الخريطة.</small></span><i aria-hidden="true">←</i>
+                  </button>
+                )}
+              </div>
+              {canSites && <p className="tz-muted">لا يُسجل أي موقع حتى تضغط أنت «حفظ».</p>}
             </section>
           )}
         </div>

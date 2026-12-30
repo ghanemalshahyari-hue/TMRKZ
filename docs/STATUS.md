@@ -2187,3 +2187,7 @@ Limits: open data of December 2026; new or remote buildings may be missing. How 
 «مركز التحديث» takes two folders in order: the first step (two files: certificates protected, new worker), then the whole release. Rehearsed on throw-away installations at 1f4b2de (30 Nov) and 19a4f37 (18 Dec) with the images before 30 Dec: both ended «طُبق وتحقق», an invented directory issuer in `ops/keycloak/truststores` unchanged, the database saved in `data/files/db-backups` before V88, the UAE loaded, also after a database restart in the middle.
 
 Limits: which version the VM runs is not known here. The browser brings no new images: until those of 30 Dec are loaded, the words of pictures are not read. The whole backend suite was not run.
+
+## «تحديد مواقع التمركز المبدئية» opens on its first screen (30 Dec 2026; owner)
+
+The tab opened straight inside the new-site form, so a person had to press «رجوع» first (a choice of 17 Nov 2026, now reversed by the owner). It opens on «ماذا تريد أن تفعل؟» with three rows, each saying when to use it: «＋ موقع جديد», «من ملف», «موقع مسجل» (goes to the search of the list). The new-site button beside a site’s card keeps its words on narrow screens (it was a bare «+»). The form opens only when asked for. Checked with `tests/acceptance/scenario/setup-start.mjs` on the fictional environment. Not on the VM yet.
