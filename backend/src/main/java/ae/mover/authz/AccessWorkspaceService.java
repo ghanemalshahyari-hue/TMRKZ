@@ -121,6 +121,9 @@ public class AccessWorkspaceService {
     private final OrgHierarchy hierarchy;
     private final AuditService audit;
     private final ae.mover.access.AccessRights rights;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public AccessWorkspaceService(JdbcClient jdbc, Clock clock, GrantAdminService grants, DirectoryScope directory, OrgHierarchy hierarchy,
                                   AuditService audit, ae.mover.access.AccessRights rights) {
@@ -154,13 +157,15 @@ public class AccessWorkspaceService {
     /**
      * «مستخدمو الوحدة» as TNQL's (owner, 16 Nov 2026: «لا تضيف بشكل آلي — تم إضافتهم من خلال طلب الصلاحيات أو البحث»): a person
      * added to the unit — from «إضافة مستخدم» or an approved access request ({@code unit_member}) — or holding a grant made at it.
-     * An HR posting, an HR position (a responsibility seat) or a sign-in alone never makes a user; those people still hold what
-     * HR gives them (GrantSource), they are only not listed or counted here.
+     * An HR posting or an HR position (a responsibility seat) alone never makes a user; those people still hold what
+     * HR gives them (GrantSource), they are only not listed or counted here. Whoever signed in is listed in their own unit with no
+     * permission (owner, 30 Dec 2026, as «تنقل»; ADR-153): {@code signed_in_unit}.
      */
     static final String USERS = """
             (select person_id, organization_id from unit_member where ended_at is null
              union select person_id, organization_id from membership where valid_to is null or valid_to > now()
-             union select person_id, organization_id from duty_permit where ended_at is null and valid_to > now())""";
+             union select person_id, organization_id from duty_permit where ended_at is null and valid_to > now()
+             union select person_id, organization_id from signed_in_unit)""";
 
     /** The platform and first-setup accounts are listed only for a manager over everything, as TNQL hides them from a scoped one. */
     private static String platformFilter(DirectoryScope.Reach r, String person) {
@@ -184,6 +189,29 @@ public class AccessWorkspaceService {
         out.put("pageSize", PAGE);
         out.put("global", r.global());
         return out;
+    }
+
+    /**
+     * «دخلوا بلا وحدة» (ADR-153, as the «بلا وحدة» of «تنقل»): who signed in and whose unit is not known here, with what the
+     * source states, for a manager over everything only; a scoped manager is never told who exists outside their reach.
+     */
+    public List<Map<String, Object>> withoutUnit(AccessContext ctx) {
+        if (!reach(ctx).global()) {
+            throw ApiException.forbidden("يعرضها مدير صلاحيات عام فقط.");
+        }
+        return employment.withoutUnit().stream().map(id -> {
+            ae.mover.security.EmploymentContextResolver.Context c = employment.of(id);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id.toString());
+            m.put("displayName", c.displayName());
+            m.put("employeeNo", c.employeeNo());
+            m.put("username", c.username());
+            m.put("rank", c.rank());
+            m.put("position", c.position());
+            m.put("statedUnitId", c.unitExternalId());
+            m.put("statedUnitName", c.statedUnitName());
+            return m;
+        }).toList();
     }
 
     /** One level of the unit tree, with each unit's sub-units and people: the top of the reach, or the children of a unit. */
@@ -421,7 +449,8 @@ public class AccessWorkspaceService {
                 from person p left join unit_member um on um.person_id = p.id and um.organization_id = :o and um.ended_at is null
                 where (um.id is not null
                     or exists (select 1 from membership m where m.person_id = p.id and m.organization_id = :o and (m.valid_to is null or m.valid_to > now()))
-                    or exists (select 1 from duty_permit dp where dp.person_id = p.id and dp.organization_id = :o and dp.ended_at is null and dp.valid_to > now()))
+                    or exists (select 1 from duty_permit dp where dp.person_id = p.id and dp.organization_id = :o and dp.ended_at is null and dp.valid_to > now())
+                    or exists (select 1 from signed_in_unit su where su.person_id = p.id and su.organization_id = :o))
                   and (cast(:q as text) is null or p.display_name ilike :q or p.employee_no ilike :q or coalesce(p.username, '') ilike :q)
                   and (cast(:role as text) is null
                     or exists (select 1 from membership m where m.person_id = p.id and m.organization_id = :o and m.role_code = :role
@@ -434,6 +463,9 @@ public class AccessWorkspaceService {
                 select p.id, p.display_name, p.employee_no, p.username, p.status, coalesce(p.bootstrap, false) as bootstrap,
                        p.hr_unavailable, p.access_disabled,
                        um.id is not null as added, coalesce(um.acting, false) as acting,
+                       exists (select 1 from signed_in_unit su where su.person_id = p.id and su.organization_id = :o) as signed_in,
+                       (select q.number from access_request ar join request q on q.id = ar.request_id where ar.person_id = p.id and ar.open
+                         and q.status = 'SUBMITTED' order by q.submitted_at desc limit 1) as asking,
                        exists (select 1 from affiliation a where a.person_id = p.id and a.organization_id = :o and a.valid_to is null) as posted,
                        exists (select 1 from identity_link l where l.person_id = p.id and l.method = 'PLATFORM') as platform
                 """ + people + " order by p.display_name limit " + PAGE + " offset :from")
@@ -502,12 +534,16 @@ public class AccessWorkspaceService {
             row.put("displayName", p.get("display_name"));
             row.put("employeeNo", shownNumber(no, (String) p.get("username")));
             String[] hrInfo = hr.getOrDefault(id, new String[2]);
-            row.put("rank", hrInfo[0]);
-            row.put("position", hrInfo[1]);
+            // from the source in force (the directory's own words while HR is not), the posting's title when it states none
+            Map<String, Object> who = employment.who(id);
+            row.put("rank", who.get("rank") != null ? who.get("rank") : hrInfo[0]);
+            row.put("position", who.get("position") != null ? who.get("position") : hrInfo[1]);
             row.put("username", p.get("username"));
             row.put("active", "ACTIVE".equals(p.get("status")));
             row.put("added", p.get("added"));
             row.put("acting", p.get("acting"));
+            row.put("signedIn", p.get("signed_in"));
+            row.put("asking", p.get("asking")); // the number of their open permission request, decided from «طلبات الصلاحيات»
             row.put("withoutHr", no != null && no.startsWith(UnitMemberService.LOCAL_USER_PREFIX));
             row.put("lock", personLock(ctx, id, (Boolean) p.get("bootstrap"), (Boolean) p.get("platform")));
             row.put("hrUnavailable", p.get("hr_unavailable"));

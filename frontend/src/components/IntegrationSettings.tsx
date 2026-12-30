@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, IntegrationStatus, IntegrationView, OidcTestResult , AssistantView, AssistantForm, AssistantTestResult } from '../api/types';
 import { useApp } from '../lib/app';
 import { DirectoryDoctor } from './DirectoryDoctor';
+import { DirectoryVariables } from './DirectoryVariables';
 import { fullTime } from '../lib/dates';
 import {
   AD_PRESET,
@@ -93,29 +94,20 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
   const [busy, setBusy] = useState(false);
   const [showEnv, setShowEnv] = useState(false);
 
-  // the mapping preview: each app field, the directory attribute it is mapped to, and the value found on the test entry
-  const inspectMap: [string, keyof DirectoryForm][] = [
-    ['اسم الدخول', 'usernameAttribute'],
-    ['المعرّف الثابت', 'uuidAttribute'],
-    ['الرقم الوظيفي / العسكري', 'employeeNumberAttribute'],
-    ['الرتبة', 'rankAttribute'],
-    ['المنصب', 'positionAttribute'],
-    ['معرّف الوحدة', 'unitIdAttribute'],
-    ['اسم الوحدة', 'unitNameAttribute'],
-    ['الوحدة الرئيسية', 'mainUnitIdAttribute'],
-  ];
+  // what applies now: the saved section, else the server's environment file, whose names must not be replaced unseen by a save (ADR-152)
+  const inForce = (v: IntegrationView | null) => directoryFromSaved((v?.saved ?? (v?.source === 'ENV' ? v.env : null)) as never);
 
   const load = () =>
     api.integrationDirectory().then((v) => {
       setView(v);
-      setForm(directoryFromSaved(v.saved as never));
+      setForm(inForce(v));
     }, (e: Error) => app.toast(e.message));
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const passwordStored = !!(view?.saved && (view.saved as { bindPasswordSet?: boolean }).bindPasswordSet);
+  const passwordStored = !!((view?.saved ?? (view?.source === 'ENV' ? view.env : null)) as { bindPasswordSet?: boolean } | null)?.bindPasswordSet;
   const problem = directoryProblem(form, passwordStored);
   const set = (p: Partial<DirectoryForm>) => {
     setForm({ ...form, ...p });
@@ -123,6 +115,27 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
     setInspect(null);
     setConnected(null);
   };
+  /** choosing a variable keeps the list on the screen; only the earlier verdict no longer holds */
+  const pick = (p: Partial<DirectoryForm>) => {
+    setForm({ ...form, ...p });
+    setTest(null);
+    setConnected(null);
+  };
+  const save = () => act(async () => { setView(await api.saveIntegrationDirectory(form)); setForm({ ...form, bindPassword: '' }); onChanged(); }, 'حُفظت إعدادات الدليل المؤسسي وسرت فوراً');
+  /** One press: the connection; and with a user name, everything the directory holds about them, then their own sign-in. */
+  const run = () => act(async () => {
+    setTest(null);
+    setInspect(null);
+    setConnected(null);
+    const login = testLogin.trim();
+    if (login) {
+      const found = await api.inspectIntegrationDirectory(form, login, testPassword || undefined);
+      setInspect(found);
+      // a refused password is not tried twice (the directory counts failures); an entry a sign-in cannot find is already explained
+      if (!found.ok || found.step === 'FOUND_OTHERWISE' || !testPassword) return;
+    }
+    setTest(await api.testIntegrationDirectory(form, login || undefined, testPassword || undefined));
+  });
   const act = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     try {
@@ -188,6 +201,7 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
       </p>
       <details className="int-more">
         <summary>السمات (أسماء الحقول في الدليل)</summary>
+        <p className="micro muted">الأسهل: اختبر الاتصال باسم مستخدم أدناه، ثم اختر المتغير الصحيح من القائمة.</p>
         <div className="flex" style={{ gap: 8, margin: '8px 0' }}>
           <button type="button" className="button small" onClick={() => set(AD_PRESET)}>
             Active Directory
@@ -203,9 +217,11 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
           {field('employeeNumberAttribute', 'سمة الرقم الوظيفي / العسكري')}
           {field('rankAttribute', 'سمة الرتبة', 'اختياري')}
           {field('positionAttribute', 'سمة المنصب', 'اختياري')}
-          {field('unitIdAttribute', 'سمة معرّف الوحدة', 'اختياري')}
-          {field('unitNameAttribute', 'سمة اسم الوحدة', 'اختياري')}
-          {field('mainUnitIdAttribute', 'سمة الوحدة الرئيسية', 'اختياري')}
+          {field('unitIdAttribute', 'سمة رقم الوحدة الفرعية', 'اختياري')}
+          {field('unitNameAttribute', 'سمة اسم الوحدة الفرعية', 'اختياري')}
+          {field('mainUnitIdAttribute', 'سمة رقم الوحدة الرئيسية', 'اختياري')}
+          {field('mainUnitNameAttribute', 'سمة اسم الوحدة الرئيسية', 'اختياري')}
+          {field('displayNameAttribute', 'سمة اسم الشخص', 'فارغة: sn في Active Directory، وإلا displayName')}
         </div>
       </details>
       <label className="field" style={{ marginTop: 10 }}>
@@ -220,26 +236,23 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
         <input className="toggle" type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} aria-label="تفعيل إعدادات الدليل" />
       </label>
       <div className="int-test">
-        <b>اختبار الاتصال وعرض سمات مستخدم</b>
-        <small className="muted">يستخدم القيم المكتوبة أعلاه كما هي، ولا يُحفظ منها شيء. مع اسم مستخدم وكلمة مرور يُجرَّب دخول ذلك الشخص نفسه. «اعرض سمات المستخدم» يقرأ سجل الدليل كاملاً لذلك المستخدم ويبيّن أي سمة تحمل كل حقل، قبل الحفظ.</small>
+        <b>اختبار الاتصال واختيار المتغيرات</b>
+        <small className="muted">اكتب اسم مستخدم وكلمة مروره، ثم «اختبار الاتصال»: يظهر كل ما يعيده الدليل عنه، فتختار المتغير الصحيح لكل حقل وتحفظ. كلمة المرور لا تُحفظ. من غير اسم مستخدم يُختبر الاتصال وحده.</small>
         <div className="form-grid">
-          <label className="field"><span>اسم مستخدم للتجربة (اختياري)</span><input dir="ltr" autoComplete="off" value={testLogin} onChange={(e) => setTestLogin(e.target.value)} /></label>
+          <label className="field"><span>اسم مستخدم للتجربة</span><input dir="ltr" autoComplete="off" value={testLogin} onChange={(e) => setTestLogin(e.target.value)} /></label>
           <label className="field"><span>كلمة مروره</span><input type="password" dir="ltr" autoComplete="new-password" value={testPassword} onChange={(e) => setTestPassword(e.target.value)} /></label>
         </div>
       </div>
       {problem && <p className="micro" style={{ color: 'var(--danger, #b42318)' }}>{problem}</p>}
       <div className="flex" style={{ gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
-        <button className="button" disabled={busy || !!problem} onClick={() => act(async () => setTest(await api.testIntegrationDirectory(form, testLogin || undefined, testPassword || undefined)))}>
-          اختبار الاتصال
+        <button className="button" data-testid="directory-test" disabled={busy || !!problem} onClick={run}>
+          {busy ? 'جارٍ التنفيذ…' : 'اختبار الاتصال'}
         </button>
-        <button className="button" disabled={busy || !!problem || !testLogin.trim()} data-testid="directory-inspect" title={!testLogin.trim() ? 'اكتب اسم مستخدم للتجربة أولاً' : undefined} onClick={() => { setConnected(null); act(async () => setInspect(await api.inspectIntegrationDirectory(form, testLogin || undefined, testPassword || undefined))); }}>
-          اعرض سمات المستخدم
-        </button>
-        <button className="button primary" disabled={busy || !!problem} onClick={() => act(async () => { setView(await api.saveIntegrationDirectory(form)); setForm({ ...form, bindPassword: '' }); onChanged(); }, 'حُفظت إعدادات الدليل المؤسسي وسرت فوراً')}>
+        <button className="button primary" disabled={busy || !!problem} onClick={save}>
           حفظ
         </button>
         {view?.saved && (
-          <button className="button" disabled={busy} onClick={() => act(async () => { setView(await api.clearIntegrationDirectory()); setForm(directoryFromSaved(null)); onChanged(); }, 'أُزيلت الإعدادات المحفوظة؛ تسري قيم ملف البيئة')}>
+          <button className="button" disabled={busy} onClick={() => act(async () => { const v = await api.clearIntegrationDirectory(); setView(v); setForm(inForce(v)); onChanged(); }, 'أُزيلت الإعدادات المحفوظة؛ تسري قيم ملف البيئة')}>
             العودة إلى إعدادات ملف البيئة
           </button>
         )}
@@ -255,51 +268,17 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
       )}
       {inspect && (
         <div style={{ marginTop: 10 }} data-testid="directory-inspect-result">
-          <div className={'note ' + (inspect.ok ? '' : 'red')}>
+          <div className={'note ' + (!inspect.ok ? 'red' : inspect.step === 'FOUND_OTHERWISE' ? 'orange' : '')}>
             {inspect.message}{inspect.ok ? ` (${inspect.elapsedMs} م.ث)` : ''}
             {inspect.dn ? <div dir="ltr" className="micro">{inspect.dn}{inspect.displayName ? ' — ' + inspect.displayName : ''}</div> : null}
           </div>
           {inspect.ok && (
             <>
-              <h3 className="int-inspect-h">المطابقة: الحقل في التطبيق ← سمة الدليل ← القيمة الفعلية</h3>
-              <div className="int-attr-scroll">
-                <table className="int-attr-table" data-testid="directory-inspect-map">
-                  <thead><tr><th>الحقل في التطبيق</th><th>سمة الدليل</th><th>القيمة الفعلية</th></tr></thead>
-                  <tbody>
-                    {inspectMap.map(([label, key]) => {
-                      const attrName = String(form[key] ?? '').trim();
-                      const found = attrName ? inspect.attributes.find((a) => a.name.toLowerCase() === attrName.toLowerCase()) : undefined;
-                      return (
-                        <tr key={label}>
-                          <td>{label}</td>
-                          <td dir="ltr">{attrName || <span className="muted">—</span>}</td>
-                          <td dir="ltr">{!attrName ? <span className="muted">غير محدد</span> : found ? found.values.join('، ') : <span className="muted">لا توجد سمة بهذا الاسم على السجل</span>}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <details className="int-more" style={{ marginTop: 8 }}>
-                <summary>كل السمات على السجل ({inspect.attributes.length})</summary>
-                <div className="int-attr-scroll">
-                  <table className="int-attr-table">
-                    <thead><tr><th>السمة</th><th>القيمة</th></tr></thead>
-                    <tbody>
-                      {inspect.attributes.map((a) => (
-                        <tr key={a.name}>
-                          <td dir="ltr">{a.name}{a.binary ? <span className="pill" style={{ marginInlineStart: 6 }}>ثنائي</span> : null}</td>
-                          <td dir="ltr">{a.values.join('، ')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
+              <DirectoryVariables form={form} saved={view && view.source !== 'NONE' ? inForce(view) : null} variables={inspect.attributes} busy={busy || !!problem} onPick={pick} onSave={save} />
               <div className="int-connect">
                 <b>اربط هذا المستخدم بالتطبيق</b>
                 <small className="muted">
-                  تأكد أن المطابقة أعلاه صحيحة، ثم اربطه: يُنشأ سجل الشخص ورابط الهوية (فيُعرف دخوله)، ويُوضع في وحدته — بمطابقة معرّف الوحدة،
+                  تأكد أن الاختيار أعلاه صحيح، ثم اربطه: يُنشأ سجل الشخص ورابط الهوية (فيُعرف دخوله)، ويُوضع في وحدته — بمطابقة رقم وحدته، أو باسم وحدته الفرعية داخل وحدته الرئيسية المعروفة برقمها،
                   وإلا باسم الوحدة (مطابقة عربية، وحدة واحدة فقط). لا تُمنح أي صلاحية. يكتب في قاعدة البيانات فعلياً.
                 </small>
                 <div className="flex" style={{ gap: 10, marginTop: 8, flexWrap: 'wrap' }}>

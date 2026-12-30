@@ -17,7 +17,9 @@ import { waitingGroups, waitingHref } from '../lib/waiting';
 import type { Selection } from '../components/workspace/CommandMap';
 import { MapBoundary } from '../components/map/maplibre/MapUnavailable';
 import type { BasemapMode } from '../components/map/maplibre/offlineStyle';
+import { drawn, setMapChoice, useLibraryMaps, useMapChoice } from '../components/map/maplibre/library';
 import { ALL_SITES, KIND_LABEL, SITE_KINDS, VIEW_LABEL, isNarrowed, siteKinds, visibleSites, type HomeMapFilter, type HomeMapView, type SiteKind } from '../lib/homeMapView';
+import { RowGrip, Splits } from '../components/Resize';
 
 // The offline map is loaded on demand.
 const CommandMap = lazy(() => import('../components/workspace/CommandMap'));
@@ -149,6 +151,14 @@ export function HomePage() {
   const siteById = useMemo(() => new Map(app.sites.map((s) => [s.id, s])), [app.sites]);
   // the map's own tools (owner, 30 Nov 2026): «طبقات» the background, «الفلاتر» and «عرض حسب» which sites it shows
   const [basemap, setBasemap] = useState<BasemapMode>('street');
+  // a published map in place of the background (ADR-155): choosing one of the usual two brings it back
+  const libraryMaps = useLibraryMaps();
+  const mapChoice = useMapChoice();
+  const usualMap = !drawn(libraryMaps, mapChoice).base;
+  const pickBasemap = (m: BasemapMode) => {
+    if (!usualMap) setMapChoice({ ...mapChoice, base: null });
+    setBasemap(m);
+  };
   const [mapTool, setMapTool] = useState<'layers' | 'filters' | null>(null);
   const [mapFilter, setMapFilter] = useState<HomeMapFilter>(ALL_SITES);
   const kindOf = useMemo(() => siteKinds(current ?? []), [current]);
@@ -274,6 +284,7 @@ export function HomePage() {
       {stats.length > 0 && <section className={'tz-dash-stats' + (stats.length < 6 ? ' few' : '')} aria-label="مؤشرات رئيسية">{stats}</section>}
 
       <div className={'tz-dash-grid tz-dash-grid-wide' + (canMap ? '' : ' no-map')}>
+        <Splits id="home" main={1} />
         {/* ---- LEFT: what needs attention, then latest requests, then latest alerts ------------ */}
         <aside className="tz-dash-side tz-dash-attention" aria-label="ما يحتاج انتباهك">
           <div className={'tz-dash-card tz-attn' + (attention.length ? '' : ' calm')} data-testid="attention-panel">
@@ -367,8 +378,8 @@ export function HomePage() {
             {mapTool === 'layers' && (
               <div className="tz-dash-pop" role="group" aria-label="خلفية الخريطة" data-testid="home-map-layers-pop">
                 <b>خلفية الخريطة</b>
-                <label className="check-label"><input type="radio" name="home-basemap" checked={basemap === 'street'} onChange={() => setBasemap('street')} /> الشوارع</label>
-                <label className="check-label"><input type="radio" name="home-basemap" checked={basemap === 'terrain'} onChange={() => setBasemap('terrain')} /> طبيعة الأرض</label>
+                <label className="check-label"><input type="radio" name="home-basemap" checked={usualMap && basemap === 'street'} onChange={() => pickBasemap('street')} /> الشوارع</label>
+                <label className="check-label"><input type="radio" name="home-basemap" checked={usualMap && basemap === 'terrain'} onChange={() => pickBasemap('terrain')} /> طبيعة الأرض</label>
               </div>
             )}
             {mapTool === 'filters' && (
@@ -407,6 +418,7 @@ export function HomePage() {
                 </Suspense>
               </MapBoundary>
           </div>
+          <RowGrip id="home-map" of="before" />
           <footer className="tz-dash-legend">
             <b>مفتاح الخريطة</b>
             <span><i className="tz-swatch" style={{ background: 'var(--home-accent)' }} /> موقع</span>

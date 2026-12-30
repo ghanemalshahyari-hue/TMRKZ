@@ -1,3 +1,4 @@
+import { personFacts, ranked } from '../lib/people';
 import { startName } from '../lib/requestMap';
 import { PURPOSE_TITLE, isCreatablePurpose, isPurpose, type Purpose } from '../lib/requestPurpose';
 import { PartReviewPanel, ReturnedParts } from '../components/workspace/PartReviewPanel';
@@ -654,7 +655,7 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           </div>
           <div>
             <dt>مقدم الطلب</dt>
-            <dd>{r.requester.name}</dd>
+            <dd data-testid="requester-facts">{ranked(r.requester)}{personFacts(r.requester) && <small className="muted" style={{ display: 'block' }}>{personFacts(r.requester)}</small>}</dd>
           </div>
           {r.activation && (
             <div>
@@ -801,7 +802,7 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           [startName(r), r.currentSites.map((x) => x.site.name).join('، ') || '—'],
           ['الموقع المطلوب', r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? c.siteInfo?.name ?? '—' : r.purpose === 'DEPLOYMENT_AREAS' ? areasAsked(c) : proposedSite(r)],
           [c.kind === 'TEMPORARY' ? 'المدة' : 'النفاذ', c.kind === 'TEMPORARY' ? `${fullDate(c.start ?? '')} ← ${fullDate(c.end ?? '')}` : 'فور الاعتماد النهائي'],
-          ['مقدم الطلب', r.requester.name],
+          ['مقدم الطلب', [ranked(r.requester), r.requester.position].filter(Boolean).join(' — ')],
           ['السبب', c.reason],
         ]}
       />}

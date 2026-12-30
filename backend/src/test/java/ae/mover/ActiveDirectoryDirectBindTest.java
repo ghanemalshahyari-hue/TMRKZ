@@ -8,6 +8,7 @@ import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -83,18 +84,31 @@ class ActiveDirectoryDirectBindTest {
         ldap = new InMemoryDirectoryServer(cfg);
         ldap.add("dn: " + BASE, "objectClass: top", "objectClass: domain", "dc: corp");
         ldap.add("dn: " + STAFF, "objectClass: top", "objectClass: organizationalUnit", "ou: Staff");
-        person("Jane Doe", "jdoe", "jdoe@corp.test", GUID);
+        person("Jane Doe", "jdoe", "jdoe@corp.test", "5001", GUID);
         // a UPN prefix that differs from the account name: AD accepts sAMAccountName@dnsDomain as well
-        person("Sam Other", "u12345", "sam.other@corp.test", HexFormat.of().parseHex("00112233445566778899aabbccddeeff"));
+        person("Sam Other", "u12345", "sam.other@corp.test", "5002", HexFormat.of().parseHex("00112233445566778899aabbccddeeff"));
+        // people sign in with their user number: as the account name itself, or as the UPN of an account named otherwise
+        person("Number Account", "7001", "number.account@corp.test", "7001", HexFormat.of().parseHex("00000000000000000000000000007001"));
+        person("Number Upn", "nupn", "7002@corp.test", "7002", HexFormat.of().parseHex("00000000000000000000000000007002"));
+        // somebody whose number is another account's name
+        person("Outside", "7003", "outside@corp.test", "9999", HexFormat.of().parseHex("00000000000000000000000000009999"));
+        person("Victim", "victim", "victim@corp.test", "7003", HexFormat.of().parseHex("00000000000000000000000000007003"));
         ldap.startListening();
     }
 
-    private static void person(String cn, String sam, String upn, byte[] guid) throws Exception {
+    private static void person(String cn, String sam, String upn, String number, byte[] guid) throws Exception {
         String dn = "cn=" + cn + "," + STAFF;
         Entry e = new Entry(dn);
         e.addAttribute("objectClass", "top", "person", "organizationalPerson", "user");
         e.addAttribute("cn", cn);
         e.addAttribute("displayName", cn);
+        e.addAttribute("employeeID", number);
+        e.addAttribute("MilMainUnit", "77");
+        e.addAttribute("MilCurrentUnitName", "Main unit 77");
+        e.addAttribute("MilOriginalUnitName", "Sub unit");
+        e.addAttribute("MilOccupation", "Position");
+        e.addAttribute("sn", "Known as " + sam);
+        e.addAttribute("MilRankName", "Rank of " + sam);
         e.addAttribute("sAMAccountName", sam);
         e.addAttribute("userPrincipalName", upn);
         e.addAttribute("objectGUID", guid);
@@ -149,7 +163,13 @@ class ActiveDirectoryDirectBindTest {
         DirectoryAuthenticator.DirectoryUser u = auth.authenticate("jdoe", PASSWORD);
         assertThat(u.uuid()).isEqualTo(HexFormat.of().formatHex(GUID));
         assertThat(u.username()).isEqualTo("jdoe");
-        assertThat(u.displayName()).isEqualTo("Jane Doe");
+        assertThat(u.displayName()).isEqualTo("Known as jdoe");
+        assertThat(u.employeeNumber()).as("employeeNumber is not on the entry: MilNumber").isEqualTo("M-jdoe");
+        // saved while MilCurrentUnitName was taken for the person's own unit: it is the main unit's name
+        LdapProperties before = new LdapProperties("ldaps://x", false, null, null, STAFF, "sAMAccountName", "objectGUID", "MilNumber", "user", null,
+                null, 0, 0, 0, 0, null, "MilCurrentUnitName", null, null, null, null, null, "corp.test");
+        assertThat(before.unitNameAttribute()).isEqualTo("MilOriginalUnitName");
+        assertThat(before.mainUnitNameAttribute()).isEqualTo("MilCurrentUnitName");
         // the forms people type: the NetBIOS-prefixed login and user@domain are the same person
         assertThat(auth.authenticate("CORP\\jdoe", PASSWORD).uuid()).isEqualTo(u.uuid());
         assertThat(auth.authenticate("jdoe@corp.test", PASSWORD).uuid()).isEqualTo(u.uuid());
@@ -182,5 +202,68 @@ class ActiveDirectoryDirectBindTest {
         assertThat(u.uuid()).isEqualTo(HexFormat.of().formatHex(GUID));
         assertThat(u.employeeNumber()).isEqualTo("M-jdoe");
         assertThat(auth.reauthenticate(u.uuid(), "jdoe", PASSWORD).username()).isEqualTo("jdoe");
+    }
+
+    @Test
+    @DisplayName("ADR-152: people sign in with employeeID, and the login kept is that number; it never leads to another account")
+    void userNumber() throws Exception {
+        for (String attribute : new String[]{"employeeID", "sAMAccountName", "uid"}) {
+            DirectoryAuthenticator auth = new DirectoryAuthenticator(props(null, null, attribute, "objectGUID", "user", "MilNumber", STAFF, "corp.test"));
+            assertThat(auth.authenticate("7001", PASSWORD).username()).isEqualTo("7001");
+            DirectoryAuthenticator.DirectoryUser byUpn = auth.authenticate("7002", PASSWORD);
+            assertThat(byUpn.username()).isEqualTo("7002");
+            assertThat(auth.reauthenticate(byUpn.uuid(), byUpn.username(), PASSWORD).uuid()).isEqualTo(byUpn.uuid());
+            assertThat(auth.authenticate("jdoe", PASSWORD).username()).isEqualTo("jdoe");
+            // 7003 signs in as the account of that name, not as the person whose number it is
+            assertThat(auth.authenticate("7003", PASSWORD).dn()).startsWith("cn=Outside");
+        }
+        // a service account finds the entry by the number, whatever the account is called
+        DirectoryAuthenticator service = new DirectoryAuthenticator(
+                props("cn=Jane Doe," + STAFF, PASSWORD, "employeeID", "objectGUID", "user", "MilNumber", STAFF, null));
+        assertThat(service.authenticate("5002", PASSWORD).username()).isEqualTo("5002");
+    }
+
+    private static List<String> values(DirectoryAuthenticator.InspectResult r, String name) {
+        return r.attributes().stream().filter(x -> x.name().equalsIgnoreCase(name)).findFirst().orElseThrow().values();
+    }
+
+    @Test
+    @DisplayName("ADR-152: every variable of the test user is shown, and a wrong field name is found out instead of hiding the entry")
+    void inspection() {
+        DirectoryAuthenticator auth = new DirectoryAuthenticator(leftover());
+        DirectoryAuthenticator.InspectResult r = auth.inspect(leftover(), "jdoe", PASSWORD);
+        assertThat(r.ok()).isTrue();
+        assertThat(r.step()).isEqualTo("USER_BIND");
+        assertThat(values(r, "MilNumber")).containsExactly("M-jdoe");
+        assertThat(r.attributes()).noneMatch(x -> x.name().equalsIgnoreCase("userPassword"));
+        assertThat(values(r, "objectGUID")).containsExactly(HexFormat.of().formatHex(GUID));
+
+        // a service account, and a login attribute this directory does not have: a sign-in finds nobody, the inspection does
+        LdapProperties wrong = props("cn=Jane Doe," + STAFF, PASSWORD, "uid", "entryUUID", "inetOrgPerson", "employeeNumber", STAFF, null);
+        r = auth.inspect(wrong, "u12345", null);
+        assertThat(r.ok()).isTrue();
+        assertThat(r.step()).isEqualTo("FOUND_OTHERWISE");
+        assertThat(values(r, "sAMAccountName")).containsExactly("u12345");
+        assertThat(values(r, "objectGUID")).containsExactly("00112233445566778899aabbccddeeff");
+
+        assertThat(auth.inspect(leftover(), "jdoe", "wrong").step()).isEqualTo("INVALID_CREDENTIALS");
+        assertThat(auth.inspect(wrong, "nobody", null).step()).isEqualTo("NO_ENTRY");
+    }
+
+    @Test
+    @DisplayName("ADR-152: the attribute chosen for the name is the name that is read; one the entry lacks falls back to displayName; none chosen: sn, and the rank from MilRankName")
+    void chosenName() throws Exception {
+        for (String[] c : new String[][]{{"MilNumber", "M-jdoe"}, {"NoSuchName", "Jane Doe"}, {null, "Known as jdoe"}, {"displayName", "Jane Doe"}}) {
+            LdapProperties p = new LdapProperties("ldap://localhost:" + ldap.getListenPort(), true, null, null, STAFF, "sAMAccountName", "objectGUID",
+                    "MilNumber", "user", caDir.toString(), null, 3000, 5000, 0, 0, null, null, null, null, null, null, null, "corp.test", c[0], null);
+            DirectoryAuthenticator.DirectoryUser u = new DirectoryAuthenticator(p).authenticate("jdoe", PASSWORD);
+            assertThat(u.displayName()).isEqualTo(c[1]);
+            assertThat(u.profile().rank()).isEqualTo("Rank of jdoe");
+            assertThat(u.profile().mainUnitId()).isEqualTo("77");
+            assertThat(u.profile().mainUnitName()).isEqualTo("Main unit 77");
+            assertThat(u.profile().unitName()).isEqualTo("Sub unit");
+            assertThat(u.profile().position()).isEqualTo("Position");
+            assertThat(u.profile().unitId()).isNull();
+        }
     }
 }

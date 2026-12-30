@@ -70,7 +70,7 @@ public class IntegrationSettingsController {
         AccessContext ctx = access.context(actor);
         ctx.require(Permission.CONFIGURE);
         DirectoryTest t = in == null ? new DirectoryTest(null, null, null) : in;
-        LdapProperties p = settings.toLdap(t.settings(), settings.storedDirectoryPassword());
+        LdapProperties p = settings.toLdap(t.settings(), settings.storedDirectoryPassword(t.settings()));
         long started = System.nanoTime();
         DirectoryAuthenticator.TestResult r = directory.test(p, t.testLogin(), t.testPassword());
         Map<String, Object> out = new LinkedHashMap<>();
@@ -97,7 +97,7 @@ public class IntegrationSettingsController {
         AccessContext ctx = access.context(actor);
         ctx.require(Permission.CONFIGURE);
         DirectoryTest t = in == null ? new DirectoryTest(null, null, null) : in;
-        LdapProperties p = settings.toLdap(t.settings(), settings.storedDirectoryPassword());
+        LdapProperties p = settings.toLdap(t.settings(), settings.storedDirectoryPassword(t.settings()));
         long started = System.nanoTime();
         DirectoryAuthenticator.InspectResult r = directory.inspect(p, t.testLogin(), t.testPassword());
         Map<String, Object> out = new LinkedHashMap<>();

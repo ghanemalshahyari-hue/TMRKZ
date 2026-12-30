@@ -29,6 +29,9 @@ import ae.mover.common.Db;
  *       unit is ever created. A Unit ID TMRKZ does not hold leaves the person signed in with no unit and the page says
  *       «تم التحقق من هويتك، لكن وحدتك التنظيمية غير مهيأة في النظام» (an access request is refused until the unit exists).</li>
  * </ul>
+ * A directory that states the main unit's number and only the NAME of the person's own unit (ADR-152, owner 30 Dec 2026) places the
+ * person in the one active unit of that name inside that main unit; when no single unit there has the name, in the main unit itself,
+ * unless an earlier posting or a unit they were added to is known. A name is never looked for outside the main unit.
  * With either source, a person with no unit from it keeps the unit an access manager added them to («إضافة مستخدم», ADR-061);
  * with the directory and no Unit ID stated at all (attribute not configured), a posting kept from an earlier Oracle period
  * counts before that, as before this decision. A unit is structure, never a permission: nothing here grants anything.
@@ -155,6 +158,21 @@ public class EmploymentContextResolver {
         return placement(person, mode, d, h).org();
     }
 
+    /**
+     * Who a person is, in the words every screen shows (owner, 30 Dec 2026: the same data everywhere, requests included): number,
+     * rank, position, main unit and unit, from the source in force. For display: it grants nothing and widens nobody's reach.
+     */
+    public Map<String, Object> who(UUID person) {
+        Context c = of(person);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("employeeNo", c.employeeNo());
+        m.put("rank", c.rank());
+        m.put("position", c.position());
+        m.put("mainUnit", c.mainUnitName());
+        m.put("unit", c.unitName() != null ? c.unitName() : c.statedUnitName());
+        return m;
+    }
+
     /** The whole context of a person, for the identity card and the access-request page. */
     public Context of(UUID person) {
         Map<String, Object> p = jdbc.sql("select display_name, employee_no, username from person where id = :p")
@@ -181,7 +199,7 @@ public class EmploymentContextResolver {
             mainId = text(d, "main_unit_external_id");
             if (mainId != null) {
                 UUID main = unitById(mainId);
-                mainName = main == null ? null : orgName(main);
+                mainName = main != null ? orgName(main) : text(d, "main_unit_name");
             }
         }
         if (mainId == null && pl.org() != null) {
@@ -200,7 +218,7 @@ public class EmploymentContextResolver {
         }
         String number = (String) p.get("employee_no");
         if (number != null && (number.startsWith(DIRECTORY_NUMBER_PREFIX) || number.startsWith("USER-"))) {
-            number = null; // a placeholder, never shown as a number
+            number = mode == Source.LDAP || h == null ? text(d, "employee_number") : null; // a placeholder, never shown as a number
         }
         String username = first(text(h, "domain_account"), first((String) p.get("username"), text(d, "username")));
         return new Context(person, username, number, (String) p.get("display_name"), rank, position, pl.statedId(), pl.statedName(),
@@ -219,30 +237,65 @@ public class EmploymentContextResolver {
         Placement was = mode == Source.LDAP ? placement(person, Source.LDAP, profile(person), null) : null;
         jdbc.sql("""
                 insert into person_directory_profile(person_id, issuer, username, employee_number, display_name, rank, position,
-                                                     unit_external_id, unit_name, main_unit_external_id, observed_at)
-                values (:p, :i, :u, :e, :n, :r, :pos, :unit, :uname, :main, :now)
+                                                     unit_external_id, unit_name, main_unit_external_id, main_unit_name, observed_at)
+                values (:p, :i, :u, :e, :n, :r, :pos, :unit, :uname, :main, :mname, :now)
                 on conflict (person_id) do update set issuer = excluded.issuer, username = excluded.username,
                   employee_number = coalesce(excluded.employee_number, person_directory_profile.employee_number),
                   display_name = excluded.display_name, observed_at = excluded.observed_at""")
                 .param("p", person).param("i", id.issuer()).param("u", ae.mover.authz.UnitMemberService.normalLogin(id.username()))
                 .param("e", pr.employeeNumber()).param("n", DirectoryProfile.clean(id.displayName())).param("r", pr.rank())
                 .param("pos", pr.position()).param("unit", pr.unitId()).param("uname", pr.unitName()).param("main", pr.mainUnitId())
-                .param("now", Db.ts(clock.instant())).update();
+                .param("mname", pr.mainUnitName()).param("now", Db.ts(clock.instant())).update();
         if (pr.employment()) {
             jdbc.sql("""
                     update person_directory_profile set rank = :r, position = :pos, unit_external_id = :unit, unit_name = :uname,
-                           main_unit_external_id = :main where person_id = :p""")
+                           main_unit_external_id = :main, main_unit_name = :mname where person_id = :p""")
                     .param("r", pr.rank()).param("pos", pr.position()).param("unit", pr.unitId()).param("uname", pr.unitName())
-                    .param("main", pr.mainUnitId()).param("p", person).update();
+                    .param("main", pr.mainUnitId()).param("mname", pr.mainUnitName()).param("p", person).update();
         }
+        place(person);
         if (mode == Source.ORACLE) {
             checkAgreement(person);
         } else if (was != null && was.origin() == UnitOrigin.SOURCE && pr.employment()) {
             Placement now = placement(person, Source.LDAP, profile(person), null);
-            if (now.origin() == UnitOrigin.SOURCE && now.org() != null && !now.org().equals(was.org())) {
+            if (now.origin() == UnitOrigin.SOURCE && now.org() != null && !now.org().equals(was.org())
+                    && (was.byId() && now.byId() || !sameLine(was.org(), now.org()))) {
                 seats.getObject().directoryMove(person, was.org(), now.org(), clock.instant());
+                place(person);
             }
         }
+    }
+
+    /**
+     * The unit whoever signed in is found in (ADR-153, as «تنقل»): kept beside the profile so a unit's manager sees them there from
+     * their first sign-in, before anyone adds them or they ask. It lists; it grants nothing.
+     */
+    private void place(UUID person) {
+        jdbc.sql("update person_directory_profile set placed_org_id = :o where person_id = :p and placed_org_id is distinct from cast(:o as uuid)")
+                .param("o", unitOf(person)).param("p", person).update();
+    }
+
+    /** The same for everyone who ever signed in: units and HR postings change between two sign-ins. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${tmrkz.people.place-ms:900000}", initialDelay = 45000)
+    public void placeAll() {
+        jdbc.sql("select person_id from person_directory_profile").query(UUID.class).list().forEach(this::place);
+    }
+
+    /** Those who signed in and have no unit, placed again first: a unit made since then takes its people at once. */
+    public List<UUID> withoutUnit() {
+        String sql = """
+                select d.person_id from person_directory_profile d join person p on p.id = d.person_id and p.status = 'ACTIVE' and not coalesce(p.bootstrap, false)
+                where d.placed_org_id is null and not p.access_disabled
+                  and not exists (select 1 from identity_link l where l.person_id = p.id and l.method = 'PLATFORM')
+                  and not exists (select 1 from membership m where m.person_id = p.id and (m.valid_to is null or m.valid_to > now()))
+                order by d.observed_at desc limit 200""";
+        jdbc.sql(sql).query(UUID.class).list().forEach(this::place);
+        return jdbc.sql(sql).query(UUID.class).list();
+    }
+
+    /** The rank before the name, as every screen writes a person. */
+    public String rankedName(UUID person) {
+        return jdbc.sql("select name from person_ranked where id = :p").param("p", person).query(String.class).optional().orElse(null);
     }
 
     /** Oracle in force: the directory's Unit ID against Oracle's, audited once per change of the pair. */
@@ -269,7 +322,40 @@ public class EmploymentContextResolver {
 
     // ---- reading -------------------------------------------------------------------------------------------------
 
-    private record Placement(UUID org, UnitOrigin origin, String statedId, String statedName, boolean configured) {
+    /** {@code byId}: placed by the unit's own number; otherwise by its name, or only as near as the main unit. */
+    private record Placement(UUID org, UnitOrigin origin, String statedId, String statedName, boolean configured, boolean byId) {
+
+        Placement(UUID org, UnitOrigin origin, String statedId, String statedName, boolean configured) {
+            this(org, origin, statedId, statedName, configured, true);
+        }
+    }
+
+    /** One of the two lies under the other: with a name that matched nothing, that is a nearer or a farther answer, not a move. */
+    private boolean sameLine(UUID a, UUID b) {
+        return under(a).contains(b) || under(b).contains(a);
+    }
+
+    /** The unit and all under it. */
+    private java.util.Set<UUID> under(UUID unit) {
+        return new java.util.HashSet<>(jdbc.sql("""
+                with recursive t(id) as (select cast(:u as uuid) union select o.id from organization o join t on o.parent_id = t.id)
+                select id from t""").param("u", unit).query(UUID.class).list());
+    }
+
+    /**
+     * The one active unit of this name inside the main unit (Arabic-normalized), or null when none or several carry it.
+     */
+    public UUID unitInMain(UUID main, String name) {
+        String norm = normalizeArabic(name);
+        if (main == null || norm.isEmpty()) {
+            return null;
+        }
+        List<UUID> found = jdbc.sql("""
+                with recursive t(id) as (select cast(:u as uuid) union select o.id from organization o join t on o.parent_id = t.id)
+                select o.id, o.name from organization o join t on t.id = o.id where o.status = 'ACTIVE' and o.name is not null""")
+                .param("u", main).query().listOfRows().stream().filter(o -> normalizeArabic((String) o.get("name")).equals(norm))
+                .map(o -> (UUID) o.get("id")).toList();
+        return found.size() == 1 ? found.get(0) : null;
     }
 
     /** The unit by the rule of the source in force (class comment). */
@@ -290,11 +376,22 @@ public class EmploymentContextResolver {
             UUID unit = unitById(stated);
             return unit != null ? new Placement(unit, UnitOrigin.SOURCE, stated, statedName, true) : added(person, stated, statedName, false);
         }
+        String main = text(directory, "main_unit_external_id");
+        UUID mainUnit = unitById(main);
+        UUID own = unitInMain(mainUnit, statedName);
+        if (own != null) {
+            return new Placement(own, UnitOrigin.SOURCE, null, statedName, true, false);
+        }
         UUID earlier = affiliation(person);
         if (earlier != null) {
             return new Placement(earlier, UnitOrigin.EARLIER_HR, null, null, true);
         }
-        return added(person, null, null, true);
+        Placement added = added(person, null, null, true);
+        if (added.org() != null || main == null) {
+            return added;
+        }
+        return mainUnit != null ? new Placement(mainUnit, UnitOrigin.SOURCE, null, statedName, true, false)
+                : new Placement(null, UnitOrigin.NONE, main, first(text(directory, "main_unit_name"), statedName), false);
     }
 
     private Placement added(UUID person, String stated, String statedName, boolean configured) {

@@ -4277,3 +4277,89 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 **Limits.** On 60 further pages, 40 of them drawn after the reader was finished: 809 of 840 numbers right, 6 wrong ones all marked, none wrong in silence, the rest shown as unread. Names: about three of four without a wrong letter. Digits in the style of handwriting are often not read, and the vision model read them better. Real scans of the organisation were not available.
 
 **Evidence.** `PictureTextTest` PT-1…4, `PlaceReaderTest` PR-1…3, `FileReadingIT` FR-6; `scenario/file-reading.mjs` (digits).
+
+## ADR-152 The directory's variables are chosen from what it really returns (30 Dec 2026)
+
+**Context.** Owner: the directory's fields were connected to the wrong variables; the test should show every variable the directory returns, so that the right one is chosen for each field.
+
+**Found.** The inspection of ADR-092 was a list to read only. It looked for the test user with the very names that may be wrong; it left out operational attributes (a standard directory's `entryUUID`); and with settings from `.env` the form showed other default names, which a save would have put in force.
+
+**Decision.**
+- **One press.** «اختبار الاتصال» with a user name shows everything the directory returns, then tries that person's sign-in. A refused password is not tried twice.
+- **Choosing.** Each field has a list of the variables with their real values, and shows what TMRKZ will read. Nothing is suggested or chosen by the program. «حفظ الاختيار» saves it, in force at once. The person's name is now a field too.
+- **Name and rank (owner, same day).** An Active Directory gives the name in `sn` and the rank in `MilRankName` when nothing else is chosen, for settings saved on the screen and from `.env` alike; an entry without `sn`, or another directory, gives `displayName`, then `cn`. The screen shows these names, and they can be changed; left empty in an Active Directory, they apply again.
+- **Signing in with `employeeID` (owner, same day).** It is the user number people sign in with, so it is the login variable of the Active Directory preset. With a service account the entry is found by it. Without one the person binds as `number@domain`, which Active Directory accepts only when the number is also the account name or the UPN; the login kept is then the number, whichever login variable was saved. After such a bind an entry is never found by `employeeID` alone: that would be another person's.
+- **Units (owner, same day).** In the Active Directory `MilMainUnit` is the main unit's number, `MilCurrentUnitName` its name, and `MilOriginalUnitName` the name of the person's own unit, which has no number there. The person is placed in the one active unit of that name inside the main unit with that number (Arabic spelling differences ignored), never by name elsewhere. When none or several match: an earlier HR posting, then a unit a manager added them to, then the main unit itself. A main unit number that no unit in TMRKZ carries places nobody by it and is shown with its name. A name that stops matching is not a move, so it takes nothing away; another main unit is. This narrows ADR-068 (by Unit ID only) for a directory that has no number for the unit. Placement gives no permission. The position is `MilOccupation`, the number `MilNumber`. `MilBirthDate` is not read. V84 keeps the main unit's name.
+- **The same data everywhere (owner, same day).** `EmploymentContextResolver.who` is the one answer to «who is this person»: number, rank, position, main unit and unit from the source in force. Read by the access request and its reviewer's card (as before), the request and its list, the route's deciders, the approval stamps, the permissions matrix, the account card, «إضافة مستخدم», the administrators' lookup, the delegation search and the person's own menu. A placeholder number gives way to the directory's. It is for display and for the unit an access request is made for: it grants nothing, routes no approval, and does not widen which people a unit's access manager may find.
+- **Names already stored follow.** At the next manual sign-in the new name replaces the one the directory gave before. A name typed by a manager, and HR, first-administrator and platform records, are not touched.
+- **A wrong name does not hide the entry.** When a sign-in would find nobody, the entry is looked for by common login names, only to show it, and the screen says that a sign-in would not find it. Signing in itself is unchanged.
+- **The form starts from the names in force**, also when they come from `.env`; the service account's password already held is used only for the same server and account.
+- Passwords, hashes and keys are never listed. Changing the stable identifier warns: accounts linked earlier are known by it.
+
+**Limits.** The owner's own directory was not available; tried on an in-memory Active Directory and OpenLDAP. The choice applies to the manual sign-in; the automatic one reads Keycloak's claims.
+
+**Evidence.** `ActiveDirectoryDirectBindTest`, `IntegrationSettingsIT`, `DirectorySignInIT`, `PersonDataEverywhereIT`, `integrationSettings.test.ts`, `people.test.ts`, `scenario/directory-variables.mjs`, `scenario/person-data.mjs`.
+
+## ADR-153 People and permission requests appear as in «تنقل» (30 Dec 2026)
+
+**Context.** Owner: review how «تنقل» gives permissions and how a signed-in person asks for one — how the data appears and to whom — and do the same here.
+
+**Found.** The route, the separation of duties, the tracker, the notices and the level and unit chosen at the final step already matched. Differences: a person who signed in without permissions was in nobody's list until they asked or were added; names in the route, log and notices had no rank; the form asked where the permission is needed; the reviewer had a second choice between recommending approval and refusal.
+
+**Decision.**
+- **Seen from the first sign-in.** The person's unit (ADR-152) is kept at every sign-in, and checked again every 15 minutes for units that were set up later. The unit's permission table lists them, marked «دخل بلا صلاحيات», and an open request is marked by its number. Seen by whoever manages the access of that unit, not by managers of other units. Being listed grants nothing. A manager who removes the person does not see them there until they sign in again (V85: `placed_org_id`, view `signed_in_unit`).
+- **«دخلوا بلا وحدة».** Someone whose unit is not known here is shown to a manager over everything only; one press puts them in the chosen unit.
+- **The form asks two things:** what is needed, and why (optional). «تحتاجها خارج وحدتك؟» is folded. When nothing is said, the final step starts at the person's own unit (the chain approver: with the units below).
+- **The reviewer** has «موافق», «إرجاع للتعديل» and «رفض الطلب», and reads in which capacity and for which units they decide.
+- **Rank before the name** in the route, the log, the advice and the notices, from the source in force (view `person_ranked`).
+
+**Kept different.** The direct «تعيين» button (owner, 21 Nov); «إرجاع للتعديل»; someone who already has permissions may ask for more; someone with no known unit cannot send a request.
+
+**Evidence.** `DirectorySignInIT.seenFromTheFirstSignIn`, `WorkflowGraphIT.askingForPermissions`, `accessGrants.test.ts`, `scenario/access-as-tanaqul.mjs`.
+
+## ADR-154 The fonts of «تنقل» (30 Dec 2026)
+
+**Context.** Owner: the font, and the font of the logo, should be those of «تنقل».
+
+**Decision.**
+- **Screens and both sign-in pages** use Noto Kufi Arabic in the three weights of «تنقل» (400, 500, 700), from local files. Rules that asked for bold are now really drawn bold, so unit names in the trees are 500 to stay whole beside their counts.
+- **The logo** was already Cairo, as that of «تنقل». The name beside the mark in the top bar was ordinary text; it is now the logo's own outlines. The identity provider's page shows the whole logo in place of the mark and Latin text.
+- Small headings are in the same face, without space between joined letters.
+- Map labels keep Noto Sans Arabic: the file belongs to the installed map package.
+
+**Consequence.** TMRKZ's own look of the identity provider's page is part of the image `tmrkz/keycloak`. The page in use is Keycloak's own (`keycloak.v2`, owner, 19 Nov), which is unchanged, so no new image is needed unless `TMRKZ_KEYCLOAK_LOGIN_THEME=tmrkz` is chosen.
+
+**Evidence.** `scenario/font-look.mjs` (nine pages at three widths: no page wider than its window).
+
+## ADR-155 «إدارة الخرائط»: maps added from the screen (30 Dec 2026)
+
+**Context.** Owner: where can a new map be added or uploaded, as in «تنقل»; then: build the same.
+
+**Decision.**
+- **One page**, «إدارة النظام» ← «إدارة الخرائط»: choose a file or a whole folder, the server checks and converts it, look at it, publish it. System administrator only, checked on every call. Nothing reaches people before «نشر».
+- **Accepted:** PMTiles and MBTiles; tile folders inside ZIP/TAR; GeoTIFF, and PNG/JPEG with a world file; a picture without coordinates, placed by its four corners; GeoJSON, KML, KMZ, GPX, Shapefile, GeoPackage features. An unnamed coordinate system is asked for, never guessed. Sheets of several scales in one folder are grouped by the scale in their names, otherwise estimated from their ground size and marked «مُقدّر».
+- **Refused with the reason:** BigTIFF, heights and 16-bit images, AVIF tiles, raster GeoPackage, TopoJSON, archives with a password, files cut short.
+- **On every map** a «الخرائط» button appears once a map is published: one background, any layers over it, remembered in that browser. A map can be the default, hidden, archived, replaced by a new version, or limited to chosen units and those below them (checked on the server for the files too).
+- **Sending** is in parts of 8 MB and continues where it stopped; unfinished ones are removed after 7 days. Limits: 20 GB (`tmrkz.map-library.max-upload-gb`) and 5,000 files, and the disk must have room.
+- **Plain Java, no new dependency** and so no new image: PMTiles reader/writer, read-only SQLite reader, tiler; the coordinate transformation is PostGIS's. One conversion at a time; a restart resumes it.
+- Files are under `map-library` in the files volume. The originals are deleted on publishing; the converted file is served in ranges.
+
+**Different from «تنقل».** No road-routing network, no internet tile addresses (production is offline), no server inbox folder.
+
+**Consequences.** The added maps are pictures: slope and land checks still use the installed terrain package. The older «حزم الخرائط» ZIP packages are unchanged. V86 adds `map_upload` and `map_library`. `ops/backup.sh` includes the converted maps up to 2 GB; above that it says to copy the folder.
+
+**Evidence.** `MapFilesTest`, `MapLibraryIT`, `library.test.ts`, `mapUpload.test.ts`, `scenario/map-library.mjs`.
+
+## ADR-156 Sizes are the person's (30 Dec 2026)
+
+**Context.** Owner, with a photo of the separator between a map and its card: free to change the size as in Windows, to minimise it, and the same everywhere in the app.
+
+**Decision.**
+- **Every separator between panels is dragged**: all map pages, the home page, settings, support, the studios, the file reading page. Dragged to its edge the panel folds away (or to its strip, where the page has «تصغير»); one click on the mark, or dragging it back, opens it; two clicks give the usual size. The arrow keys work too.
+- **Heights:** the route strip under the request map, and the map of the home page. Lists with their own scroll bar are pulled by their corner.
+- **الموقف العملياتي:** the layers and the units panel over the map; the card and the key beside them follow.
+- **Windows** over the page are resized by their edges and corners, and open at their usual size each time.
+- The main panel (the map) takes the rest and never gets narrower than 240 px. Widths are kept for each page in the person's own browser (`tmrkz-split-*`), nothing on the server. On a phone (up to 760 px) the pages stay one column, without separators.
+- One piece, `components/Resize.tsx`, sets the grid's columns over the page's own layout; the older divider of the permissions page stays.
+
+**Evidence.** `splits.test.ts`, `scenario/resize.mjs` (dragged with the mouse in Edge); dragged by hand-made check in Chromium 105, the age of the VM's browser.

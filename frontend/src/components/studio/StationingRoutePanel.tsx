@@ -7,6 +7,7 @@ import { PURPOSE_TITLE, type Purpose } from '../../lib/requestPurpose';
 import { emptyRoute, routeGraph, setApproves, setLabel, setLast, withLevels, type RouteValues } from '../../lib/stationingRoute';
 import { FlowCanvas } from './FlowCanvas';
 import { OrgPicker } from './PlacePicker';
+import { Splits } from '../Resize';
 
 const nothing = () => undefined;
 const NONE = new Map<string, string>();
@@ -78,6 +79,7 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
   const copyable = others.filter((r) => r.purpose !== purpose && (r.draft || r.published));
   return (
     <div className="fs-body fs-route-body" data-testid="stationing-route" data-purpose={purpose}>
+      <Splits id="route-studio" main={1} />
       <aside className="fs-palette fs-route-levels" aria-label="مستويات المسار">
         <h3>من يعتمد في التسلسل</h3>
         <small className="muted">المستويات كما يرسلها Oracle. يصعد الطلب من الوحدة الطالبة إلى آخر مستوى تحدده{route.stages.finalByPermission ? '، ولا يبلغ الوحدة الرئيسية: لا توقّع، وينتهي التسلسل تحتها أياً كان مستواها' : ''}.</small>

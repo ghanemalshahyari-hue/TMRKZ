@@ -14,8 +14,8 @@ import ae.mover.common.Db;
 
 /**
  * The people an access manager may see and act on (ADR-027). A global access manager reaches everyone. A scoped one
- * reaches <em>members</em> — people affiliated with, or holding a current grant homed in, an organisation inside their
- * MANAGE_ACCESS authority — and <em>bridges</em>: people of other organisations holding a current grant on a site that
+ * reaches <em>members</em> — people affiliated with, placed by their own sign-in in (ADR-153), or holding a current grant homed
+ * in, an organisation inside their MANAGE_ACCESS authority — and <em>bridges</em>: people of other organisations holding a current grant on a site that
  * authority administers, the explicit, scoped way cross-organisation work is set up (by a manager whose authority covers
  * the person). Members come with their identifiers, bridges with name and organisation only. Nobody else is listed,
  * searched, linked, granted or explained.
@@ -67,7 +67,9 @@ public class DirectoryScope {
              or exists (select 1 from membership dm where dm.person_id = x.id and (dm.valid_to is null or dm.valid_to > now())
                        and dm.organization_id = any(string_to_array(:dir_orgs, ',')::uuid[]))
              or exists (select 1 from unit_member du where du.person_id = x.id and du.ended_at is null
-                       and du.organization_id = any(string_to_array(:dir_orgs, ',')::uuid[])))""";
+                       and du.organization_id = any(string_to_array(:dir_orgs, ',')::uuid[]))
+             or exists (select 1 from signed_in_unit ds where ds.person_id = x.id
+                       and ds.organization_id = any(string_to_array(:dir_orgs, ',')::uuid[])))""";
 
     /** SQL: person {@code x} holds a current grant on a site of the reach (parameter {@code dir_sites}). */
     public static final String BRIDGE = """

@@ -262,8 +262,13 @@ with `manifest.json` and one background file at the root:
 `kind` is ROADS, AERIAL or FACILITY_PLAN; `format` is SVG_OVERLAY or RASTER_IMAGE (PNG/JPEG), optionally with a GEOJSON
 `source` file. The package is checked (checksums, safe names, size and compression limits, SVG without scripts or
 external references), stored on the files volume, previewed by the manager and activated or disabled with a reason.
-PMTiles, MBTiles and XYZ tile sets are refused (no renderer). Uploaded packages are part of `ops/backup.sh` (files
+PMTiles, MBTiles and XYZ tile sets are not packages: add them in «إدارة الخرائط» (below). Uploaded packages are part of `ops/backup.sh` (files
 volume). Never upload imagery without a licence; the map states when no aerial imagery is installed.
+
+**Adding a map from the screen (ADR-155).** «إدارة النظام» ← «إدارة الخرائط», system administrator. Files are kept under
+`map-library` in the files volume: `uploads` (unfinished, removed after 7 days) and `items` (one folder per map). Limit per upload:
+`tmrkz.map-library.max-upload-gb` (20). `ops/backup.sh` includes the converted maps up to 2 GB together; above that it leaves
+them out and says so: copy the folder once by hand.
 
 ## Acceptance test environment (fictional)
 

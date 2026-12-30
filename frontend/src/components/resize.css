@@ -1,0 +1,42 @@
+/* Sizes are the person's (ADR-156). Nothing here needs a browser newer than 105. */
+.rz-probe { position: absolute; width: 0; height: 0; overflow: hidden; }
+.rz-grip { position: absolute; z-index: 9; top: 0; bottom: 0; cursor: col-resize; touch-action: none; outline: none !important; box-shadow: none !important; }
+.rz-grip::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: transparent; transition: background 0.12s; }
+/* the mark follows the scroll, so it stays in view beside a long page */
+.rz-grip > i { position: sticky; top: 45vh; display: block; width: 5px; height: 38px; margin: 40px auto 0; border-radius: 4px; background: var(--muted, #8a7f6e); opacity: 0.5; }
+.rz-grip:hover::before, .rz-grip:focus-visible::before, .rz-grip.on::before { background: var(--accent, #8b5a2b); }
+.rz-grip:hover > i, .rz-grip:focus-visible > i, .rz-grip.on > i, .rz-grip[data-folded] > i { background: var(--accent, #8b5a2b); opacity: 1; }
+.rz-grip[data-folded] > i { width: 8px; height: 64px; }
+.rz-rowbox { position: relative; flex: none; height: 10px; }
+.rz-row { left: 0; right: 0; cursor: row-resize; display: grid; place-items: center; }
+.rz-row::before { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 2px; margin: -1px 0 0; }
+.rz-row > i { position: static; width: 38px; height: 5px; margin: 0; }
+.rz-row[data-folded] > i { width: 64px; height: 7px; }
+.rz-float { bottom: auto; }
+.rz-float > i { position: absolute; top: 50%; left: 50%; margin: -19px 0 0 -2.5px; }
+.rz-tall { flex: none !important; min-height: 0 !important; overflow: auto; }
+.tz-dash-mapbox.rz-tall { overflow: hidden; }
+[data-split-folded] { visibility: hidden !important; min-width: 0 !important; min-height: 0 !important; height: 0; padding: 0 !important; border: 0 !important; overflow: hidden !important; }
+[data-split-folded] * { visibility: hidden !important; }
+body.is-resizing { cursor: col-resize; -webkit-user-select: none; user-select: none; }
+dialog.rz-edge * { cursor: inherit !important; }
+@media (max-width: 760px) { .rz-grip, .rz-rowbox { display: none; } }
+
+/* a list with its own scroll bar is pulled longer or shorter by its corner; its usual limit ends once it is pulled */
+.sw-tree, .sw-list, .ud-tree > ul, .au-tree, .au-hits, .ua-tree, .fr-tree, .fr-msgs, .ad-tree, .aw-tree > .aw-nodes, .aw-table, .access-tree, .ml-table, .int-attr-scroll, .start-fresh-units,
+.mu-below .table-scroll, .lp-side, .fr-picture-main, .rq-direct-tree .ut-nodes[role='tree'], .fs-levels, .tz-posture3-layers { resize: vertical; }
+.sw-tree[style*='height'], .sw-list[style*='height'], .ud-tree > ul[style*='height'], .au-tree[style*='height'], .au-hits[style*='height'], .ua-tree[style*='height'], .fr-tree[style*='height'],
+.fr-msgs[style*='height'], .ad-tree[style*='height'], .aw-tree > .aw-nodes[style*='height'], .aw-table[style*='height'], .access-tree[style*='height'], .ml-table[style*='height'],
+.int-attr-scroll[style*='height'], .start-fresh-units[style*='height'], .mu-below .table-scroll[style*='height'], .lp-side[style*='height'], .fr-picture-main[style*='height'],
+.rq-direct-tree .ut-nodes[role='tree'][style*='height'], .fs-levels[style*='height'] { max-height: none; min-height: 80px; }
+
+/* الموقف العملياتي: the panels over its map */
+@media (min-width: 961px) {
+  .tz-posture3-workspace[style*='--p3-units'] > .tz-posture3-units { width: var(--p3-units); }
+  .tz-posture3-workspace[style*='--p3-units'] > .tz-posture3-detail, .tz-posture3-workspace[style*='--p3-units'] > .tz-posture3-legend { right: calc(var(--p3-units) + 32px); }
+  /* the map's own button stands in the corner that a folded list leaves */
+  .tz-posture3-workspace[style*='--p3-units'] > .tz-posture3-legend { right: max(calc(var(--p3-units) + 32px), 170px); }
+  .tz-posture3-workspace[style*='--p3-layers'] > .tz-posture3-layers { width: var(--p3-layers); }
+  .tz-posture3-units[data-split-folded] { height: auto; }
+}
+@media (max-width: 960px) { .rz-float { display: none; } }

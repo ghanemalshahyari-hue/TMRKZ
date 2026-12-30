@@ -419,7 +419,11 @@ select.sw-input { appearance: auto; }
 .int-attr-table th, .int-attr-table td { text-align: start; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .int-attr-table th { position: sticky; top: 0; background: var(--paper); color: var(--muted); font-weight: 600; z-index: 1; }
 .int-attr-table tr:last-child td { border-bottom: 0; }
-.int-attr-table td[dir='ltr'] { word-break: break-word; }
+.int-attr-table td[dir='ltr'], .int-attr-table bdi { word-break: break-word; }
+.int-pick { max-height: none; }
+.int-pick select { width: 100%; min-width: 190px; max-width: 380px; }
+.int-missing { color: var(--red); font-weight: 600; }
+.int-find { max-width: 260px; }
 .int-connect { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .int-connect > b { display: block; }
 .int-connect > small { display: block; margin-top: 4px; }

@@ -155,11 +155,9 @@ public class OutboxProcessor {
         UUID creator = (UUID) r.get("created_by");
         Map<String, Object> asked = jdbc.sql("""
                 select a.person_id, array_to_string(a.granted, ',') as granted, a.recommend_reject, a.reviewed_name, o.name as unit,
-                       coalesce(nullif(coalesce(h.rank_name, d.rank), '') || ' ', '') || p.display_name as person, q.last_note
-                from access_request a join request q on q.id = a.request_id join person p on p.id = a.person_id
-                join organization o on o.id = a.unit_org_id left join person_directory_profile d on d.person_id = p.id
-                left join hr_person h on p.source = 'HR' and h.external_id = p.source_external_id
-                  and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
+                       p.name as person, q.last_note
+                from access_request a join request q on q.id = a.request_id join person_ranked p on p.id = a.person_id
+                join organization o on o.id = a.unit_org_id
                 where a.request_id = :r""").param("r", requestId).query().listOfRows().stream().findFirst().orElse(null);
         if (asked != null) {
             accessEvent(eventId, type, payload, requestId, number, asked);
@@ -213,7 +211,7 @@ public class OutboxProcessor {
             case "REQUEST_REJECTED", "REQUEST_RETURNED" -> {
                 boolean rejected = "REQUEST_REJECTED".equals(type);
                 String by = jdbc.sql("""
-                        select stage_name || ' (' || actor_name || ')' from decision where request_id = :r and decision in ('REJECT', 'RETURN')
+                        select stage_name || ' (' || coalesce((select w.name from person_ranked w where w.id = actor_person_id), actor_name) || ')' from decision where request_id = :r and decision in ('REJECT', 'RETURN')
                         order by decided_at desc limit 1""").param("r", requestId).query(String.class).optional().orElse("");
                 notify(eventId, person, type, (rejected ? "رُفض طلب صلاحيتك " : "أُعيد طلب صلاحيتك للتعديل ") + number, by + note, requestId, MINE);
             }

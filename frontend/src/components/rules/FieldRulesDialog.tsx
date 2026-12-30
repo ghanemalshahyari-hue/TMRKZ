@@ -6,6 +6,7 @@ import { CHANGE_POLICIES } from '../../lib/labels';
 import { FACT_SUBJECTS, type RuleSubject } from '../../lib/rules';
 import { Dialog, DialogHead } from '../ui';
 import { RuleEditor } from './RuleEditor';
+import { Splits } from '../Resize';
 
 type StageRef = { key: string; name: string };
 type FieldState = { id: string; label: string; visible: boolean; required: boolean };
@@ -104,6 +105,7 @@ export function FieldRulesDialog({
     <Dialog open onClose={onClose} className="large-dialog">
       <DialogHead eyebrow="قواعد الحقول" title={'قواعد الحقل «' + field.label + '»'} small={'المعرف ' + field.id + ' — ثابت بين الإصدارات'} onClose={onClose} />
       <div className="dialog-content rules-layout">
+      <Splits id="field-rules" main={0} />
         <div>
           {!field.visible && <p className="note orange micro">الحقل مخفي دائماً (عمود «ظاهر»)؛ قاعدة الظهور لا أثر لها حتى يُظهر.</p>}
           <RuleEditor title="يظهر الحقل عندما" empty="يظهر دائماً" value={visibleWhen} subjects={subjects} onChange={setVisibleWhen} />

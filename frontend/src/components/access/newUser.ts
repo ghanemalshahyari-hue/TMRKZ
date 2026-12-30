@@ -31,12 +31,12 @@ export const whoBody = (w: Who): Pick<NewUserBody, 'personId' | 'employeeNo' | '
 
 /** The short line under a person's name: number, login, unit, and what they already hold. */
 export function personLine(p: NewUserPerson): string {
-  return [p.employeeNo, p.userId, p.unitName ?? (p.userOf ? 'مستخدم في: ' + p.userOf : null)].filter(Boolean).join(' · ');
+  return [p.rank, p.employeeNo, p.userId, p.position, p.unitName ?? (p.userOf ? 'مستخدم في: ' + p.userOf : null)].filter(Boolean).join(' · ');
 }
 
 /** The search finds nobody but the text can be a User ID: what the directory said about it, in one sentence. */
 export function loginNote(l: NewUserLogin): { text: string; warn: boolean } {
-  if (l.directory === 'FOUND') return { text: 'وُجد في الدليل المؤسسي' + (l.employeeNo ? ' · ' + l.employeeNo : '') + (l.unitName ? ' · ' + l.unitName : ''), warn: false };
+  if (l.directory === 'FOUND') return { text: ['وُجد في الدليل المؤسسي', l.rank, l.employeeNo, l.position, l.mainUnit !== l.unitName ? l.mainUnit : null, l.unitName].filter(Boolean).join(' · '), warn: false };
   if (l.directory === 'NOT_FOUND') return { text: 'لا يوجد في الدليل المؤسسي حساب بهذا الرقم. تأكد من كتابته قبل الإضافة.', warn: true };
   return { text: 'لا يوجد في تمركز بعد. يظهر اسمه ورقمه عندما يسجّل دخوله أول مرة بهذا الحساب.', warn: false };
 }

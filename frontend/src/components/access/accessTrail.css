@@ -55,3 +55,6 @@
   .at-node::after { display: none; }
   .ad-reach, .ad-tree { padding-inline-start: 0; margin-inline-start: 0; }
 }
+
+/* another unit than the person's own (ADR-153): said only by who opens it */
+.ad-elsewhere > summary { cursor: pointer; padding: 6px 0; font-weight: 600; }

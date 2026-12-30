@@ -22,6 +22,7 @@ import { Dialog, DialogHead, Icon } from '../ui';
 import { AccessAdminDialog, AccountCardDialog, AvailabilityChips, PermitsTab, useRightsCatalogue } from './AccessAdmin';
 import { AddToUnitDialog } from './AddToUnitDialog';
 import { AddUserDialog } from './AddUserDialog';
+import { WithoutUnit } from './WithoutUnit';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UnitFormDialog } from './UnitFormDialog';
 import { takeAddUser } from './addUserLink';
@@ -180,6 +181,8 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
           ))}
         </div>
       </TaskSearch>
+
+      {summary?.global && <WithoutUnit unit={unit} revision={app.revision + reloadKey} onAdded={landed} />}
 
       <div className="aw-cols" ref={colsRef} style={{ '--aw-tree': widths.tree + 'px', '--aw-file': widths.file + 'px' } as CSSProperties}>
         <UnitTree selected={unit?.id ?? null} trail={file && file.id === unit?.id ? file.trail : undefined} onSelect={(u) => choose(u)} revision={app.revision + reloadKey}
@@ -718,7 +721,7 @@ function Manage({
                 </td>
                 {/* added by user ID only: the number stays empty until the first sign-in (owner, 29 Nov 2026), and so does a name nobody typed */}
                 <td className="aw-c-mil"><span className="latin">{p.withoutHr ? '' : p.employeeNo || '—'}</span></td>
-                <td className="aw-c-rank" title={p.rank ? undefined : 'غير متوفر من مصدر الموارد البشرية'}>{p.rank || '—'}</td>
+                <td className="aw-c-rank" title={p.rank ? undefined : 'غير متوفرة في مصدر بيانات الأشخاص'}>{p.rank || '—'}</td>
                 <td className="aw-user">
                   <button className="aw-name" onClick={() => onAccount(p)} title="بطاقة الحساب">
                     <i className={'aw-dot' + (p.active && !p.accessDisabled ? ' on' : '')} title={p.active ? 'نشط' : 'غير نشط'} />
@@ -726,6 +729,8 @@ function Manage({
                   </button>
                   {p.acting && <span className="um-tag">بالإنابة</span>}
                   {p.withoutHr && <span className="um-tag">بدون موارد</span>}
+                  {p.signedIn && !p.effective && <span className="um-tag" data-testid="aw-signed-in" title="دخل بحسابه، وهذه وحدته. لا صلاحية له حتى تُمنح.">دخل بلا صلاحيات</span>}
+                  {p.asking && <span className="um-tag" data-testid="aw-asking" title="له طلب صلاحية ينتظر القرار في «طلبات الصلاحيات»">طلب <bdi className="latin">{p.asking}</bdi></span>}
                   {p.hrUnavailable && <span className="um-tag aw-away" title="لا تذهب إليه الخطوات حتى يعود">غائب</span>}
                   {p.accessDisabled && <span className="um-tag">موقوف</span>}
                   {p.added && <RemoveMember unit={unit} person={p} onDone={onSaved} />}

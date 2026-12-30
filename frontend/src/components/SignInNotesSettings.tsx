@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useApp } from '../lib/app';
 import { DEFAULT_BOARD, LIMITS, NOTE_KIND, boardProblem, moveNote, newNote, visibleNotes, type NoteKind, type SignInBoard, type SignInNote } from '../lib/signInNotes';
+import { Splits } from './Resize';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -48,6 +49,7 @@ export function SignInNotesSettings() {
       </div>
       <p className="micro muted" style={{ margin: '6px 0 12px' }}>تظهر بجانب نموذج الدخول قبل أن يدخل أحد: لا تكتب فيها معلومات شخصية أو حساسة.</p>
       <div className="sg-grid">
+      <Splits id="sign-in-notes" main={0} />
         <div className="sg-edit">
           <label className="field"><span>عنوان اللوحة</span><input aria-label="عنوان اللوحة" maxLength={LIMITS.heading} value={board.heading} onChange={(e) => set({ heading: e.target.value })} /></label>
           <label className="field"><span>السطر تحت العنوان</span><input aria-label="السطر تحت العنوان" maxLength={LIMITS.subheading} value={board.subheading} onChange={(e) => set({ subheading: e.target.value })} /></label>

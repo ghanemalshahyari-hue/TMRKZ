@@ -167,6 +167,14 @@ public class AuditService {
 
     /** The rest of the actions, so the audit page never shows a code (owner, 30 Nov 2026: no English on the screens). */
     private static final Map<String, String> MORE = Map.ofEntries(
+            Map.entry("MAP_LIBRARY_UPLOADED", "رفع خريطة"),
+            Map.entry("MAP_LIBRARY_PUBLISHED", "نشر خريطة"),
+            Map.entry("MAP_LIBRARY_HIDDEN", "إخفاء خريطة"),
+            Map.entry("MAP_LIBRARY_ARCHIVED", "أرشفة خريطة"),
+            Map.entry("MAP_LIBRARY_DEFAULT", "تغيير الخريطة الافتراضية"),
+            Map.entry("MAP_LIBRARY_SETTINGS", "تعديل إعدادات خريطة"),
+            Map.entry("MAP_LIBRARY_CONVERTED_AGAIN", "إعادة تحويل خريطة"),
+            Map.entry("MAP_LIBRARY_DELETED", "حذف خريطة نهائياً"),
             Map.entry("ACCESS_BATCH_SAVED", "حفظ دفعة صلاحيات"),
             Map.entry("ACCESS_OFFER_CHANGED", "تعديل الأدوار القابلة للطلب"),
             Map.entry("ACCESS_REQUEST_FINAL_APPROVED", "اعتماد نهائي لطلب صلاحية"),

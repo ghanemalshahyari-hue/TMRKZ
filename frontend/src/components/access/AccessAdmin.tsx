@@ -1,3 +1,4 @@
+import { personFacts } from '../../lib/people';
 import { useEffect, useState } from 'react';
 import { askReason, askSure } from '../ask';
 import {
@@ -421,6 +422,7 @@ export function AccountCardDialog({ personId, catalogue, onClose, onChanged }: {
           {card.system && <span className="aa-state">حساب نظام</span>}
         </div>
         {card.accessDisabledReason && <p className="aw-muted">سبب الإيقاف: {card.accessDisabledReason}</p>}
+        {personFacts({ position: card.position, mainUnit: card.mainUnit, unit: card.unit }) || card.rank ? <><h4>بياناته</h4><p data-testid="account-facts">{[card.rank, personFacts({ position: card.position, mainUnit: card.mainUnit, unit: card.unit })].filter(Boolean).join(' · ')}</p></> : null}
         <h4>الوحدات</h4>
         <p>{card.units.map((u) => u.name + (u.how === 'HR' ? '' : u.how === 'ACTING' ? ' (بالإنابة)' : ' (مضاف)')).join('، ') || '—'}</p>
         <h4>الصلاحيات السارية</h4>

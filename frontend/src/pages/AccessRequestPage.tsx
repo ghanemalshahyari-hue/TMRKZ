@@ -92,7 +92,8 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
   const [mine, setMine] = useState<AccessMine | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [reason, setReason] = useState('');
-  const [scope, setScope] = useState<AccessScope>({ mode: 'UNIT', ids: [] });
+  // null: their own unit, the level being the approver's choice (ADR-153, as «تنقل»); another unit is said only by who opens it
+  const [scope, setScope] = useState<AccessScope | null>(null);
   const [busy, setBusy] = useState(false);
   const none = app.me.permissions.length === 0;
   const [fyi, setFyi] = useState<OverviewItem[]>([]);
@@ -119,13 +120,13 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
   // the scopes the chosen roles allow (set by the system administrator); a choice they no longer allow moves to their default
   const allowedScopes = useMemo(() => scopesFor(offered.filter((r) => roles.includes(r.code))), [offered, roles]);
   useEffect(() => {
-    if (allowedScopes.start && !allowedScopes.modes.includes(scope.mode as ScopeMode)) setScope({ mode: allowedScopes.start, ids: [] });
-  }, [allowedScopes, scope.mode]);
+    if (scope && allowedScopes.start && !allowedScopes.modes.includes(scope.mode as ScopeMode)) setScope({ mode: allowedScopes.start, ids: [] });
+  }, [allowedScopes, scope?.mode]);
   const send = async () => {
     setBusy(true);
     try {
-      if (returned) await api.resubmitAccessRequest(returned.id, { roles, reason, scope });
-      else await api.submitAccessRequest({ roles, reason, scope });
+      if (returned) await api.resubmitAccessRequest(returned.id, { roles, reason, scope: scope ?? undefined });
+      else await api.submitAccessRequest({ roles, reason, scope: scope ?? undefined });
       setRoles([]);
       setReason('');
       app.toast('أُرسل طلبك');
@@ -179,8 +180,9 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
             <p className="muted">لديك كل الصلاحيات التي يمكن طلبها من هنا.</p>
           ) : (
             <>
+              <p className="muted" style={{ margin: 0 }}>اختر ما تحتاجه. هذا طلب فقط: يقرر المعتمد ما يُمنح فعلاً، وقد يختلف عمّا طلبت.</p>
               {returned && <p className="error-text" data-testid="access-returned">أُعيد طلبك {returned.number} للتعديل{returned.note ? ': ' + returned.note : ''}. عدّله وأرسله مرة أخرى.</p>}
-              {/* the same three questions, in the same order, as «إضافة مستخدم» (ADR-133) */}
+              {/* what and why, as «تنقل» asks (ADR-153); the approver chooses the level and the unit */}
               <section className="au-step" aria-labelledby="ar-what">
                 <h3 id="ar-what"><i>1</i> ماذا تحتاج أن تعمل؟</h3>
                 <div className="au-roles">
@@ -192,21 +194,21 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
                   ))}
                 </div>
               </section>
-              <section className="au-step" aria-labelledby="ar-where">
-              <h3 id="ar-where"><i>2</i> أين؟</h3>
-              <ScopeChoice scope={scope} setScope={setScope} units={mine.scopeUnits ?? []} sites={mine.scopeSites ?? []} allowed={allowedScopes.modes} current={mine.identity?.unitId ?? null} />
-              </section>
               <section className="au-step" aria-labelledby="ar-why">
-                <h3 id="ar-why"><i>3</i> لماذا تحتاجها؟ <small className="muted">(اختياري)</small></h3>
+                <h3 id="ar-why"><i>2</i> لماذا تحتاجها؟ <small className="muted">(اختياري)</small></h3>
                 <textarea aria-label="سبب الطلب" rows={3} placeholder="جملة واحدة تكفي: عملك وما تحتاجه." value={reason} onChange={(e) => setReason(e.target.value)} />
               </section>
+              <details className="ad-elsewhere" data-testid="access-elsewhere" open={!!scope} onToggle={(e) => setScope(e.currentTarget.open ? scope ?? { mode: 'UNIT', ids: [] } : null)}>
+                <summary>تحتاجها خارج وحدتك؟ <small className="muted">(اختياري)</small></summary>
+                {scope && <ScopeChoice scope={scope} setScope={setScope} units={mine.scopeUnits ?? []} sites={mine.scopeSites ?? []} allowed={allowedScopes.modes} current={mine.identity?.unitId ?? null} />}
+              </details>
               {/* say what still holds the button (owner, 29 Nov 2026: a disabled button with no reason looked broken) */}
               {(() => {
                 const missing = [
                   !roles.length && 'اختر صلاحية واحدة على الأقل',
                   !mine.unit && 'لا توجد لك وحدة بعد',
-                  scope.mode === 'UNITS' && !scope.ids.length && 'اختر وحدة واحدة على الأقل من الشجرة',
-                  scope.mode === 'SITES' && !scope.ids.length && 'اختر موقعاً واحداً على الأقل',
+                  scope?.mode === 'UNITS' && !scope.ids.length && 'اختر وحدة واحدة على الأقل من الشجرة',
+                  scope?.mode === 'SITES' && !scope.ids.length && 'اختر موقعاً واحداً على الأقل',
                 ].filter(Boolean) as string[];
                 return (
                   <>
@@ -238,7 +240,7 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
                   <span><b className="latin">{r.number}</b> · <b data-testid="access-status">{r.statusLabel ?? STATUS[r.status] ?? r.status}</b> · {fullDate(r.submittedAt)}</span>
                   {['SUBMITTED', 'RETURNED'].includes(r.status) && <button className="button compact danger" data-testid="access-withdraw" onClick={() => withdraw(r.id, r.number)}>إلغاء الطلب</button>}
                 </div>
-                <div className="micro"><b>طلبت:</b> {r.requested.map((x) => x.name).join('، ')} — {r.scope ? SCOPE_MODES.find(([m]) => m === r.scope!.mode)?.[1] : 'النطاق الافتراضي للصلاحية'}{r.scopeNames?.length ? ': ' + r.scopeNames.join('، ') : ''}</div>
+                <div className="micro"><b>طلبت:</b> {r.requested.map((x) => x.name).join('، ')}{r.scope ? ' — ' + SCOPE_MODES.find(([m]) => m === r.scope!.mode)?.[1] : ''}{r.scopeNames?.length ? ': ' + r.scopeNames.join('، ') : ''}</div>
                 {r.reason && <div className="micro"><b>السبب:</b> {r.reason}</div>}
                 {r.status === 'APPROVED' && <div className="micro"><b>فُعّل:</b> {r.granted.map((x) => x.name).join('، ') || 'لا شيء جديد'}</div>}
                 {r.status === 'REJECTED' && r.note && <div className="micro"><b>سبب الرفض:</b> {r.note}</div>}

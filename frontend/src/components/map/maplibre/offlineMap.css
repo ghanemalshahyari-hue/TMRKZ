@@ -42,3 +42,116 @@
   direction: rtl;
   font-family: Arabic, system-ui, sans-serif;
 }
+/* «الخرائط» (ADR-155): the published maps, one button on every map */
+.ml-library {
+  position: absolute;
+  z-index: 5;
+  bottom: 34px;
+  inset-inline-end: 10px;
+  direction: rtl;
+  font: 13px/1.5 Arabic, Tahoma, Arial, sans-serif;
+}
+/* beside «الخريطة كاملة»: the other corner holds the key of the map */
+.ml-library.beside {
+  inset-inline-start: 148px;
+  inset-inline-end: auto;
+}
+.ml-library.beside .ml-library-panel {
+  inset-inline-start: -138px;
+  inset-inline-end: auto;
+}
+/* الموقف العملياتي: its list covers that side, its key is elsewhere */
+.tz-posture3 .ml-library.beside {
+  inset-inline-start: auto;
+  inset-inline-end: 10px;
+}
+.tz-posture3 .ml-library.beside .ml-library-panel {
+  bottom: 0;
+  inset-inline-start: auto;
+  inset-inline-end: 162px;
+}
+.ml-library-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d9d0c0;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: #2c2620;
+  font: inherit;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+.ml-library-button .icon {
+  width: 15px;
+  height: 15px;
+}
+.ml-library-panel {
+  position: absolute;
+  bottom: 38px;
+  inset-inline-end: 0;
+  width: 250px;
+  max-width: calc(100vw - 40px);
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid #d9d0c0;
+  border-radius: 10px;
+  background: #fffdf9;
+  color: #2c2620;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+.ml-library-panel b {
+  display: block;
+  margin: 2px 0 4px;
+  font-size: 12px;
+  color: #6d6354;
+}
+.ml-library-panel label + b,
+.ml-library-row + b {
+  margin-top: 10px;
+}
+.ml-library-panel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  cursor: pointer;
+}
+.ml-library-panel label span {
+  overflow-wrap: anywhere;
+}
+.ml-library-panel label i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ml-library-row {
+  display: flex;
+  align-items: center;
+}
+.ml-library-go {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #6d6354;
+  cursor: pointer;
+}
+.ml-library-go:hover {
+  background: #f1e9dc;
+}
+.ml-library-go .icon {
+  width: 16px;
+  height: 16px;
+}
+:root[data-theme='dark'] .ml-library-button, :root[data-theme='dark'] .ml-library-panel { border-color: #45413a; background: #22211d; color: #e6e4e0; }
+:root[data-theme='dark'] .ml-library-panel b { color: #b9b2a4; }

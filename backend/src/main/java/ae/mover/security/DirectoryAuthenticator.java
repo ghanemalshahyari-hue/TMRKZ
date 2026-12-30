@@ -56,8 +56,11 @@ public class DirectoryAuthenticator {
 
     private static final Logger log = LoggerFactory.getLogger(DirectoryAuthenticator.class);
     private static final Pattern ATTRIBUTE = Pattern.compile("^[A-Za-z][A-Za-z0-9-]{0,63}$");
+    /** Attributes that hold a password, its hash or a key (userPassword, unicodePwd, LAPS, Samba, Kerberos). */
+    private static final Pattern SECRET = Pattern.compile("(?i)passw(?!ordexpir)|pwd(?!last)|principalkey|supplementalcredentials|recoveryinformation|privatekey|secret");
     /** Active Directory's own names, read next to the configured ones when people bind as {@code user@domain} (ADR-100). */
-    private static final java.util.List<String> AD_NAMES = java.util.List.of("sAMAccountName", "userPrincipalName", "objectGUID", "entryUUID");
+    private static final java.util.List<String> AD_NAMES = java.util.List.of("sAMAccountName", "userPrincipalName", "objectGUID", "entryUUID",
+            LdapProperties.AD_USER_NUMBER);
     /**
      * A login that may be placed in a direct-bind pattern: letters, digits, dot, hyphen and underscore only, so it can change
      * neither a DN nor a UPN (nothing to escape, nothing to inject); anything else is the uniform wrong-credentials answer.
@@ -152,6 +155,11 @@ public class DirectoryAuthenticator {
             if (!p.configured()) {
                 return new InspectResult(false, "NOT_CONFIGURED", "الإعدادات غير مكتملة.", null, null, java.util.List.of());
             }
+            try {
+                checkAttributes(p.usernameAttribute()); // the names go into a search filter
+            } catch (DirectoryException e) {
+                return new InspectResult(false, "INPUT", "أسماء السمات أو صنف الكائن غير صالحة.", null, null, java.util.List.of());
+            }
             if (login == null || login.isBlank()) {
                 return new InspectResult(false, "INPUT", "اكتب اسم دخول مستخدم تجريبي للعرض.", null, null, java.util.List.of());
             }
@@ -187,7 +195,12 @@ public class DirectoryAuthenticator {
                 return inspectFailure(e);
             }
             try {
-                SearchResult entry = entryAllAttributes(ctx, target);
+                Found found = entryAllAttributes(ctx, target, asUser && canUserBind);
+                if (found == null) {
+                    return new InspectResult(false, "NO_ENTRY", "نجح الاتصال والربط، لكن لا سجل باسم «" + target + "» تحت قاعدة البحث."
+                            + " راجع «قاعدة البحث (Base DN)» أو جرّب اسماً آخر.", null, null, java.util.List.of());
+                }
+                SearchResult entry = found.entry();
                 java.util.List<InspectAttr> attrs = readAll(entry.getAttributes());
                 String display = null;
                 for (InspectAttr at : attrs) {
@@ -198,6 +211,10 @@ public class DirectoryAuthenticator {
                     if (display == null && at.name().equalsIgnoreCase("cn") && !at.values().isEmpty()) {
                         display = at.values().get(0);
                     }
+                }
+                if (!found.asSignIn()) {
+                    return new InspectResult(true, "FOUND_OTHERWISE", "قُرئ السجل، لكن الدخول بالإعدادات الحالية لن يجده:"
+                            + " صحّح «اسم الدخول» أو «صنف الكائن» أدناه ثم احفظ.", entry.getNameInNamespace(), display, attrs);
                 }
                 return new InspectResult(true, step, "قُرئ سجل المستخدم من الدليل.", entry.getNameInNamespace(), display, attrs);
             } catch (DirectoryException e) {
@@ -225,46 +242,40 @@ public class DirectoryAuthenticator {
                 null, null, java.util.List.of());
     }
 
-    /** Exactly one entry for {@code login} under the users DN, with every attribute returned (not only the mapped ones). */
-    private SearchResult entryAllAttributes(LdapContext ctx, String login) throws NamingException, DirectoryException {
-        boolean ad = props().upnSuffix() != null;
-        String filter;
-        Object[] args;
-        if (ad) {
-            filter = "(&(objectClass=" + props().userObjectClass() + ")(|(sAMAccountName={0})(userPrincipalName={1})))";
-            args = new Object[]{login, login + "@" + props().upnSuffix()};
-        } else {
-            filter = "(&(objectClass=" + props().userObjectClass() + ")(" + props().usernameAttribute() + "={0}))";
-            args = new Object[]{login};
+    /** An inspected entry; {@code asSignIn}: a sign-in with these settings would find it too. */
+    private record Found(SearchResult entry, boolean asSignIn) {
+    }
+
+    /** The login names of common directories, tried when the configured one finds nobody: only to show the entry, never to sign in. */
+    private static final String ANY_LOGIN = "(&(|(objectClass=person)(objectClass=user)(objectClass=account)(objectClass=posixAccount))"
+            + "(|(sAMAccountName={0})(uid={0})(userPrincipalName={0})(userPrincipalName={1})(mail={1})(employeeNumber={0})(employeeID={0})(cn={0})))";
+
+    /**
+     * The entry of {@code login} with every attribute (ADR-152). First exactly as a sign-in finds it; when that finds nobody the
+     * login attribute or the object class of the settings may be the wrong one, which is what the person came to correct: then by
+     * the login names common directories use. Null when the directory holds no such entry under the search base.
+     */
+    private Found entryAllAttributes(LdapContext ctx, String login, boolean bound) throws NamingException, DirectoryException {
+        LdapProperties p = props();
+        String suffix = p.upnSuffix() != null ? p.upnSuffix() : LdapProperties.domainOf(p.usersDn());
+        String upn = suffix == null ? login : login + "@" + suffix;
+        String signIn = p.upnSuffix() != null ? adFilter(bound) : "(&(objectClass=" + p.userObjectClass() + ")(" + p.usernameAttribute() + "={0}))";
+        SearchResult r = everything(ctx, signIn, login, upn);
+        if (r != null) {
+            return new Found(r, true);
         }
+        r = everything(ctx, ANY_LOGIN, login, upn);
+        return r == null ? null : new Found(r, false);
+    }
+
+    /** The one entry of a filter with every attribute, the operational ones too (a standard directory's entryUUID); null for none. */
+    private SearchResult everything(LdapContext ctx, String filter, String login, String upn) throws NamingException, DirectoryException {
         SearchControls controls = new SearchControls();
         controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
         controls.setCountLimit(2);
         controls.setTimeLimit(props().readTimeoutMs());
-        controls.setReturningAttributes(null); // every attribute the entry carries
-        NamingEnumeration<SearchResult> results = ctx.search(props().usersDn(), filter, args, controls);
-        SearchResult first = null;
-        int count = 0;
-        try {
-            while (results.hasMore()) {
-                SearchResult r = results.next();
-                count++;
-                if (first == null) {
-                    first = r;
-                }
-            }
-        } catch (javax.naming.SizeLimitExceededException e) {
-            count = 2;
-        } catch (javax.naming.PartialResultException e) {
-            // Active Directory continuation references after this domain's entries (as in search()); ignored.
-        }
-        if (count == 0) {
-            throw invalid();
-        }
-        if (count > 1) {
-            throw new DirectoryException(Failure.AMBIGUOUS, "more than one directory entry for the login name", null);
-        }
-        return first;
+        controls.setReturningAttributes(new String[]{"*", "+"});
+        return one(ctx.search(props().usersDn(), filter, new Object[]{login, upn}, controls));
     }
 
     /** Every attribute of an entry as text (binary values as hex), name-sorted, with caps so a preview cannot dump a huge blob. */
@@ -272,8 +283,11 @@ public class DirectoryAuthenticator {
         java.util.List<InspectAttr> out = new java.util.ArrayList<>();
         NamingEnumeration<? extends Attribute> e = a.getAll();
         int attrs = 0;
-        while (e.hasMore() && attrs < 120) {
+        while (e.hasMore() && attrs < 400) {
             Attribute at = e.next();
+            if (SECRET.matcher(at.getID()).find()) {
+                continue; // a password or key, even hashed, is never shown
+            }
             attrs++;
             java.util.List<String> values = new java.util.ArrayList<>();
             boolean binary = false;
@@ -282,6 +296,9 @@ public class DirectoryAuthenticator {
                 if (v instanceof byte[] b) {
                     binary = true;
                     values.add(capValue(HexFormat.of().formatHex(b)));
+                } else if (String.valueOf(v).chars().anyMatch(c -> c == 0xFFFD || c < 0x20 && c != '\n' && c != '\r' && c != '\t')) {
+                    binary = true; // binary, though JNDI was not told so (objectSid, …): not readable text
+                    values.add("…");
                 } else {
                     values.add(capValue(String.valueOf(v)));
                 }
@@ -325,9 +342,9 @@ public class DirectoryAuthenticator {
             if (p.bindDn() != null && p.bindCredential() != null) {
                 LdapContext ctx = connect(p.bindDn(), p.bindCredential(), false);
                 try {
-                    SearchResult entry = props().upnSuffix() != null ? uniqueAd(ctx, target, target + "@" + props().upnSuffix())
+                    SearchResult entry = props().upnSuffix() != null ? uniqueAd(ctx, target, target + "@" + props().upnSuffix(), false)
                             : unique(ctx, props().usernameAttribute(), target);
-                    return user(entry);
+                    return user(entry, target);
                 } catch (NamingException e) {
                     throw translate(e);
                 } finally {
@@ -500,8 +517,8 @@ public class DirectoryAuthenticator {
             String principal = props().directBindPattern().replace(LdapProperties.USERNAME_MARKER, own);
             ctx = connect(principal, asPassword, true);
             try {
-                SearchResult self = props().upnSuffix() != null ? uniqueAd(ctx, own, principal) : unique(ctx, props().usernameAttribute(), own);
-                if (!user(self).uuid().equalsIgnoreCase(asUuid.trim())) {
+                SearchResult self = props().upnSuffix() != null ? uniqueAd(ctx, own, principal, true) : unique(ctx, props().usernameAttribute(), own);
+                if (!user(self, own).uuid().equalsIgnoreCase(asUuid.trim())) {
                     log.warn("Directory lookup refused: the administrator's login now names another directory entry");
                     close(ctx);
                     throw invalid();
@@ -514,7 +531,7 @@ public class DirectoryAuthenticator {
         try {
             SearchResult entry;
             try {
-                entry = props().upnSuffix() != null ? uniqueAd(ctx, target, target + "@" + props().upnSuffix())
+                entry = props().upnSuffix() != null ? uniqueAd(ctx, target, target + "@" + props().upnSuffix(), false)
                         : unique(ctx, props().usernameAttribute(), target);
             } catch (DirectoryException e) {
                 if (e.failure() == Failure.INVALID_CREDENTIALS) {
@@ -522,7 +539,7 @@ public class DirectoryAuthenticator {
                 }
                 throw e;
             }
-            return user(entry);
+            return user(entry, target);
         } catch (NamingException e) {
             throw translate(e);
         } finally {
@@ -549,7 +566,7 @@ public class DirectoryAuthenticator {
         String principal = props().directBindPattern().replace(LdapProperties.USERNAME_MARKER, username);
         LdapContext ctx = connect(principal, password, true);
         try {
-            SearchResult entry = props().upnSuffix() != null ? uniqueAd(ctx, username, principal)
+            SearchResult entry = props().upnSuffix() != null ? uniqueAd(ctx, username, principal, true)
                     : unique(ctx, props().usernameAttribute(), username);
             LdapName bound = dn(principal);
             if (bound != null && !bound.equals(dn(entry.getNameInNamespace()))) {
@@ -557,7 +574,7 @@ public class DirectoryAuthenticator {
                 log.warn("Directory direct bind refused: the entry found for the login is not the bound entry");
                 throw invalid();
             }
-            return user(entry);
+            return user(entry, username);
         } catch (NamingException e) {
             throw translate(e);
         } finally {
@@ -578,7 +595,7 @@ public class DirectoryAuthenticator {
         DirectoryUser user;
         LdapContext service = connect(props().bindDn(), props().bindCredential(), false);
         try {
-            user = user(unique(service, attribute, value));
+            user = user(unique(service, attribute, value), null);
         } catch (NamingException e) {
             throw translate(e);
         } finally {
@@ -618,10 +635,38 @@ public class DirectoryAuthenticator {
      * {@code person} (AD's user class descends from it). An installation still on the standard directory's names
      * ({@code uid}, {@code inetOrgPerson}) therefore finds AD's entries too, instead of refusing every correct password.
      */
-    private SearchResult uniqueAd(LdapContext ctx, String login, String principal) throws NamingException, DirectoryException {
-        String filter = "(&(|(objectClass=" + props().userObjectClass() + ")(objectClass=person))(|(" + props().usernameAttribute()
-                + "={0})(sAMAccountName={0})(userPrincipalName={1})))";
-        return search(ctx, filter, new Object[]{login, principal});
+    private SearchResult uniqueAd(LdapContext ctx, String login, String principal, boolean bound) throws NamingException, DirectoryException {
+        return search(ctx, adFilter(bound), new Object[]{login, principal});
+    }
+
+    /**
+     * {@code bound}: the person has just signed in as {@code login@domain}, which Active Directory resolves by the account name or
+     * the UPN only. An entry that merely carries the login as its {@code employeeID} is then somebody else's, so that attribute
+     * takes no part; it does when an entry is looked up by its user number.
+     */
+    private String adFilter(boolean bound) {
+        String configured = props().usernameAttribute();
+        String number = bound ? "" : "(" + LdapProperties.AD_USER_NUMBER + "={0})";
+        String named = LdapProperties.AD_USER_NUMBER.equalsIgnoreCase(configured) ? "" : "(" + configured + "={0})";
+        return "(&(|(objectClass=" + props().userObjectClass() + ")(objectClass=person))(|" + named + number
+                + "(sAMAccountName={0})(userPrincipalName={1})))";
+    }
+
+    /**
+     * The login of an Active Directory entry found for {@code typed}. The user number ({@code employeeID}) when that is what was
+     * typed and the account answers to it, so the person is the one a manager added by that number; otherwise the account name.
+     * Always a name the person can bind with again.
+     */
+    private String adLogin(Attributes a, String typed) throws NamingException {
+        String account = lower(text(a.get("sAMAccountName")));
+        String t = lower(typed);
+        if (t != null && t.equals(lower(text(a.get(LdapProperties.AD_USER_NUMBER))))
+                && (t.equals(account) || (t + "@" + props().upnSuffix().toLowerCase(Locale.ROOT)).equals(lower(text(a.get("userPrincipalName")))))) {
+            return t;
+        }
+        boolean byNumber = LdapProperties.AD_USER_NUMBER.equalsIgnoreCase(props().usernameAttribute());
+        String configured = byNumber ? null : lower(text(a.get(props().usernameAttribute())));
+        return configured != null ? configured : account;
     }
 
     /** Exactly one entry of the configured class whose {@code attribute} equals {@code value}; none or several is a refusal. */
@@ -648,9 +693,23 @@ public class DirectoryAuthenticator {
         if (props().upnSuffix() != null) {
             returning.addAll(AD_NAMES);
         }
+        if (props().activeDirectory()) {
+            returning.add(LdapProperties.AD_NUMBER);
+        }
         returning.addAll(props().employmentAttributes());
+        if (props().displayNameAttribute() != null) {
+            returning.add(props().displayNameAttribute());
+        }
         controls.setReturningAttributes(returning.stream().distinct().toArray(String[]::new));
-        NamingEnumeration<SearchResult> results = ctx.search(props().usersDn(), filter, args, controls);
+        SearchResult found = one(ctx.search(props().usersDn(), filter, args, controls));
+        if (found == null) {
+            throw invalid();
+        }
+        return found;
+    }
+
+    /** The only entry of a search; null for none, a refusal for several. */
+    private static SearchResult one(NamingEnumeration<SearchResult> results) throws NamingException, DirectoryException {
         SearchResult first = null;
         int count = 0;
         try {
@@ -670,7 +729,7 @@ public class DirectoryAuthenticator {
             // MOVER's Samba AD, 17 Nov 2026 (ADR-079).
         }
         if (count == 0) {
-            throw invalid();
+            return null;
         }
         if (count > 1) {
             throw new DirectoryException(Failure.AMBIGUOUS, "more than one directory entry for the login name", null);
@@ -679,7 +738,7 @@ public class DirectoryAuthenticator {
     }
 
     /** The verified person as the entry states them; an entry without its stable identifier or login is refused. */
-    private DirectoryUser user(SearchResult entry) throws NamingException, DirectoryException {
+    private DirectoryUser user(SearchResult entry, String typed) throws NamingException, DirectoryException {
         Attributes a = entry.getAttributes();
         boolean ad = props().upnSuffix() != null;
         String uuid = text(a.get(props().uuidAttribute()));
@@ -691,19 +750,20 @@ public class DirectoryAuthenticator {
         if (uuid == null) {
             throw new DirectoryException(Failure.UNAVAILABLE, "directory entry has no stable identifier", null);
         }
-        String login = lower(text(a.get(props().usernameAttribute())));
-        if (login == null && ad) {
-            login = lower(text(a.get("sAMAccountName")));
-        }
+        String login = ad ? adLogin(a, typed) : lower(text(a.get(props().usernameAttribute())));
         if (login == null) {
             throw new DirectoryException(Failure.UNAVAILABLE, "directory entry has no readable login", null);
         }
         String employeeNumber = text(a.get(props().employeeNumberAttribute()));
+        if (employeeNumber == null && props().activeDirectory()) {
+            employeeNumber = text(a.get(LdapProperties.AD_NUMBER)); // another directory's name left in the settings
+        }
         DirectoryProfile profile = new DirectoryProfile(employeeNumber, optional(a, props().rankAttribute()),
                 optional(a, props().positionAttribute()), optional(a, props().unitIdAttribute()), optional(a, props().unitNameAttribute()),
-                optional(a, props().mainUnitIdAttribute()), !props().employmentAttributes().isEmpty());
-        return new DirectoryUser(entry.getNameInNamespace(), uuid, login, employeeNumber,
-                text(a.get("displayName")) != null ? text(a.get("displayName")) : text(a.get("cn")), profile);
+                optional(a, props().mainUnitIdAttribute()), optional(a, props().mainUnitNameAttribute()), !props().employmentAttributes().isEmpty());
+        String name = optional(a, props().displayNameAttribute()); // the one chosen in the settings (ADR-152)
+        name = name != null ? name : text(a.get("displayName"));
+        return new DirectoryUser(entry.getNameInNamespace(), uuid, login, employeeNumber, name != null ? name : text(a.get("cn")), profile);
     }
 
     /** A DN-shaped bind name (null for a UPN or another name that is not a DN). */
@@ -729,9 +789,7 @@ public class DirectoryAuthenticator {
         env.put("com.sun.jndi.ldap.connect.timeout", String.valueOf(props().connectTimeoutMs()));
         env.put("com.sun.jndi.ldap.read.timeout", String.valueOf(props().readTimeoutMs()));
         env.put("com.sun.jndi.ldap.connect.pool", "false");
-        if (binaryUuid() || props().upnSuffix() != null) {
-            env.put("java.naming.ldap.attributes.binary", binaryUuid() ? props().uuidAttribute() : "objectGUID");
-        }
+        env.put("java.naming.ldap.attributes.binary", binaryUuid() ? props().uuidAttribute() : "objectGUID");
         LdapContext ctx = null;
         try {
             SSLContext ssl = sslContext();

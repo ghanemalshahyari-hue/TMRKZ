@@ -64,7 +64,7 @@ public class DirectoryConnectService {
         if (login == null || login.isBlank()) {
             throw ApiException.validation("اكتب اسم دخول المستخدم المراد ربطه.");
         }
-        LdapProperties p = settings.toLdap(form, settings.storedDirectoryPassword());
+        LdapProperties p = settings.toLdap(form, settings.storedDirectoryPassword(form));
         DirectoryAuthenticator.DirectoryUser u;
         try {
             u = directory.read(p, login, password);
@@ -82,6 +82,12 @@ public class DirectoryConnectService {
         // place in the unit: by Unit ID first (already derived), else by unit name (Arabic-normalized, exactly one active unit)
         String matchedBy;
         UUID unit = employment.unitById(u.profile().unitId());
+        if (unit == null && u.profile().unitId() == null) {
+            // the main unit by its number, and in it the person's own unit by its name (ADR-152): what a sign-in derives too
+            UUID main = employment.unitById(u.profile().mainUnitId());
+            UUID own = employment.unitInMain(main, u.profile().unitName());
+            unit = own != null ? own : main;
+        }
         if (unit != null) {
             matchedBy = "ID";
         } else {

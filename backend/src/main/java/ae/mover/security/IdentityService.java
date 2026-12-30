@@ -61,10 +61,13 @@ public class IdentityService {
     private final GrantAdminService grants;
     private final HrPeopleService hrPeople;
     private final EmploymentContextResolver employment;
+    /** only for the issuer of the directory sign-in, which the settings saved on the screen never change */
+    private final LdapProperties ldap;
 
     public IdentityService(JdbcClient jdbc, Clock clock, HrAdminService hr, AuditService audit, OidcProperties props,
                            PersonKeys keys, DirectoryScope directory, GrantSource source, GrantAdminService grants,
-                           HrPeopleService hrPeople, EmploymentContextResolver employment) {
+                           HrPeopleService hrPeople, EmploymentContextResolver employment, LdapProperties ldap) {
+        this.ldap = ldap;
         this.hrPeople = hrPeople;
         this.employment = employment;
         this.jdbc = jdbc;
@@ -120,6 +123,7 @@ public class IdentityService {
                 }
             }
             numberFromDirectory(person, id);
+            nameFromDirectory(person, id);
             employment.observe(person, id);
             return person;
         }
@@ -232,6 +236,26 @@ public class IdentityService {
         detail.put("unitResolved", unit != null);
         audit.system("IDENTITY_PROVISIONED_FROM_DIRECTORY", "PERSON", person.toString(), name == null ? login : name, detail);
         return person;
+    }
+
+    /**
+     * The name follows the directory (ADR-152): when the attribute read for it is changed, or the directory corrects it, the
+     * next manual sign-in brings the new one. Only a name this directory gave (the one its last sign-in stated, or the login as a
+     * placeholder): a name typed by a manager stays, and an HR, first-administrator or platform record is never touched. To be
+     * called before {@link EmploymentContextResolver#observe}, which records the new statement.
+     */
+    private void nameFromDirectory(UUID person, OidcClient.Identity id) {
+        String name = DirectoryProfile.clean(id.displayName());
+        if (name == null || !ldap.issuer().equals(id.issuer())) {
+            return;
+        }
+        jdbc.sql("""
+                update person p set display_name = :n
+                where p.id = :p and p.source = 'LOCAL' and not p.bootstrap and p.employee_no not like 'PLATFORM-%'
+                  and p.display_name <> :n
+                  and (lower(p.display_name) = lower(p.username)
+                       or exists (select 1 from person_directory_profile d where d.person_id = p.id and d.display_name = p.display_name))""")
+                .param("n", name).param("p", person).update();
     }
 
     /** The person a first directory sign-in created for this login (ADR-068), if any and still LOCAL. */
@@ -473,7 +497,7 @@ public class IdentityService {
             return;
         }
         jdbc.sql("""
-                update person set employee_no = :n where id = :p and employee_no like 'USER-%'
+                update person set employee_no = :n where id = :p and (employee_no like 'USER-%' or employee_no like 'DIR-%')
                    and not exists (select 1 from person o where o.employee_no = :n and o.id <> :p)""")
                 .param("n", number.trim()).param("p", person).update();
     }

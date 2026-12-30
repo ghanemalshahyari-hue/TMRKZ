@@ -347,6 +347,7 @@ if (phase === 'modeA') {
   const itemF = pf.locator('[data-testid=access-item]').filter({ hasText: number });
   await itemF.waitFor({ timeout: 20000 });
   await itemF.locator('input[data-role=POSTURE_VIEWER]').uncheck();
+  await itemF.locator('.ad-elsewhere').evaluate((d) => { d.open = true; }); // folded since ADR-153
   await itemF.locator('input[data-scope=UNIT_TREE]').check();
   await itemF.scrollIntoViewIfNeeded();
   await pf.waitForTimeout(600);

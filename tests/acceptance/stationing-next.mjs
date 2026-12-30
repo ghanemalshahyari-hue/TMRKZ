@@ -121,6 +121,7 @@ try {
   ok(!(await p01.locator('[data-role]').first().evaluate((e) => e.closest('label').innerText)).includes('VIEW'), 'ACCESS-04', 'لا تظهر أسماء داخلية');
   ok((await p01.locator('[data-scope=ALL]').count()) === 0, 'ACCESS-05', 'النظام بالكامل ليس خياراً');
   await p01.locator(`[data-role=${ASK}]`).check();
+  await p01.getByTestId('access-elsewhere').evaluate((d) => { d.open = true; }); // folded since ADR-153
   await p01.locator('[data-scope=UNIT_TREE]').check();
   await p01.getByLabel('سبب الطلب').fill('أتابع موقف وحدتي');
   await shot(p01, '01-no-access-request.png');
@@ -141,6 +142,7 @@ try {
   await p01.getByTestId('access-returned').waitFor({ timeout: 10000 });
   ok(true, 'ACCESS-09', 'أُعيد إليه الطلب نفسه للتعديل');
   await p01.locator(`[data-role=${ASK}]`).check();
+  await p01.getByTestId('access-elsewhere').evaluate((d) => { d.open = true; }); // folded since ADR-153
   await p01.locator('[data-scope=UNIT_TREE]').check();
   await p01.getByLabel('سبب الطلب').fill('أتابع موقف وحدتي وما يتبعها في عملي');
   await button(p01, 'إعادة إرسال الطلب').click();

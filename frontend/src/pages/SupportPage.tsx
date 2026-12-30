@@ -6,6 +6,7 @@ import { useApp } from '../lib/app';
 import { byTopic } from '../lib/helpTopics';
 import { CATEGORY_LABEL, PRIORITY_LABEL, STATUS_LABEL, clientInfo, lastView } from '../lib/support';
 import './support.css';
+import { Splits } from '../components/Resize';
 
 const caseFromHash = () => /^#support\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 const dateTime = (iso: string | null) =>
@@ -49,6 +50,7 @@ function Hub() {
         </button>
       </div>
       <div className="sp-grid">
+      <Splits id="support" main={0} />
         <section className="card sp-main">{mode === 'search' ? <HelpSearch onReport={() => setMode('report')} /> : <ReportForm onSent={() => (setMode('search'), void load())} />}</section>
         <section className="card sp-mine" data-testid="support-mine">
           <h3>بلاغاتي</h3>

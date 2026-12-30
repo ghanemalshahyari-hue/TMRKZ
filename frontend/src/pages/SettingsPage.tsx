@@ -13,11 +13,13 @@ import { UpdateCenter } from '../components/UpdateCenter';
 import { CertificateCenter } from '../components/CertificateCenter';
 import { EnvImport } from '../components/EnvImport';
 import { StartFresh } from '../components/StartFresh';
+import { MapLibrary } from '../components/MapLibrary';
 import { useApp } from '../lib/app';
 import { STATIONING_V3_ENABLED } from '../lib/stationingV3';
 import { formatBytes, fullTime } from '../lib/dates';
 import { INTEGRATION_STATUS, fileTypeName, timeZoneName } from '../lib/labels';
 import { parseOrgCsv } from '../lib/csv';
+import { Splits } from '../components/Resize';
 
 const TOGGLES: [keyof Settings, string, string][] = [
   ['multiSites', 'عدة مرافق في الطلب', 'السماح باختيار أكثر من مرفق'],
@@ -26,7 +28,7 @@ const TOGGLES: [keyof Settings, string, string][] = [
 ];
 
 const FOCUS_KEY = 'tmrkz.settings.group';
-type GroupKey = 'general' | 'identity' | 'admins' | 'hr' | 'data' | 'security' | 'maintenance' | 'fresh';
+type GroupKey = 'general' | 'maps' | 'identity' | 'admins' | 'hr' | 'data' | 'security' | 'maintenance' | 'fresh';
 type Group = { key: GroupKey; title: string; icon: string; description: string; items: string[]; testid: string; shown: boolean };
 type Tile = { key: GroupKey; title: string; value: string; note: string; tone: '' | 'green' | 'orange' | 'red' };
 
@@ -79,7 +81,7 @@ export function SettingsPage() {
   // «البدء من جديد» (ADR-126): the server says who may delete for good; it checks every call again
   const fresh = !!app.me.startFresh;
   // a group chosen by someone else in this browser may not be this person's
-  const mine: Record<GroupKey | 'all', boolean> = { all: true, general: true, identity: true, data: true, admins: configure, hr: configure, maintenance: configure, security: global, fresh };
+  const mine: Record<GroupKey | 'all', boolean> = { all: true, general: true, identity: true, data: true, maps: configure, admins: configure, hr: configure, maintenance: configure, security: global, fresh };
   const focus = mine[chosen] ? chosen : 'general';
 
   useEffect(() => {
@@ -146,6 +148,8 @@ export function SettingsPage() {
   const groups: Group[] = useMemo(() => [
     { key: 'general', title: 'السياسات والبيئة', icon: 'filter', description: 'سياسات الطلب، صلاحيات تحديد المواقع، البيئة المستهدفة وحالة التكاملات.',
       items: ['سياسات الطلب', 'إدارة الطلبات', 'طلب عالق', 'توجيه الطلب', 'التوقيع', 'المرفقات', 'رموز الوحدات', 'تحديد مواقع التمركز', 'سياسة التمركز', 'التضاريس', 'البيئة', 'التكاملات'], testid: 'settings-group-policies', shown: true },
+    { key: 'maps', title: 'إدارة الخرائط', icon: 'map', description: 'أضف خريطة من ملف أو مجلد كامل. يفحصها الخادم ويحوّلها، ثم تعاينها وتنشرها على كل خرائط البرنامج.',
+      items: ['إضافة خريطة', 'نشر خريطة', 'طبقات الخريطة', 'مجلد خرائط', 'خريطة طبوغرافية', 'PMTiles', 'MBTiles', 'GeoTIFF', 'KML', 'Shapefile'], testid: 'settings-group-maps', shown: configure },
     { key: 'identity', title: 'الهوية والدخول', icon: 'user', description: 'رسائل شاشة الدخول، الدليل المؤسسي وKeycloak والمساعد، واستيراد ملف إعدادات من تطبيق متوافق.',
       items: ['ملاحظات الدخول', 'إعدادات التكامل', 'الدليل المؤسسي', 'LDAP', 'Keycloak', 'المساعد الذكي', 'استيراد ملف إعدادات', '.env'],
       testid: 'settings-group-identity', shown: true },
@@ -209,6 +213,7 @@ export function SettingsPage() {
         actions={<span className="pill">إصدار السياسة الحالي {policy?.version ?? '—'}</span>}
       />
       <div className="settings-layout" data-focus={q ? 'search' : focus}>
+      <Splits id="settings" main={1} />
         <nav className="card settings-nav" aria-label="مجموعات الإعدادات" data-testid="settings-nav">
           <label className="settings-search">
             <Icon name="search" />
@@ -378,6 +383,11 @@ export function SettingsPage() {
           {configure && (
             <SettingsSection group={byKey('hr')} hidden={!show('hr')}>
               <HrSourcePanel />
+            </SettingsSection>
+          )}
+          {configure && (
+            <SettingsSection group={byKey('maps')} hidden={!show('maps')}>
+              <MapLibrary shown={show('maps')} />
             </SettingsSection>
           )}
           <SettingsSection group={byKey('data')} hidden={!show('data')}>

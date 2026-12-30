@@ -43,6 +43,7 @@ const ask = async (p, role, mode, reason) => {
   await go(p, '#requestAccess');
   await p.locator(`[data-role=${role}]`).first().waitFor({ timeout: 10000 });
   await p.locator(`[data-role=${role}]`).check();
+  await p.getByTestId('access-elsewhere').evaluate((d) => { d.open = true; }); // folded since ADR-153
   await p.locator(`[data-scope=${mode}]`).check();
   await p.getByLabel('سبب الطلب').fill(reason);
 };

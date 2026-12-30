@@ -2143,3 +2143,33 @@ other site is, and names in requests not yet approved are not compared.
 - **Open.** Nothing here is on the VM. The owner has not given the distance numbers, nor said whether the model server is inside the organisation's network.
 - **USB (30 Dec 2026):** `TMRKZ` = signed release 20261230-024505-0c2b832 (1133 files) and new image parts (sha256 82511f24…); every file and part read back (`docs/evidence/usb-20261230/`). The folder before it:
   `backups/usb-previous-20261229-013336-dcaabda`. On the VM: database backup, CONNECT_VM option 2, then F; it brings V76 to V83 over 19a4f37. The start on the VM with these images was not rehearsed.
+
+## The directory's variables chosen from the test (30 Dec 2026; owner; ADR-152)
+- «اختبار الاتصال» with a user name lists every variable the directory returns with its value; the right one is chosen for each field and saved. The form now starts from the names in force, also those of `.env`.
+- **Login.** `employeeID` is the user number people sign in with (Active Directory preset). Without a service account it works only when the number is also the account name or the UPN; not checked on the owner's directory.
+- **Units, position, number.** The main unit by its number (`MilMainUnit`, name `MilCurrentUnitName`), in it the person's own unit by its name (`MilOriginalUnitName`); position `MilOccupation`, number `MilNumber`. The number must equal the unit's number in TMRKZ, and the name its name; not checked on the owner's directory. V84.
+- **Name and rank.** An Active Directory gives the person's name in `sn` and the rank in `MilRankName` unless another variable is chosen; names the directory gave earlier are refreshed at the next manual sign-in, names typed by a manager stay.
+- **The same data everywhere.** Requests, their list, the route, the stamps, the permissions matrix, the account card and «إضافة مستخدم» show the number, rank, position and units of the source in force (`scenario/person-data.mjs`).
+- **Tried from the screen** (`scenario/directory-variables.mjs`, fictional environment). The affected backend classes pass; the whole suite was not run again.
+- **Open.** Not on the USB or the VM. Which field was wrong on the owner's directory is not known here. One small database change (V84), no new images.
+
+## People and permission requests as in «تنقل» (30 Dec 2026; owner; ADR-153)
+- Whoever signs in is listed in their own unit at once for its access manager, before asking; other units' managers do not see them. Unknown unit: «دخلوا بلا وحدة», for a manager over everything.
+- The request form asks what and why; the reviewer presses «موافق»; the final approver sets the level and unit. Rank before the name in the route, log and notices.
+- **Tried from the screens** (`scenario/access-as-tanaqul.mjs`, fictional environment). The affected backend classes and all frontend tests pass; the whole backend suite was not run again. Five older trials were adjusted to the folded field and not run again.
+- **Open.** Not on the USB or the VM; V85, no new images.
+
+## The fonts of «تنقل» (30 Dec 2026; owner; ADR-154)
+- Noto Kufi Arabic on every screen and TMRKZ's sign-in page; Keycloak's own page (`keycloak.v2`, owner's choice) is unchanged; the name in the top bar drawn with the logo's own letters (Cairo). Map labels unchanged.
+- Looked at on the fictional environment at three widths, light and dark (`scenario/font-look.mjs`); not tried on Chromium 105.
+- **Open.** Not on the USB or the VM; no new images.
+
+## «إدارة الخرائط» (30 Dec 2026; owner; ADR-155)
+
+Delivered on the local copy (:8088, V86), not committed and not on the VM: a map is added from a file or a folder, checked, converted, previewed and published from the screen; it then appears under «الخرائط» on every map of the program. Tried from the screens with invented maps: a folder of two scales, MBTiles, KML, a sheet in an old datum, a picture placed by its corners.
+
+Limits: tried with small invented files, not with the owner's real sheets nor with files of many gigabytes; slope checks do not read added maps.
+
+## Sizes are the person's (30 Dec 2026; owner; ADR-156)
+
+Delivered on the local copy, not committed and not on the VM: separators, floating panels and windows are resized with the mouse on every page with panels side by side. Limits: windows open at their usual size each time; the pulled height of a list is not kept.

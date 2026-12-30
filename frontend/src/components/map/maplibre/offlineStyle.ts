@@ -324,6 +324,13 @@ function terrain3dLayers(): LayerSpecification[] {
   ];
 }
 
+/** The street look on another archive with the same layers (a street map uploaded by the administrator; ADR-155): no group, so a mode switch leaves it. */
+export function streetCopy(source: string): LayerSpecification[] {
+  return [...streetLayers(), ...labelLayers('ar')]
+    .filter((l) => 'source' in l && l.source === 'basemap')
+    .map((l) => ({ ...l, id: source + ':' + l.id, source, metadata: undefined }) as LayerSpecification);
+}
+
 /** The complete offline style; `mode` only sets the initial visibility of the two background groups. */
 export function buildOfflineStyle(o: OfflineStyleOptions): StyleSpecification {
   const mode = o.mode ?? 'street';

@@ -20,6 +20,7 @@
 .ut-name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; text-align: start; border: 0; background: transparent; color: var(--ink);
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
 .ut-name > span, .ut-check > .ut-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut .ut-name { font-weight: 500; } /* Kufi is wide: a bold name was cut short beside its count (ADR-154) */
 .ut-name:focus-visible, .ut-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
 .ut-check { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .ut-check input { flex: none; margin: 0; }

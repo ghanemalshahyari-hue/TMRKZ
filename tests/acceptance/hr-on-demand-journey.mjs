@@ -191,6 +191,7 @@ ok((mine2.body?.requestable ?? []).length > 0, 'J5 the requestable roles come fr
   await page.goto(BASE + '/#requestAccess', { waitUntil: 'networkidle' });
   await page.getByTestId('access-identity').waitFor({ timeout: 30000 });
   await page.waitForTimeout(1000);
+  await page.getByTestId('access-elsewhere').evaluate((d) => { d.open = true; }); await page.waitForTimeout(300); // folded since ADR-153
   const scopeRadio = page.locator('input[data-scope=UNITS]');
   if (await scopeRadio.count()) { await scopeRadio.check(); await page.waitForTimeout(800); }
   const current = await page.locator('.ut-current').count();

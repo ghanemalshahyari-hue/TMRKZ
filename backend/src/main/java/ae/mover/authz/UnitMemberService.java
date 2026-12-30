@@ -53,6 +53,9 @@ public class UnitMemberService {
     private final OidcProperties oidc;
     private final ae.mover.access.AccessRights rights;
     private final HrPeopleService hrPeople;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public UnitMemberService(JdbcClient jdbc, Clock clock, AuditService audit, DirectoryScope directory, OidcProperties oidc,
                              ae.mover.access.AccessRights rights, HrPeopleService hrPeople) {
@@ -199,10 +202,12 @@ public class UnitMemberService {
         m.put("employeeNo", p.get("employee_no"));
         m.put("displayName", p.get("display_name"));
         m.put("userId", p.get("domain_account") != null ? p.get("domain_account") : p.get("username"));
-        m.put("positionTitle", p.get("position_title"));
+        Map<String, Object> who = employment.who(person);
+        m.put("rank", who.get("rank"));
+        m.put("positionTitle", p.get("position_title") != null ? p.get("position_title") : who.get("position"));
         m.put("jobTitle", p.get("job_title"));
         m.put("hrStatus", p.get("status_text"));
-        m.put("unitName", p.get("unit_name"));
+        m.put("unitName", p.get("unit_name") != null ? p.get("unit_name") : who.get("unit"));
         // «مستخدم الوحدة» (owner, 16 Nov 2026): added or granted there — an HR posting alone is not; acting = posted elsewhere
         boolean here = Boolean.TRUE.equals(p.get("user_here"));
         m.put("inUnit", here);

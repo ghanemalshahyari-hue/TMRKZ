@@ -2,6 +2,7 @@ import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from 're
 import { ICONS } from '../icons';
 import { STATUS } from '../lib/labels';
 import type { RequestStatus } from '../api/types';
+import { clearWindowSize, resizableWindow } from './Resize';
 
 /** Same SVG wrapper as the prototype's icon() helper; path fragments are static, trusted constants. */
 export function Icon({ name }: { name: string }) {
@@ -117,6 +118,13 @@ export function Dialog({
       d.querySelector<HTMLElement>('[data-focus]')?.focus();
     }
     if (!open && d.open) d.close();
+  }, [open]);
+  // resized by its edges, as a window; each time it opens at its usual size
+  useEffect(() => {
+    const d = ref.current;
+    if (!open || !d) return;
+    const stop = resizableWindow(d);
+    return () => (stop(), clearWindowSize(d));
   }, [open]);
   return (
     <dialog

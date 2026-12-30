@@ -520,7 +520,7 @@ public class IntegrationImportService {
         Map<String, String> m = new LinkedHashMap<>();
         switch (section) {
             case "DIRECTORY" -> {
-                String s = settings.savedDirectoryForm() != null ? settings.storedDirectoryPassword() : settings.envDirectoryPassword();
+                String s = settings.savedDirectoryForm() != null ? settings.storedDirectoryPassword(null) : settings.envDirectoryPassword();
                 if (s != null) {
                     m.put("bindPassword", s);
                 }
@@ -694,7 +694,7 @@ public class IntegrationImportService {
                 IntegrationSettingsService.Directory b = settings.savedDirectoryForm() != null ? settings.savedDirectoryForm() : settings.envDirectoryForm();
                 String envPassword = settings.savedDirectoryForm() == null ? settings.envDirectoryPassword() : null;
                 IntegrationSettingsService.Directory base = b != null ? b : new IntegrationSettingsService.Directory(true, null, null, "ldaps", null, null,
-                        null, null, null, null, null, null, null, null, null, null, null, null, null);
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
                 String ca = val.apply("caCertificatesPem") != null ? pem(val.apply("caCertificatesPem")) : base.caCertificatesPem();
                 return new IntegrationSettingsService.Directory(boolOr(val.apply("enabled"), base.enabled()), or(val.apply("server"), base.server()),
                         intOr(val.apply("port"), base.port()), or(val.apply("securityMode"), base.securityMode()), or(val.apply("domain"), base.domain()),
@@ -703,7 +703,8 @@ public class IntegrationImportService {
                         or(val.apply("employeeNumberAttribute"), base.employeeNumberAttribute()), or(val.apply("userObjectClass"), base.userObjectClass()),
                         or(val.apply("rankAttribute"), base.rankAttribute()), or(val.apply("positionAttribute"), base.positionAttribute()),
                         or(val.apply("unitIdAttribute"), base.unitIdAttribute()), or(val.apply("unitNameAttribute"), base.unitNameAttribute()),
-                        or(val.apply("mainUnitIdAttribute"), base.mainUnitIdAttribute()), ca, intOr(val.apply("timeoutSeconds"), base.timeoutSeconds()));
+                        or(val.apply("mainUnitIdAttribute"), base.mainUnitIdAttribute()), ca, intOr(val.apply("timeoutSeconds"), base.timeoutSeconds()),
+                        base.displayNameAttribute(), base.mainUnitNameAttribute());
             }
             case "OIDC" -> {
                 IntegrationSettingsService.Oidc b = settings.savedOidcForm() != null ? settings.savedOidcForm() : settings.envOidcForm();
@@ -736,7 +737,7 @@ public class IntegrationImportService {
         switch (section) {
             case "DIRECTORY" -> {
                 IntegrationSettingsService.Directory d = (IntegrationSettingsService.Directory) candidate;
-                LdapProperties p = settings.toLdap(d, settings.savedDirectoryForm() != null ? settings.storedDirectoryPassword() : null);
+                LdapProperties p = settings.toLdap(d, settings.savedDirectoryForm() != null ? settings.storedDirectoryPassword(null) : null);
                 DirectoryAuthenticator.TestResult t = directory.test(p, null, null);
                 r.put("ok", t.ok());
                 r.put("step", t.step());

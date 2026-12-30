@@ -17,6 +17,7 @@ import { UNIT_SUBJECTS } from '../lib/rules';
 import { fullTime } from '../lib/dates';
 import { NODE_HINTS, NODE_TITLES, WHEN_LABEL, autoLayout, drawingHints, edgeKey, graphOf, newNode, problemNode, removeNode } from '../lib/flowGraph';
 import './workflowStudio.css';
+import { Splits } from '../components/Resize';
 
 const EXCLUDED_ROLES = new Set(['SYSTEM_ADMIN', 'LIMITED_VIEWER', 'AUDITOR']);
 const PALETTE: FlowNodeType[] = ['approval', 'decision', 'notify', 'parallel', 'join', 'end_approved', 'end_rejected'];
@@ -336,6 +337,7 @@ export function WorkflowStudio() {
         <div className="empty" data-testid="no-types">لا توجد أنواع طلبات. أضف أول نوع من زر «＋ نوع طلب» ثم نرسم له مسار الموافقات.</div>
       ) : (
       <div className="fs-body">
+      <Splits id="workflow" main={1} />
         <aside className="fs-palette" aria-label="الخطوات">
           <h3>الخطوات</h3>
           <small className="muted">اسحبها إلى المخطط أو انقرها</small>

@@ -61,6 +61,9 @@ public class AuthController {
     private final PolicyService policies;
     private final Clock clock;
     private final ae.mover.hr.HrPeopleService hrPeople;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public AuthController(AuthService auth, OidcClient oidc, DirectoryAuthenticator directory, LoginThrottle throttle,
                           OidcProperties oidcProps, IdentityService identities, AccessService access, JdbcClient jdbc,
@@ -306,6 +309,7 @@ public class AuthController {
         me.put("username", actor.username());
         me.put("displayName", actor.displayName());
         me.put("employeeNo", person.get("employee_no"));
+        me.put("who", employment.who(actor.personId()));
         // ADR-094: when HR last answered for this person, and whether that answer is older than the refresh period
         Instant fetched = person.get("hr_fetched_at") == null ? null : ae.mover.common.Db.toInstant(person.get("hr_fetched_at"));
         me.put("hrFetchedAt", fetched == null ? null : fetched.toString());

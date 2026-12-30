@@ -3,6 +3,7 @@ package ae.mover.security;
 import java.util.regex.Pattern;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 /**
  * The enterprise directory for manual sign-in (username and password checked by an LDAP bind, as in TNQL). A connection is
@@ -52,13 +53,43 @@ public record LdapProperties(
         String positionAttribute,
         String directBindPattern,
         String caCertificatesPem,
-        String domain) {
+        String domain,
+        String displayNameAttribute,
+        String mainUnitNameAttribute) {
 
     static final Pattern ATTRIBUTE = Pattern.compile("^[A-Za-z][A-Za-z0-9-]{0,63}$");
     static final Pattern DOMAIN = Pattern.compile("^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}[A-Za-z0-9])?$");
     /** The one place the login goes in a direct-bind pattern. */
     public static final String USERNAME_MARKER = "{username}";
 
+    /** Active Directory's account name, and the user number people sign in with here (owner, 30 Dec 2026). */
+    static final String AD_LOGIN = "sAMAccountName";
+    static final String AD_USER_NUMBER = "employeeID";
+    /** Owner, 30 Dec 2026: in the organisation's Active Directory the name is read from {@code sn} and the rank from this one. */
+    static final String AD_NAME = "sn";
+    static final String AD_RANK = "MilRankName";
+    /** Owner, 30 Dec 2026: the main unit's number and its name, the person's own unit (by name only), the position, the number. */
+    static final String AD_MAIN_UNIT = "MilMainUnit";
+    static final String AD_MAIN_UNIT_NAME = "MilCurrentUnitName";
+    static final String AD_UNIT_NAME = "MilOriginalUnitName";
+    static final String AD_POSITION = "MilOccupation";
+    static final String AD_NUMBER = "MilNumber";
+
+    /**
+     * No attribute chosen for the name: an Active Directory gives it in {@code sn} (ADR-152); any other directory, or an entry
+     * without it, in {@code displayName}, then {@code cn}.
+     */
+    public LdapProperties(String url, boolean startTls, String bindDn, String bindCredential, String usersDn, String usernameAttribute,
+                          String uuidAttribute, String employeeNumberAttribute, String userObjectClass, String caDir, String issuer,
+                          int connectTimeoutMs, int readTimeoutMs, int maxFailures, int lockMinutes, String unitIdAttribute,
+                          String unitNameAttribute, String mainUnitIdAttribute, String rankAttribute, String positionAttribute,
+                          String directBindPattern, String caCertificatesPem, String domain) {
+        this(url, startTls, bindDn, bindCredential, usersDn, usernameAttribute, uuidAttribute, employeeNumberAttribute, userObjectClass,
+                caDir, issuer, connectTimeoutMs, readTimeoutMs, maxFailures, lockMinutes, unitIdAttribute, unitNameAttribute,
+                mainUnitIdAttribute, rankAttribute, positionAttribute, directBindPattern, caCertificatesPem, domain, null, null);
+    }
+
+    @ConstructorBinding
     public LdapProperties {
         url = text(url);
         bindDn = text(bindDn);
@@ -97,6 +128,29 @@ public record LdapProperties(
         mainUnitIdAttribute = optional("LDAP_ATTR_MAIN_UNIT_ID", mainUnitIdAttribute);
         rankAttribute = optional("LDAP_ATTR_RANK", rankAttribute);
         positionAttribute = optional("LDAP_ATTR_POSITION", positionAttribute);
+        displayNameAttribute = optional("display name", displayNameAttribute);
+        mainUnitNameAttribute = optional("main unit name", mainUnitNameAttribute);
+        if (activeDirectory(usernameAttribute, uuidAttribute, directBindPattern)) {
+            if (displayNameAttribute == null) displayNameAttribute = AD_NAME;
+            if (rankAttribute == null) rankAttribute = AD_RANK;
+            if (mainUnitIdAttribute == null) mainUnitIdAttribute = AD_MAIN_UNIT;
+            if (positionAttribute == null) positionAttribute = AD_POSITION;
+            if (mainUnitNameAttribute == null) mainUnitNameAttribute = AD_MAIN_UNIT_NAME;
+            // settings saved while that variable was taken for the person's own unit name
+            if (unitNameAttribute == null || unitIdAttribute == null && AD_MAIN_UNIT_NAME.equalsIgnoreCase(unitNameAttribute)) {
+                unitNameAttribute = AD_UNIT_NAME;
+            }
+        }
+    }
+
+    private static boolean activeDirectory(String login, String uuid, String pattern) {
+        return AD_LOGIN.equalsIgnoreCase(login) || AD_USER_NUMBER.equalsIgnoreCase(login) || "objectGUID".equalsIgnoreCase(uuid)
+                || pattern != null && pattern.startsWith(USERNAME_MARKER + "@");
+    }
+
+    /** By its names, or because people bind as {@code user@domain}. */
+    boolean activeDirectory() {
+        return activeDirectory(usernameAttribute, uuidAttribute, directBindPattern);
     }
 
     /** An optional attribute name: blank is "not read"; anything that is not a plain attribute name is refused. */
@@ -129,7 +183,8 @@ public record LdapProperties(
     LdapProperties withCa(String pem) {
         return new LdapProperties(url, startTls, bindDn, bindCredential, usersDn, usernameAttribute, uuidAttribute, employeeNumberAttribute,
                 userObjectClass, caDir, issuer, connectTimeoutMs, readTimeoutMs, maxFailures, lockMinutes, unitIdAttribute, unitNameAttribute,
-                mainUnitIdAttribute, rankAttribute, positionAttribute, directBindPattern, pem, domain);
+                mainUnitIdAttribute, rankAttribute, positionAttribute, directBindPattern, pem, domain, displayNameAttribute,
+                mainUnitNameAttribute);
     }
 
     /** The {@code DC=} parts of a DN as a DNS domain ({@code OU=x,DC=corp,DC=example} → {@code corp.example}); null if none. */
@@ -190,7 +245,8 @@ public record LdapProperties(
 
     /** The employment attributes this installation reads (none by default). */
     public java.util.List<String> employmentAttributes() {
-        return java.util.stream.Stream.of(unitIdAttribute, unitNameAttribute, mainUnitIdAttribute, rankAttribute, positionAttribute)
+        return java.util.stream.Stream.of(unitIdAttribute, unitNameAttribute, mainUnitIdAttribute, mainUnitNameAttribute, rankAttribute,
+                        positionAttribute)
                 .filter(java.util.Objects::nonNull).distinct().toList();
     }
 

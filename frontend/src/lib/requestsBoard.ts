@@ -1,3 +1,4 @@
+import { ranked } from './people';
 import type { RequestListItem, RestationingListItem, RestationingState } from '../api/types';
 import { RS_STATE } from '../components/workspace/StatePill';
 import { localDay } from './dates';
@@ -95,7 +96,7 @@ export function fromStationing(r: RestationingListItem): BoardItem {
   return {
     key: 's:' + r.id, id: r.id, source: 'stationing', number: r.number, type: purpose, typeLabel,
     unit: { id: r.requestingUnit.id ?? null, name: r.requestingUnit.name, code: r.requestingUnit.code },
-    requester: r.requester.name, mine: r.mine, state: { label, tone },
+    requester: ranked(r.requester), mine: r.mine, state: { label, tone },
     tab: r.state === 'DRAFT' ? 'draft' : needs ? 'needs' : DONE.includes(r.state) ? 'done' : 'running',
     action: r.state === 'DRAFT' && r.mine ? 'edit' : needs && !paused ? (correcting ? 'edit' : 'decide') : 'open',
     waiting, since: r.since ?? r.updatedAt, updatedAt: r.updatedAt,
@@ -105,7 +106,7 @@ export function fromStationing(r: RestationingListItem): BoardItem {
     exceeds: !!r.exceedsPolicy, fyi: !!r.fyi, returned: r.state === 'RETURNED_FOR_CHANGES',
     stageKind: r.state === 'UNDER_REVIEW' ? r.currentStageKind ?? null : null,
     resend: !!r.resend,
-    text: fold([r.number, typeLabel, r.requestingUnit.name, r.requestingUnit.code, r.requester.name, label, waiting, r.rejected?.reason].filter(Boolean).join(' ')),
+    text: fold([r.number, typeLabel, r.requestingUnit.name, r.requestingUnit.code, ranked(r.requester), label, waiting, r.rejected?.reason].filter(Boolean).join(' ')),
   };
 }
 

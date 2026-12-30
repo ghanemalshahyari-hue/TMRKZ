@@ -7,6 +7,7 @@ import { useApp } from '../lib/app';
 import { CATEGORY_LABEL, EVENT_LABEL, PRIORITY_LABEL, STATUS_LABEL_STAFF, overdue } from '../lib/support';
 import { Thread, dateTime } from './SupportPage';
 import './support.css';
+import { Splits } from '../components/Resize';
 
 const caseFromHash = () => /^#supportConsole\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 const FILTERS: [string, string][] = [
@@ -58,6 +59,7 @@ function Queue({ supervisor }: { supervisor: boolean }) {
   }, []);
   return (
     <div className="sc-grid">
+      <Splits id="support-console" main={1} />
       <section className="card sc-queue" data-testid="support-queue">
         <div className="sc-counts">
           <span>مفتوحة <b>{(counts.OPEN ?? 0) + (counts.IN_PROGRESS ?? 0)}</b></span>

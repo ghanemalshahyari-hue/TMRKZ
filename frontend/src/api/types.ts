@@ -24,6 +24,8 @@ export type Permission =
   | 'APPROVE_HIERARCHY'
   | 'VIEW_OPERATIONAL_POSTURE';
 export type Scope = 'ALL' | 'ORGANIZATION' | 'SITE' | 'ORGANIZATION_AND_SITE';
+import type { PersonFacts } from '../lib/people';
+
 export type Ref = { id: string; name: string; code?: string };
 export type Period = { start: string; end: string | null };
 export type Page<T> = { items: T[]; page: number; size: number; total: number };
@@ -72,6 +74,8 @@ export type Me = {
   username: string;
   displayName: string;
   employeeNo: string;
+  /** number, rank, position and units from the source in force (ADR-152) */
+  who?: PersonFacts;
   initials: string;
   primaryRole: { code: string; name: string } | null;
   primaryOrg: Ref | null;
@@ -1330,7 +1334,7 @@ export type RestationingStage = {
   mark: 'APPROVED' | 'CARRIED' | 'SKIPPED' | null;
   skipReason?: string;
   current: boolean;
-  decidedBy: Ref | null;
+  decidedBy: (Ref & PersonFacts) | null;
   decidedAt: string | null;
   /** The place that decides it (owner, 29 Nov 2026): its unit, where it was decided, or the units whose holders decide it now. */
   places?: { id: string | null; name: string; level: number | null }[];
@@ -1346,7 +1350,7 @@ export type RestationingListItem = {
   state: RestationingState;
   kind: 'PERMANENT' | 'TEMPORARY' | 'EXTENSION';
   requestingUnit: Ref;
-  requester: Ref;
+  requester: Ref & PersonFacts;
   units: number;
   updatedAt: string;
   currentStage?: string;
@@ -1411,7 +1415,7 @@ export type RestationingRequest = {
   /** Legs beyond the policy's range in the last submitted revision (empty when none): «يتجاوز المسموح», decided by the final approver (ADR-078). */
   exceedsPolicy?: RestationingExcess[];
   requestingUnit: Ref;
-  requester: Ref;
+  requester: Ref & PersonFacts;
   content: RestationingContent;
   units: Ref[];
   currentSites: { unit: string; site: Ref; geometry: { type: string; coordinates: unknown } | null }[];

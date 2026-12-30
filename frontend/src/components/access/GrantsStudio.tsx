@@ -9,6 +9,7 @@ import { SCOPES } from '../../lib/labels';
 import { Dialog, DialogHead, Icon } from '../ui';
 import { OrgPick, PersonPicker, SitePick } from './pickers';
 import { UnitsDialog, unitCount, type UnitChoice } from './UnitsDialog';
+import { Splits } from '../Resize';
 
 type Target = { kind: GrantTargetKind; id: string; name: string; includeDescendants: boolean; levels?: number[] };
 type Form = {
@@ -169,6 +170,7 @@ export function GrantsStudio() {
 
   return (
     <div className="access-grid">
+      <Splits id="access-grants" main={1} />
       <section className="card padding browse-panel">
         <h3>الجهة</h3>
         <p className="micro muted">ابحث أو افتح الشجرة تدريجياً؛ تظهر الجهات التي تملك إدارة صلاحياتها.</p>

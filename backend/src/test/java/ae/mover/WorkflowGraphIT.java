@@ -1101,8 +1101,11 @@ class WorkflowGraphIT extends IntegrationTest {
         opsHierarchy();
         accessRoles();
         UUID asker = zeroAccess("asker", squad);
-        person("mgrSec", "UNIT_ACCESS_MANAGER", section);
+        UUID reviewer = person("mgrSec", "UNIT_ACCESS_MANAGER", section);
         person("accFin", "ACCESS_FINAL_APPROVER", root);
+        for (Object[] w : new Object[][] {{asker, "ملازم"}, {reviewer, "نقيب"}}) {
+            jdbc.sql("insert into person_directory_profile(person_id, issuer, rank, observed_at) values (:p, 'urn:test', :r, now())").param("p", w[0]).param("r", w[1]).update();
+        }
         Api me = login("asker");
         assertThat(me.get("/requests").body().path("total").asInt(0)).as("signing in shows nothing").isZero();
         JsonNode mine = me.get("/access-requests/mine").body();
@@ -1129,7 +1132,12 @@ class WorkflowGraphIT extends IntegrationTest {
         JsonNode finalBox = inboxItem(fin.get("/access-requests/inbox").body(), id);
         assertThat(finalBox.path("final").asBoolean()).isTrue();
         assertThat(finalBox.path("recommended").toString()).contains("REQUESTER").doesNotContain("FYI_RECEIVER");
-        assertThat(finalBox.path("reviewedBy").asText()).isEqualTo("شخص mgrSec");
+        // the rank before the name, wherever the request names a person; and as whom each one decides (ADR-153)
+        assertThat(finalBox.path("reviewedBy").asText()).isEqualTo("نقيب شخص mgrSec");
+        assertThat(finalBox.path("trail").toString()).contains("ملازم شخص asker").contains("نقيب شخص mgrSec");
+        assertThat(item.path("trail").path("steps").toString()).contains("بانتظار: نقيب شخص mgrSec");
+        assertThat(item.path("seat").asText()).as("the unit the reviewer was named at")
+                .contains(jdbc.sql("select name from organization where id = :o").param("o", section).query(String.class).single());
         Res done = fin.post("/access-requests/" + id + "/decision", Map.of("taskId", finalBox.path("taskId").asText(), "decision", "APPROVE", "roles", List.of("REQUESTER", "CHAIN_APPROVER")));
         assertThat(done.status()).as(String.valueOf(done.body())).isEqualTo(200);
         assertThat(done.body().path("status").asText()).isEqualTo("APPROVED");

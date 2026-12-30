@@ -240,3 +240,10 @@ body:has(.aw-divider.dragging) { user-select: none; cursor: col-resize; }
 
 
 .aw-why-head { margin: 10px 0 2px; font-size: 13px; }
+
+/* «دخلوا بلا وحدة» (ADR-153) */
+.aw-nounit { padding: 10px 14px; margin-bottom: 12px; }
+.aw-nounit > summary { cursor: pointer; }
+.aw-nounit ul { list-style: none; margin: 10px 0 0; padding: 0; max-height: 280px; overflow: auto; }
+.aw-nounit li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.aw-nounit li > span { display: grid; gap: 2px; }

@@ -111,16 +111,15 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
   const chosen = roles.filter((r) => !empty.has(r));
   const [reaches, setReaches] = useState<Record<string, Reach>>(() => Object.fromEntries(start.map((code) => [code, starting(item, code)])));
   const given = all.filter((r) => reaches[r.code]).map((r) => ({ ...r, reach: reaches[r.code] }));
-  const [scope, setScope] = useState<AccessScope>(item.proposedScope ?? item.scope ?? { mode: 'UNIT', ids: [] });
+  const [scope, setScope] = useState<AccessScope | null>(item.proposedScope ?? item.scope ?? null);
   const [note, setNote] = useState('');
-  const [advice, setAdvice] = useState<'APPROVE' | 'REJECT'>('APPROVE');
   const [busy, setBusy] = useState(false);
   const act = async (decision: 'APPROVE' | 'REJECT' | 'RETURN' | 'REROUTE', why: string = note) => {
     setBusy(true);
     try {
       const r = await api.decideAccessRequest(item.requestId, {
         taskId: item.taskId, decision, note: why || undefined,
-        ...(item.final ? { grants: given.map((g) => grantSpec(g.code, g.reach)) } : { roles: chosen, scope, recommendReject: advice === 'REJECT' }),
+        ...(item.final ? { grants: given.map((g) => grantSpec(g.code, g.reach)) } : { roles: chosen, scope: scope ?? undefined }),
       });
       app.toast(r.rerouted ? r.message ?? 'أُعيد توجيه الطلب' : decision === 'REJECT' ? 'رُفض الطلب' : decision === 'RETURN' ? 'أُعيد الطلب للتعديل' : item.final ? 'فُعّلت الصلاحيات' : 'أُرسلت التوصية');
       onDone();
@@ -137,9 +136,7 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
     });
     if (why) await act(decision, why);
   };
-  const holds = item.final ? unready(given)
-    : advice === 'REJECT' ? (note.trim().length < MIN_NOTE ? 'اكتب في الملاحظة لماذا توصي بالرفض.' : null)
-      : chosen.length ? null : 'اختر صلاحية واحدة على الأقل.';
+  const holds = item.final ? unready(given) : chosen.length ? null : 'اختر صلاحية واحدة على الأقل، أو ارفض الطلب.';
   return (
     <article className="card padding ad-card" data-testid="access-item" data-final={item.final} data-request={item.number}>
       <div className="flex spread">
@@ -147,6 +144,7 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         <span className="pill">{item.stage}</span>
       </div>
       <Who card={item.card} name={item.person} />
+      {item.seat && <p className="micro muted" style={{ margin: 0 }} data-testid="access-seat">{item.final ? 'تعتمده' : 'تراجعه'} بصفتك: {item.seat}</p>}
       {/* the server never grants for the old unit: it moves the same request — its number and history kept — to the person's
           current unit and that unit's route (AccessRequestService.reroute; owner, 30 Nov 2026: the screen said it would be rejected) */}
       {item.movedTo && (
@@ -156,7 +154,7 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         </p>
       )}
       <Chips label="المطلوب:" roles={item.requested} />
-      <p className="micro" style={{ margin: 0 }} data-testid="access-scope-asked"><b>النطاق المطلوب:</b> {item.scope ? SCOPE_WORD[item.scope.mode] : 'النطاق الافتراضي للصلاحية'}{item.scopeNames?.length ? ' — ' + item.scopeNames.join('، ') : ''}</p>
+      {item.scope && <p className="micro" style={{ margin: 0 }} data-testid="access-scope-asked"><b>النطاق المطلوب:</b> {SCOPE_WORD[item.scope.mode]}{item.scopeNames?.length ? ' — ' + item.scopeNames.join('، ') : ''}</p>}
       {item.reason && <p style={{ margin: 0 }}><b>السبب:</b> {item.reason}</p>}
       {item.final && (
         <div data-testid="access-advice">
@@ -173,14 +171,8 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         </>
       )}
       {!item.movedTo && !item.final && (
-        <fieldset data-testid="access-advice-choice">
-          <legend>توصيتك</legend>
-          <label className="check-label" style={{ marginInlineEnd: 12 }}><input type="radio" name={'adv' + item.taskId} checked={advice === 'APPROVE'} onChange={() => setAdvice('APPROVE')} /> أوصي بالموافقة</label>
-          <label className="check-label"><input type="radio" name={'adv' + item.taskId} data-advice="REJECT" checked={advice === 'REJECT'} onChange={() => setAdvice('REJECT')} /> أوصي بالرفض (يقرر المعتمد النهائي، والملاحظة مطلوبة)</label>
-        </fieldset>
-      )}
-      {!item.movedTo && !item.final && advice === 'APPROVE' && (
         <>
+          <h4 style={{ margin: 0 }}>توصيتك</h4>
           <div className="ad-roles">
             {all.map((r) => (
               <div key={r.code} className={'ad-role' + (roles.includes(r.code) ? ' on' : '')}>
@@ -191,12 +183,15 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
               </div>
             ))}
           </div>
-          <ScopeChoice scope={scope} setScope={setScope} units={item.scopeUnits} sites={item.scopeSites} ofPerson />
+          <details className="ad-elsewhere" open={!!scope} onToggle={(e) => setScope(e.currentTarget.open ? scope ?? { mode: 'UNIT', ids: [] } : null)}>
+            <summary>خارج وحدته؟ <small className="muted">(اختياري)</small></summary>
+            {scope && <ScopeChoice scope={scope} setScope={setScope} units={item.scopeUnits} sites={item.scopeSites} ofPerson />}
+          </details>
         </>
       )}
       {!item.movedTo && (
         <label className="field" style={{ margin: 0 }}>
-          <span>{item.final ? 'ملاحظة (اختيارية)' : advice === 'REJECT' ? 'ملاحظة (مطلوبة)' : 'ملاحظة للاعتماد النهائي (اختيارية)'}</span>
+          <span>{item.final ? 'ملاحظة (اختيارية)' : 'ملاحظة للاعتماد النهائي (اختيارية)'}</span>
           <textarea aria-label="ملاحظة" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       )}
@@ -205,7 +200,7 @@ function Item({ item, onDone, catalogue }: { item: AccessInboxItem; onDone: () =
         {item.movedTo ? (
           <button className="button primary" disabled={busy} onClick={() => act('REROUTE')} data-testid="access-reroute">إعادة توجيه الطلب إلى «{item.movedTo}»</button>
         ) : (
-          <button className="button primary" disabled={busy || !!holds} onClick={() => act('APPROVE')} data-testid="access-approve">{item.final ? 'اعتماد وتفعيل' : 'إرسال التوصية'}</button>
+          <button className="button primary" disabled={busy || !!holds} onClick={() => act('APPROVE')} data-testid="access-approve">{item.final ? 'اعتماد وتفعيل' : 'موافق'}</button>
         )}
         <button className="button" disabled={busy} onClick={() => because('RETURN')} data-testid="access-return">إرجاع للتعديل</button>
         <button className="button danger" disabled={busy} onClick={() => because('REJECT')} data-testid="access-reject">رفض الطلب</button>

@@ -74,6 +74,9 @@ public class NewUserService {
     private final DirectoryAuthenticator ldap;
     private final HrPeopleService hrPeople;
     private final OidcProperties oidc;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public NewUserService(JdbcClient jdbc, Clock clock, UnitMemberService members, AdministratorService administrators, GrantAdminService grants,
                           AccessWorkspaceService workspace, AccessRights rights, DirectoryScope directory, DirectoryAuthenticator ldap,
@@ -206,9 +209,14 @@ public class NewUserService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("personId", id.toString());
             m.put("displayName", row.get("display_name"));
-            m.put("employeeNo", no != null && no.startsWith(UnitMemberService.LOCAL_USER_PREFIX) ? null : no);
+            m.put("employeeNo", no != null && (no.startsWith(UnitMemberService.LOCAL_USER_PREFIX)
+                    || no.startsWith(ae.mover.security.EmploymentContextResolver.DIRECTORY_NUMBER_PREFIX)) ? null : no);
             m.put("userId", row.get("username"));
-            m.put("unitName", row.get("posted"));
+            ae.mover.security.EmploymentContextResolver.Context c = employment.of(id);
+            boolean told = reach.global() || c.unitOrgId() != null && reach.orgs().contains(c.unitOrgId()); // a unit outside the reach is not named
+            m.put("unitName", row.get("posted") != null ? row.get("posted") : told ? c.unitName() : null);
+            m.put("rank", c.rank());
+            m.put("position", c.position());
             m.put("userOf", row.get("units"));
             m.put("roles", row.get("roles"));
             m.put("signedIn", row.get("signed"));
@@ -255,7 +263,12 @@ public class NewUserService {
             if (u != null) {
                 m.put("displayName", u.displayName());
                 m.put("employeeNo", u.employeeNumber());
-                m.put("unitName", u.profile() == null ? null : u.profile().unitName());
+                if (u.profile() != null) {
+                    m.put("rank", u.profile().rank());
+                    m.put("position", u.profile().position());
+                    m.put("mainUnit", u.profile().mainUnitName());
+                    m.put("unitName", u.profile().unitName());
+                }
             }
         } catch (DirectoryAuthenticator.DirectoryException | RuntimeException e) {
             log.info("Directory not asked about a new user: {}", e.getClass().getSimpleName());

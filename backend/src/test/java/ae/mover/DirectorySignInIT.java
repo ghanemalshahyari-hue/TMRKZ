@@ -99,6 +99,8 @@ class DirectorySignInIT extends IntegrationTest {
         r.add("tmrkz.ldap.position-attribute", () -> "title");
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    ae.mover.security.EmploymentContextResolver resolver;
     UUID org;
     UUID snapshot;
 
@@ -496,6 +498,127 @@ class DirectorySignInIT extends IntegrationTest {
         // a third sign-in at the same unit changes nothing more
         signIn(uid("mover"), PASSWORD_OK);
         assertThat(count("select count(*) from audit_event where action = 'IDENTITY_UNIT_CHANGED' and entity_id = :p", person.toString())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("ADR-152: a directory that states only the main unit's number places the person there, or in the one unit of the stated name inside it; an unknown number is named")
+    void mainUnitOnly() throws Exception {
+        UUID main = unitWithId("MO", null, "MO-" + sfx);
+        UUID sub = org("MOSUB", main);
+        employee("monly", "x", "اسم الوحدة الرئيسية", "MO-" + sfx);
+        LDAP.modify("dn: uid=" + uid("monly") + "," + PEOPLE, "changetype: modify", "delete: departmentNumber");
+        Signed s = signIn(uid("monly"), PASSWORD_OK);
+        assertThat(s.status()).as(String.valueOf(s.body())).isEqualTo(200);
+        JsonNode who = JSON.readTree(call(s.cookie(), "GET", "/access-requests/mine", null).body()).path("identity");
+        assertThat(who.path("unit").asText()).isEqualTo("جهة MO");
+        assertThat(who.path("mainUnit").asText()).isEqualTo("جهة MO");
+        assertThat(who.path("unitConfigured").asBoolean()).isTrue();
+        JsonNode me = JSON.readTree(call(s.cookie(), "GET", "/me", null).body());
+        assertThat(me.path("permissions").size()).as("a unit is never a permission").isZero();
+
+        // a manager's nearer unit counts before the main unit
+        UUID person = UUID.fromString(me.path("id").asText());
+        jdbc.sql("insert into unit_member(id, organization_id, person_id, added_by, added_at) values (:i, :o, :p, :p, now())")
+                .param("i", UUID.randomUUID()).param("o", sub).param("p", person).update();
+        who = JSON.readTree(call(s.cookie(), "GET", "/access-requests/mine", null).body()).path("identity");
+        assertThat(who.path("unit").asText()).isEqualTo("جهة MOSUB");
+        assertThat(who.path("mainUnit").asText()).isEqualTo("جهة MO");
+
+        // the person's own unit by its name, only inside that main unit (ADR-152); the directory counts before the manager's unit
+        UUID elsewhere = unitWithId("MOTHER", null, "MOTHER-" + sfx);
+        UUID own = org("MOOWN", main);
+        UUID twin = org("MOTWIN", elsewhere);
+        jdbc.sql("update organization set name = 'الوحدة الفرعيّة الأولى' where id in (:a, :b)").param("a", own).param("b", twin).update();
+        LDAP.modify("dn: uid=" + uid("monly") + "," + PEOPLE, "changetype: modify", "replace: ou", "ou: الوحدة الفرعية الاولى");
+        s = signIn(uid("monly"), PASSWORD_OK);
+        assertThat(resolver.unitOf(person)).isEqualTo(own);
+        // the name no longer matches: a farther answer, not a move
+        jdbc.sql("update unit_member set ended_at = now(), ended_by = :p where person_id = :p").param("p", person).update();
+        LDAP.modify("dn: uid=" + uid("monly") + "," + PEOPLE, "changetype: modify", "replace: ou", "ou: اسم آخر");
+        signIn(uid("monly"), PASSWORD_OK);
+        assertThat(resolver.unitOf(person)).isEqualTo(main);
+        assertThat(count("select count(*) from audit_event where action = 'IDENTITY_UNIT_CHANGED' and entity_id = :p", person.toString())).isZero();
+        // another main unit is a move
+        LDAP.modify("dn: uid=" + uid("monly") + "," + PEOPLE, "changetype: modify", "replace: businessCategory", "businessCategory: MOTHER-" + sfx,
+                "-", "replace: ou", "ou: الوحدة الفرعية الأولى");
+        signIn(uid("monly"), PASSWORD_OK);
+        assertThat(resolver.unitOf(person)).isEqualTo(twin);
+        assertThat(count("select count(*) from audit_event where action = 'IDENTITY_UNIT_CHANGED' and entity_id = :p", person.toString())).isEqualTo(1);
+
+        employee("munknown", "x", "رئيسية غير مسجلة", "MO-NONE-" + sfx);
+        LDAP.modify("dn: uid=" + uid("munknown") + "," + PEOPLE, "changetype: modify", "delete: departmentNumber");
+        s = signIn(uid("munknown"), PASSWORD_OK);
+        who = JSON.readTree(call(s.cookie(), "GET", "/access-requests/mine", null).body()).path("identity");
+        assertThat(who.path("unitConfigured").asBoolean()).isFalse();
+        assertThat(who.path("statedUnitId").asText()).isEqualTo("MO-NONE-" + sfx);
+        assertThat(who.path("statedUnitName").asText()).isEqualTo("رئيسية غير مسجلة");
+    }
+
+    private JsonNode listed(Api manager, UUID unit, String person) {
+        for (JsonNode r : manager.get("/access/workspace/units/" + unit + "/matrix").body().path("people")) {
+            if (r.path("id").asText().equals(person)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("SEEN-1 whoever signs in is seen in their own unit by its access manager only, holding nothing; without a unit, by the general manager (ADR-153)")
+    void seenFromTheFirstSignIn() throws Exception {
+        UUID top = org("SEENTOP", null);
+        UUID main = unitWithId("SEEN", top, "SEEN-" + sfx);
+        UUID other = org("SEENOTHER", top);
+        // the role is data of an installation, not of a migration
+        jdbc.sql("""
+                insert into role_def(code, name, permissions, scope, summary_only, sort_order, grantable_roles)
+                values ('UNIT_ACCESS_MANAGER', 'مدير صلاحيات الوحدة', array['MANAGE_ACCESS','REVIEW'], 'ORGANIZATION', false, 980, array['STATIONING_REQUESTER','POSTURE_VIEWER','FYI_RECEIVER'])
+                on conflict (code) do update set permissions = excluded.permissions, grantable_roles = excluded.grantable_roles""").update();
+        person("seenMgr", "UNIT_ACCESS_MANAGER", main);
+        person("seenOther", "UNIT_ACCESS_MANAGER", other);
+        String everywhere = role("SEENALL", "ALL", "MANAGE_ACCESS", "VIEW");
+        person("seenAll", everywhere, top);
+        employee("seen1", "SEEN-" + sfx, "وحدة", "SEEN-" + sfx);
+        Api mgr = login("seenMgr");
+        Api outsider = login("seenOther");
+        assertThat(mgr.get("/access/new-user/search?q=" + uid("seen1")).body().path("people")).as("not before they sign in").isEmpty();
+
+        Signed s = signIn(uid("seen1"), PASSWORD_OK);
+        assertThat(s.status()).as(String.valueOf(s.body())).isEqualTo(200);
+        String id = JSON.readTree(call(s.cookie(), "GET", "/me", null).body()).path("id").asText();
+        JsonNode row = listed(mgr, main, id);
+        assertThat(row).as("in the unit's list at once").isNotNull();
+        assertThat(row.path("signedIn").asBoolean()).isTrue();
+        assertThat(row.path("added").asBoolean()).isFalse();
+        assertThat(row.path("effective").asInt()).isZero();
+        assertThat(row.path("asking").isNull()).isTrue();
+        assertThat(mgr.get("/access/new-user/search?q=" + uid("seen1")).body().path("people")).hasSize(1);
+        assertThat(mgr.get("/access/workspace/people/" + id).status()).isEqualTo(200);
+        assertThat(JSON.readTree(call(s.cookie(), "GET", "/me", null).body()).path("permissions").size()).as("seen, and given nothing").isZero();
+
+        // another unit's manager is told nothing, in the list, the search or the card; and never of those without a unit
+        assertThat(outsider.get("/access/new-user/search?q=" + uid("seen1")).body().path("people")).isEmpty();
+        assertThat(outsider.get("/access/workspace/people/" + id).status()).isIn(403, 404);
+        assertThat(mgr.get("/access/workspace/without-unit").status()).isEqualTo(403);
+
+        // taken out of the unit by its manager: gone until the next sign-in
+        assertThat(mgr.post("/access/unit-members", Map.of("organizationId", main.toString(), "personId", id)).status()).isEqualTo(200);
+        assertThat(mgr.post("/access/unit-members/" + id + "/end", Map.of("organizationId", main.toString(), "reason", "لم يعد يعمل معنا")).status()).isLessThan(300);
+        assertThat(listed(mgr, main, id)).isNull();
+        signIn(uid("seen1"), PASSWORD_OK);
+        assertThat(listed(mgr, main, id)).isNotNull();
+
+        // no unit here: the general manager sees them with what the directory states, until the unit exists
+        employee("seen2", "SEEN-NONE-" + sfx, "وحدة غير مسجلة", "SEEN-NONE-" + sfx);
+        s = signIn(uid("seen2"), PASSWORD_OK);
+        String lost = JSON.readTree(call(s.cookie(), "GET", "/me", null).body()).path("id").asText();
+        Api all = login("seenAll");
+        JsonNode none = all.get("/access/workspace/without-unit").body();
+        assertThat(none.findValuesAsText("id")).contains(lost).doesNotContain(id);
+        assertThat(none.findValuesAsText("statedUnitId")).contains("SEEN-NONE-" + sfx);
+        UUID late = unitWithId("SEENLATE", top, "SEEN-NONE-" + sfx);
+        assertThat(all.get("/access/workspace/without-unit").body().findValuesAsText("id")).doesNotContain(lost);
+        assertThat(listed(all, late, lost)).isNotNull();
     }
 
     @Test

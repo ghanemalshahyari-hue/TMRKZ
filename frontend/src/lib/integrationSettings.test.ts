@@ -5,7 +5,10 @@ import {
   EMPTY_OIDC,
   bindDescription,
   domainOfBaseDn,
+  choicesFor,
   directoryFromSaved,
+  findVariables,
+  mappedValue,
   directoryProblem,
   directoryUrl,
   isIpAddress,
@@ -60,10 +63,12 @@ describe('integration settings (ADR-092)', () => {
 
   it('fills the Active Directory preset with MOVER’s attribute names', () => {
     const f = { ...dir(), ...AD_PRESET };
-    expect(f.usernameAttribute).toBe('sAMAccountName');
+    expect(f.usernameAttribute).toBe('employeeID');
     expect(f.uuidAttribute).toBe('objectGUID');
     expect(f.employeeNumberAttribute).toBe('MilNumber');
     expect(f.rankAttribute).toBe('MilRankName');
+    expect(f.displayNameAttribute).toBe('sn');
+    expect([f.mainUnitIdAttribute, f.mainUnitNameAttribute, f.unitNameAttribute, f.positionAttribute]).toEqual(['MilMainUnit', 'MilCurrentUnitName', 'MilOriginalUnitName', 'MilOccupation']);
     expect(directoryProblem(f, false)).toBe('');
   });
 
@@ -95,6 +100,9 @@ describe('integration settings (ADR-092)', () => {
     expect(d.enabled).toBe(false);
     expect(d.bindPassword).toBe('');
     expect(directoryFromSaved(null)).toEqual(EMPTY_DIRECTORY);
+    const chosen = directoryFromSaved({ usernameAttribute: 'sAMAccountName', displayNameAttribute: 'sn', rankAttribute: null });
+    expect([chosen.usernameAttribute, chosen.displayNameAttribute, chosen.rankAttribute]).toEqual(['sAMAccountName', 'sn', '']);
+    expect([chosen.mainUnitIdAttribute, chosen.unitNameAttribute]).toEqual(['', '']);
     const o = oidcFromSaved({ serverUrl: 'https://sso', realm: 'r', clientId: 'c', clientSecretSet: true } as never);
     expect(o.realm).toBe('r');
     expect(o.clientSecret).toBe('');
@@ -102,5 +110,31 @@ describe('integration settings (ADR-092)', () => {
     // saved before the http switch existed: an address in use stays in use, and the screen says so
     expect(oidcFromSaved({ serverUrl: 'http://kc:8080', realm: 'r' } as never).allowHttp).toBe(true);
     expect(oidcFromSaved({ serverUrl: 'http://kc:8080', realm: 'r', allowHttp: false } as never).allowHttp).toBe(false);
+  });
+});
+
+describe('the variables of the directory (ADR-152)', () => {
+  const vars = [
+    { name: 'objectClass', values: ['top', 'person', 'user'], binary: false },
+    { name: 'sAMAccountName', values: ['jdoe'], binary: false },
+    { name: 'MilNumber', values: ['12345', '999'], binary: false },
+    { name: 'objectGUID', values: ['0f1e'], binary: true },
+    { name: 'x;lang-ar', values: ['a'], binary: false },
+  ];
+  it('shows what would be read: the first value, whatever the case of the name, and nothing for a name the user lacks', () => {
+    expect(mappedValue(vars, 'employeeNumberAttribute', 'milnumber')).toBe('12345');
+    expect(mappedValue(vars, 'employeeNumberAttribute', 'employeeNumber')).toBeNull();
+    expect(mappedValue(vars, 'userObjectClass', 'inetOrgPerson')).toBeNull();
+    expect(mappedValue(vars, 'userObjectClass', 'User')).toBe('user');
+    expect(mappedValue(vars, 'rankAttribute', 'objectGUID')).toBeNull();
+  });
+  it('offers a binary variable only for the stable identifier, and the classes for the object class', () => {
+    expect(choicesFor(vars, 'rankAttribute').map((c) => c.name)).toEqual(['objectClass', 'sAMAccountName', 'MilNumber']);
+    expect(choicesFor(vars, 'uuidAttribute').map((c) => c.name)).toContain('objectGUID');
+    expect(choicesFor(vars, 'userObjectClass').map((c) => c.name)).toEqual(['top', 'person', 'user']);
+  });
+  it('finds a variable by its value as well as its name', () => {
+    expect(findVariables(vars, '999').map((v) => v.name)).toEqual(['MilNumber']);
+    expect(findVariables(vars, 'GUID').map((v) => v.name)).toEqual(['objectGUID']);
   });
 });

@@ -1,3 +1,4 @@
+import type { LibraryMap } from '../components/map/maplibre/library';
 import type { FileReading, ReadingProgress, ReadingStatus, ReadingSummary, RowEdit, SavedReading } from '../lib/fileReadings';
 import type { CutInput, CutResult, Ground, LandView, UnitLand } from '../lib/landParts';
 import type { SentPage } from '../lib/filePages';
@@ -189,7 +190,71 @@ export function onUnauthorized(fn: Listener): () => void {
   return () => unauthorizedListeners.delete(fn);
 }
 
-type RequestOptions = { keepalive?: boolean; body?: unknown; idempotencyKey?: string; form?: FormData; silent401?: boolean; signal?: AbortSignal };
+/** A map of «إدارة الخرائط» as its administrator sees it (ADR-155). */
+export interface LibraryItem extends Omit<LibraryMap, 'kind'> {
+  kind: LibraryMap['kind'] | null;
+  familyId: string;
+  version: number;
+  state: 'WORKING' | 'NEEDS_PLACE' | 'FAILED' | 'READY' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED';
+  sort: number;
+  bytes: number;
+  hasSources: boolean;
+  options: { srs?: string; margin?: number };
+  report: {
+    format?: string; tiles?: number; features?: number; minZoom?: number; maxZoom?: number; layers?: string[]; notes?: string[]; placed?: number;
+    sheets?: { name: string; size?: string; srs?: string; metres?: number; scale?: number; guessed?: boolean; problem?: string }[];
+  };
+  problem: string | null;
+  needs: 'SRS' | 'CORNERS' | null;
+  progress: string | null;
+  percent: number | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  audience: { id: string; name: string }[];
+  files: string[];
+  fileCount: number;
+  missing: boolean;
+}
+export interface MapUpload {
+  id: string;
+  name: string;
+  files: number;
+  totalBytes: number;
+  doneBytes: number;
+  received: number[];
+  partBytes: number;
+  replaces: string | null;
+  updatedAt: string;
+}
+export interface MapLibraryState {
+  items: LibraryItem[];
+  uploads: MapUpload[];
+  freeBytes: number;
+  maxUploadBytes: number;
+}
+export interface MapHistoryRow {
+  at: string;
+  who: string | null;
+  what: string;
+  version: number | null;
+}
+export interface MapSettingsInput {
+  name: string;
+  role: 'BASE' | 'OVERLAY';
+  labels: boolean;
+  shownFirst: boolean;
+  opacity: number;
+  colour: string;
+  sort: number;
+  minZoom: number | null;
+  maxZoom: number | null;
+  attribution: string;
+  audience: string[];
+}
+
+type RequestOptions = { keepalive?: boolean; body?: unknown; raw?: Blob; idempotencyKey?: string; form?: FormData; silent401?: boolean; signal?: AbortSignal };
 
 export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -211,6 +276,10 @@ async function call<T>(method: string, path: string, opts: RequestOptions = {}):
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
+  else if (opts.raw) {
+    headers['Content-Type'] = 'application/octet-stream';
+    body = opts.raw;
+  }
   else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(opts.body);
@@ -352,6 +421,8 @@ export type AccessInboxItem = {
   number: string;
   stage: string;
   final: boolean;
+  /** «تراجعه بصفتك»: the role that brings it to this person, and the unit it was given at */
+  seat?: string | null;
   person: string;
   employeeNo: string;
   unit: string;
@@ -509,7 +580,7 @@ export type OfferedRole = { code: string; name: string; description?: string | n
 
 export type UnitOpsRoute = { id: string; name: string; from: string; to: string; days: number[]; active: boolean; targets: { id: string; name: string }[] };
 /** A request's approval stamps (ADR-055): who approved each stamped stage, in which capacity and unit, when. */
-export type RestationingStamp = { name: string; position: string | null; role: string | null; unit: string | null; at: string; onBehalf: boolean };
+export type RestationingStamp = { name: string; rank?: string | null; position: string | null; role: string | null; unit: string | null; at: string; onBehalf: boolean };
 export type RestationingStamps = {
   number: string;
   state: string;
@@ -585,10 +656,10 @@ export type NewUserRole = { code: string; name: string; does: string | null; fir
 export type NewUserOptions = { global: boolean; canAdd: boolean; canSearch: boolean; roles: NewUserRole[] };
 export type NewUserPerson = {
   personId: string; displayName: string; employeeNo: string | null; userId: string | null; unitName: string | null; userOf: string | null;
-  roles: string | null; signedIn: boolean; lock: string | null;
+  roles: string | null; signedIn: boolean; lock: string | null; rank?: string | null; position?: string | null;
 };
 export type NewUserHr = UnitMemberCard;
-export type NewUserLogin = { userId: string; directory: 'FOUND' | 'NOT_FOUND' | 'UNKNOWN'; displayName?: string | null; employeeNo?: string | null; unitName?: string | null };
+export type NewUserLogin = { userId: string; directory: 'FOUND' | 'NOT_FOUND' | 'UNKNOWN'; displayName?: string | null; employeeNo?: string | null; unitName?: string | null; rank?: string | null; position?: string | null; mainUnit?: string | null };
 export type NewUserSearch = { people: NewUserPerson[]; hr: NewUserHr | null; login: NewUserLogin | null; note: string | null };
 export type NewUserBody = {
   personId?: string | null; employeeNo?: string | null; userId?: string | null; displayName?: string | null; roleCode?: string | null;
@@ -600,6 +671,8 @@ export type NewUserAdded = {
 };
 
 export type WorkspaceSummary = { units: number; people: number; active: number; pageSize: number; global: boolean };
+/** Who signed in and has no unit here yet, with what the source states (ADR-153). */
+export type UnplacedPerson = { id: string; displayName: string; employeeNo: string | null; username: string | null; rank: string | null; position: string | null; statedUnitId: string | null; statedUnitName: string | null };
 export type WorkspaceNode = { id: string; name: string; code: string | null; main: boolean; childCount: number; peopleCount: number };
 export type WorkspaceHit = { id: string; name?: string; code?: string | null; displayName?: string; employeeNo?: string; active?: boolean; unit?: { id: string; name: string }; path: string };
 export type WorkspaceUnit = {
@@ -726,6 +799,8 @@ export type AccountCard = {
   system: boolean;
   createdAt: string;
   units: { id: string; name: string; how: 'HR' | 'ADDED' | 'ACTING' }[];
+  /** from the source in force (ADR-152) */
+  rank?: string | null; position?: string | null; mainUnit?: string | null; unit?: string | null;
   grants: { id: string; role: { code: string; name: string }; system: boolean; organization: string; validTo: string | null; delegated: boolean; rights: string[] | null }[];
   permits: DutyPermit[];
   history: { at: string; action: string; by: string | null; reason: string | null }[];
@@ -759,6 +834,10 @@ export type WorkspacePerson = {
   rank?: string | null;
   position?: string | null;
   username?: string | null;
+  /** Listed because they signed in and this is their unit (ADR-153). */
+  signedIn?: boolean;
+  /** The number of their open permission request. */
+  asking?: string | null;
   cells: Record<string, WorkspaceCell>;
   effective: number;
   grants: GrantView[];
@@ -957,6 +1036,7 @@ export const api = {
 
   // «إدارة الصلاحيات والوحدات», TNQL's access workspace (ADR-058)
   workspaceSummary: () => get<WorkspaceSummary>('/access/workspace/summary'),
+  workspaceWithoutUnit: () => get<UnplacedPerson[]>('/access/workspace/without-unit'),
   workspaceTree: (parent?: string) => get<WorkspaceNode[]>('/access/workspace/tree' + query({ parent })),
   workspaceSearch: (q: string, kind: 'UNITS' | 'PEOPLE') => get<WorkspaceHit[]>('/access/workspace/search' + query({ q, kind })),
   workspaceUnit: (id: string) => get<WorkspaceUnit>(`/access/workspace/units/${id}`),
@@ -1108,6 +1188,21 @@ export const api = {
   mapPackages: (all = false) => get<MapPackage[]>('/map/packages' + query({ all: all || undefined })),
   mapFeatures: (q: FeatureQuery, signal?: AbortSignal) =>
     get<MapFeatures>('/map/features' + query({ ...q, to: q.to ?? undefined, open: q.open || undefined }), { signal }),
+  // «إدارة الخرائط» (ADR-155)
+  publishedMaps: () => get<LibraryMap[]>('/map/library/published'),
+  mapLibrary: () => get<MapLibraryState>('/map/library'),
+  beginMapUpload: (body: { name: string; files: { path: string; size: number }[]; signature: string; replaces?: string | null }) => post<MapUpload>('/map/library/uploads', body),
+  sendMapPart: (id: string, index: number, offset: number, part: Blob, signal?: AbortSignal) =>
+    call<{ received: number }>('PUT', `/map/library/uploads/${id}/files/${index}?offset=${offset}`, { raw: part, signal }),
+  finishMapUpload: (id: string) => post<{ id: string }>(`/map/library/uploads/${id}/finish`),
+  cancelMapUpload: (id: string) => del<void>(`/map/library/uploads/${id}`),
+  mapAction: (id: string, action: 'publish' | 'hide' | 'archive') => post<LibraryItem>(`/map/library/${id}/${action}`),
+  defaultMap: (id: string, on: boolean) => post<LibraryItem>(`/map/library/${id}/default`, { on }),
+  mapSettings: (id: string, body: MapSettingsInput) => post<LibraryItem>(`/map/library/${id}/settings`, body),
+  convertMap: (id: string, body: { srs?: string; corners?: [number, number][]; margin?: number }) => post<LibraryItem>(`/map/library/${id}/convert`, body),
+  checkMap: (id: string) => post<{ ok: boolean; problem: string | null }>(`/map/library/${id}/check`),
+  mapHistory: (id: string) => get<MapHistoryRow[]>(`/map/library/${id}/history`),
+  deleteMap: (id: string) => del<void>(`/map/library/${id}`),
   uploadMapPackage: (file: File) => {
     const form = new FormData();
     form.append('file', file);

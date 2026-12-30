@@ -663,9 +663,9 @@ public class GrantAdminService {
         String people = """
                 from person p left join unit_member um on um.person_id = p.id and um.organization_id = :o and um.ended_at is null
                 where p.status = 'ACTIVE'
-                  -- the unit's users only (owner, 16 Nov 2026, as AccessWorkspaceService.USERS): added there or holding a grant there
+                  -- the unit's users only (owner, 16 Nov 2026, as AccessWorkspaceService.USERS): added there, holding a grant there, or signed in from it
                   and (exists (select 1 from membership m where m.person_id = p.id and m.organization_id = :o and (m.valid_to is null or m.valid_to > now()))
-                    or um.id is not null)
+                    or um.id is not null or exists (select 1 from signed_in_unit su where su.person_id = p.id and su.organization_id = :o))
                   and (cast(:q as text) is null or p.display_name ilike :q or p.employee_no ilike :q or coalesce(p.username, '') ilike :q)""";
         long total = jdbc.sql("select count(*) " + people).param("o", orgId).param("q", like).query(Long.class).single();
         int from = Math.max(0, page == null ? 0 : page) * 25;

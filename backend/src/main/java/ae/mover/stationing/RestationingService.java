@@ -197,6 +197,9 @@ public class RestationingService {
     private final PlaceInfo placeInfo;
     private final StationingRoutes routes;
     private final ae.mover.access.Stations stations;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.beans.factory.ObjectProvider<LandParts> land;
@@ -2033,6 +2036,7 @@ public class RestationingService {
 
     public List<Map<String, Object>> list(AccessContext ctx, String state) {
         List<Map<String, Object>> out = new ArrayList<>();
+        Map<UUID, Map<String, Object>> requesters = new java.util.HashMap<>(); // one reading per person, however many requests are theirs
         Set<UUID> withRefusedPart = new HashSet<>(jdbc.sql("select id from restationing_request where state <> 'REJECTED' and part_reviews::text like '%\"REJECTED\"%'")
                 .query(UUID.class).list());
         for (UUID id : jdbc.sql("select id from restationing_request where (cast(:st as text) is null or state = cast(:st as text)) order by created_at desc limit 500")
@@ -2048,7 +2052,7 @@ public class RestationingService {
             m.put("kind", r.extension() ? "EXTENSION" : r.content().kind());
             m.put("purpose", r.purpose());
             m.put("requestingUnit", ref(r.unit()));
-            m.put("requester", person(r.requester()));
+            m.put("requester", requesters.computeIfAbsent(r.requester(), this::person));
             m.put("units", r.content().scope().size());
             m.put("createdAt", r.createdAt().toString());
             m.put("updatedAt", r.updatedAt().toString());
@@ -2144,7 +2148,9 @@ public class RestationingService {
                     .param("id", id.toString()).param("stage", s.get("stage_key")).query().listOfRows().stream().findFirst().orElse(Map.of());
             Map<String, Object> stamp = new LinkedHashMap<>();
             stamp.put("name", audit.get("actor_name") != null ? audit.get("actor_name") : s.get("display_name"));
-            stamp.put("position", s.get("position_title"));
+            Map<String, Object> who = employment.who((UUID) s.get("decided_by"));
+            stamp.put("rank", who.get("rank"));
+            stamp.put("position", s.get("position_title") != null ? s.get("position_title") : who.get("position"));
             stamp.put("role", audit.get("actor_role"));
             stamp.put("unit", audit.get("actor_org"));
             stamp.put("at", ((java.sql.Timestamp) s.get("decided_at")).toInstant().toString());
@@ -2164,7 +2170,7 @@ public class RestationingService {
         m.put("version", version(id));
         m.put("purpose", r.purpose());
         m.put("requestingUnit", ref(r.unit()));
-        m.put("requester", person(r.requester()));
+        m.put("requester", fullPerson(r.requester()));
         m.put("content", r.content().stored());
         if (r.content().existingSite() != null) {
             Map<String, Object> target = new LinkedHashMap<>(siteRef(r.content().existingSite()));
@@ -2910,13 +2916,22 @@ public class RestationingService {
         }).optional().orElse(Map.of("id", site.toString()));
     }
 
+    /** A person by name and rank. */
     private Map<String, Object> person(UUID p) {
-        return jdbc.sql("select id, display_name from person where id = :id").param("id", p).query((rs, n) -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", rs.getString("id"));
-            m.put("name", rs.getString("display_name"));
-            return m;
-        }).optional().orElse(Map.of("id", p.toString()));
+        Map<String, Object> m = fullPerson(p);
+        m.keySet().retainAll(Set.of("id", "name", "rank"));
+        return m;
+    }
+
+    /** Who a person is on the request itself: number, rank, name, position, main unit and unit (ADR-152). */
+    private Map<String, Object> fullPerson(UUID p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.toString());
+        jdbc.sql("select display_name from person where id = :id").param("id", p).query(String.class).optional().ifPresent(name -> {
+            m.put("name", name);
+            m.putAll(employment.who(p));
+        });
+        return m;
     }
 
     private List<Map<String, Object>> units(List<UUID> scope) {

@@ -315,7 +315,7 @@ public abstract class IntegrationTest {
                     .header("X-Requested-With", "mover").POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())));
         }
 
-        Res send(HttpRequest.Builder b) {
+        public Res send(HttpRequest.Builder b) {
             try {
                 HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
                 JsonNode body = null;

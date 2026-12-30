@@ -16,6 +16,7 @@ import { useUploads } from '../lib/uploads';
 import { TYPE_LABEL, batches, extentOf, isClean, isReady, mapOf, narrowed, ordered, parentLabel, readingId, rowNumber, type FileReading, type FileRow, type ReadingProgress, type ReadingStatus, type ReadingSummary, type RowEdit } from '../lib/fileReadings';
 import { fmtLatLon } from '../lib/coordFormats';
 import './fileReading.css';
+import { Splits } from '../components/Resize';
 
 /**
  * «قراءة المواقع من ملف» (owner, 29 Dec 2026; ADR-147): any file in, its places proposed as rows beside a map, corrected by hand or in
@@ -209,6 +210,7 @@ function Reading({ id }: { id: string }) {
         {waiting && !reading && <ServerNote status={status} />}
       </header>
       <div className="fr-body">
+      <Splits id="file-reading" main={0} />
         <section className="fr-rows" aria-label="المواقع المقروءة">
           {opened.some((x) => x.points.length === 1) && <PointShape value={r.pointRadius} largest={r.largestCircle} busy={busy} onChange={(m) => void act(() => api.readingPointShape(id, m))} />}
           {r.rows.length > 5 && <RowsFilter r={r} by={by} setBy={(n) => (setBy(n), setLimit(PAGE))} />}

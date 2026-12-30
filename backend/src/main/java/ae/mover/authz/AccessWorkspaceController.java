@@ -35,6 +35,12 @@ public class AccessWorkspaceController {
         return workspace.summary(access.context(actor));
     }
 
+    /** Who signed in and has no unit here yet; for a manager over everything only. */
+    @GetMapping("/without-unit")
+    public List<Map<String, Object>> withoutUnit(Actor actor) {
+        return workspace.withoutUnit(access.context(actor));
+    }
+
     /** The top of the reach, or the children of a unit, each with its sub-units and people. */
     @GetMapping("/tree")
     public List<Map<String, Object>> tree(Actor actor, @RequestParam(required = false) UUID parent) {

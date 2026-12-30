@@ -121,6 +121,9 @@ public class AdministratorService {
     private final java.time.Clock clock;
     private final LoginThrottle throttle;
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public AdministratorService(JdbcClient jdbc, AuditService audit, HrPeopleService hrPeople, GrantAdminService grants,
                                 PersonKeys keys, OidcProperties oidc, DirectoryAuthenticator directory, IdentityService identities,
@@ -322,8 +325,7 @@ public class AdministratorService {
         List<Map<String, Object>> rows = jdbc.sql("""
                 select p.id, p.display_name, p.employee_no, coalesce(d.username, p.username) as account,
                        (select o.name from affiliation a join organization o on o.id = a.organization_id
-                         where a.person_id = p.id and a.valid_to is null order by a.valid_from desc limit 1) as unit_name,
-                       d.unit_name as directory_unit
+                         where a.person_id = p.id and a.valid_to is null order by a.valid_from desc limit 1) as unit_name
                 from person p
                 left join person_directory_profile d on d.person_id = p.id
                 where p.status = 'ACTIVE' and not p.access_disabled and not p.bootstrap and p.employee_no not like 'PLATFORM-%'
@@ -340,7 +342,7 @@ public class AdministratorService {
         }
         Map<String, Object> p = rows.get(0);
         UUID person = (UUID) p.get("id");
-        String unit = p.get("unit_name") != null ? (String) p.get("unit_name") : (String) p.get("directory_unit");
+        String unit = p.get("unit_name") != null ? (String) p.get("unit_name") : (String) employment.who(person).get("unit");
         Candidate c = candidate(DIRECTORY_ACCOUNT, login, "DIRECTORY_SIGN_IN", person, "PERSON:" + person, (String) p.get("display_name"),
                 (String) p.get("employee_no"), (String) p.get("account"), unit, null);
         return new Resolved(c, person, null);

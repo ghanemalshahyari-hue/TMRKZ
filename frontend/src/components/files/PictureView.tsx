@@ -3,6 +3,7 @@ import { parseCoordinate, fmtLatLon } from '../../lib/coordFormats';
 import { rowNumber, type FileRow } from '../../lib/fileReadings';
 import { fitOf, turnOf, type Anchor, type Spot } from '../../lib/pictureFit';
 import { Dialog, DialogHead } from '../ui';
+import { Splits } from '../Resize';
 
 /**
  * A page's picture, large, beside the rows read from it; and «ثبّت الصورة على الخريطة»: for a drawn map with no coordinates written on
@@ -46,6 +47,7 @@ export function PictureView({ src, title, rows, target, onClose, onPlace }: {
     <Dialog open onClose={onClose} className="large-dialog fr-picture-dialog" labelledBy="fr-picture">
       <DialogHead title={title} onClose={onClose} />
       <div className="fr-picture">
+      <Splits id="picture" main={1} />
         <div className={'fr-picture-side'}>
           <div className="flex" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="button compact" onClick={() => setBig(!big)}>{big ? 'الصورة كاملة' : 'تكبير'}</button>

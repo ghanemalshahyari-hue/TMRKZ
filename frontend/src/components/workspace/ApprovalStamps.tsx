@@ -1,3 +1,4 @@
+import { ranked } from '../../lib/people';
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type RestationingStamp, type RestationingStamps } from '../../api/client';
@@ -24,7 +25,7 @@ export function UnitOperationsStamp({ s, mainUnit, number, size = 190 }: { s: Re
   const id = useId().replace(/:/g, '');
   const { date, time } = stampDate(s.at);
   return (
-    <svg className="stamp stamp-round" width={size} height={size} viewBox="0 0 200 200" role="img" aria-label={'ختم عمليات الوحدة — ' + s.name}>
+    <svg className="stamp stamp-round" width={size} height={size} viewBox="0 0 200 200" role="img" aria-label={'ختم عمليات الوحدة — ' + ranked(s)}>
       <defs>
         <path id={id + 't'} d="M 24,100 A 76,76 0 0 1 176,100" />
         <path id={id + 'b'} d="M 18,100 A 82,82 0 0 0 182,100" />
@@ -43,7 +44,7 @@ export function UnitOperationsStamp({ s, mainUnit, number, size = 190 }: { s: Re
         </text>
         <text x="100" y="72" fontSize="10.8" fontWeight="700">اعتماد عمليات الوحدة</text>
         <line x1="66" y1="78" x2="134" y2="78" stroke={NAVY} strokeWidth="1" />
-        <text x="100" y="92" fontSize="10.5" fontWeight="700">{fit(s.name, 24)}</text>
+        <text x="100" y="92" fontSize="10.5" fontWeight="700">{fit(ranked(s), 24)}</text>
         <text x="100" y="104" fontSize="8.8">{fit(s.position || s.role || 'معتمد عمليات الوحدة', 30)}{s.onBehalf ? ' — بالنيابة' : ''}</text>
         <text x="100" y="117" fontSize="9" direction="ltr" fontFamily="Arial, sans-serif">{number}</text>
         <text x="100" y="129" fontSize="9.5">{date}</text>
@@ -57,7 +58,7 @@ export function UnitOperationsStamp({ s, mainUnit, number, size = 190 }: { s: Re
 export function FinalStamp({ s, mainUnit, number, width = 250 }: { s: RestationingStamp; mainUnit: string | null; number: string; width?: number }) {
   const { date, time } = stampDate(s.at);
   return (
-    <svg className="stamp stamp-rect" width={width} height={width * 0.62} viewBox="0 0 250 155" role="img" aria-label={'ختم الاعتماد النهائي — ' + s.name}>
+    <svg className="stamp stamp-rect" width={width} height={width * 0.62} viewBox="0 0 250 155" role="img" aria-label={'ختم الاعتماد النهائي — ' + ranked(s)}>
       <g fill="none" stroke={WINE}>
         <rect x="3" y="3" width="244" height="149" rx="14" strokeWidth="3" />
         <rect x="9" y="9" width="232" height="137" rx="10" strokeWidth="1" />
@@ -67,7 +68,7 @@ export function FinalStamp({ s, mainUnit, number, width = 250 }: { s: Restationi
         <text x="125" y="42" fontSize="9.5">{fit(mainUnit, 42)}</text>
         <line x1="45" y1="49" x2="205" y2="49" stroke={WINE} strokeWidth="1" />
         <text x="125" y="74" fontSize="19" fontWeight="800">معتمد نهائياً</text>
-        <text x="125" y="93" fontSize="10.5" fontWeight="700">{fit(s.name, 32)}</text>
+        <text x="125" y="93" fontSize="10.5" fontWeight="700">{fit(ranked(s), 32)}</text>
         <text x="125" y="107" fontSize="9">{fit(s.position || s.role || 'معتمد الاعتماد النهائي', 40)}{s.onBehalf ? ' — بالنيابة' : ''}</text>
         <text x="125" y="122" fontSize="9" direction="ltr" fontFamily="Arial, sans-serif">{number}</text>
         <text x="125" y="137" fontSize="9.5">{date} — {time}</text>

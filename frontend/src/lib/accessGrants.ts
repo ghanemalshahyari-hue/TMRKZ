@@ -23,7 +23,8 @@ export function startReach(role: string, scope: AccessScope | null | undefined, 
   const at: Reach =
     scope?.mode === 'UNITS' && scope.ids.length ? { mode: 'ONE', units: named(units, scope.ids), sites: [] }
       : scope?.mode === 'SITES' && scope.ids.length && role !== 'CHAIN_APPROVER' ? { mode: 'ONE', units: [], sites: named(sites, scope.ids) }
-        : { mode: scope?.mode === 'UNIT_TREE' ? 'BRANCH' : 'ONE', units: [home], sites: [] };
+        // nothing asked: the person's own unit, and a chain approver with the units below it (ADR-153, as «تنقل»)
+        : { mode: scope?.mode === 'UNIT_TREE' || (!scope && role === 'CHAIN_APPROVER') ? 'BRANCH' : 'ONE', units: [home], sites: [] };
   return branchOnly(role, at, mainId) ? { ...at, mode: 'BRANCH' } : at;
 }
 

@@ -53,6 +53,9 @@ public class RequestViews {
     private final ApprovalSigner signer;
     private final SigningJobs signingJobs;
     private final SeparationOfDuties separation;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public RequestViews(JdbcClient jdbc, Json json, Clock clock, AccessService access, WorkflowService workflows,
                         FormService forms, BoundaryService boundaries, ApprovalSigner signer, SigningJobs signingJobs,
@@ -436,11 +439,17 @@ public class RequestViews {
                 full ? orgs(id, "PARTICIPANT") : null, full ? orgs(id, "INFO") : null,
                 full ? json.map(draft.path("values")) : null, full ? attachments(id) : null, target,
                 formRef, wfRef,
-                full ? Ref.of((UUID) r.get("created_by"), (String) r.get("creator_name")) : null,
+                full ? Ref.of((UUID) r.get("created_by"), ranked((UUID) r.get("created_by"), (String) r.get("creator_name"))) : null,
                 iso(r.get("created_at")), iso(r.get("submitted_at")), full ? (String) r.get("last_note") : null,
                 stages, full ? history(id) : List.of(), approvalDocument(id, full),
                 reservations(id, full), full ? exec : List.of(),
                 new Actions(editable, editable, canClose, myTasks), full ? fyiOf(id) : List.of());
+    }
+
+    /** The person's rank before the name, when the source in force states one. */
+    private String ranked(UUID person, String name) {
+        Object rank = employment.who(person).get("rank");
+        return rank == null ? name : rank + " " + name;
     }
 
     private List<FyiView> fyiOf(UUID requestId) {

@@ -3,9 +3,11 @@ import type { BasemapMode } from '../map/maplibre/offlineStyle';
 import type { MapView } from '../map/maplibre/terrain3d';
 import { LABELS } from '../../lib/requestMap';
 import { setMapThemeOverride, useMapThemeOverride } from '../map/maplibre/OfflineMapLibre';
+import { drawn, setMapChoice, useLibraryMaps, useMapChoice } from '../map/maplibre/library';
 import { Icon } from '../ui';
 // the 2D/3D switch below is styled here: a page without the terrain panel (the posture) must not lose it under the map
 import './terrain3d.css';
+import { RowGrip } from '../Resize';
 
 /**
  * «خريطة فاتحة» (owner, 21 Nov 2026): a per-browser override to keep the map light even when the app is in dark mode.
@@ -31,12 +33,21 @@ function MapThemeToggle() {
 
 /** «الشوارع» / «طبيعة الأرض»: the two backgrounds of the offline map (the terrain is the GLO-30 hillshade, display only). */
 export function MapModeSwitcher({ mode, setMode }: { mode: BasemapMode; setMode: (m: BasemapMode) => void }) {
+  // a published map in place of the background (ADR-155): neither of the two is shown, and choosing one of them brings it back
+  const maps = useLibraryMaps();
+  const choice = useMapChoice();
+  const usual = !drawn(maps, choice).base;
+  const pick = (m: BasemapMode) => {
+    if (!usual) setMapChoice({ ...choice, base: null });
+    setMode(m);
+  };
+  const on = (m: BasemapMode) => usual && mode === m;
   return (
     <div className="tz-segment" role="group" aria-label="خلفية الخريطة">
-      <button className={'chip' + (mode === 'street' ? ' active' : '')} aria-pressed={mode === 'street'} onClick={() => setMode('street')}>
+      <button className={'chip' + (on('street') ? ' active' : '')} aria-pressed={on('street')} onClick={() => pick('street')}>
         الشوارع
       </button>
-      <button className={'chip' + (mode === 'terrain' ? ' active' : '')} aria-pressed={mode === 'terrain'} onClick={() => setMode('terrain')}>
+      <button className={'chip' + (on('terrain') ? ' active' : '')} aria-pressed={on('terrain')} onClick={() => pick('terrain')}>
         طبيعة الأرض
       </button>
     </div>
@@ -161,6 +172,7 @@ export function MapFrame({ title, badge, tools, mode, setMode, onFit, legend, st
         {view && setView && <ViewSwitcher view={view} setView={setView} available={has3d} />}
         {legend}
       </div>
+      {strip && <RowGrip id="route-strip" of="after" />}
       {strip}
     </section>
   );

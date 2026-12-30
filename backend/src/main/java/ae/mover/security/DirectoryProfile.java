@@ -8,10 +8,16 @@ package ae.mover.security;
  * path reads at least one employment attribute or claim (otherwise what an earlier sign-in recorded is kept).
  */
 public record DirectoryProfile(String employeeNumber, String rank, String position, String unitId, String unitName, String mainUnitId,
-                               boolean employment) {
+                               String mainUnitName, boolean employment) {
 
     public static final int MAX = 200;
-    public static final DirectoryProfile EMPTY = new DirectoryProfile(null, null, null, null, null, null, false);
+    public static final DirectoryProfile EMPTY = new DirectoryProfile(null, null, null, null, null, null, null, false);
+
+    /** A path that states no name for the main unit. */
+    public DirectoryProfile(String employeeNumber, String rank, String position, String unitId, String unitName, String mainUnitId,
+                            boolean employment) {
+        this(employeeNumber, rank, position, unitId, unitName, mainUnitId, null, employment);
+    }
 
     public DirectoryProfile {
         employeeNumber = clean(employeeNumber);
@@ -20,6 +26,7 @@ public record DirectoryProfile(String employeeNumber, String rank, String positi
         unitId = clean(unitId);
         unitName = clean(unitName);
         mainUnitId = clean(mainUnitId);
+        mainUnitName = clean(mainUnitName);
     }
 
     /** Trimmed text without control characters, cut to {@value #MAX}; blank is null. */

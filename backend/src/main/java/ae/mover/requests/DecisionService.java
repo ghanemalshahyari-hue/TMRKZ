@@ -225,7 +225,7 @@ public class DecisionService {
         if (nearest(ctx, t.roleCode(), t.targetOrgId(), t.pinned(), requesters) && !separation.directed(ctx, t.directedBy())) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, "أنت المراجع المحلي لهذا الطلب: قدّم توصيتك أو ارفضه. من راجع الطلب لا يعتمده نهائياً.");
         }
-        String why = "تجاوز " + ctx.actor().displayName() + " مراجعة الوحدة" + (reason == null || reason.isBlank() ? "" : ": " + reason.trim());
+        String why = "تجاوز " + jdbc.sql("select name from person_ranked where id = :p").param("p", ctx.personId()).query(String.class).single() + " مراجعة الوحدة" + (reason == null || reason.isBlank() ? "" : ": " + reason.trim());
         if (why.length() > 500) {
             throw ApiException.validation("سبب التجاوز أطول من المسموح.");
         }

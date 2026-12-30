@@ -44,6 +44,7 @@ import {
   hubsForFilter,
   type SiteHub,
 } from '../lib/operationalSiteHubs';
+import { PanelGrip } from '../components/Resize';
 
 type GeomLike = { type?: string; coordinates?: unknown } | null | undefined;
 
@@ -1339,6 +1340,8 @@ export function PosturePage() {
           )}
         </div>
 
+        <PanelGrip name="p3-layers" panel=".tz-posture3-layers" side="left" label="تغيير عرض الطبقات" />
+        <PanelGrip name="p3-units" panel=".tz-posture3-units" side="right" label="تغيير عرض قائمة الوحدات" />
         {/* Left floating Layers panel — progressive: PRIMARY/SUB toggles are disabled until a unit is selected. */}
         <aside className="tz-posture3-layers" aria-label="طبقات الخريطة" data-testid="posture-layers">
           <header><Icon name="layers" /> <b>الطبقات</b></header>

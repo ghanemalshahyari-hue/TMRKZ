@@ -35,7 +35,8 @@ Verify licences of the exact installed versions before production approval.
 | Leaflet | 1.9.4 | BSD-2-Clause (`assets/leaflet-license.txt`) | Map rendering |
 | Leaflet-Geoman Free `@geoman-io/leaflet-geoman-free` | 2.20.2 | MIT | Drawing and vertex editing of site boundaries (free features only; loaded on demand) |
 | Geoman dependencies: lodash, @turf/* (7.4.0), polyclip-ts, splaytree-ts, robust-predicates, tinyqueue, quickselect, tslib | see SBOM | MIT; splaytree-ts BSD-3-Clause; robust-predicates Unlicense; tinyqueue/quickselect ISC; tslib 0BSD | Geometry helpers used by Geoman |
-| Noto Sans Arabic | — | SIL OFL 1.1 (`FONT-LICENSE.txt`) | Arabic typeface, served locally |
+| Noto Kufi Arabic | — | SIL OFL 1.1 (The Noto Project Authors; text in `FONT-LICENSE.txt`) | Typeface of the screens and sign-in pages, served locally (ADR-154) |
+| Noto Sans Arabic | — | SIL OFL 1.1 (`FONT-LICENSE.txt`) | Map labels, served locally |
 | Tesseract OCR with the Arabic and Latin models of tessdata_fast (packages of Ubuntu 24.04 / Alpine in the backend images) | 5.3.4 / Alpine's | Apache-2.0; Leptonica BSD-2-Clause | Reads the words of pictures on the server (ADR-151); no network. `resources/ocr/digits.bin` is our own work and holds no font |
 | PDF.js (`frontend/public/pdfjs`, legacy build, unchanged but for the file extension) | 4.10.38 | Apache-2.0 | Opens PDF files in the browser for «قراءة المواقع من ملف» (ADR-147); no network. Its `standard_fonts` hold the Foxit fonts (BSD-3-Clause) and Liberation Sans (OFL-1.1); texts beside them |
 | MapLibre GL JS `maplibre-gl` | 6.15.0 | BSD-3-Clause | Offline vector map for Stationing V3 (decision 5, 4 Nov 2026); module `frontend/src/components/map/maplibre`, not yet used by any page. Built-in Arabic shaping and bidi (no right-to-left plugin); label glyphs drawn from the local Noto Sans Arabic file via the style's `font-faces` (no glyph server) |

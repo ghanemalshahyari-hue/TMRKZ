@@ -40,6 +40,9 @@ public class OrganizationService {
 
     private final DirectoryScope directory;
     private final ae.mover.access.PersonKeys keys;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public OrganizationService(JdbcClient jdbc, Clock clock, AuditService audit, SiteService sites, DirectoryScope directory,
                                ae.mover.access.PersonKeys keys) {
@@ -447,6 +450,9 @@ public class OrganizationService {
                    select u.person_id, true from unit_member u
                    where u.ended_at is null and u.organization_id = any(string_to_array(:dir_orgs, ',')::uuid[])
                    union all
+                   select g.person_id, true from signed_in_unit g
+                   where g.organization_id = any(string_to_array(:dir_orgs, ',')::uuid[])
+                   union all
                    select m.person_id, false from membership m
                    where (m.valid_to is null or m.valid_to > now())
                      and (m.site_scope_id = any(string_to_array(:dir_sites, ',')::uuid[])
@@ -483,6 +489,11 @@ public class OrganizationService {
                     m.put("organization", rs.getString("org_name"));
                     return m;
                 }).list();
+        for (Map<String, Object> m : items) {
+            if (m.get("organization") == null && m.containsKey("employeeNo")) {
+                m.put("organization", employment.who(UUID.fromString((String) m.get("id"))).get("unit"));
+            }
+        }
         return new PageResult<>(items, p, s, total);
     }
 

@@ -24,6 +24,9 @@ export type DirectoryForm = {
   unitIdAttribute: string;
   unitNameAttribute: string;
   mainUnitIdAttribute: string;
+  mainUnitNameAttribute: string;
+  /** the attribute the person's name is read from; empty = displayName, then cn */
+  displayNameAttribute: string;
   caCertificatesPem: string;
   timeoutSeconds: number;
 };
@@ -55,15 +58,17 @@ export const EMPTY_DIRECTORY: DirectoryForm = {
   baseDn: '',
   bindDn: '',
   bindPassword: '',
-  usernameAttribute: 'sAMAccountName',
+  usernameAttribute: 'employeeID',
   uuidAttribute: 'objectGUID',
-  employeeNumberAttribute: 'employeeNumber',
+  employeeNumberAttribute: 'MilNumber',
   userObjectClass: 'user',
-  rankAttribute: '',
-  positionAttribute: '',
+  rankAttribute: 'MilRankName',
+  positionAttribute: 'MilOccupation',
   unitIdAttribute: '',
-  unitNameAttribute: '',
-  mainUnitIdAttribute: '',
+  unitNameAttribute: 'MilOriginalUnitName',
+  mainUnitIdAttribute: 'MilMainUnit',
+  mainUnitNameAttribute: 'MilCurrentUnitName',
+  displayNameAttribute: 'sn',
   caCertificatesPem: '',
   timeoutSeconds: 10,
 };
@@ -87,13 +92,16 @@ export const EMPTY_OIDC: OidcForm = {
 
 /** Active Directory as MOVER reads it: the login name, the stable identifier, the object class and MOVER's own attributes. */
 export const AD_PRESET: Partial<DirectoryForm> = {
-  usernameAttribute: 'sAMAccountName',
+  usernameAttribute: 'employeeID',
   uuidAttribute: 'objectGUID',
   userObjectClass: 'user',
   employeeNumberAttribute: 'MilNumber',
+  displayNameAttribute: 'sn',
   rankAttribute: 'MilRankName',
   positionAttribute: 'MilOccupation',
-  unitNameAttribute: 'MilCurrentUnitName',
+  mainUnitIdAttribute: 'MilMainUnit',
+  mainUnitNameAttribute: 'MilCurrentUnitName',
+  unitNameAttribute: 'MilOriginalUnitName',
 };
 
 /** A standard (inetOrgPerson) directory. */
@@ -102,6 +110,12 @@ export const STANDARD_PRESET: Partial<DirectoryForm> = {
   uuidAttribute: 'entryUUID',
   userObjectClass: 'inetOrgPerson',
   employeeNumberAttribute: 'employeeNumber',
+  displayNameAttribute: '',
+  rankAttribute: '',
+  mainUnitIdAttribute: '',
+  mainUnitNameAttribute: '',
+  unitNameAttribute: '',
+  positionAttribute: '',
 };
 
 /** The port that goes with the mode, when the port still is the other mode's default. */
@@ -166,9 +180,11 @@ export function directoryProblem(f: DirectoryForm, passwordStored: boolean): str
   for (const [k, v] of Object.entries({
     'سمة الرتبة': f.rankAttribute,
     'سمة المنصب': f.positionAttribute,
-    'سمة معرّف الوحدة': f.unitIdAttribute,
-    'سمة اسم الوحدة': f.unitNameAttribute,
-    'سمة الوحدة الرئيسية': f.mainUnitIdAttribute,
+    'سمة رقم الوحدة الفرعية': f.unitIdAttribute,
+    'سمة اسم الوحدة الفرعية': f.unitNameAttribute,
+    'سمة رقم الوحدة الرئيسية': f.mainUnitIdAttribute,
+    'سمة اسم الوحدة الرئيسية': f.mainUnitNameAttribute,
+    'سمة الاسم': f.displayNameAttribute,
   })) {
     if (v.trim() && !ATTR.test(v.trim())) return k + ': اسم سمة غير صالح.';
   }
@@ -176,6 +192,54 @@ export function directoryProblem(f: DirectoryForm, passwordStored: boolean): str
   if (f.caCertificatesPem.trim() && !f.caCertificatesPem.includes('BEGIN CERTIFICATE')) return 'الشهادة ليست بصيغة PEM.';
   if (!f.timeoutSeconds || f.timeoutSeconds < 1 || f.timeoutSeconds > 120) return 'المهلة بين 1 و120 ثانية.';
   return '';
+}
+
+/** A variable the directory returned for the test user (ADR-152). */
+export type DirectoryVariable = { name: string; values: string[]; binary: boolean };
+export type MappedField = { key: keyof DirectoryForm; label: string; required?: boolean };
+
+/** The fields of the app that come from the directory, in the order they are shown. */
+export const MAPPED_FIELDS: MappedField[] = [
+  { key: 'usernameAttribute', label: 'اسم الدخول', required: true },
+  { key: 'employeeNumberAttribute', label: 'الرقم الوظيفي / العسكري', required: true },
+  { key: 'displayNameAttribute', label: 'اسم الشخص' },
+  { key: 'rankAttribute', label: 'الرتبة' },
+  { key: 'positionAttribute', label: 'المنصب' },
+  { key: 'unitNameAttribute', label: 'اسم الوحدة الفرعية' },
+  { key: 'unitIdAttribute', label: 'رقم الوحدة الفرعية' },
+  { key: 'mainUnitIdAttribute', label: 'رقم الوحدة الرئيسية' },
+  { key: 'mainUnitNameAttribute', label: 'اسم الوحدة الرئيسية' },
+  { key: 'uuidAttribute', label: 'المعرّف الثابت للحساب', required: true },
+  { key: 'userObjectClass', label: 'صنف الكائن', required: true },
+];
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** What the app would read for a field now: the first value of its variable; null when the entry has no such variable. */
+export function mappedValue(vars: DirectoryVariable[], field: keyof DirectoryForm, name: string): string | null {
+  if (!name.trim()) return null;
+  if (field === 'userObjectClass') {
+    return vars.find((v) => same(v.name, 'objectClass'))?.values.find((c) => same(c, name)) ?? null;
+  }
+  const v = vars.find((x) => same(x.name, name));
+  if (!v || !v.values.length || (v.binary && field !== 'uuidAttribute')) return null;
+  return v.values[0];
+}
+
+/** The variables that may be chosen for a field, each with its value; a binary one only for the stable identifier. */
+export function choicesFor(vars: DirectoryVariable[], field: keyof DirectoryForm): { name: string; value: string }[] {
+  if (field === 'userObjectClass') {
+    return (vars.find((v) => same(v.name, 'objectClass'))?.values ?? []).filter((c) => ATTR.test(c)).map((c) => ({ name: c, value: '' }));
+  }
+  return vars
+    .filter((v) => ATTR.test(v.name) && v.values.length > 0 && (field === 'uuidAttribute' || !v.binary))
+    .map((v) => ({ name: v.name, value: v.values[0] }));
+}
+
+/** The variables whose name or value holds the words. */
+export function findVariables(vars: DirectoryVariable[], words: string): DirectoryVariable[] {
+  const q = words.trim().toLowerCase();
+  return q ? vars.filter((v) => v.name.toLowerCase().includes(q) || v.values.some((x) => x.toLowerCase().includes(q))) : vars;
 }
 
 /** Whether the server is written as a bare IP address: the certificate must then name that address. */
@@ -233,6 +297,10 @@ export function directoryFromSaved(saved: Partial<Record<keyof DirectoryForm, un
     else out[key] = String(v);
   }
   out.bindPassword = '';
+  // what the server says it reads, never this form's own defaults
+  for (const k of ['displayNameAttribute', 'rankAttribute', 'mainUnitIdAttribute', 'mainUnitNameAttribute', 'unitNameAttribute', 'positionAttribute'] as const) {
+    if (!saved[k]) out[k] = '';
+  }
   return out;
 }
 

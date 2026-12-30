@@ -22,6 +22,8 @@ import { constrainToCoverage, coveragePolygon, packageExtent, type PackageExtent
 import { MapUnavailable } from './MapUnavailable';
 import { mapFailureReason, supportsWebGL2 } from './webgl';
 import { MAP_LOCALE_AR } from './arabicLocale';
+import { applyLibrary, drawn, useLibraryMaps, useMapChoice, type LibraryMap } from './library';
+import { MapLibraryButton } from './MapLibraryButton';
 
 /**
  * Owner, 21 Nov 2026: the map follows the app theme by default; the viewer may override and force it to stay light with
@@ -111,6 +113,7 @@ export function OfflineMapLibre({
   fullView = false,
   onReady,
   className,
+  preview = null,
 }: {
   basemapUrl: string;
   fontUrl?: string;
@@ -130,6 +133,8 @@ export function OfflineMapLibre({
   fullView?: boolean;
   onReady?: (map: MlMap) => void;
   className?: string;
+  /** «إدارة الخرائط»: this one map is shown, published or not, instead of the person's own choice. */
+  preview?: LibraryMap | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -138,6 +143,14 @@ export function OfflineMapLibre({
   const [failure, setFailure] = useState<string | null>(null);
   const mapThemeOverride = useMapThemeOverride();
   const initial = useRef({ mode, labels, center, zoom });
+  const library = useLibraryMaps();
+  const choice = useMapChoice();
+  const chosen = drawn(library, choice);
+  const base = preview ? (preview.role === 'BASE' ? preview : null) : chosen.base;
+  const over = preview ? (preview.role === 'OVERLAY' ? [preview] : []) : chosen.over;
+  const shownKey = JSON.stringify([base, over]);
+  // a printed map keeps its own colours in the dark look
+  const picture = base?.kind === 'TILES' || over.some((m) => m.kind === 'TILES');
 
   useEffect(() => {
     if (!host.current) return;
@@ -263,13 +276,18 @@ export function OfflineMapLibre({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map && ready) setBasemapMode(map, mode);
-  }, [mode, ready]);
+    if (!map || !ready) return;
+    setBasemapMode(map, mode);
+    // the published maps go on top of the background and under everything the page draws (ADR-155)
+    if (over.length || base || map.getStyle().layers.some((l) => l.id.startsWith('lib:'))) applyLibrary(map, base, over);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, ready, shownKey]);
 
   return (
-    <div className={'ml-offline' + (className ? ' ' + className : '')} data-mode={mode} data-map-theme={mapThemeOverride ?? undefined}>
+    <div className={'ml-offline' + (className ? ' ' + className : '')} data-mode={mode} data-map-theme={picture ? 'light' : (mapThemeOverride ?? undefined)}>
       <div ref={host} className="ml-offline-canvas" />
       {failure && <MapUnavailable reason={failure} />}
+      {!preview && !failure && ready && library.length > 0 && <MapLibraryButton maps={library} beside={fullView} show={(b) => mapRef.current?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 30, duration: 600 })} />}
       {/* No label over the map (owner, 28 Nov 2026): the source notices live in the attribution line (offlineStyle.ts);
           only a missing terrain layer is still said on the map */}
       {mode === 'terrain' && !hillshade && (

@@ -505,7 +505,6 @@
 /* styles/shell.css — light */
 :root[data-theme="light"] .tz-skip { color: #ffffff; }
 :root[data-theme="light"] .tz-top { background: linear-gradient(180deg, #f8f5ed, #f9f5ef); box-shadow: 0 6px 18px rgba(74, 59, 34, 0.14); }
-:root[data-theme="light"] .tz-wordmark b { color: #4e4432; }
 :root[data-theme="light"] .tz-nav-item:hover { background: rgba(74, 59, 34, 0.05); }
 :root[data-theme="light"] .tz-nav-item.active { border-color: rgba(184, 151, 90, 0.585); color: #7b4f24; }
 :root[data-theme="light"] .tz-count { color: #ffffff; }
@@ -648,7 +647,6 @@
 :root[data-theme="dark"] .tz-app.is-console { background: radial-gradient(1200px 600px at 85% -10%, rgba(48, 45, 41, 0.251), transparent 60%), linear-gradient(180deg, var(--tz-bg-2), var(--tz-bg)); }
 :root[data-theme="dark"] .tz-skip { color: #241a0b; }
 :root[data-theme="dark"] .tz-top { background: linear-gradient(180deg, #1d1c19, #1a1816); box-shadow: 0 6px 18px rgba(8, 7, 7, 0.35); }
-:root[data-theme="dark"] .tz-wordmark b { color: #f7f6f5; }
 :root[data-theme="dark"] .tz-nav-item.active { border-color: rgba(185, 136, 54, 0.45); color: #f0e3cd; }
 :root[data-theme="dark"] .tz-count { color: #241a0b; }
 :root[data-theme="dark"] .tz-top .notif-badge { color: #241a0b; }

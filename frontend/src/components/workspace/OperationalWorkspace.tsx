@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../ui';
+import { Splits } from '../Resize';
 
 type Sheet = 'rail' | 'context' | null;
 type PanelMode = 'normal' | 'max' | 'min';
@@ -62,6 +63,8 @@ export function OperationalWorkspace({ context, centre, rail, contextLabel = 'ا
     }
   }, [panels, arr]);
   const swapped = panels ? arr.swapped : swapSides;
+  // the widths are kept for each page
+  const [splitId] = useState(() => (panels ?? (location.hash.slice(1).split(/[/?]/)[0] || 'home')) + (create ? '-new' : ''));
   const bar = (which: 'rail' | 'context', label: string) => {
     if (!panels) return null;
     const mode = arr[which];
@@ -108,6 +111,9 @@ export function OperationalWorkspace({ context, centre, rail, contextLabel = 'ا
         {bar('rail', railLabel)}
         {rail}
       </div>
+      <Splits id={splitId} main={-2} held={panels ? { '-1': arr.context !== 'normal', '1': arr.rail !== 'normal' } : undefined}
+        onTake={(side) => setArr((a) => ({ ...a, [side < 0 ? 'context' : 'rail']: 'normal' }))}
+        onFold={panels ? (side) => setArr((a) => ({ ...a, [side < 0 ? 'context' : 'rail']: 'min' })) : undefined} />
       <nav className="tz-sheet-tabs" aria-label="لوحات مساحة العمل">
         <button className={sheet === 'rail' ? 'active' : ''} aria-pressed={sheet === 'rail'} onClick={() => setSheet(sheet === 'rail' ? null : 'rail')}>
           <Icon name="file" /> {railLabel}

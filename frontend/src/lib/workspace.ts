@@ -1,3 +1,4 @@
+import { ranked } from './people';
 import { formatArea } from './footprint';
 import type { Ref, RestationingChecks, RestationingLeg, RestationingRequest, RestationingStage, RestationingState, SiteGeometry } from '../api/types';
 import { distanceM } from './geo';
@@ -53,7 +54,7 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
       key: 'requester',
       label: 'مقدم الطلب',
       unit: r.requestingUnit.name || null,
-      person: r.requester.name || null,
+      person: ranked(r.requester) || null,
       at: r.revisions[0]?.submittedAt ?? null,
       status: requesterActs ? 'current' : submitted ? 'done' : 'upcoming',
       note: r.state === 'RETURNED_FOR_CHANGES' ? 'أُعيد إليه للتعديل' : r.state === 'DRAFT' ? 'مسودة لم تُرسل' : null,
@@ -76,7 +77,7 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
         label: s.label,
         // the unit with its level (owner, 29 Nov 2026)
         unit: s.unit ? s.unit.name + (s.unitLevel != null ? ` (المستوى ${s.unitLevel})` : '') : null,
-        person: s.decidedBy?.name ?? null,
+        person: s.decidedBy ? ranked(s.decidedBy) : null,
         at: s.decidedAt,
         status,
         note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : s.directed ? 'وُجّه إلى هذه الجهة' + (s.directed.reason ? ': ' + s.directed.reason : '') : null,
@@ -195,16 +196,16 @@ export function routeTable(r: RestationingRequest, checks: RestationingChecks | 
     // the stages a resending carried over from an earlier decision stay on the table after it
     if (a.action === 'RESTATIONING_RESUBMITTED' || a.action === 'RESTATIONING_RECONFIRMED') {
       const last = !log.slice(i + 1).some((b) => b.action === 'RESTATIONING_RESUBMITTED' || b.action === 'RESTATIONING_RECONFIRMED');
-      if (last) for (const s of r.route.filter((x) => x.mark === 'CARRIED')) rows.push(stageRow('c' + s.key, s, 'محمول من قرار سابق', 'carried', s.decidedBy?.name ?? null, s.decidedAt));
+      if (last) for (const s of r.route.filter((x) => x.mark === 'CARRIED')) rows.push(stageRow('c' + s.key, s, 'محمول من قرار سابق', 'carried', s.decidedBy ? ranked(s.decidedBy) : null, s.decidedAt));
     }
   });
   const ended = ENDED.includes(r.state);
   if (r.state === 'DRAFT') {
     const saved = log.filter((a) => a.action === 'RESTATIONING_CREATED' || a.action === 'RESTATIONING_EDITED').pop();
-    rows.push({ key: 'requester', place: requester, role: 'مقدم الطلب', by: r.requester.name || null, at: saved?.at ?? null, note: null, outcome: '● مسودة — لم تُرسل بعد', tone: 'current' });
+    rows.push({ key: 'requester', place: requester, role: 'مقدم الطلب', by: ranked(r.requester) || null, at: saved?.at ?? null, note: null, outcome: '● مسودة — لم تُرسل بعد', tone: 'current' });
   }
   if (r.state === 'RETURNED_FOR_CHANGES') {
-    rows.push({ key: 'requester-back', place: requester, role: 'مقدم الطلب', by: r.requester.name || null, at: null, note: r.returned?.reason ?? null, outcome: '● بانتظار التعديل وإعادة الإرسال', tone: 'current' });
+    rows.push({ key: 'requester-back', place: requester, role: 'مقدم الطلب', by: ranked(r.requester) || null, at: null, note: r.returned?.reason ?? null, outcome: '● بانتظار التعديل وإعادة الإرسال', tone: 'current' });
   }
   for (const s of r.route.filter((x) => !x.mark)) {
     const outcome = ended ? 'لم تُنفذ' : s.current && r.state === 'UNDER_REVIEW' ? '● بانتظار القرار' : 'قادمة';

@@ -5,6 +5,7 @@ import { useApp } from '../../lib/app';
 import { fullDate } from '../../lib/dates';
 import { PERMISSION_NAMES } from '../../lib/labels';
 import { OrgPick, PersonPicker, SitePick } from './pickers';
+import { Splits } from '../Resize';
 
 function Verdict({ v }: { v: ExplainVerdict | null }) {
   if (!v) return <span className="micro muted">—</span>;
@@ -58,6 +59,7 @@ export function ExplainPanel() {
 
   return (
     <div className="access-grid">
+      <Splits id="access-explain" main={1} />
       <section className="card padding browse-panel">
         <h3>المعاينة والاختبار</h3>
         <label className="field">

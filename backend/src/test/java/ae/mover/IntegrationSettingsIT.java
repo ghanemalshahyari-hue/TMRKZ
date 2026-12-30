@@ -47,6 +47,10 @@ class IntegrationSettingsIT extends IntegrationTest {
         return d;
     }
 
+    private String name(UUID person) {
+        return jdbc.sql("select display_name from person where id = :p").param("p", person).query(String.class).single();
+    }
+
     @Test
     @DisplayName("INT-01 the directory saved on the screen signs people in at once, ahead of an unconfigured environment; tested first; cleared back")
     void directorySavedTestedAndCleared() throws Exception {
@@ -117,6 +121,15 @@ class IntegrationSettingsIT extends IntegrationTest {
             again.put("timeoutSeconds", 7);
             assertThat(cfg.put("/settings/integration/directory", again).body().path("saved").path("bindPasswordSet").asBoolean()).isTrue();
             assertThat(new Api().post("/auth/directory/login", Map.of("username", login, "password", PASSWORD)).status()).isEqualTo(200);
+            // ADR-152: another attribute chosen for the name: the next sign-in brings it; a name typed by a manager stays
+            assertThat(name(local)).isEqualTo("Settings test " + login);
+            again.put("displayNameAttribute", "sn");
+            assertThat(cfg.put("/settings/integration/directory", again).status()).isEqualTo(200);
+            assertThat(new Api().post("/auth/directory/login", Map.of("username", login, "password", PASSWORD)).status()).isEqualTo(200);
+            assertThat(name(local)).isEqualTo("Test");
+            jdbc.sql("update person set display_name = 'Typed name' where id = :p").param("p", local).update();
+            assertThat(new Api().post("/auth/directory/login", Map.of("username", login, "password", PASSWORD)).status()).isEqualTo(200);
+            assertThat(name(local)).isEqualTo("Typed name");
             Map<String, Object> off = directory(pem, "");
             off.put("enabled", false);
             assertThat(cfg.put("/settings/integration/directory", off).body().path("source").asText()).isEqualTo("NONE");

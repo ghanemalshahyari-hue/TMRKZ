@@ -11,7 +11,7 @@ Cloudflare script) is the visual reference:
 - `src/icons.ts` holds the prototype's SVG icon fragments; `<Icon>` renders the same `<svg class="icon">` wrapper.
 - The DOM structure and class names of each screen mirror the prototype's render functions (sidebar, header, map card,
   wizard, review desk, calendar, studios, permissions matrix, settings, audit).
-- Font: Noto Sans Arabic (OFL) served from `/fonts/NotoSansArabic.ttf`. Map: Leaflet 1.9.4 from npm with the local SVG
+- Font: Noto Kufi Arabic (OFL) served from `/fonts/noto-kufi-*.woff2` (ADR-154); map labels keep Noto Sans Arabic. Map: Leaflet 1.9.4 from npm with the local SVG
   basemap (from `GET /api/v1/map/context`; no fallback image — a missing package is stated, ADR-017).
 
 ## Offline / isolation

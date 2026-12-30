@@ -15,6 +15,7 @@ import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import './restationing.css';
+import { Splits } from '../components/Resize';
 
 /** The slope classes by their Arabic names (the code stays in the policy; owner, 30 Nov 2026: no English on the screens). */
 const TERRAIN_CLASS: Record<string, string> = { FLAT: 'منبسطة', UNDULATING: 'متموجة', ROLLING: 'متدحرجة', HILLY: 'تلالية', MOUNTAINOUS: 'جبلية' };
@@ -178,6 +179,7 @@ export function StationingPolicyPage() {
         }
       />
       <div className="rs-policy">
+      <Splits id="policy" main={0} />
         <div className="card rs-policy-state">
           {inForce ? (
             <span>

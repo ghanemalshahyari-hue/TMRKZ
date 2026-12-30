@@ -40,7 +40,18 @@ dc exec -T db pg_dump -U tmrkz -d openfga -Fc --no-owner > "$OUT/openfga.dump"
 echo "[backup] files volume → $OUT/files.tgz"
 # the folder installation mounts ./backups read-only at /var/lib/tmrkz/backups (docker-compose.override.yml): earlier backups
 # are not part of the files volume, and archiving them would also read the archive being written (tar «file changed»)
-dc exec -T backend tar czf - -C /var/lib/tmrkz --exclude=./backups . > "$OUT/files.tgz"
+# «إدارة الخرائط» (ADR-155): unfinished uploads and the uploaded originals are never part of it; the converted maps are, up to 2 GB —
+# larger ones would make every backup slow, and they do not change after publishing: copy data/files/map-library once by hand
+MAPS_MB="$(dc exec -T backend sh -c 'du -sm /var/lib/tmrkz/map-library/items 2>/dev/null | cut -f1' | tr -d '\r')"
+LEAVE="--exclude=./map-library/uploads --exclude=./map-library/items/*/source --exclude=./map-library/items/*/work"
+if [ "${MAPS_MB:-0}" -gt 2048 ]; then
+  LEAVE="--exclude=./map-library"
+  echo "[backup] the uploaded maps ($MAPS_MB MB) are NOT in this backup: copy the folder map-library from the files folder once by hand"
+fi
+# shellcheck disable=SC2086
+set -f
+dc exec -T backend tar czf - -C /var/lib/tmrkz --exclude=./backups $LEAVE . > "$OUT/files.tgz"
+set +f
 
 echo "[backup] map packages → $OUT/map-packages.tgz"
 dc exec -T backend tar czf - -C /opt/tmrkz/map-packages . > "$OUT/map-packages.tgz"

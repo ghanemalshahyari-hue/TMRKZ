@@ -1,3 +1,4 @@
+import { personFacts, ranked } from '../../lib/people';
 import { ThemeToggle } from '../ThemeToggle';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
@@ -8,7 +9,7 @@ import { activeEntry, restriction, type NavLink } from '../../lib/navigation';
 import { Icon } from '../ui';
 import { rememberReturn } from '../../lib/returnContext';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
-import { BADGE, LOGO, LOGO_BOX, MARK_BOX, SMALL } from './brandArt.generated';
+import { BADGE, LOGO, LOGO_BOX, MARK_BOX, SMALL, WORD, WORD_BOX } from './brandArt.generated';
 
 const POLL_MS = 30_000;
 
@@ -134,10 +135,7 @@ export function TopNavigation({ me, view, links, more, create, onLogout, navOpen
       </button>
       <a className="tz-brand" href="#home" aria-label="TMRKZ — الرئيسية">
         <BrandMark size={40} />
-        <span className="tz-wordmark">
-          <b>تمركز</b>
-          <small>TMRKZ</small>
-        </span>
+        <svg className="tz-wordmark" viewBox={WORD_BOX} aria-hidden="true" dangerouslySetInnerHTML={{ __html: WORD }} />
       </a>
       <span className="tz-workspace" title="الجهة الحالية">
         <Icon name="building" />
@@ -399,7 +397,8 @@ function IdentityMenu({ me, onLogout }: { me: Me; onLogout: () => void }) {
       </button>
       {open && (
         <div className="tz-pop tz-identity-pop" role="menu">
-          <b>{me.displayName}</b>
+          <b>{ranked({ name: me.displayName, rank: me.who?.rank })}</b>
+          {me.who && personFacts(me.who) && <small data-testid="identity-facts">{personFacts(me.who)}</small>}
           <small>{me.primaryRole?.name ?? 'المستخدم'}</small>
           {me.primaryOrg && <small>{me.primaryOrg.name}</small>}
           <small className="tz-muted">المنطقة الزمنية: {me.timezone}</small>

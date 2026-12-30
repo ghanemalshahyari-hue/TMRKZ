@@ -466,7 +466,8 @@ public class AccessRequestService {
                      where t.request_id = :r and t.stage_key = :k order by t.created_at desc limit 1""")
                     .param("r", requestId).param("k", n[0]).query().listOfRows().stream().findFirst().orElse(null);
             Map<String, Object> dec = jdbc.sql("""
-                    select decision, actor_name, actor_role_name, actor_org_name, note, decided_at from decision
+                    select decision, coalesce((select w.name from person_ranked w where w.id = actor_person_id), actor_name) as actor_name,
+                           actor_role_name, actor_org_name, note, decided_at from decision
                      where request_id = :r and stage_key = :k order by decided_at desc limit 1""")
                     .param("r", requestId).param("k", n[0]).query().listOfRows().stream().findFirst().orElse(null);
             String skip = jdbc.sql("select reason_text from request_route_skip where request_id = :r and stage_key = :k limit 1")
@@ -775,6 +776,7 @@ public class AccessRequestService {
             m.put("number", t.requestNumber());
             m.put("stage", t.stageName());
             m.put("final", t.isFinal());
+            m.put("seat", seat(t.id(), requestId));
             m.put("person", r.get("display_name"));
             m.put("employeeNo", r.get("employee_no"));
             m.put("unit", r.get("unit"));
@@ -811,6 +813,20 @@ public class AccessRequestService {
             out.add(m);
         }
         return out;
+    }
+
+    /** «تراجعه بصفتك …»: the role that brought the request to this person, and the unit it was given at. */
+    private String seat(String task, UUID requestId) {
+        Map<String, Object> t = jdbc.sql("""
+                select t.role_code, t.target_org_id, r.name from task_assignment t join role_def r on r.code = t.role_code where t.id = cast(:t as uuid)""")
+                .param("t", task).query().listOfRows().stream().findFirst().orElse(null);
+        if (t == null || t.get("target_org_id") == null) {
+            return null;
+        }
+        ae.mover.workflow.PlaceResolver.ScopeMatch at = places.scope((String) t.get("role_code"), (UUID) t.get("target_org_id"), separation.requester(requestId));
+        // the final approval is everyone's who covers the unit: which of them it was given to is not said
+        return Boolean.TRUE.equals(at.everywhere()) ? t.get("name") + " — كل الوحدات"
+                : at.anchor() == null || "ACCESS_FINAL_APPROVER".equals(t.get("role_code")) ? (String) t.get("name") : t.get("name") + " — " + orgName(at.anchor());
     }
 
     /** Who is asking, on the reviewer's card, as in the movement programme: from the one employment context; only what is known. */
@@ -877,11 +893,11 @@ public class AccessRequestService {
         return Map.of("advised", advised, "underReview", underReview);
     }
 
-    /** People by name (a user added by ID and never named is named by that ID). At most six. */
+    /** People, the rank before the name (a user added by ID and never named is named by that ID). At most six. */
     private List<String> names(Set<UUID> people) {
         return jdbc.sql("""
-                select display_name from person
-                where id = any(string_to_array(:ids, ',')::uuid[]) and status = 'ACTIVE' order by 1 limit 6""")
+                select w.name from person_ranked w join person p on p.id = w.id
+                where p.id = any(string_to_array(:ids, ',')::uuid[]) and p.status = 'ACTIVE' order by p.display_name limit 6""")
                 .param("ids", Db.ids(people)).query(String.class).list();
     }
 
@@ -890,7 +906,7 @@ public class AccessRequestService {
     public Map<String, Object> bypass(AccessContext ctx, UUID requestId, String reason) {
         decisions.skipAccessReview(ctx, requestId, reason);
         outbox.enqueue("REQUEST", requestId.toString(), "ACCESS_REVIEW_BYPASSED", Map.of("requestId", requestId.toString(),
-                "why", "تجاوز " + ctx.actor().displayName() + " مراجعة الوحدة"));
+                "why", "تجاوز " + employment.rankedName(ctx.personId()) + " مراجعة الوحدة"));
         return Map.of("status", "SUBMITTED");
     }
 
@@ -945,9 +961,9 @@ public class AccessRequestService {
     Map<String, Object> trail(UUID requestId) {
         Map<String, Object> r = jdbc.sql("""
                 select q.status, q.current_revision, q.decided_at, array_to_string(a.recommended, ',') as recommended, a.recommend_reject,
-                       array_to_string(a.granted, ',') as granted, p.display_name as person,
+                       array_to_string(a.granted, ',') as granted, p.name as person,
                        (select min(submitted_at) from request_revision v where v.request_id = q.id) as sent
-                from request q join access_request a on a.request_id = q.id join person p on p.id = a.person_id where q.id = :r""")
+                from request q join access_request a on a.request_id = q.id join person_ranked p on p.id = a.person_id where q.id = :r""")
                 .param("r", requestId).query().singleRow();
         String status = String.valueOf(r.get("status"));
         int revision = ((Number) r.get("current_revision")).intValue();
@@ -988,7 +1004,7 @@ public class AccessRequestService {
                     "تم التجاوز", "SKIPPED", k.get("created_at"), k.get("reason_text")));
         }
         for (Map<String, Object> d : jdbc.sql("""
-                select d.revision, d.stage_name, d.actor_name, d.actor_role_name, d.actor_org_name, d.decision, d.note, d.decided_at, t.final
+                select d.revision, d.stage_name, coalesce((select w.name from person_ranked w where w.id = d.actor_person_id), d.actor_name) as actor_name, d.actor_role_name, d.actor_org_name, d.decision, d.note, d.decided_at, t.final
                 from decision d left join task_assignment t on t.id = d.task_id where d.request_id = :r""").param("r", requestId).query().listOfRows()) {
             boolean now = ((Number) d.get("revision")).intValue() == revision;
             String what = String.valueOf(d.get("decision"));
@@ -1147,7 +1163,7 @@ public class AccessRequestService {
             jdbc.sql("""
                     update access_request set recommended = string_to_array(:roles, ','), reviewed_name = :by, reviewed_at = :now, recommend_reject = :rej,
                            review_note = :note, recommended_scope = cast(:scope as jsonb) where request_id = :r""")
-                    .param("roles", rejectAdvice ? "" : String.join(",", roles)).param("by", ctx.actor().displayName()).param("now", Db.ts(now))
+                    .param("roles", rejectAdvice ? "" : String.join(",", roles)).param("by", employment.rankedName(ctx.personId())).param("now", Db.ts(now))
                     .param("rej", rejectAdvice).param("note", in.note()).param("scope", scopeJson(scope)).param("r", requestId).update();
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("roles", roles);

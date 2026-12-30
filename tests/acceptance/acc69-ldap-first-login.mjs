@@ -151,6 +151,7 @@ const ASKED = ['STATIONING_REQUESTER', 'POSTURE_VIEWER', 'CHAIN_APPROVER', 'UNIT
 for (const r of ASKED) await p1.locator(`input[data-role=${r}]`).check();
 ok(await p1.getByTestId('access-info-only').isVisible(), 'OFFER-SHOWN', 'صلاحية «تظهر للاطلاع ولا تُطلب» تظهر بلا علامة اختيار');
 await p1.getByLabel('سبب الطلب').fill('أحتاج هذه الصلاحيات لعملي في القسم — ' + LABEL);
+await p1.getByTestId('access-elsewhere').evaluate((d) => { d.open = true; }); // folded since ADR-153
 await p1.locator('input[data-scope=UNIT]').check();
 await p1.getByRole('button', { name: 'إرسال طلب الصلاحية' }).click();
 await p1.getByTestId('access-open').waitFor({ timeout: 20000 });

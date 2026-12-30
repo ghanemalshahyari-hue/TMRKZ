@@ -60,7 +60,7 @@ public class IntegrationSettingsService {
                             String bindDn, String bindPassword, String usernameAttribute, String uuidAttribute,
                             String employeeNumberAttribute, String userObjectClass, String rankAttribute, String positionAttribute,
                             String unitIdAttribute, String unitNameAttribute, String mainUnitIdAttribute, String caCertificatesPem,
-                            Integer timeoutSeconds) {
+                            Integer timeoutSeconds, String displayNameAttribute, String mainUnitNameAttribute) {
 
         @Override
         public String toString() {
@@ -350,7 +350,7 @@ public class IntegrationSettingsService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("keyConfigured", cipher.configured());
         out.put("source", d != null && Boolean.TRUE.equals(d.form().enabled()) ? "SAVED" : envLdap.configured() ? "ENV" : "NONE");
-        out.put("saved", d == null ? null : withoutSecret(d.form(), d.secret() != null));
+        out.put("saved", d == null ? null : namesInForce(d.form(), withoutSecret(d.form(), d.secret() != null)));
         if (d != null) {
             out.put("updatedAt", d.updatedAt() == null ? null : d.updatedAt().toString());
             out.put("updatedBy", d.updatedBy() == null ? null : d.updatedBy().toString());
@@ -372,6 +372,22 @@ public class IntegrationSettingsService {
         eff.put("caDir", l.caDir());
         out.put("effective", eff);
         return out;
+    }
+
+    /** A name left empty is shown as the one that is read (ADR-152: an Active Directory's sn and MilRankName). */
+    private Map<String, Object> namesInForce(Directory form, Map<String, Object> view) {
+        try {
+            LdapProperties l = toLdap(form, null);
+            view.put("displayNameAttribute", l.displayNameAttribute());
+            view.put("rankAttribute", l.rankAttribute());
+            view.put("mainUnitIdAttribute", l.mainUnitIdAttribute());
+            view.put("unitNameAttribute", l.unitNameAttribute());
+            view.put("mainUnitNameAttribute", l.mainUnitNameAttribute());
+            view.put("positionAttribute", l.positionAttribute());
+        } catch (RuntimeException e) {
+            log.debug("Saved directory settings shown as stored: {}", e.getClass().getSimpleName());
+        }
+        return view;
     }
 
     /** MOVER's shape of the environment's directory, for the screen's «from .env» column. */
@@ -400,6 +416,8 @@ public class IntegrationSettingsService {
         m.put("unitIdAttribute", envLdap.unitIdAttribute());
         m.put("unitNameAttribute", envLdap.unitNameAttribute());
         m.put("mainUnitIdAttribute", envLdap.mainUnitIdAttribute());
+        m.put("displayNameAttribute", envLdap.displayNameAttribute());
+        m.put("mainUnitNameAttribute", envLdap.mainUnitNameAttribute());
         m.put("caDir", envLdap.caDir());
         m.put("configured", envLdap.configured());
         return m;
@@ -461,7 +479,7 @@ public class IntegrationSettingsService {
                     d.employeeNumberAttribute(), d.userObjectClass(), envLdap.caDir(), envLdap.issuer(), d.timeoutSeconds() * 1000,
                     d.timeoutSeconds() * 1000, envLdap.maxFailures(), envLdap.lockMinutes(), d.unitIdAttribute(), d.unitNameAttribute(),
                     d.mainUnitIdAttribute(), d.rankAttribute(), d.positionAttribute(), null, d.caCertificatesPem(),
-                    d.domain());
+                    d.domain(), d.displayNameAttribute(), d.mainUnitNameAttribute());
         } catch (IllegalArgumentException e) {
             throw ApiException.validation("أسماء السمات: " + e.getMessage());
         }
@@ -477,26 +495,36 @@ public class IntegrationSettingsService {
                 text(in.baseDn()), text(in.bindDn()), in.bindPassword() == null || in.bindPassword().isEmpty() ? null : in.bindPassword(),
                 text(in.usernameAttribute()), text(in.uuidAttribute()), text(in.employeeNumberAttribute()), text(in.userObjectClass()),
                 text(in.rankAttribute()), text(in.positionAttribute()), text(in.unitIdAttribute()), text(in.unitNameAttribute()),
-                text(in.mainUnitIdAttribute()), text(in.caCertificatesPem()), in.timeoutSeconds() == null ? 10 : in.timeoutSeconds());
+                text(in.mainUnitIdAttribute()), text(in.caCertificatesPem()), in.timeoutSeconds() == null ? 10 : in.timeoutSeconds(),
+                text(in.displayNameAttribute()), text(in.mainUnitNameAttribute()));
     }
 
-    /** The stored directory password, for a test or a save that leaves the password field blank. */
-    public String storedDirectoryPassword() {
+    /**
+     * The service account's password the server already holds, for a test or a save that leaves the field blank: the saved one; with
+     * nothing saved, the environment's, and only for the very server and account it belongs to (ADR-152).
+     */
+    public String storedDirectoryPassword(Directory form) {
         Stored<Directory> d = stored("DIRECTORY", Directory.class);
-        return d == null ? null : d.secret();
+        if (d != null) {
+            return d.secret();
+        }
+        Directory env = envDirectoryForm();
+        Directory f = form == null || env == null ? null : normalise(form);
+        return f != null && f.bindDn() != null && f.bindDn().equalsIgnoreCase(env.bindDn()) && env.server().equalsIgnoreCase(f.server())
+                && env.port().equals(f.port()) ? envLdap.bindCredential() : null;
     }
 
     @Transactional
     public Map<String, Object> saveDirectory(AccessContext ctx, Directory in) {
         ctx.require(Permission.CONFIGURE);
         Directory d = normalise(in);
-        String stored = storedDirectoryPassword();
+        String stored = storedDirectoryPassword(d);
         toLdap(d, stored); // validated as a whole; the password kept when the field is blank
         String password = d.bindPassword() != null ? d.bindPassword() : d.bindDn() == null ? null : stored;
         Directory kept = new Directory(d.enabled(), d.server(), d.port(), d.securityMode(), d.domain(), d.baseDn(), d.bindDn(), null,
                 d.usernameAttribute(), d.uuidAttribute(), d.employeeNumberAttribute(), d.userObjectClass(), d.rankAttribute(),
                 d.positionAttribute(), d.unitIdAttribute(), d.unitNameAttribute(), d.mainUnitIdAttribute(), d.caCertificatesPem(),
-                d.timeoutSeconds());
+                d.timeoutSeconds(), d.displayNameAttribute(), d.mainUnitNameAttribute());
         write("DIRECTORY", kept, password, ctx.personId());
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("enabled", d.enabled());
@@ -755,7 +783,8 @@ public class IntegrationSettingsService {
         Directory f = d.form();
         return toLdap(new Directory(f.enabled(), f.server(), f.port(), f.securityMode(), f.domain(), f.baseDn(), f.bindDn(), null,
                 f.usernameAttribute(), f.uuidAttribute(), f.employeeNumberAttribute(), f.userObjectClass(), f.rankAttribute(),
-                f.positionAttribute(), f.unitIdAttribute(), f.unitNameAttribute(), f.mainUnitIdAttribute(), pem, f.timeoutSeconds()), d.secret());
+                f.positionAttribute(), f.unitIdAttribute(), f.unitNameAttribute(), f.mainUnitIdAttribute(), pem, f.timeoutSeconds(),
+                f.displayNameAttribute(), f.mainUnitNameAttribute()), d.secret());
     }
 
     /** The saved Keycloak's automatic provider (null when not saved). */
@@ -798,8 +827,8 @@ public class IntegrationSettingsService {
                 Directory f = d.form();
                 write("DIRECTORY", new Directory(f.enabled(), f.server(), f.port(), f.securityMode(), f.domain(), f.baseDn(), f.bindDn(), null,
                         f.usernameAttribute(), f.uuidAttribute(), f.employeeNumberAttribute(), f.userObjectClass(), f.rankAttribute(),
-                        f.positionAttribute(), f.unitIdAttribute(), f.unitNameAttribute(), f.mainUnitIdAttribute(), pem, f.timeoutSeconds()),
-                        d.secret(), by);
+                        f.positionAttribute(), f.unitIdAttribute(), f.unitNameAttribute(), f.mainUnitIdAttribute(), pem, f.timeoutSeconds(),
+                        f.displayNameAttribute(), f.mainUnitNameAttribute()), d.secret(), by);
             }
             case "OIDC" -> {
                 Stored<Oidc> o = stored("OIDC", Oidc.class);
@@ -842,7 +871,8 @@ public class IntegrationSettingsService {
         return new Directory(true, u.getHost(), u.getPort() > 0 ? u.getPort() : ldaps ? 636 : 389, ldaps ? "ldaps" : "starttls", domain,
                 envLdap.usersDn(), envLdap.bindDn(), null, envLdap.usernameAttribute(), envLdap.uuidAttribute(), envLdap.employeeNumberAttribute(),
                 envLdap.userObjectClass(), envLdap.rankAttribute(), envLdap.positionAttribute(), envLdap.unitIdAttribute(),
-                envLdap.unitNameAttribute(), envLdap.mainUnitIdAttribute(), null, Math.max(1, envLdap.connectTimeoutMs() / 1000));
+                envLdap.unitNameAttribute(), envLdap.mainUnitIdAttribute(), null, Math.max(1, envLdap.connectTimeoutMs() / 1000),
+                envLdap.displayNameAttribute(), envLdap.mainUnitNameAttribute());
     }
 
     String envDirectoryPassword() {

@@ -18,6 +18,10 @@ describe('the final approval of a permission request, permission by permission',
     expect(branchOnly('CHAIN_APPROVER', { units: [home] }, 'm')).toBe(false);
     expect(branchOnly('FYI_RECEIVER', { units: [units[0]] }, 'm')).toBe(false);
   });
+  it('with nothing asked, a chain approver has the units below, the others their own unit alone', () => {
+    expect(startReach('CHAIN_APPROVER', null, home, units, sites, 'm').mode).toBe('BRANCH');
+    expect(startReach('STATIONING_REQUESTER', null, home, units, sites, 'm').mode).toBe('ONE');
+  });
   it('sends each permission with its own level and units', () => {
     expect(grantSpec('X', { mode: 'BRANCH', units: [home], sites: [] })).toEqual({
       role: 'X', scope: { mode: 'CUSTOM', targets: [{ kind: 'ORGANIZATION', id: 'h', includeDescendants: true }] },

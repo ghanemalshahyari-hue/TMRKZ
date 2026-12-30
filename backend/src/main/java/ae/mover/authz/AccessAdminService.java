@@ -58,6 +58,9 @@ public class AccessAdminService {
     private final AccessRights rights;
     private final DirectoryScope directory;
     private final AccessPolicyService policies;
+    /** Who a person is and where they serve, from the one source in force (ADR-152): the same words on every screen. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ae.mover.security.EmploymentContextResolver employment;
 
     public AccessAdminService(JdbcClient jdbc, Clock clock, AuditService audit, GrantAdminService grants, AccessRights rights,
                               DirectoryScope directory, AccessPolicyService policies) {
@@ -275,6 +278,10 @@ public class AccessAdminService {
         out.put("system", (Boolean) p.get("bootstrap") || (Boolean) p.get("platform"));
         out.put("createdAt", Db.toInstant(p.get("created_at")).toString());
         out.put("units", units(person));
+        Map<String, Object> who = employment.who(person);
+        for (String k : List.of("rank", "position", "mainUnit", "unit")) {
+            out.put(k, who.get(k));
+        }
         out.put("grants", jdbc.sql("""
                 select m.id, r.code, r.name, r.system, o.name as org_name, m.valid_to, m.sponsor_id is not null as delegated,
                        array_to_string(m.access_rights, ',') as rights
