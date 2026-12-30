@@ -4363,3 +4363,18 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 - One piece, `components/Resize.tsx`, sets the grid's columns over the page's own layout; the older divider of the permissions page stays.
 
 **Evidence.** `splits.test.ts`, `scenario/resize.mjs` (dragged with the mouse in Edge); dragged by hand-made check in Chromium 105, the age of the VM's browser.
+
+## ADR-157 Buildings and roads recorded in an area (30 Dec 2026)
+
+**Context.** Owner: when an area holds buildings or is built up, show it to the person; «I want the program to count it». Data for the UAE only.
+
+**Decision.**
+- **Data:** Overture Maps release 2026-12-16.0 (buildings of OpenStreetMap and Microsoft, roads of OpenStreetMap and TomTom), ODbL 1.0, cut to the UAE by `ops/land/build_land_data.py` into one file of 41.5 MB: 1,284,673 buildings, 669,144 road pieces. The basemap was not used: its shapes are simplified and cut at tile edges, so a count from it is wrong.
+- **Loading:** the file in `map-packages/land` is loaded once by the program at its start (V87, V88), about half a minute, while people work. A newer file is taken from there or from «إدارة الخرائط», and replaces the old one only when whole. Deleted by a person, it stays deleted.
+- **Asking:** «المباني والطرق» on every map (draw round an area, or what the map shows), and by itself beside a camp or an area being drawn and on a request being read. Buildings, how many the border cuts, their ground and share, roads by kind, the largest names; coloured on the map.
+- **Information only.** Nothing is refused, approved or suggested by it. The screen says «مسجلة», the source and its date, never that land is empty.
+- Limits: 3,000 km² a question, 20 seconds, colours up to 15,000 shapes; the count is always whole.
+- **Backup:** the rows are left out of the dump; the file is in it and loads again after a restore. `verify-backup.sh` was broken since ADR-098 (it created one database and used another) and works again.
+- «إنهاء الرسم» was grey for a camp above the largest area although a double click finished it; both now follow one rule and the area is a warning as before.
+
+**Evidence.** `LandDataIT` (3), `land.test.ts`, `drawState.test.ts`; seven public places equal to a separate count of the source with other tools (±1 building, under 0.5 % in ground and length), 23–340 ms; `scenario/land-*.mjs`, also in Chromium 105; a backup verified by restoring it.

@@ -39,7 +39,7 @@ done
 
 cleanup() { docker rm -f "$C" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-docker run -d --name "$C" --memory 1g -e POSTGRES_USER=mover -e POSTGRES_DB=mover -e POSTGRES_HOST_AUTH_METHOD=trust \
+docker run -d --name "$C" --memory 1g -e POSTGRES_USER=tmrkz -e POSTGRES_DB=tmrkz -e POSTGRES_HOST_AUTH_METHOD=trust \
   "$IMAGE" >/dev/null
 until docker logs "$C" 2>&1 | grep -q "PostgreSQL init process complete"; do sleep 2; done
 until docker exec "$C" pg_isready -U tmrkz -d tmrkz >/dev/null 2>&1; do sleep 1; done

@@ -6,7 +6,7 @@ export interface Chosen {
   file: File;
 }
 
-const USEFUL = /\.(pmtiles|mbtiles|gpkg|geojson|json|kml|kmz|gpx|shp|dbf|prj|cpg|tiff?|png|jpe?g|tfw|tifw|jgw|jpgw|pgw|pngw|wld|zip|tar|tgz|tar\.gz)$/i;
+const USEFUL = /\.(landdata|pmtiles|mbtiles|gpkg|geojson|json|kml|kmz|gpx|shp|dbf|prj|cpg|tiff?|png|jpe?g|tfw|tifw|jgw|jpgw|pgw|pngw|wld|zip|tar|tgz|tar\.gz)$/i;
 const TILE = /(^|\/)\d{1,2}\/\d{1,8}\/\d{1,8}\.(webp|pbf|mvt)$|(^|\/)tilemapresource\.xml$/i;
 
 /** Keeps what the server can use of a folder (the same list as MapConverter.useful); hidden system files are never sent. */

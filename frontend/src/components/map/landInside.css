@@ -1,0 +1,42 @@
+/* «المباني والطرق» (ADR-157): the answer about an area, beside a drawn shape and in the panel of the map's button */
+.land-inside { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line, #d9d0c0); border-radius: 10px; }
+.land-inside header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 0 4px; }
+.land-inside h4 { margin: 0; font-size: 13px; font-weight: 700; }
+.land-inside label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.land-inside p { margin: 4px 0; font-size: 12.5px; }
+.land-inside summary { cursor: pointer; font-size: 13px; }
+.land-inside summary b { font-weight: 700; }
+details.land-inside[open] summary { margin-bottom: 8px; }
+details.land-inside .land-answer > b { display: none; }
+.land-answer > b { display: block; font-size: 14.5px; font-weight: 700; }
+.land-answer > b.found { color: #b03a07; }
+.land-answer dl { margin: 6px 0; }
+.land-answer dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid rgba(125, 110, 85, 0.2); font-size: 12.5px; }
+.land-answer dt { flex: none; margin: 0; opacity: 0.75; }
+.land-answer dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.land-answer p { margin: 4px 0; font-size: 12.5px; }
+.land-answer small { display: block; margin-top: 6px; font-size: 11.5px; line-height: 1.6; opacity: 0.75; }
+/* the button on every map, over the button of the published maps when there is one */
+.land-tool { z-index: 6; }
+.land-tool.after { bottom: 72px; }
+.land-tool.beside.after { inset-inline-start: 256px; bottom: 34px; }
+.tz-posture3 .land-tool.beside.after { inset-inline-start: auto; inset-inline-end: 112px; }
+.land-tool .land-panel { width: 330px; }
+/* beside the layers of الموقف العملياتي, not under them */
+.tz-posture3 .land-tool.beside .land-panel { inset-inline-end: 290px; }
+.tz-posture3 .land-tool.beside.after .land-panel { inset-inline-end: 188px; }
+.ml-library-panel.land-panel .land-answer > b { margin: 2px 0 4px; font-size: 14.5px; color: inherit; }
+.ml-library-panel.land-panel .land-answer > b.found { color: #b03a07; }
+.land-panel p { margin: 6px 0; }
+.land-panel-ways { position: sticky; z-index: 1; top: -10px; display: flex; margin: -10px -12px 0; padding: 10px 12px 8px; background: inherit; align-items: center; gap: 6px; }
+.ml-library-panel.land-panel { overscroll-behavior: contain; }
+@media (max-width: 760px) { .land-tool .land-panel { width: 310px; } .ml-offline .land-tool.beside .land-panel { inset-inline-start: -97px; inset-inline-end: auto; } .ml-offline .land-tool.beside.after .land-panel { inset-inline-start: -205px; } .land-panel-ways .button { padding: 0 8px; font-size: 12px; } }
+.land-close { width: 28px; height: 28px; margin-inline-start: auto; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.land-close:hover { background: rgba(125, 110, 85, 0.18); }
+.land-sheet { position: absolute; z-index: 4; inset: 0; pointer-events: none; }
+.land-sheet.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.land-sheet svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.land-sheet path { fill: rgba(217, 72, 15, 0.08); stroke: #b03a07; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 7 5; }
+.land-sheet p { position: absolute; top: 12px; left: 50%; max-width: calc(100% - 24px); margin: 0; padding: 7px 14px; border-radius: 8px; background: rgba(34, 33, 29, 0.88); color: #fff; font: 13px/1.6 Arabic, Tahoma, Arial, sans-serif; direction: rtl; transform: translateX(-50%); }
+.ml-land .ml-actions span { font-size: 12.5px; }
+:root[data-theme='dark'] .land-answer > b.found, :root[data-theme='dark'] .ml-library-panel.land-panel .land-answer > b.found { color: #ff9a66; }

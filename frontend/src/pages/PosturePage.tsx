@@ -1,3 +1,4 @@
+import { LandInside } from '../components/map/LandInside';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
@@ -1463,6 +1464,7 @@ export function PosturePage() {
                   {(() => { const g = (areaSel.role === 'PRIMARY' ? unit.primary : unit.alternative) as GeomLike; const km = areaKm2Of(g); return km == null ? null : (<div><dt>المساحة التقريبية</dt><dd>{km.toFixed(2)} كم²</dd></div>); })()}
                   <div><dt>حالة الاعتماد</dt><dd>معتمدة وسارية</dd></div>
                 </dl>
+                <LandInside geometry={areaSel.role === 'PRIMARY' ? unit.primary : unit.alternative} brief title="المباني والطرق" />
               </div>
             )}
             <dl className="tz-posture3-detail-body">

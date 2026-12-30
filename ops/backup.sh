@@ -17,11 +17,12 @@ dc() { docker compose -p "$PROJECT" "$@"; }
 # The fingerprint must describe what the dump holds. The application keeps writing (the HR sync, sign-ins), so the dump counts only
 # when the fingerprint before it equals the one after it; otherwise it is taken again.
 fingerprint() { dc exec -T db psql -U tmrkz -d tmrkz -At -f - < ops/sql/fingerprint.sql; }
+# «المباني والطرق» (ADR-157): the millions of rows are left out; the kept file travels in files.tgz and the program loads it again by itself
 echo "[backup] database → $OUT/db.dump"
 tries=0
 while :; do
   fingerprint > "$OUT/fingerprint.txt"
-  dc exec -T db pg_dump -U tmrkz -d tmrkz -Fc --no-owner > "$OUT/db.dump"
+  dc exec -T db pg_dump -U tmrkz -d tmrkz -Fc --no-owner --exclude-table-data=land_building --exclude-table-data=land_road > "$OUT/db.dump"
   fingerprint > "$OUT/fingerprint.after.txt"
   cmp -s "$OUT/fingerprint.txt" "$OUT/fingerprint.after.txt" && break
   tries=$((tries + 1))
@@ -41,12 +42,12 @@ echo "[backup] files volume → $OUT/files.tgz"
 # the folder installation mounts ./backups read-only at /var/lib/tmrkz/backups (docker-compose.override.yml): earlier backups
 # are not part of the files volume, and archiving them would also read the archive being written (tar «file changed»)
 # «إدارة الخرائط» (ADR-155): unfinished uploads and the uploaded originals are never part of it; the converted maps are, up to 2 GB —
-# larger ones would make every backup slow, and they do not change after publishing: copy data/files/map-library once by hand
+# larger ones would make every backup slow, and they do not change after publishing: copy data/files/map-library/items once by hand
 MAPS_MB="$(dc exec -T backend sh -c 'du -sm /var/lib/tmrkz/map-library/items 2>/dev/null | cut -f1' | tr -d '\r')"
 LEAVE="--exclude=./map-library/uploads --exclude=./map-library/items/*/source --exclude=./map-library/items/*/work"
 if [ "${MAPS_MB:-0}" -gt 2048 ]; then
-  LEAVE="--exclude=./map-library"
-  echo "[backup] the uploaded maps ($MAPS_MB MB) are NOT in this backup: copy the folder map-library from the files folder once by hand"
+  LEAVE="--exclude=./map-library/uploads --exclude=./map-library/items"
+  echo "[backup] the uploaded maps ($MAPS_MB MB) are NOT in this backup: copy the folder map-library/items from the files folder once by hand"
 fi
 # shellcheck disable=SC2086
 set -f

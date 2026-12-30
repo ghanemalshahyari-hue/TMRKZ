@@ -2175,3 +2175,9 @@ Limits: tried with small invented files, not with the owner's real sheets nor wi
 ## Sizes are the person's (30 Dec 2026; owner; ADR-156)
 
 Delivered on the local copy, not committed and not on the VM: separators, floating panels and windows are resized with the mouse on every page with panels side by side. Limits: windows open at their usual size each time; the pulled height of a list is not kept.
+
+## Buildings and roads in an area (30 Dec 2026; owner; ADR-157)
+
+Delivered on the local copy (:8088, V88) with the whole UAE loaded; not committed, not on the USB or the VM. «المباني والطرق» on every map, and the count beside a camp or area being drawn and on a request.
+
+Limits: open data of December 2026; new or remote buildings may be missing. How complete it is was not measured on the ground. The whole backend suite was not run; the feature's classes and all frontend tests pass. The restore was checked for the database; the reload after it is checked by a test.

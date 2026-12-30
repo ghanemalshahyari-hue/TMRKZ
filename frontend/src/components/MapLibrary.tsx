@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { LngLatBounds, type Map as MlMap } from 'maplibre-gl';
-import { api, type LibraryItem, type MapHistoryRow, type MapLibraryState, type MapSettingsInput, type MapUpload } from '../api/client';
+import { api, type LandDataset, type LibraryItem, type MapHistoryRow, type MapLibraryState, type MapSettingsInput, type MapUpload } from '../api/client';
 import { useApp } from '../lib/app';
 import { parseCoordinate } from '../lib/coordFormats';
 import { formatBytes, fullTime } from '../lib/dates';
 import { chosenFiles, droppedFiles, firstName, uploadMap, usefulFiles, type Chosen } from '../lib/mapUpload';
 import { OfflineMapLibre } from './map/maplibre/OfflineMapLibre';
+import { refreshLand } from './map/maplibre/land';
 import { refreshLibrary, type LibraryMap } from './map/maplibre/library';
 import { BASEMAP_URL, HILLSHADE } from './map/maplibre/mapPackage';
 import { OrgPicker } from './studio/PlacePicker';
@@ -70,7 +71,12 @@ export function MapLibrary({ shown }: { shown: boolean }) {
   useEffect(() => {
     if (shown) void load();
   }, [shown, load]);
-  const working = !!state?.items.some((m) => m.state === 'WORKING');
+  const working = !!state?.items.some((m) => m.state === 'WORKING') || !!state?.land?.some((d) => d.state === 'WORKING');
+  // the maps of the program offer «المباني والطرق» as soon as its data is in
+  const landNow = state?.land?.find((d) => d.state === 'READY')?.no;
+  useEffect(() => {
+    if (state) void refreshLand();
+  }, [landNow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!shown || !working) return;
     const t = setInterval(() => void load(), 1500);
@@ -172,6 +178,7 @@ export function MapLibrary({ shown }: { shown: boolean }) {
           <li>خرائط جاهزة: PMTiles وMBTiles، أو مجلد مربّعات مضغوط.</li>
           <li>صور ولوحات: GeoTIFF، أو صورة PNG وJPEG مع ملف إحداثياتها. الصورة بلا إحداثيات تحدد أنت زواياها.</li>
           <li>نقاط وخطوط ومساحات: GeoJSON وKML وKMZ وGPX وShapefile وGeoPackage.</li>
+          <li>المباني والطرق: ملف واحد ينتهي بـ<bdi>.landdata</bdi>، ويأتي مع البرنامج.</li>
           <li>مجلد كامل أو ZIP أو TAR فيه لوحات بمقاييس مختلفة: تُرتَّب وحدها، الأدق فوق الأوسع.</li>
           {state && <li>الحجم الأقصى {formatBytes(state.maxUploadBytes)}. المساحة الفارغة على الخادم {formatBytes(state.freeBytes)}.</li>}
         </ul>
@@ -192,6 +199,7 @@ export function MapLibrary({ shown }: { shown: boolean }) {
 
       {error ? <ErrorNote error={error} /> : !state ? <Loading /> : (
         <>
+          <LandCard land={state.land ?? []} act={act} />
           {!items.length && !sending && <p className="ml-none">لا توجد خرائط مضافة. البرنامج يعرض خريطته المعتادة.</p>}
           <div className="ml-list">{now.map(row)}</div>
           {!!old.length && (
@@ -231,6 +239,50 @@ export function MapLibrary({ shown }: { shown: boolean }) {
 }
 
 type Act = (run: Promise<unknown>, done?: string) => Promise<void>;
+
+const many = (n: number) => n.toLocaleString('ar-AE');
+
+/** «المباني والطرق» (ADR-157): the data behind the counting of buildings and roads inside an area. */
+function LandCard({ land, act }: { land: LandDataset[]; act: Act }) {
+  const [asking, setAsking] = useState(false);
+  const now = land.find((d) => d.state === 'READY');
+  const next = land.find((d) => d.state === 'WORKING');
+  const bad = land.find((d) => d.state === 'FAILED');
+  return (
+    <article className="ml-item ml-land" data-testid="land-card" data-state={next ? 'WORKING' : now ? 'READY' : bad ? 'FAILED' : 'NONE'}>
+      <div className="ml-item-head">
+        <b>المباني والطرق</b>
+        <Pill tone={next ? 'blue' : now ? 'green' : bad ? 'red' : ''}>{next ? 'قيد التحميل' : now ? 'جاهزة' : bad ? 'تعذر التحميل' : 'لم تُرفع'}</Pill>
+      </div>
+      {next ? (
+        <div className="ml-progress" role="status">
+          <progress value={next.percent} max={100} aria-label="تقدم التحميل" /> <span>{next.percent < 98 ? `تُحفظ المباني والطرق، ${many(next.percent)}٪` : 'اللمسات الأخيرة'}</span>
+        </div>
+      ) : null}
+      {now ? (
+        <>
+          <p className="ml-about">{many(now.buildings)} مبنى و{many(now.roads)} قطعة طريق في {now.region} · {now.source} <bdi>{now.release.slice(0, 10)}</bdi>{now.loadedAt && ' · حُمّلت ' + fullTime(now.loadedAt)}</p>
+          <p className="ml-about">يرى المستخدم زر «المباني والطرق» على كل خريطة، والعدد بجانب أي منطقة يرسمها.</p>
+          <p className="ml-about"><bdi>{now.attribution} · {now.licence}</bdi></p>
+        </>
+      ) : !next && <p className="ml-about">ليعرف البرنامج كم مبنى وطريقاً في أي منطقة، ارفع ملفها من «اختيار ملف»، وهو ملف ينتهي بـ<bdi>.landdata</bdi>.</p>}
+      {bad && <div className="note red">{bad.problem}</div>}
+      {!next && (now || bad) && (
+        <div className="ml-actions">
+          {bad && <button type="button" className="button compact" onClick={() => void act(api.deleteLand(bad.no))}>إخفاء هذه الرسالة</button>}
+          {now && !asking && <button type="button" className="button compact danger" onClick={() => setAsking(true)}>حذف البيانات</button>}
+          {now && asking && (
+            <>
+              <span>يختفي العدد من كل الخرائط حتى تُرفع من جديد.</span>
+              <button type="button" className="button compact danger" onClick={() => (setAsking(false), void act(api.deleteLand(now.no), 'حُذفت بيانات المباني والطرق'))}>حذف</button>
+              <button type="button" className="button compact" onClick={() => setAsking(false)}>رجوع</button>
+            </>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
 
 function MapRow({ m, busy, act, reload, onOpen, onNewVersion }: {
   m: LibraryItem; busy: boolean; act: Act; reload: () => void; onOpen: (kind: 'view' | 'settings' | 'history' | 'delete') => void; onNewVersion: () => void;

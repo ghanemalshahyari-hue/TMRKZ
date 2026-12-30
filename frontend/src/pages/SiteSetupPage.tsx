@@ -13,6 +13,7 @@ import { PointsTable } from '../components/stationing/PointsTable';
 import { SiteSymbolPicker, SymbolArt } from '../components/stationing/SiteSymbolPicker';
 import { Icon } from '../components/ui';
 import { MapFrame, MapLegend } from '../components/workspace/MapFrame';
+import { LandInside } from '../components/map/LandInside';
 import { StationingShell } from '../components/workspace/StationingShell';
 // the shell's own look: without it the page opened first, before «متابعة الطلبات», stood unstyled
 import './restationing.css';
@@ -959,6 +960,7 @@ export function SiteSetupPage() {
             ? <p className="sw-hint">لهذا الموقع أكثر من جزء: تُعدّل أجزاؤه على الخريطة.</p>
             : <PointsTable rows={rows} fmt={fmt} single={!poly} picking={pickRow} onRows={(r) => applyRows(r)} onFormat={setFmt} onPick={pickFor} />)}
           {poly && (geometry || drawing) && shapeTools}
+          {poly && !drawing && <LandInside geometry={geometry} />}
           {poly && <button type="button" className="sw-link" disabled={!geometry || drawing} data-testid="add-part" onClick={addPart}>＋ جزء آخر لهذا الموقع (يتحرك معه)</button>}
         </>
       ))}
@@ -1244,6 +1246,7 @@ export function SiteSetupPage() {
           </div>
         </div>
         {!cardEdit && <dl className="sw-sum sc-facts" data-testid="site-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        {editingShape ? <LandInside geometry={geometry} /> : <LandInside geometry={siteGeo} brief title="المباني والطرق" />}
         {!cardEdit && <SourceFiles siteId={site.siteId} />}
         {!cardEdit && (
           <div className="sc-actions" data-testid="site-actions">

@@ -24,6 +24,8 @@ import { mapFailureReason, supportsWebGL2 } from './webgl';
 import { MAP_LOCALE_AR } from './arabicLocale';
 import { applyLibrary, drawn, useLibraryMaps, useMapChoice, type LibraryMap } from './library';
 import { MapLibraryButton } from './MapLibraryButton';
+import { LandButton } from './LandButton';
+import { drawLand, useLandReady, useLandShapes } from './land';
 
 /**
  * Owner, 21 Nov 2026: the map follows the app theme by default; the viewer may override and force it to stay light with
@@ -145,6 +147,8 @@ export function OfflineMapLibre({
   const initial = useRef({ mode, labels, center, zoom });
   const library = useLibraryMaps();
   const choice = useMapChoice();
+  const landReady = useLandReady();
+  const land = useLandShapes();
   const chosen = drawn(library, choice);
   const base = preview ? (preview.role === 'BASE' ? preview : null) : chosen.base;
   const over = preview ? (preview.role === 'OVERLAY' ? [preview] : []) : chosen.over;
@@ -283,11 +287,17 @@ export function OfflineMapLibre({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, ready, shownKey]);
 
+  // the buildings and roads found inside an area (ADR-157), over whatever the page draws
+  useEffect(() => {
+    if (mapRef.current && ready && !preview) drawLand(mapRef.current, land);
+  }, [ready, land, preview]);
+
   return (
     <div className={'ml-offline' + (className ? ' ' + className : '')} data-mode={mode} data-map-theme={picture ? 'light' : (mapThemeOverride ?? undefined)}>
       <div ref={host} className="ml-offline-canvas" />
       {failure && <MapUnavailable reason={failure} />}
       {!preview && !failure && ready && library.length > 0 && <MapLibraryButton maps={library} beside={fullView} show={(b) => mapRef.current?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 30, duration: 600 })} />}
+      {!preview && !failure && ready && landReady && mapRef.current && <LandButton map={mapRef.current} beside={fullView} after={library.length > 0} />}
       {/* No label over the map (owner, 28 Nov 2026): the source notices live in the attribution line (offlineStyle.ts);
           only a missing terrain layer is still said on the map */}
       {mode === 'terrain' && !hillshade && (

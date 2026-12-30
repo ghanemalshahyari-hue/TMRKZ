@@ -32,6 +32,7 @@ import { since } from '../lib/ago';
 import { fullDate, fullTime } from '../lib/dates';
 import { ACTION_LABEL, fromFacility, fromStationing, type BoardItem } from '../lib/requestsBoard';
 import { formatArea } from '../lib/footprint';
+import { LandInside } from '../components/map/LandInside';
 import { restriction } from '../lib/navigation';
 import { parseRestationingHash } from '../lib/restationingRoute';
 import { partsOf, siteArea } from '../lib/siteGeometry';
@@ -632,6 +633,9 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
             {!!r.parts?.some((p) => p.last) && <ReturnedParts parts={r.parts} onEdit={r.can.edit ? onEdit : undefined} />}
           </div>
         )}
+        {r.purpose !== 'DEPLOYMENT_AREAS' && <LandInside geometry={c.site?.geometry} brief title="المباني والطرق في الموقع" />}
+        <LandInside geometry={c.primary} brief title="المباني والطرق في المنطقة الرئيسية" />
+        <LandInside geometry={c.alternative} brief title="المباني والطرق في المنطقة الفرعية" />
         <dl className="rs-facts">
           <div>
             <dt>{isPurpose(r.purpose) && r.purpose !== 'RESTATIONING' ? 'الوحدات' : 'الوحدات المنتقلة'}</dt>

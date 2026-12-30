@@ -167,6 +167,8 @@ public class AuditService {
 
     /** The rest of the actions, so the audit page never shows a code (owner, 30 Nov 2026: no English on the screens). */
     private static final Map<String, String> MORE = Map.ofEntries(
+            Map.entry("LAND_DATA_UPLOADED", "رفع بيانات المباني والطرق"),
+            Map.entry("LAND_DATA_DELETED", "حذف بيانات المباني والطرق"),
             Map.entry("MAP_LIBRARY_UPLOADED", "رفع خريطة"),
             Map.entry("MAP_LIBRARY_PUBLISHED", "نشر خريطة"),
             Map.entry("MAP_LIBRARY_HIDDEN", "إخفاء خريطة"),

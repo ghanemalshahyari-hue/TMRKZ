@@ -228,7 +228,43 @@ export interface MapUpload {
   replaces: string | null;
   updatedAt: string;
 }
+/** «المباني والطرق» (ADR-157): a file of open map data, in use, being loaded or refused. */
+export interface LandDataset {
+  no: number;
+  state: 'WORKING' | 'READY' | 'FAILED';
+  region: string;
+  source: string;
+  release: string;
+  licence: string;
+  attribution: string;
+  buildings: number;
+  roads: number;
+  bytes: number;
+  percent: number;
+  problem: string | null;
+  loadedAt: string | null;
+}
+export interface LandAbout {
+  available: boolean;
+  source?: string;
+  release?: string;
+  attribution?: string;
+}
+/** What the open map data records inside an area. `M` main, `L` local, `S` service, `T` track. */
+export interface LandInside {
+  areaM2: number;
+  coveredPct: number;
+  buildings: number;
+  partly: number;
+  builtM2: number;
+  roads: { kind: 'M' | 'L' | 'S' | 'T'; metres: number }[];
+  names: string[];
+  shapes: GeoJSON.FeatureCollection | null;
+  source: string;
+  release: string;
+}
 export interface MapLibraryState {
+  land: LandDataset[];
   items: LibraryItem[];
   uploads: MapUpload[];
   freeBytes: number;
@@ -1189,6 +1225,9 @@ export const api = {
   mapFeatures: (q: FeatureQuery, signal?: AbortSignal) =>
     get<MapFeatures>('/map/features' + query({ ...q, to: q.to ?? undefined, open: q.open || undefined }), { signal }),
   // «إدارة الخرائط» (ADR-155)
+  landAbout: () => get<LandAbout>('/map/land'),
+  landInside: (geometry: unknown) => post<LandInside>('/map/land/inside', { geometry }),
+  deleteLand: (no: number) => del<void>('/map/land/' + no),
   publishedMaps: () => get<LibraryMap[]>('/map/library/published'),
   mapLibrary: () => get<MapLibraryState>('/map/library'),
   beginMapUpload: (body: { name: string; files: { path: string; size: number }[]; signature: string; replaces?: string | null }) => post<MapUpload>('/map/library/uploads', body),

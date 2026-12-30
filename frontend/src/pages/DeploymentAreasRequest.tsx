@@ -18,6 +18,7 @@ import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
 import { HOST_NOTE, nearestGround, nearFeatures, nearText, occupiedFeatures, occupiedFor, onHostLand, metres, overlapsOccupied, useOccupiedGround, type NearGround } from '../lib/occupied';
 import { SlopeControl } from '../components/workspace/TerrainPanel';
+import { LandInside } from '../components/map/LandInside';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
 import { readyShape, type ShapeKind } from '../lib/shapeTransform';
@@ -1006,6 +1007,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
           {nearChips('site')}
         </div>
       )}
+      {!drawing && <LandInside geometry={newSite} title="المباني والطرق في الموقع" />}
       {siteOver && maxSite != null && (
         <div className="stw-fit" data-testid="site-over">
           <small>المساحة تتجاوز الحد الأقصى ({areaChip(maxSite)}). يمكنك المتابعة والإرسال: يُعرض التجاوز على المعتمد النهائي، فيقبله أو يعيد الطلب لتعديل المساحة. أو صغّر الشكل كله بالنسبة نفسها حول مركزه حتى الحد الأقصى («تراجع» يعيده).</small>
@@ -1040,6 +1042,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
           </p>
         )}
         {chips(r)}
+        {!drawing && <LandInside geometry={areas[r]} />}
       </div>
     );
   };

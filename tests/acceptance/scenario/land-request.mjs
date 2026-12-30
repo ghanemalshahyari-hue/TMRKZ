@@ -1,0 +1,16 @@
+// «المباني والطرق» (ADR-157) beside a deployment area of a request, and on a request being read. Fictional environment; nothing is sent.
+if (process.env.MOVER_URL !== 'http://localhost:8096') throw new Error('fictional environment only');
+const { BASE, launch, newContext, signInManual } = await import('../lib/browser.mjs');
+const OUT = 'docs/evidence/land-20261230/'; const b = await launch(); let bad = 0;
+const jobs = {
+  step: async () => { const p = await (await newContext(b)).newPage(); await signInManual(p, 'p05.req'); await p.goto(BASE + '/#restationing/new?purpose=DEPLOYMENT_AREAS'); await p.getByTestId('land-button').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+    const next = p.getByRole('button', { name: /التالي: منطقة الانتشار الرئيسية/ });
+    for (const site of ['موقع السدر', 'موقع الغاف', 'موقع النخيل', 'موقع شعبة أ2']) { await p.getByText(site, { exact: true }).first().click(); await p.waitForTimeout(900); const unit = p.locator('button:not([disabled])', { hasText: /^شعبة/ }).first(); if (await unit.count()) await unit.click(); await p.waitForTimeout(500); if (await next.isEnabled()) break; }
+    await p.screenshot({ path: OUT + '80-step1.png' });
+    await next.click({ timeout: 5000 }); await p.waitForTimeout(2500); const c = await p.locator('.maplibregl-canvas').first().boundingBox(); await p.getByRole('button', { name: 'دائرة' }).first().click(); await p.waitForTimeout(400); const x = c.x + c.width * 0.86, y = c.y + c.height * 0.36;
+    await p.mouse.click(x, y); await p.waitForTimeout(3000); const box = p.getByTestId('land-inside'); if (await box.count()) { await box.first().scrollIntoViewIfNeeded(); await p.waitForTimeout(2500); console.log('step:', (await box.first().innerText()).replace(/\n+/g, ' | ').slice(0, 260)); } else console.log('step: no area on the map yet'); await p.screenshot({ path: OUT + '81-step2.png' }); const drop = p.getByRole('button', { name: 'حذف المسودة' }); if (await drop.count()) { await drop.click(); await p.waitForTimeout(600); const sure = p.getByRole('dialog').getByRole('button', { name: /حذف/ }); if (await sure.count()) await sure.first().click(); await p.waitForTimeout(600); } },
+  read: async () => { const p = await (await newContext(b)).newPage(); await signInManual(p, 'p05.req'); await p.goto(BASE + '/#requests'); await p.waitForTimeout(3000);
+    const id = await p.evaluate(async () => { const r = await (await fetch('/api/v1/restationing-requests?size=20', { headers: { 'X-Requested-With': 'mover' } })).json(); const l = Array.isArray(r) ? r : r.items ?? r.content ?? []; return l.find((x) => x.purpose === 'DEPLOYMENT_AREAS' && !/DRAFT/.test(JSON.stringify([x.status, x.state])))?.id; }); console.log('read: request', !!id);
+    await p.goto(BASE + '/#restationing/' + id); await p.getByTestId('land-inside').first().waitFor({ timeout: 15000 }); await p.getByTestId('land-inside').first().scrollIntoViewIfNeeded(); await p.waitForTimeout(2500); console.log('read:', (await p.getByTestId('land-inside').allInnerTexts()).join(' // ').replace(/\n+/g, ' | ').slice(0, 300)); await p.screenshot({ path: OUT + '82-read.png' }); },
+};
+await Promise.all(Object.entries(jobs).map(([k, f]) => f().catch((e) => { bad++; console.log('FAIL', k, e.message.slice(0, 300)); }))); await b.close(); process.exit(bad ? 1 : 0);

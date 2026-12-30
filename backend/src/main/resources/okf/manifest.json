@@ -234,6 +234,16 @@
       }
     },
     {
+      "path": "how-to/land-inside.md",
+      "resource": "tmrkz://okf/how-to/land-inside",
+      "sha256": "6dfc062ed1d2829668dedbc2184b80eb6dfea991da83b96efbe4727cda1a8c98",
+      "provenance": {
+        "origin": "owner 2026-12-30",
+        "review_state": "verified-current",
+        "freshness": "2026-12-30"
+      }
+    },
+    {
       "path": "how-to/manage-requests.md",
       "resource": "tmrkz://okf/how-to/manage-requests",
       "sha256": "e1c248224e16e0194631afe0d6ba103881929f339c555aba1ff2c0d680d056a5",
@@ -246,7 +256,7 @@
     {
       "path": "how-to/map-library.md",
       "resource": "tmrkz://okf/how-to/map-library",
-      "sha256": "30ff8c06db88c478e5cb458324357cf63f5706e55541a5212b0ff9767ae84539",
+      "sha256": "2e31e545b9cce5e0d3261f2343d5810a133daf36ce4d2957b9ae6703fbd5bd6b",
       "provenance": {
         "origin": "owner 2026-12-30",
         "review_state": "verified-current",

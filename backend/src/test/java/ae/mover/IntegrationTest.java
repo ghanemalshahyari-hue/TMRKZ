@@ -43,6 +43,7 @@ import ae.mover.workflow.WorkflowService;
         "spring.datasource.password=${MOVER_TEST_DB_PASSWORD:devpass}",
         "mover.storage.root=${java.io.tmpdir}/mover-test-files",
         "mover.map.root=../map-packages",
+        "tmrkz.land.shipped-dir=",
         "mover.signature.attestation-key=test-attestation-key-0123456789abcdef-0123",
         "mover.outbox.enabled=false",
         "tmrkz.hr.settings-key=test-hr-settings-key-0123456789abcdef-0123",

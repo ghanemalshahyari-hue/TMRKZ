@@ -24,20 +24,22 @@ export function clickVertex(s: DrawState, p: LatLng, onFirst: boolean): { state:
 
 export const removeLast = (s: DrawState): DrawState => ({ vertices: s.vertices.slice(0, -1) });
 
+/** The maximum area is the server's rule and stays a warning; only a shape that is not a polygon cannot finish. */
+const closes = (problems: string[]) => !problems.some((p) => !p.includes('المساحة'));
+
 /** The readout of the shape so far, closed back to its first vertex (sides: one per edge, the closing edge last). */
 export function readout(s: DrawState, maxAreaM2?: number | null): DrawReadout {
   const ring: Ring = s.vertices;
   const count = ring.length;
   if (count < 3) return { count, sides: count === 2 ? [edgeLengths(ring)[0]] : [], areaM2: 0, ok: false, problems: [], canFinish: false };
   const v = validateSite([[ring]], maxAreaM2);
-  return { count, sides: edgeLengths(ring), areaM2: partArea([ring]), ok: v.ok, problems: v.problems, canFinish: v.ok };
+  return { count, sides: edgeLengths(ring), areaM2: partArea([ring]), ok: v.ok, problems: v.problems, canFinish: closes(v.problems) };
 }
 
 /** The finished ring, or null when it cannot close (fewer than three vertices, or crossing itself). */
 export function finishDraw(s: DrawState, maxAreaM2?: number | null): Ring | null {
   const r = readout(s, maxAreaM2);
-  // the maximum area is the server's rule and stays a warning; only a shape that is not a polygon cannot finish
-  return r.count >= 3 && !r.problems.some((p) => !p.includes('المساحة')) ? s.vertices.map((v) => ({ ...v })) : null;
+  return r.canFinish ? s.vertices.map((v) => ({ ...v })) : null;
 }
 
 /** «123 م» / «1.24 كم»: the length written beside each side. */

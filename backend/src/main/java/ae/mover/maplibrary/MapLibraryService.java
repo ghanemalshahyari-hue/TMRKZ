@@ -100,6 +100,7 @@ public class MapLibraryService {
     private final AuditService audit;
     private final AccessService access;
     private final MapProjector projector;
+    private final LandDataService land;
     private final TransactionTemplate tx;
     private final Path root;
     private final long maxUpload;
@@ -115,7 +116,7 @@ public class MapLibraryService {
     private volatile List<Shown> shown;
     private volatile Instant shownUntil = Instant.EPOCH;
 
-    public MapLibraryService(JdbcClient jdbc, Json json, Clock clock, AuditService audit, AccessService access, MapProjector projector, TransactionTemplate tx,
+    public MapLibraryService(JdbcClient jdbc, Json json, Clock clock, AuditService audit, AccessService access, MapProjector projector, LandDataService land, TransactionTemplate tx,
                              @Value("${mover.storage.root}") String storage, @Value("${tmrkz.map-library.max-upload-gb:20}") long maxGb) {
         this.jdbc = jdbc;
         this.json = json;
@@ -123,6 +124,7 @@ public class MapLibraryService {
         this.audit = audit;
         this.access = access;
         this.projector = projector;
+        this.land = land;
         this.tx = tx;
         this.root = Path.of(storage).toAbsolutePath().normalize().resolve("map-library");
         this.maxUpload = maxGb << 30;
@@ -195,7 +197,11 @@ public class MapLibraryService {
                 throw ApiException.validation("قائمة الملفات غير صحيحة، أو فيها ملف أكبر من " + gb(maxUpload) + ".");
             }
             String path = f.path().replace('\\', '/').replaceAll("\\p{Cntrl}", "");
-            if (!MapConverter.useful(path)) {
+            if (path.toLowerCase(Locale.ROOT).endsWith(LandFile.ENDING)) {
+                if (in.files().size() > 1 || in.replaces() != null) {
+                    throw ApiException.validation("ملف المباني والطرق يُرفع وحده، من «اختيار ملف».");
+                }
+            } else if (!MapConverter.useful(path)) {
                 throw ApiException.validation("«" + RasterTiler.name(path) + "»: هذا النوع ليس خريطة. المدعوم: PMTiles وMBTiles وGeoTIFF وGeoJSON وKML وKMZ وGPX وShapefile وGeoPackage وZIP وTAR، والصور مع ملف إحداثياتها.");
             }
             total += f.size();
@@ -311,6 +317,12 @@ public class MapLibraryService {
                 if (length(uploads(id).resolve(String.valueOf(i))) != files.get(i).path("size").asLong()) {
                     throw ApiException.validation("لم يكتمل رفع «" + RasterTiler.name(files.get(i).path("path").asText()) + "». أكمل الرفع.");
                 }
+            }
+            // buildings and roads are not a map to look at: they are loaded into the database (ADR-157)
+            if (files.get(0).path("path").asText().toLowerCase(Locale.ROOT).endsWith(LandFile.ENDING)) {
+                land.take(ctx, uploads(id).resolve("0"), files.get(0).path("size").asLong());
+                cancel(ctx, id);
+                return Map.of("id", id);
             }
             try {
                 for (int i = 0; i < files.size(); i++) {
@@ -618,6 +630,7 @@ public class MapLibraryService {
         m.put("items", items);
         m.put("uploads", jdbc.sql("select id from map_upload where created_by = :me order by updated_at desc").param("me", ctx.personId()).query(UUID.class).list().stream()
                 .map(u -> upload(ctx, u)).toList());
+        m.put("land", land.all());
         m.put("freeBytes", free());
         m.put("maxUploadBytes", maxUpload);
         return m;

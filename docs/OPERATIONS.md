@@ -270,6 +270,10 @@ volume). Never upload imagery without a licence; the map states when no aerial i
 `tmrkz.map-library.max-upload-gb` (20). `ops/backup.sh` includes the converted maps up to 2 GB together; above that it leaves
 them out and says so: copy the folder once by hand.
 
+**Buildings and roads (ADR-157).** The newest `*.landdata` in `map-packages/land` is loaded once by the program after its start (about 430 MB in
+the database). To renew it, build a file with `ops/land/build_land_data.py` on a PC with internet and upload it in «إدارة الخرائط». Backups hold
+the file, not the rows; after a restore they load again by themselves.
+
 ## Acceptance test environment (fictional)
 
 `sh ops/test-env/up.sh` starts a separate compose project `tmrkz-test` with a fictional OpenLDAP (StartTLS, test CA),
