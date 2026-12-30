@@ -61,3 +61,8 @@ button.au-person:disabled { opacity: 0.6; cursor: not-allowed; }
   .au-say { flex-basis: 100%; }
   .pd-line { flex-direction: column; }
 }
+
+/* the small window of one unit (ADR-144): two ways to add, one line each */
+.au-form.au-quick { gap: 12px; }
+.au-methods { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.au-quick .note > div { margin-top: 8px; }

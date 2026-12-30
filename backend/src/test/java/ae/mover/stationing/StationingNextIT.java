@@ -805,7 +805,7 @@ class StationingNextIT extends RestationingTestBase {
         stationed(otherSec, sOther, true);
         person("otherReq", role("NXOREQ", "ORGANIZATION", "VIEW", "CREATE_RESTATIONING", "APPROVE_HIERARCHY"), otherSec);
         Res made = login("otherReq").post("/restationing-requests", Map.of("requestingUnitId", otherSec.toString(), "purpose", "DEPLOYMENT_AREAS",
-                "content", deployment(otherSec, 0)));
+                "content", deployment(otherSec, 0.02))); // ground of its own: a sent request reserves its ground (ADR-149)
         assertThat(made.status()).as("other-branch requester starts their own: " + made).isEqualTo(200);
         String outOfScope = made.body().path("id").asText();
         assertThat(login("otherReq").post("/restationing-requests/" + outOfScope + "/submit", Map.of()).status()).isEqualTo(200);

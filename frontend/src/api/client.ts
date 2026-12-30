@@ -1,3 +1,6 @@
+import type { FileReading, ReadingProgress, ReadingStatus, ReadingSummary, RowEdit, SavedReading } from '../lib/fileReadings';
+import type { CutInput, CutResult, Ground, LandView, UnitLand } from '../lib/landParts';
+import type { SentPage } from '../lib/filePages';
 import type { SignInBoard } from '../lib/signInNotes';
 import type { DirectoryForm, OidcForm } from '../lib/integrationSettings';
 import type { DbMigration, DbMigrationBackup, DbMigrationConnectInput, DbMigrationDumpInfo, DbMigrationInbox, DbMigrationListItem, DbMigrationSelectionInput,
@@ -19,6 +22,9 @@ import type {
   StartFreshRequestsResult,
   HierarchyLevel,
   MainUnitCardView,
+  AttachmentHost,
+  AttachmentTerms,
+  UnitAttachmentsView,
   SiteLinkRecord,
   StationingRecord,
   PolicyChange,
@@ -266,6 +272,8 @@ export const urls = {
   exportContent: (id: string) => `${API_BASE}/exports/${id}/content`,
   bpmn: (id: string) => `${API_BASE}/workflow-versions/${id}/bpmn`,
   mapContent: (pkg: MapPackage) => (pkg.contentUrl.startsWith('/') ? pkg.contentUrl : `${API_BASE}/map/packages/${pkg.id}/content`),
+  readingPicture: (id: string, file: string, page: number, n: number) => `${API_BASE}/file-readings/${id}/files/${file}/pages/${page}/pictures/${n}`,
+  readingOriginal: (file: string) => `${API_BASE}/file-readings/originals/${file}`,
   boundariesExport: () => `${API_BASE}/map/boundaries/export`,
 };
 
@@ -410,6 +418,8 @@ export type SiteSetupCheck = {
   units: { organizationId: string; name: string; ok: boolean; problems: string[]; legs: RestationingLeg[] }[];
 };
 export type SiteSetupResult = { site: Site; units: { organizationId: string; name: string; stationingId: string; areas: { PRIMARY: string | null; ALTERNATIVE: string | null } }[]; policyVersion: number | null; effectiveFrom: string | null };
+/** One piece of ground other units hold, as the server names it: a number, never a unit (ADR-113, ADR-148, ADR-149). */
+export type OccupiedRow = { siteId: string; number: string; geometry: GeoJsonGeometry | null; kind?: string | null; role?: string | null; free?: GeoJsonGeometry[]; host?: boolean; pending?: 'PENDING' | 'APPROVED' | null; same?: boolean };
 export type OverviewItem = { id: string; number: string; type: string; state: string; stateLabel?: string; updatedAt?: string; requestingUnit?: { name: string }; requester?: { name: string }; since?: string; person?: string; mine?: boolean; myTurn?: boolean; currentStage?: string; currentStageKind?: string; fyi?: boolean; fyiPending?: boolean; activatable?: boolean; exceedsPolicy?: boolean };
 export type StationingRouteVersion = { id: string; version: number; routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[] }; stages: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean }; reason: string | null; publishedAt: string | null; publishedBy: string | null };
 export type StationingRouteRow = { purpose: string; published: StationingRouteVersion | null; draft: StationingRouteVersion | null };
@@ -664,6 +674,12 @@ export type CertificateOverview = {
   summary: { expired: number; expiring: number };
   sessions: { id: string; target: string; state: string; message: string | null; createdAt: string; createdBy: string }[];
 };
+/** ADR-144: why the protected connection to the directory fails, address by address, and what trusting it takes. */
+export type DirectoryProbe = {
+  configured: boolean; ok: boolean; message: string; server?: string;
+  addresses: { address: string; ok: boolean; reason: string; message: string; chain: CertificateInfo[] }[];
+  offer?: { certificates: CertificateInfo[]; pem: string; issuer: boolean };
+};
 export type CertificateCheck = { code: string; status: 'PASS' | 'WARN' | 'FAIL' | 'INFO'; message: string };
 export type CertificateSession = {
   id: string; target: 'HTTPS' | 'DIRECTORY' | 'OIDC'; mode: 'ADD' | 'REPLACE'; files: string; keyProvided: boolean; state: string; message: string | null;
@@ -806,6 +822,19 @@ export const api = {
   /** «الوحدات الرئيسية» in TMRKZ's own database, and declaring one where HR says nothing (ADR-136) */
   mainUnits: (q: string) => get<MainUnitSearch>('/organizations/main-units' + query({ q: q || undefined })),
   declareMainUnit: (id: string, main: boolean, reason: string) => put<MainUnitCardView>(`/organizations/${id}/main-unit`, { main, reason }),
+  /** «إلحاق الوحدات» (ADR-146) */
+  unitAttachments: (id: string) => get<UnitAttachmentsView>(`/organizations/${id}/attachments`),
+  attachmentHosts: (id: string, by: { q?: string; parent?: string }) => get<AttachmentHost[]>(`/organizations/${id}/attachment-hosts` + query(by)),
+  attachUnit: (id: string, body: { hostId: string } & AttachmentTerms) => post<{ id: string; hostTold: boolean }>(`/organizations/${id}/attachments`, body),
+  changeAttachment: (id: string, body: AttachmentTerms) => put<void>(`/unit-attachments/${id}`, body),
+  landParts: (g: Ground) => get<LandView>('/land-parts' + query({ site: g.siteId, area: g.areaId, part: g.partId })),
+  landOfUnit: (unit: string) => get<UnitLand>(`/land-parts/unit/${unit}`),
+  cutLand: (body: CutInput) => post<CutResult>('/land-parts/cut', body),
+  giveLandParts: (ground: Ground, parts: { unitId: string; geometry: unknown; shape: string }[]) => post<{ parts: { id: string; unitId: string; result: string }[] }>('/land-parts/many', { ground, parts }),
+  landPartGap: (site: string, metres: number | null) => put<LandView>(`/land-parts/gap/${site}`, { metres }),
+  endLandPart: (id: string, reason: string) => post<{ ended: boolean }>(`/land-parts/${id}/end`, { reason }),
+  requestLandPart: (id: string) => post<{ id: string }>(`/land-parts/${id}/request`, {}),
+  endAttachment: (id: string) => post<void>(`/unit-attachments/${id}/end`, {}),
   people: (q: string) => get<Page<Person>>('/people' + query({ q, size: 50 })),
   identityIssues: () => get<IdentityIssue[]>('/identity-issues'),
   resolveIdentityIssue: (id: string, personId: string | null, reason: string) => post<void>(`/identity-issues/${id}/resolve`, { personId, reason }),
@@ -852,6 +881,7 @@ export const api = {
   checkCertificates: (body: { target: string; mode?: string; hostname?: string; password?: string;
     files: { name: string; contentBase64: string }[]; fromInventory?: { store: string; file: string }[] }) =>
     post<CertificateSession>('/settings/certificates/check', body),
+  probeDirectory: () => post<DirectoryProbe>('/settings/certificates/directory/probe', {}),
   certificateSession: (id: string) => get<CertificateSession>(`/settings/certificates/sessions/${id}`),
   applyCertificates: (id: string, reason: string) => post<CertificateSession>(`/settings/certificates/sessions/${id}/apply`, { reason }),
   restoreCertificates: (id: string, reason: string) => post<CertificateSession>(`/settings/certificates/sessions/${id}/restore`, { reason }),
@@ -984,6 +1014,36 @@ export const api = {
   signInNotices: () => get<{ saved: boolean; heading?: string; subheading?: string; footer?: string; notes?: { id: string; kind: 'GUIDE' | 'NOTICE'; meta: string; title: string; text: string }[] }>('/auth/notices'),
   signInBoard: () => get<{ saved: boolean; board?: SignInBoard }>('/settings/sign-in-notes'),
   // «صلاحيات تهيئة المواقع» (phase 7; ADR-089)
+  // «قراءة الملفات» (ADR-147)
+  fileReadingStatus: () => get<ReadingStatus>('/file-readings/status'),
+  fileReadings: () => get<ReadingSummary[]>('/file-readings'),
+  fileReading: (id: string) => get<FileReading>(`/file-readings/${id}`),
+  addReadingFile: (file: File, reading: string | null, opened: { pages: SentPage[]; pictures: Blob[] } | null) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (reading) form.append('reading', reading);
+    if (opened) {
+      form.append('pages', JSON.stringify(opened.pages));
+      opened.pictures.forEach((b, i) => form.append('pictures', b, `p${i + 1}.jpg`));
+    }
+    return call<FileReading>('POST', '/file-readings/files', { form });
+  },
+  removeReadingFile: (id: string, file: string) => del<FileReading>(`/file-readings/${id}/files/${file}`),
+  deleteReading: (id: string) => del<void>(`/file-readings/${id}`),
+  /** With `files`: those that failed, again; without: those not read yet. */
+  startReading: (id: string, files?: string[]) => post<FileReading>(`/file-readings/${id}/read`, files ? { files } : undefined),
+  stopReading: (id: string) => post<ReadingProgress>(`/file-readings/${id}/stop`),
+  readingProgress: (id: string) => get<ReadingProgress>(`/file-readings/${id}/progress`),
+  editReadingRows: (id: string, rows: string[], edit: RowEdit) => put<FileReading>(`/file-readings/${id}/rows`, { rows, edit }),
+  readingPointShape: (id: string, radius: number | null) => put<FileReading>(`/file-readings/${id}/point-shape`, { radius }),
+  talkReading: (id: string, text: string, rows: string[]) => post<FileReading>(`/file-readings/${id}/messages`, { text, rows }),
+  undoReading: (id: string, message: number) => post<FileReading>(`/file-readings/${id}/messages/${message}/undo`),
+  addReadingRow: (id: string, row: RowEdit) => post<FileReading>(`/file-readings/${id}/rows`, row),
+  editReadingRow: (id: string, ref: string, row: RowEdit) => put<FileReading>(`/file-readings/${id}/rows/${ref}`, row),
+  splitReadingRow: (id: string, ref: string) => post<FileReading>(`/file-readings/${id}/rows/${ref}/split`),
+  saveReading: (id: string, rows: string[], reason: string) => post<SavedReading>(`/file-readings/${id}/save`, { rows, reason }),
+  readingPage: (id: string, file: string, page: number) => get<{ text: string }>(`/file-readings/${id}/files/${file}/pages/${page}`),
+  siteSourceFiles: (siteId: string) => get<{ id: string; name: string; size: number; savedAt: string; savedBy: string }[]>(`/sites/${siteId}/source-files`),
   siteSetupAccess: () => get<{ admin: boolean; may: boolean }>('/site-setup/access'),
   siteSetupAccessRule: () => get<SiteSetupAccessRule>('/settings/site-setup-access'),
   saveSiteSetupAccessRule: (body: { roles: string[]; persons: string[]; units: { id: string; includeDescendants: boolean }[]; levels: number[]; reason: string }) =>
@@ -1278,10 +1338,10 @@ export const api = {
   restationingUnits: () => get<RestationingUnit[]>('/restationing-requests/units'),
   /** Occupied ground for the red layer: site number and shape only, no unit (ADR-113). */
   occupiedGround: (moving: string[]) =>
-    get<{ siteId: string; number: string; geometry: GeoJsonGeometry | null }[]>('/restationing-requests/occupied-ground' + query({ moving: moving.join(',') })),
+    get<OccupiedRow[]>('/restationing-requests/occupied-ground' + query({ moving: moving.join(',') })),
   /** The occupied ground around a request, its own units' camps free: the approver correcting an area himself (ADR-117). */
   occupiedGroundFor: (request: string) =>
-    get<{ siteId: string; number: string; geometry: GeoJsonGeometry | null }[]>('/restationing-requests/occupied-ground' + query({ request })),
+    get<OccupiedRow[]>('/restationing-requests/occupied-ground' + query({ request })),
   askRestationingCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/cancellation`, { reason }),
   askStartCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/start-cancellation`, { reason }),
   askEarlyReturn: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/early-return`, { reason }),

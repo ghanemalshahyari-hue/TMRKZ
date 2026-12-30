@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { askReason, askSure } from '../ask';
 import {
   ApiError,
   api,
   type BatchPreview,
   type GrantBody,
+  type NewUserAdded,
   type WorkspaceColumn,
   type WorkspaceHistoryRow,
   type WorkspaceHit,
@@ -19,7 +20,12 @@ import { useApp } from '../../lib/app';
 import { dubaiISO, fullDate, todayDubai } from '../../lib/dates';
 import { Dialog, DialogHead, Icon } from '../ui';
 import { AccessAdminDialog, AccountCardDialog, AvailabilityChips, PermitsTab, useRightsCatalogue } from './AccessAdmin';
+import { AddToUnitDialog } from './AddToUnitDialog';
 import { AddUserDialog } from './AddUserDialog';
+import { PermissionsDialog } from './PermissionsDialog';
+import { UnitFormDialog } from './UnitFormDialog';
+import { takeAddUser } from './addUserLink';
+import { DeleteUnitDialog } from '../StartFresh';
 import { rightsText } from './adminText';
 import { addedText, shownName } from './newUser';
 import { cellText, existingUnits } from './assign';
@@ -29,34 +35,29 @@ import { FyiMains, UnitOpsRoutes } from './UnitRouting';
 import { UnitsDialog, type UnitChoice } from './UnitsDialog';
 import type { TreeSource } from '../tree/tree';
 import { UnitTree as TreeView } from '../tree/UnitTree';
+import { AttachButton, AttachmentChips, useAttachments } from '../UnitAttachments';
 import './accessWorkspace.css';
 import './unitsDialog.css';
 
 type Unit = { id: string; name: string };
-type Tab = 'cards' | 'manage' | 'permits' | 'audit';
+type Tab = 'manage' | 'permits' | 'audit';
 
 const n = (v: number) => v.toLocaleString('en-US');
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('');
 
 /**
  * «إدارة الصلاحيات والوحدات», the access workspace of the movement programme (owner, 11 Nov 2026; ADR-058): search first,
  * then work inside one small scope. 01 finds a unit or a person; 02 is the unit tree with its sub-units and people; 03 is the
- * chosen unit's people — as cards, as the permission matrix whose ticks are held as pending changes until «حفظ التعديلات»
- * saves them together under one audit reference, or as the unit's audit trail; 04 is the unit's file and the roles every
- * member inherits. The server checks every change again.
+ * chosen unit's people in the permission matrix, whose ticks are held as pending changes until «حفظ التعديلات» saves them
+ * together under one audit reference. Since 29 Dec 2026 (ADR-144) it opens on that table as «تنقل» does today: the views are
+ * chosen in 01, a person is added to the chosen unit from one small window and their row then waits for its permissions, and the
+ * unit itself is made, edited and removed here. The server checks every change again.
  */
 export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   const app = useApp();
   const [summary, setSummary] = useState<WorkspaceSummary | null>(null);
   const [unit, setUnit] = useState<Unit | null>(null);
   const [file, setFile] = useState<WorkspaceUnit | null>(null);
-  const [tab, setTab] = useState<Tab>('cards');
+  const [tab, setTab] = useState<Tab>('manage');
   const [q, setQ] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(0);
@@ -65,8 +66,11 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   const [pending, setPending] = useState<Pending>({});
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [adding, setAdding] = useState<'ANY' | 'UNIT' | null>(null);
+  const [adding, setAdding] = useState<'USER' | 'MANAGER' | null>(null);
+  const [unitForm, setUnitForm] = useState<{ unit: Unit | null; parentId: string } | null>(null);
+  const [deleting, setDeleting] = useState<Unit | null>(null);
   const [viewing, setViewing] = useState<WorkspacePerson | null>(null);
+  const [rolesOf, setRolesOf] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const catalogue = useRightsCatalogue();
@@ -103,6 +107,7 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
     return () => window.clearTimeout(t);
   }, [unit?.id, q, page, roleFilter, app.revision, reloadKey]);
 
+  const attached = useAttachments(unit?.id ?? null, app.revision + reloadKey);
   const pendingCount = counts(pending).total;
   const choose = async (u: Unit, opts?: { q?: string; tab?: Tab }) => {
     if (unit?.id !== u.id && pendingCount && !(await askSure('تعديلات لم تُحفظ', { text: 'لديك ' + changes(pendingCount) + ' لم يُحفظ في هذه الوحدة. الانتقال إلى وحدة أخرى يتجاهله.', ok: 'الانتقال دون حفظ', danger: true }))) return;
@@ -115,18 +120,41 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   };
   const reload = () => setReloadKey((k) => k + 1);
   const pages = matrix ? Math.max(1, Math.ceil(matrix.total / matrix.pageSize)) : 1;
+  const tabs: [Tab, string][] = [
+    ['manage', 'إدارة الصلاحيات'],
+    ...(file?.myRights.includes('DUTY') ? ([['permits', 'تصاريح المناوبة']] as [Tab, string][]) : []),
+    ['audit', 'سجل الوحدة'],
+  ];
+  // the row of whoever was just added, found among the unit's people and ready for its first permission
+  const landed = (added: NewUserAdded, at: Unit | null) => {
+    setAdding(null);
+    if (at) void choose(at, { q: added.key, tab: 'manage' });
+    setFresh(added.personId);
+    reload();
+    app.toast(addedText(added));
+  };
+  const retire = async (u: Unit) => {
+    const reason = await askReason('إيقاف «' + u.name + '»', { ok: 'إيقاف الوحدة' });
+    if (!reason) return;
+    api.retireUnit(u.id, reason).then(() => (app.toast('أُوقفت الوحدة'), setUnit(null), setPending({}), app.bump())).catch((e: Error) => app.toast(e.message));
+  };
+  // «إضافة مستخدم» of the units page opens here, on that unit (ADR-144): one way to add, and the permissions are beside it
+  useEffect(() => {
+    const u = takeAddUser();
+    if (!u) return;
+    setUnit(u);
+    setAdding('USER');
+  }, []);
 
   return (
     <div className="aw" data-testid="access-workspace">
       <section className="aw-hero">
         <div>
-          <h1>المستخدمون والصلاحيات</h1>
-          <p>ابحث عن شخص أو وحدة، ثم امنح الصلاحية أو عدّلها.</p>
+          <h1>إدارة الصلاحيات والوحدات</h1>
+          <p>اختر الوحدة، ثم عدّل الصلاحيات مباشرة.</p>
         </div>
         <div className="aw-hero-acts">
-          <button className="button primary" onClick={() => setAdding('ANY')} data-testid="add-user-top">
-            <Icon name="user-plus" /> إضافة مستخدم
-          </button>
+          {app.can('CONFIGURE') && <a className="button" href="#settings" data-testid="aw-admins" onClick={() => localStorage.setItem('tmrkz.settings.group', 'admins')}><Icon name="shield" /> مديرو النظام</a>}
           <button className="button aw-studio" onClick={onStudio} data-testid="aw-studio">
             <Icon name="external" /> الإعدادات المتقدمة للصلاحيات
           </button>
@@ -143,10 +171,19 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
         total={summary?.units}
         onUnit={(u) => choose(u)}
         onPerson={(h) => h.unit && choose(h.unit, { q: h.employeeNo ?? '', tab: 'manage' })}
-      />
+      >
+        <div className="aw-tabs" role="tablist" aria-label="أقسام الوحدة">
+          {tabs.map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </TaskSearch>
 
       <div className="aw-cols" ref={colsRef} style={{ '--aw-tree': widths.tree + 'px', '--aw-file': widths.file + 'px' } as CSSProperties}>
-        <UnitTree selected={unit?.id ?? null} trail={file && file.id === unit?.id ? file.trail : undefined} onSelect={(u) => choose(u)} revision={app.revision + reloadKey} />
+        <UnitTree selected={unit?.id ?? null} trail={file && file.id === unit?.id ? file.trail : undefined} onSelect={(u) => choose(u)} revision={app.revision + reloadKey}
+          onNew={app.can('CONFIGURE') ? () => setUnitForm({ unit: null, parentId: unit?.id ?? '' }) : undefined} />
         <Divider panel="tree" label="عرض لوحة الوحدات" value={widths.tree} box={colsRef} onWidth={setWidth} onDone={keep} onReset={() => reset('tree')} />
 
         <section className="aw-card aw-main" aria-label="الوحدة المحددة">
@@ -155,20 +192,7 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
             <div className="aw-title">
               <h2>{unit ? unit.name : 'اختر وحدة'}</h2>
               <small>{unit && matrix ? n(matrix.total) + ' مستخدم' : 'يظهر هنا مستخدمو الوحدة التي تختارها.'}</small>
-            </div>
-            <div className="aw-tabs" role="tablist" aria-label="أقسام الوحدة">
-              {(
-                [
-                  ['cards', 'مساحة العمل'],
-                  ['manage', 'إدارة الصلاحيات'],
-                  ...(file?.myRights.includes('DUTY') ? [['permits', 'تصاريح المناوبة']] : []),
-                  ['audit', 'مصفوفة التدقيق'],
-                ] as [Tab, string][]
-              ).map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-                  {label}
-                </button>
-              ))}
+              <AttachmentChips view={attached} />
             </div>
           </header>
 
@@ -185,10 +209,24 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
           ) : (
             <>
               <div className="aw-add-row">
-                <button className="button compact aw-add-user" data-testid="add-user" onClick={() => setAdding('UNIT')}
+                <button className="button compact primary" data-testid="add-user" onClick={() => setAdding('USER')}
                   disabled={file?.id === unit.id && !file.myRights.includes('ANNEXED')}>
-                  <Icon name="user-plus" /> إضافة مستخدم إلى هذه الوحدة
+                  <Icon name="user-plus" /> إضافة مستخدم
                 </button>
+                <button className="button compact aw-add-user" data-testid="add-manager" onClick={() => setAdding('MANAGER')}
+                  disabled={file?.id === unit.id && !file.myRights.includes('ANNEXED')}>
+                  <Icon name="shield" /> تعيين مسؤول إدارة الوصول والصلاحيات
+                </button>
+                <AttachButton key={unit.id} unit={unit} view={attached} />
+                {app.can('CONFIGURE') && file?.id === unit.id && (
+                  <span className="aw-unit-acts" role="group" aria-label="الوحدة نفسها">
+                    <button className="button compact" data-testid="unit-edit" onClick={() => setUnitForm({ unit, parentId: file.parent?.id ?? '' })}>تعديل بيانات الوحدة</button>
+                    <button className="button compact" data-testid="unit-sub" onClick={() => setUnitForm({ unit: null, parentId: unit.id })}>إضافة وحدة فرعية</button>
+                    {app.me.startFresh
+                      ? <button className="button compact danger" data-testid="unit-delete" onClick={() => setDeleting(unit)}>حذف الوحدة</button>
+                      : <button className="button compact danger" data-testid="unit-retire" onClick={() => retire(unit)}>إيقاف الوحدة</button>}
+                  </span>
+                )}
                 {file?.id === unit.id && !file.myRights.includes('ANNEXED') && (
                   <small className="aw-muted">لا تملك حق «إضافة المستخدمين إلى الوحدة» هنا؛ يمنحه لك مدير الصلاحيات العام.</small>
                 )}
@@ -206,14 +244,6 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
                 </select>
               </div>
               {error && <div className="error-text" role="alert">{error}</div>}
-              {matrix && tab === 'cards' && (
-                <Cards
-                  matrix={matrix}
-                  filtered={!!q || !!roleFilter}
-                  onView={setViewing}
-                  onAccount={(p) => setAccount(p.id)}
-                />
-              )}
               {matrix && tab === 'manage' && (
                 <Manage
                   unit={unit}
@@ -221,6 +251,8 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
                   matrix={matrix}
                   roles={roles}
                   catalogue={catalogue}
+                  filtered={!!q || !!roleFilter}
+                  onView={setViewing}
                   onAccount={(p) => setAccount(p.id)}
                   pending={pending}
                   setPending={setPending}
@@ -257,22 +289,17 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
         </div>
       </section>
 
-      {adding && (
-        <AddUserDialog
-          unit={adding === 'UNIT' ? unit : null}
-          onClose={() => setAdding(null)}
-          onAdded={(added, at) => {
-            setAdding(null);
-            if (at) {
-              choose(at, { q: added.key, tab: 'manage' });
-              setFresh(added.personId);
-            }
-            reload();
-            app.toast(addedText(added));
-          }}
-        />
+      {adding === 'USER' && unit && <AddToUnitDialog unit={unit} onClose={() => setAdding(null)} onAdded={(a) => landed(a, unit)} />}
+      {adding === 'MANAGER' && unit && (
+        <AddUserDialog unit={unit} role="UNIT_ACCESS_MANAGER" title="تعيين مسؤول إدارة الوصول والصلاحيات" onClose={() => setAdding(null)} onAdded={landed} />
       )}
-      {viewing && matrix && <PersonView person={viewing} columns={matrix.columns} unit={unit!} onClose={() => setViewing(null)} />}
+      {unitForm && (
+        <UnitFormDialog unit={unitForm.unit} parentId={unitForm.parentId} onClose={() => setUnitForm(null)}
+          onSaved={(u) => (setUnitForm(null), void choose(u))} />
+      )}
+      {deleting && <DeleteUnitDialog unit={deleting} onClose={() => setDeleting(null)} onDeleted={() => (setDeleting(null), setUnit(null), setPending({}), app.bump())} />}
+      {viewing && matrix && <PersonView person={viewing} columns={matrix.columns} unit={unit!} onClose={() => setViewing(null)} onRoles={() => (setRolesOf(viewing.id), setViewing(null))} />}
+      {rolesOf && <PermissionsDialog personId={rolesOf} organizationId={unit?.id} onClose={() => setRolesOf(null)} onChanged={() => (reload(), app.bump())} />}
       {account && <AccountCardDialog personId={account} catalogue={catalogue} onClose={() => setAccount(null)} onChanged={reload} />}
     </div>
   );
@@ -289,7 +316,7 @@ function Stat({ value, label }: { value: number | undefined; label: string }) {
 
 // ---- 01 search -------------------------------------------------------------------------------------------------------
 
-function TaskSearch({ total, onUnit, onPerson }: { total: number | undefined; onUnit: (u: Unit) => void; onPerson: (h: WorkspaceHit) => void }) {
+function TaskSearch({ total, onUnit, onPerson, children }: { children?: ReactNode; total: number | undefined; onUnit: (u: Unit) => void; onPerson: (h: WorkspaceHit) => void }) {
   const [kind, setKind] = useState<'UNITS' | 'PEOPLE'>('UNITS');
   const [text, setText] = useState('');
   const [hits, setHits] = useState<WorkspaceHit[] | null>(null);
@@ -326,10 +353,11 @@ function TaskSearch({ total, onUnit, onPerson }: { total: number | undefined; on
             onChange={(e) => setText(e.target.value)}
           />
         </label>
+        {children}
       </div>
       {hits && (
         <ul className="aw-hits" role="listbox" aria-label="نتائج البحث">
-          {hits.length === 0 && <li className="aw-muted">لا نتائج ضمن نطاقك.</li>}
+          {hits.length === 0 && <li className="aw-muted">{kind === 'UNITS' ? 'لا نتائج ضمن نطاقك.' : 'لا أحد بهذا الاسم أو الرقم في وحدات نطاقك. لإضافته: اختر الوحدة، ثم «إضافة مستخدم».'}</li>}
           {hits.map((h) => (
             <li key={h.id + (h.unit?.id ?? '')}>
               <button role="option" aria-selected={false} onClick={() => pick(h)}>
@@ -347,7 +375,7 @@ function TaskSearch({ total, onUnit, onPerson }: { total: number | undefined; on
 
 // ---- 02 tree ---------------------------------------------------------------------------------------------------------
 
-function UnitTree({ selected, trail, onSelect, revision }: { selected: string | null; trail?: string[]; onSelect: (u: Unit) => void; revision: number }) {
+function UnitTree({ selected, trail, onSelect, revision, onNew }: { onNew?: () => void; selected: string | null; trail?: string[]; onSelect: (u: Unit) => void; revision: number }) {
   // the one units tree of the application (owner, 16 Nov 2026), on the workspace's own reach-bound tree and search
   const [collapse, setCollapse] = useState(0);
   const source = useMemo<TreeSource<WorkspaceNode>>(
@@ -366,6 +394,7 @@ function UnitTree({ selected, trail, onSelect, revision }: { selected: string | 
       <header className="aw-head">
         <span className="aw-num">02</span>
         <h2>الوحدات</h2>
+        {onNew && <button className="button compact aw-new-unit" data-testid="unit-new" onClick={onNew}>＋ إضافة وحدة</button>}
         <button className="icon-button aw-collapse" aria-label="طي الكل" title="طي الكل" onClick={() => setCollapse((k) => k + 1)}>—</button>
       </header>
       <TreeView
@@ -403,70 +432,7 @@ function effectiveRoles(p: WorkspacePerson, columns: WorkspaceColumn[]) {
     .filter(({ cell }) => cell && (cell.direct || cell.inherited || cell.temporary));
 }
 
-function Cards({ matrix, filtered, onView, onAccount }: { matrix: WorkspaceMatrix; filtered: boolean; onView: (p: WorkspacePerson) => void; onAccount: (p: WorkspacePerson) => void }) {
-  // a unit's users are the people added to it, never every HR employee (owner, 16 Nov 2026; ADR-061)
-  if (!matrix.people.length)
-    return (
-      <div className="aw-empty small" data-testid="aw-no-users">
-        {filtered
-          ? 'لا يوجد مستخدمون مطابقون في هذه الوحدة.'
-          : 'لا يوجد مستخدمون في هذه الوحدة بعد. يُضاف المستخدم من «إضافة مستخدم» بالبحث بالرقم العسكري أو رقم المستخدم، أو بطلب صلاحيات معتمد.'}
-      </div>
-    );
-  return (
-    <ul className="aw-people" data-testid="aw-cards">
-      {matrix.people.map((p) => {
-        // as MOVER's cards: up to three direct grants, then up to two inherited or temporary ones; the eye shows them all
-        const held = effectiveRoles(p, matrix.columns);
-        const direct = held.filter(({ cell }) => cell.direct).slice(0, 3);
-        const other = held.filter(({ cell }) => !cell.direct).slice(0, 2);
-        const more = held.length - direct.length - other.length;
-        // added by user ID only: no number until the first sign-in brings it (owner, 29 Nov 2026), and only the name typed for them
-        const ident = [p.withoutHr ? null : p.employeeNo, p.position].filter(Boolean).join(' · ');
-        return (
-          <li key={p.id} className="aw-person" data-person={p.id}>
-            <span className="aw-avatar" aria-hidden="true">{initials(p.displayName)}</span>
-            <div className="aw-who">
-              <b>
-                <i className={'aw-dot' + (p.active && !p.accessDisabled ? ' on' : '')} title={p.active ? 'نشط' : 'غير نشط'} />
-                {shownName(p)}
-              </b>
-              {ident && <small className="aw-ident">{ident}</small>}
-              <small>
-                {p.username ? <span className="latin">{p.username} · </span> : null}
-                {n(p.effective)} صلاحية فعّالة
-              </small>
-            </div>
-            <div className="aw-chips">
-              {[...direct, ...other].map(({ c, cell }) => (
-                <span key={c.code} className={'aw-chip' + (cell.direct ? ' direct' : cell.temporary ? ' temp' : ' inherit') + (c.seat ? ' seat' : '')}
-                  title={(c.seat ? 'مسؤولية/مقعد الوحدة — ' : 'صلاحية شخصية — ') + (cell.direct ? 'منح مباشر' : cell.temporary ? 'مؤقتة' : 'موروثة من الوحدة')}>
-                  {c.seat && <i className="aw-seat-mark" aria-hidden="true" />}
-                  {c.name}
-                </span>
-              ))}
-              {more > 0 && <span className="aw-chip tag">+{n(more)}</span>}
-              {p.acting && <span className="aw-chip tag">بالإنابة</span>}
-              {p.withoutHr && <span className="aw-chip tag">بدون موارد</span>}
-              {p.hrUnavailable && <span className="aw-chip temp">غائب: {p.hrUnavailable}</span>}
-              {p.accessDisabled && <span className="aw-chip tag">موقوف</span>}
-            </div>
-            <div className="aw-acts">
-              <button className="icon-button" aria-label={'عرض الصلاحيات الفعّالة: ' + p.displayName} title="عرض الصلاحيات الفعّالة" onClick={() => onView(p)}>
-                <Icon name="eye" />
-              </button>
-              <button className="icon-button" aria-label={'فتح بطاقة الحساب وتعديلها: ' + p.displayName} title="فتح بطاقة الحساب وتعديلها" onClick={() => onAccount(p)}>
-                <Icon name="edit" />
-              </button>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function PersonView({ person, columns, unit, onClose }: { person: WorkspacePerson; columns: WorkspaceColumn[]; unit: Unit; onClose: () => void }) {
+function PersonView({ person, columns, unit, onClose, onRoles }: { onRoles: () => void; person: WorkspacePerson; columns: WorkspaceColumn[]; unit: Unit; onClose: () => void }) {
   const rows = effectiveRoles(person, columns);
   // two different things (owner, 16 Nov 2026): what the person may do, and the unit's responsibilities they occupy now
   const seats = rows.filter(({ c }) => c.seat);
@@ -483,7 +449,7 @@ function PersonView({ person, columns, unit, onClose }: { person: WorkspacePerso
   return (
     <Dialog open onClose={onClose} className="small-dialog">
       <DialogHead eyebrow={unit.name} title={person.displayName} small={person.employeeNo + ' · ' + n(rows.length) + ' صلاحية فعالة'} onClose={onClose} />
-      <div className="dialog-body">
+      <div className="dialog-content">
         {rows.length === 0 && <p className="aw-muted">لا صلاحية فعالة في هذه الوحدة.</p>}
         {seats.length > 0 && (
           <section data-testid="aw-seats">
@@ -499,6 +465,10 @@ function PersonView({ person, columns, unit, onClose }: { person: WorkspacePerso
           </section>
         )}
         {person.lock && <p className="aw-muted"><Icon name="lock" /> {person.lock}</p>}
+      </div>
+      <div className="dialog-actions">
+        <button className="button" data-testid="aw-edit-roles" onClick={onRoles}>تعديل الصلاحيات</button>
+        <button className="button" onClick={onClose}>إغلاق</button>
       </div>
     </Dialog>
   );
@@ -517,7 +487,11 @@ function Manage({
   onSaved,
   catalogue,
   onAccount,
+  onView,
+  filtered,
 }: {
+  onView: (p: WorkspacePerson) => void;
+  filtered: boolean;
   unit: Unit;
   unitMain?: boolean;
   matrix: WorkspaceMatrix;
@@ -548,7 +522,9 @@ function Manage({
   useEffect(() => {
     if (!fresh) return;
     const row = tableRef.current?.querySelector<HTMLElement>(`tr[data-person="${fresh}"]`);
-    row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.querySelector<HTMLElement>('td.aw-cell input, td.aw-cell .aw-assign')?.focus({ preventScroll: true });
   }, [fresh, matrix]);
 
   const tick = (p: WorkspacePerson, col: WorkspaceColumn) => {
@@ -716,12 +692,13 @@ function Manage({
                 </th>
               ))}
               {avail.length > 0 && <th title="لكل إدارة توفير: فعالة في وحدة مزوّدة، احتياطية في غيرها. يُحفظ فوراً">معتمد التوفر</th>}
+              <th>التفاصيل</th>
             </tr>
           </thead>
           <tbody>
             {matrix.people.length === 0 && (
               <tr>
-                <td colSpan={shown.length + (avail.length ? 7 : 6)} className="aw-muted">لا يوجد مستخدمون مطابقون.</td>
+                <td colSpan={shown.length + (avail.length ? 8 : 7)} className="aw-muted" data-testid="aw-no-users">{filtered ? 'لا يوجد مستخدمون مطابقون.' : 'لا يوجد مستخدمون في هذه الوحدة بعد. اضغط «إضافة مستخدم».'}</td>
               </tr>
             )}
             {matrix.people.map((p) => (
@@ -832,6 +809,9 @@ function Manage({
                     <AvailabilityChips unit={unit} person={p} columns={avail} providers={matrix.providers} onChanged={onSaved} />
                   </td>
                 )}
+                <td className="aw-cell">
+                  <button className="button compact aw-assign" aria-label={'تفاصيل صلاحيات ' + p.displayName} data-testid="aw-details" onClick={() => onView(p)}>عرض</button>
+                </td>
               </tr>
             ))}
           </tbody>

@@ -4,7 +4,7 @@ import type { TreeSource } from '../tree/tree';
 import { UnitTree } from '../tree/UnitTree';
 import { Dialog, DialogHead, Icon } from '../ui';
 import { dubaiISO } from '../../lib/dates';
-import { loginNote, missing, needsSure, normalLogin, personLine, sentence, whoLogin, whoName, type Who } from './newUser';
+import { loginNote, missing, needsSure, normalLogin, personLine, sentence, whoBody, whoLogin, whoName, type Who } from './newUser';
 import './addUser.css';
 
 export { normalLogin } from './newUser';
@@ -29,12 +29,14 @@ export const workspaceUnits: TreeSource<WorkspaceNode> = {
  * three answers to the same second question; only an administrator also asks for a reason. The server offers the roles this
  * manager may give, and decides again on saving: person and role are saved together or not at all.
  */
-export function AddUserDialog({ unit = null, role: preset = null, person = null, onClose, onAdded }: {
+export function AddUserDialog({ unit = null, role: preset = null, title: heading = null, person = null, onClose, onAdded }: {
   unit?: Unit | null;
   /** Someone already known, given one more permission (ADR-136). */
   person?: NewUserPerson | null;
   /** A role chosen beforehand, e.g. «مدير النظام» from the settings. */
   role?: string | null;
+  /** The window was opened for that one role: its name is the title, and no other role is offered. */
+  title?: string | null;
   onClose: () => void;
   onAdded: (added: NewUserAdded, unit: Unit | null) => void;
 }) {
@@ -138,10 +140,7 @@ export function AddUserDialog({ unit = null, role: preset = null, person = null,
     setError(null);
     api
       .addNewUser({
-        personId: who.kind === 'PERSON' ? who.person.personId : who.kind === 'HR' ? who.person.personId : null,
-        employeeNo: who.kind === 'HR' && !who.person.personId ? who.person.employeeNo : null,
-        userId: who.kind === 'LOGIN' ? who.login.userId : null,
-        displayName: who.kind === 'LOGIN' ? who.name.trim() || null : null,
+        ...whoBody(who),
         roleCode: code || null,
         organizationId: needsUnit ? at!.id : null,
         includeDescendants: below,
@@ -161,7 +160,7 @@ export function AddUserDialog({ unit = null, role: preset = null, person = null,
 
   return (
     <Dialog open onClose={onClose} className="large-dialog au-dialog">
-      <DialogHead title="إضافة مستخدم" small="من هو، وماذا سيعمل، وأين. يدخل بعدها بحسابه المؤسسي، فلا تُنشأ له كلمة مرور هنا." onClose={onClose} />
+      <DialogHead title={heading ?? 'إضافة مستخدم'} small={heading ? 'من هو، وأين. تُحفظ الصلاحية معه مباشرة.' : 'من هو، وماذا سيعمل، وأين. يدخل بعدها بحسابه المؤسسي، فلا تُنشأ له كلمة مرور هنا.'} onClose={onClose} />
       <div className="dialog-content au-form" data-testid="add-user-dialog">
         {noAdd && <div className="note red" role="alert">لا تملك حق «إضافة المستخدمين إلى الوحدة»{at ? ' في «' + at.name + '»' : ''}؛ يمنحه لك مدير الصلاحيات العام.</div>}
 
@@ -271,7 +270,7 @@ export function AddUserDialog({ unit = null, role: preset = null, person = null,
           )}
         </section>
 
-        <section className="au-step" aria-labelledby="au-what">
+        {!heading && <section className="au-step" aria-labelledby="au-what">
           <h3 id="au-what"><i>2</i> ماذا سيعمل؟</h3>
           <div className="au-roles" role="radiogroup" aria-labelledby="au-what">
             {roles.filter((r) => r.first).map((r) => (
@@ -292,11 +291,12 @@ export function AddUserDialog({ unit = null, role: preset = null, person = null,
               {role && !role.first && role.does && <small>{role.does}</small>}
             </label>
           )}
-        </section>
+        </section>}
+        {heading && role?.lock && <div className="note red" role="alert">{role.lock}</div>}
 
         {needsUnit ? (
           <section className="au-step" aria-labelledby="au-where">
-            <h3 id="au-where"><i>3</i> أين؟</h3>
+            <h3 id="au-where"><i>{heading ? 2 : 3}</i> أين؟</h3>
             <div className="au-unit">
               <span><b data-testid="add-user-unit">{at ? at.name : 'لم تُختر وحدة بعد'}</b>{path && <small>{path}</small>}</span>
               <button type="button" className="button compact" onClick={() => setPicking(!picking)} aria-expanded={picking || !at} data-testid="add-user-unit-change">{picking ? 'إغلاق القائمة' : at ? 'تغيير الوحدة' : 'اختيار الوحدة'}</button>
@@ -329,7 +329,7 @@ export function AddUserDialog({ unit = null, role: preset = null, person = null,
 
         {role?.needsReason && (
           <section className="au-step" aria-labelledby="au-why">
-            <h3 id="au-why"><i>3</i> السبب</h3>
+            <h3 id="au-why"><i>{heading ? 2 : 3}</i> السبب</h3>
             <input aria-label="سبب المنح" placeholder="لماذا تُمنح له؟ يُحفظ في سجل التدقيق" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} data-testid="add-user-reason" />
             {needsSure(who, role) && (
               <label className="au-check">

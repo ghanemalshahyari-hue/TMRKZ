@@ -47,7 +47,7 @@ class OccupiedGroundIT extends RestationingTestBase {
         assertThat(otherCamp.path("geometry").path("type").asText()).as("the registered boundary, not a point").isEqualTo("Polygon");
         List<String> fields = new ArrayList<>();
         otherCamp.fieldNames().forEachRemaining(fields::add);
-        assertThat(fields).as("no unit and no site name").containsExactlyInAnyOrder("siteId", "number", "geometry", "kind", "role");
+        assertThat(fields).as("no unit and no site name").containsExactlyInAnyOrder("siteId", "number", "geometry", "kind", "role", "free", "host", "pending", "same");
         assertThat(otherCamp.path("kind").asText()).isEqualTo("SITE");
         assertThat(moving.toString()).doesNotContain("موقع SOTH");
         assertThat(find(moving, sSec)).as("every unit stationed there moves: not occupied for this request").isNull();

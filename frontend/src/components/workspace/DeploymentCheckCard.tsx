@@ -1,4 +1,5 @@
 import type { RestationingChecks, RestationingRequest } from '../../api/types';
+import { metres } from '../../lib/occupied';
 import { deploymentRows, movementInfo } from '../../lib/workspace';
 
 /**
@@ -35,6 +36,19 @@ export function DeploymentCheckCard({ request, checks, compact = false }: { requ
         <p className="tz-fact-line rs-over" data-testid="area-over-max">
           ⚠ المساحة تتجاوز الحد الأقصى: يقرر المعتمد النهائي قبولها، أو يعيد الطلب لتعديل المساحة.
         </p>
+      )}
+      {!!checks?.near?.length && (
+        <div className="tz-near" data-testid="near-ground">
+          <b>أقرب المناطق</b> <small className="tz-muted">من الحافة إلى الحافة</small>
+          <ul>
+            {checks.near.filter((n) => !gone.has(n.part)).map((n) => (
+              <li key={n.part + n.name} data-level={n.level} className={n.level === 'BLOCK' ? 'bad' : n.level === 'WARN' ? 'warn' : ''}>
+                {n.label} ← {n.name}{n.unit ? ` (${n.unit})` : ''}: <b>{metres(n.distanceM)}</b>
+                {n.level === 'BLOCK' ? ' — أقرب من مسافة الأمان' : n.level === 'WARN' ? ' — ضمن مسافة التنبيه: يقررها المعتمد النهائي' : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {rows.map((r) => (
         <div key={r.leg} className={'tz-leg rs-leg ' + r.tone} data-leg={r.leg}>

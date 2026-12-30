@@ -85,6 +85,7 @@ export function MapLegend({ bands = true, move = true, stage = 'full', fold = fa
         {site && <li><i className="sw current" /> {LABELS.CURRENT}</li>}
         {site && <li><i className="sw site" /> {LABELS.SITE}</li>}
         {site && <li><i className="sw occupied" /> أرض مشغولة (وحدات أخرى)</li>}
+        {site && <li><i className="sw occ-pending" /> أرض محجوزة بطلب قيد الاعتماد</li>}
         {full && <li><i className="sw primary" /> {LABELS.PRIMARY}</li>}
         {full && <li><i className="sw alternative" /> {LABELS.ALTERNATIVE}</li>}
         {full && bands && <li><i className="sw leg" /> مسافة الانتشار من مركز إلى مركز: الرقم في الشارة الملوّنة</li>}

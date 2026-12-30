@@ -310,7 +310,7 @@ function Notifications() {
   useEffect(() => {
     const onHash = () => {
       const h = location.hash.split('?')[0];
-      if (/^#[A-Za-z]{1,40}\/[0-9a-f-]{36}$/.test(h)) api.markLinkRead(h).then(load, () => undefined);
+      if (/^#[A-Za-z]{1,40}(\/[a-z]{1,20})?\/[0-9a-f-]{36}$/.test(h)) api.markLinkRead(h).then(load, () => undefined);
     };
     onHash();
     window.addEventListener('hashchange', onHash);

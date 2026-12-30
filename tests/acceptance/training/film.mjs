@@ -2,7 +2,9 @@
 import { writeFileSync } from 'node:fs';
 if (process.env.MOVER_URL !== 'http://localhost:8096') throw new Error('training environment only');
 export const { BASE, PASSWORD, launch, newContext, signInManual, apiSession } = await import('../lib/browser.mjs');
-const OUT = new URL('../../../docs/evidence/training-20261228/v2/raw/', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+const OUT = new URL('../../../docs/evidence/training-20261228/' + (process.env.FILM_SET ?? 'v4') + '/raw/', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+/** the header's own buttons from the left: 0 account, 1 notifications, 2 help, 3 appearance, 4 search */
+export const hdr = async (p, k) => [p.locator('.tz-avatar-btn'), p.getByRole('button', { name: /الإشعارات/ }), p.getByTestId('help-button'), p.getByTestId('theme-toggle'), p.locator('.tz-search')][k].first();
 export const film = async (act) => {
   const b = await launch(); const log = {};
   const save = () => writeFileSync(OUT + act + '.json', JSON.stringify(log, null, 1));

@@ -479,6 +479,7 @@ public class StartFreshService {
                  where rule_id in (select id from placement_rule where organization_id = any(string_to_array(:u, ',')::uuid[]))""").param("u", u).update();
         jdbc.sql("delete from placement_rule where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
         jdbc.sql("delete from position_seat where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
+        jdbc.sql("delete from unit_attachment where unit_id = any(string_to_array(:u, ',')::uuid[]) or host_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
         jdbc.sql("delete from provider_unit where organization_id = any(string_to_array(:u, ',')::uuid[])").param("u", u).update();
         String bookings = "select id from reservation where organization_id = any(string_to_array(:u, ',')::uuid[])";
         jdbc.sql("update request set target_reservation_id = null where target_reservation_id in (" + bookings + ")").param("u", u).update();
@@ -527,6 +528,13 @@ public class StartFreshService {
             jdbc.sql("delete from " + own + " where person_id in (select id from purge_people)").update();
         }
         jdbc.sql("delete from export_job where requested_by in (select id from purge_people)").update();
+        // their file readings (ADR-147) go with their files; one a registered site came from stays as its reference
+        String readings = "select r.id from file_reading r where r.created_by in (select id from purge_people) and not exists "
+                + "(select 1 from site_source_file s join file_reading_file f on f.id = s.file_id where f.reading_id = r.id)";
+        List<String> read = jdbc.sql("select f.storage_key from file_reading_file f where f.reading_id in (" + readings + ") union select k from file_reading_file f, "
+                + "jsonb_array_elements(f.pages) p, jsonb_array_elements_text(p->'pictures') k where f.reading_id in (" + readings + ")").query(String.class).list();
+        jdbc.sql("delete from file_reading where id in (" + readings + ")").update();
+        afterCommitDeleteFiles(read);
         String cases = "select id from support_case where requester_id in (select id from purge_people)";
         jdbc.sql("delete from support_event where case_id in (" + cases + ")").update();
         jdbc.sql("delete from support_message where case_id in (" + cases + ")").update();
@@ -765,7 +773,8 @@ public class StartFreshService {
             public void afterCommit() {
                 for (String key : keys) {
                     try {
-                        boolean used = jdbc.sql("select exists (select 1 from attachment where storage_key = :k)").param("k", key).query(Boolean.class).single();
+                        boolean used = jdbc.sql("select exists (select 1 from attachment where storage_key = :k) or exists (select 1 from file_reading_file "
+                                + "where storage_key = :k or pages @> jsonb_build_array(jsonb_build_object('pictures', jsonb_build_array(cast(:k as text)))))").param("k", key).query(Boolean.class).single();
                         if (!used) {
                             files.delete(key);
                         }

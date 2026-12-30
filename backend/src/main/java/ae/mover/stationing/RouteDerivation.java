@@ -170,6 +170,29 @@ public final class RouteDerivation {
         return out;
     }
 
+    /**
+     * The approval of the units whose land the request is on (owner, 29 Dec 2026; ADR-148): after the requester's own hierarchy, before
+     * unit operations and the final approval. A unit already on the route approves once, for both.
+     */
+    public static List<RouteStage> withLand(List<RouteStage> route, List<OrgUnit> owners) {
+        List<RouteStage> out = new ArrayList<>(route);
+        for (OrgUnit o : owners) {
+            Requirement req = new Requirement("LAND:" + o.id(), "موافقة صاحب الأرض (" + o.name() + ")");
+            RouteStage existing = find(out, List.of(), o.id());
+            if (existing != null) {
+                existing.satisfies().add(req);
+                continue;
+            }
+            int at = 0;
+            while (at < out.size() && !out.get(at).finalStage() && out.get(at).kind() != Kind.UNIT_OPERATIONS && out.get(at).kind() != Kind.FINAL) {
+                at++;
+            }
+            out.add(at, new RouteStage("L:" + o.id(), o.id(), Kind.CROSS_BRANCH, "موافقة صاحب الأرض", new ArrayList<>(List.of(req)), false,
+                    EnumSet.of(Fact.SCOPE, Fact.SITE, Fact.DEPLOYMENT), null));
+        }
+        return out;
+    }
+
     /** True when the route ends with the configured final stage (otherwise the request cannot be submitted). */
     public static boolean complete(List<RouteStage> stages) {
         return !stages.isEmpty() && stages.get(stages.size() - 1).finalStage();

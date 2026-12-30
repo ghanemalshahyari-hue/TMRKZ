@@ -395,7 +395,8 @@ public class AdministratorService {
                 case INVALID_CREDENTIALS -> new ApiException(ErrorCode.REAUTHENTICATION_FAILED,
                         "رفض الدليل كلمة مرورك؛ لم يُبحث عن الحساب ولم يُمنح شيء.", Map.of("lookup", "PASSWORD_REFUSED"));
                 case AMBIGUOUS -> ApiException.validation("الاسم يطابق أكثر من سجل في الدليل؛ لا يُختار أحدها آلياً.");
-                case TLS -> new ApiException(ErrorCode.DIRECTORY_TLS_FAILED, "تعذر تأمين الاتصال بالدليل (الشهادة أو اسم الخادم)؛ لم يُرسل شيء.");
+                case TLS -> new ApiException(ErrorCode.DIRECTORY_TLS_FAILED, "تعذر تأمين الاتصال بالدليل المؤسسي: "
+                        + e.tlsReason() + ". لم يُرسل شيء. السبب والإصلاح في «إدارة النظام» ← «الهوية والدخول» ← «فحص الاتصال المؤمَّن».");
                 case NOT_CONFIGURED -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, notFoundHere + " والدليل غير مهيأ للبحث.",
                         Map.of("lookup", "UNAVAILABLE"));
                 case UNAVAILABLE -> new ApiException(ErrorCode.DIRECTORY_UNAVAILABLE, "تعذر الوصول إلى الدليل المؤسسي الآن؛ لم يُمنح شيء.");

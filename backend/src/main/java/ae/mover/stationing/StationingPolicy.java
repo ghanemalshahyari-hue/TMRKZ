@@ -42,7 +42,27 @@ public record StationingPolicy(
         SlopeDisplay slopeDisplay,
         TerrainExtra footprintTerrainExtra,
         ApprovalStages approvalStages,
-        AreaOverMax areaOverMax) {
+        AreaOverMax areaOverMax,
+        Separation separation) {
+
+    /**
+     * «مسافة الأمان» between the ground of a request and other units' ground, edge to edge (owner, 29 Dec 2026; ADR-149).
+     * Nearer than {@code blockM}: not sent. From there to {@code warnM}: sent with a warning, the final approver decides. Either
+     * may be absent; the distance itself is shown even without any limit. Null (every earlier version): no limit.
+     */
+    public record Separation(Double blockM, Double warnM) {
+    }
+
+    /** The policy as published before ADR-149: no separation distance. */
+    public StationingPolicy(double maxFootprintAreaM2, DeploymentRequirement deploymentRequirement, Leg primary, Leg alternative,
+            SlopeClassification terrainSlopeClassification, Map<String, Double> terrainAllowancesM, List<String> terrainClassPriority,
+            TerrainAppliesTo terrainAppliesTo, DistanceException exception, CrossBranch crossBranch, Routing routing,
+            DeploymentAreaDefault deploymentAreaDefault, SlopeDisplay slopeDisplay, TerrainExtra footprintTerrainExtra,
+            ApprovalStages approvalStages, AreaOverMax areaOverMax) {
+        this(maxFootprintAreaM2, deploymentRequirement, primary, alternative, terrainSlopeClassification, terrainAllowancesM,
+                terrainClassPriority, terrainAppliesTo, exception, crossBranch, routing, deploymentAreaDefault, slopeDisplay,
+                footprintTerrainExtra, approvalStages, areaOverMax, null);
+    }
 
     /**
      * A deployment area drawn larger than its leg's {@code maxAreaM2} (owner, 29 Nov 2026; ADR-116): {@code WARN} lets it be sent
@@ -324,6 +344,14 @@ public record StationingPolicy(
             } else if (areaOverMax.mode() == AreaOverMax.Mode.LIMIT
                     && (areaOverMax.tolerancePct() == null || areaOverMax.tolerancePct() < 0 || areaOverMax.tolerancePct() > 1000)) {
                 out.add("نسبة تجاوز مساحة منطقة الانتشار بين 0 و1000٪");
+            }
+        }
+        if (separation != null) {
+            Double block = separation.blockM(), warn = separation.warnM();
+            if (block != null && !(block > 0 && block <= 100_000) || warn != null && !(warn > 0 && warn <= 100_000)) {
+                out.add("مسافة الأمان أكبر من صفر وحتى 100 كم، أو اتركها فارغة");
+            } else if (block != null && warn != null && warn <= block) {
+                out.add("مسافة التنبيه يجب أن تكون أكبر من مسافة المنع");
             }
         }
         slopeDisplayProblems(out);

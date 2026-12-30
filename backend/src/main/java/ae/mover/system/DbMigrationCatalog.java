@@ -47,7 +47,7 @@ final class DbMigrationCatalog {
 
     static {
         put("ORGANISATIONS", "organization", "affiliation", "org_responsibility", "org_responsibility_rule", "org_unit_symbol",
-                "unit_symbol_catalog", "provider_unit", "fyi_main_command", "position_seat", "unit_main_local");
+                "unit_symbol_catalog", "provider_unit", "fyi_main_command", "position_seat", "unit_main_local", "unit_attachment");
         put("SITES", "site", "site_responsibility", "site_geometry_version", "site_link", "site_symbol", "site_deletion_request",
                 "site_setup_access", "resource", "map_package", "map_import_job", "validation_report", "terrain_dataset", "terrain_slope");
         put("PEOPLE", "person", "person_directory_profile", "identity_link", "identity_link_issue", "unit_member");
@@ -56,13 +56,13 @@ final class DbMigrationCatalog {
         put("STATIONING", "org_stationing", "stationing_policy_version", "stationing_route_version", "placement_rule",
                 "restationing_request", "restationing_revision", "restationing_stage", "restationing_action", "restationing_fyi",
                 "restationing_route_skip", "unit_ops_route", "unit_ops_route_target");
-        put("DEPLOYMENT_AREAS", "deployment_area");
+        put("DEPLOYMENT_AREAS", "deployment_area", "land_part");
         put("REQUESTS", "request", "request_revision", "request_resource", "request_participant", "request_relocation", "request_fyi",
                 "request_flow_end", "request_route_skip", "request_type", "form_definition", "form_version", "workflow_definition",
                 "workflow_version", "policy_version", "reservation", "reservation_change", "reservation_lock", "execution_task",
                 "task_assignment", "task_reassignment", "notification");
         put("APPROVALS", "decision", "decision_communication", "approval_document", "signature_evidence", "signing_job", "audit_event");
-        put("ATTACHMENTS", "attachment", "export_job");
+        put("ATTACHMENTS", "attachment", "export_job", "file_reading", "file_reading_file", "file_reading_message", "site_source_file");
         put("SUPPORT", "support_case", "support_event", "support_message", "support_seat");
         put("OTHER", "integration_run", "oracle_unit_import_run", "number_register");
     }

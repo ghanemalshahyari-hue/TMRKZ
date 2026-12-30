@@ -51,7 +51,13 @@ public class RestationingChecks {
 
     public record Result(List<String> problems, Double siteAreaM2, double maxFootprintAreaM2, List<String> siteConflicts,
                          List<Leg> legs, List<Occupant> otherBranch, List<RouteStage> route, boolean needsDistanceException,
-                         Map<UUID, UUID> currentSites) {
+                         Map<UUID, UUID> currentSites, List<Near> near) {
+
+        public Result(List<String> problems, Double siteAreaM2, double maxFootprintAreaM2, List<String> siteConflicts, List<Leg> legs,
+                      List<Occupant> otherBranch, List<RouteStage> route, boolean needsDistanceException, Map<UUID, UUID> currentSites) {
+            this(problems, siteAreaM2, maxFootprintAreaM2, siteConflicts, legs, otherBranch, route, needsDistanceException, currentSites, List.of());
+        }
+
         public boolean ok() {
             return problems.isEmpty();
         }
@@ -60,6 +66,13 @@ public class RestationingChecks {
         public boolean areaOverMax() {
             return siteAreaM2 != null && siteAreaM2 > maxFootprintAreaM2 + 0.5;
         }
+    }
+
+    /**
+     * Another unit's ground near a part of the request, edge to edge (ADR-149). {@code level}: OK, WARN (the final approver
+     * decides) or BLOCK. {@code units}: whose it is, for the server only — a reader gets the names of those he may see.
+     */
+    public record Near(String part, String label, String name, long distanceM, String level, List<UUID> units) {
     }
 
     private final JdbcClient jdbc;
@@ -229,9 +242,12 @@ public class RestationingChecks {
         legs.add(leg("primary", "منطقة الانتشار الرئيسية", policy.primary(), siteGeo, primaryGeo, c, policy, policyVersion, now, problems));
         legs.add(leg("alternative", "منطقة الانتشار الفرعية", policy.alternative(), primaryGeo, alternativeGeo, c, policy, policyVersion, now, problems));
         boolean exception = legs.stream().anyMatch(l -> l.check().status() == LegStatus.NEEDS_EXCEPTION);
-        List<RouteStage> route = routeOf(path, policy, rule);
+        List<RouteStage> route = onLand(routeOf(path, policy, rule), c.scope(), now, c.primary() == null ? null : primaryGeo, c.alternative() == null ? null : alternativeGeo);
         routeAndReason(route, c, problems);
-        return new Result(problems, null, policy.maxFootprintAreaM2(), List.of(), legs, List.of(), route, exception, current);
+        List<Near> near = new ArrayList<>();
+        near.addAll(near("primary", PRIMARY_NAME, c.primary() == null ? null : primaryGeo, c.scope(), policy, now, problems));
+        near.addAll(near("alternative", ALTERNATIVE_NAME, c.alternative() == null ? null : alternativeGeo, c.scope(), policy, now, problems));
+        return new Result(problems, null, policy.maxFootprintAreaM2(), List.of(), legs, List.of(), route, exception, current, near);
     }
 
     /** طلب اعتماد موقع: a physical site registered once. An overlap with a registered site is reported and blocks, never merged. */
@@ -409,7 +425,7 @@ public class RestationingChecks {
                 maxFootprint = maxFootprintFor(siteGeo, policy, policyVersion);
                 // beyond the maximum the request still goes: flagged on every stage, decided by its final approver, who may
                 // return it to reorganise the area (owner, 17 Nov 2026; ADR-087) — as a distance beyond the range (ADR-078)
-                siteConflicts = occupiedIntersecting(siteGeo, c.scope(), now);
+                siteConflicts = blocking(siteGeo, c.scope(), now, false, true);
                 if (!siteConflicts.isEmpty()) {
                     problems.add("الموقع المقترح يتداخل مع: " + String.join("، ", siteConflicts));
                 }
@@ -437,11 +453,14 @@ public class RestationingChecks {
         }
         // the route from the requesting unit (O-07, O-09) must reach the configured final stage
         List<CrossBranchInclusion> inclusions = included.stream().map(u -> inclusion(u, names.get(u), current.get(u), now)).toList();
-        List<RouteStage> route = RouteDerivation.route(path, rule.routing(), policy.crossBranch(), inclusions, rule.stages());
+        List<RouteStage> route = onLand(RouteDerivation.route(path, rule.routing(), policy.crossBranch(), inclusions, rule.stages()), c.scope(), now, siteGeo, primaryGeo, alternativeGeo);
         if (!RouteDerivation.complete(route)) {
             problems.add("لم يُشتق مسار اعتماد كامل من هيكل الوحدة الطالبة والإعداد (لا مرحلة نهائية).");
         }
-        return new Result(problems, area, maxFootprint, siteConflicts, legs, others, route, exception, current);
+        List<Near> near = new ArrayList<>(near("site", "موقع إعادة التمركز", siteGeo, c.scope(), policy, now, problems));
+        near.addAll(near("primary", PRIMARY_NAME, primaryGeo, c.scope(), policy, now, problems));
+        near.addAll(near("alternative", ALTERNATIVE_NAME, alternativeGeo, c.scope(), policy, now, problems));
+        return new Result(problems, area, maxFootprint, siteConflicts, legs, others, route, exception, current, near);
     }
 
     /**
@@ -507,10 +526,10 @@ public class RestationingChecks {
      * SITE is a camp; AREA is another unit's deployment area in force (owner, 29 Nov 2026; ADR-125), {@code role} PRIMARY or
      * ALTERNATIVE, named by the number of the camp it belongs to and drawn in a colour of its own.
      */
-    public record OccupiedGround(UUID siteId, String number, Map<String, Object> geometry, String kind, String role) {
+    public record OccupiedGround(UUID siteId, String number, Map<String, Object> geometry, String kind, String role, List<Map<String, Object>> free, boolean host, String pending, boolean same) {
 
         public OccupiedGround(UUID siteId, String number, Map<String, Object> geometry) {
-            this(siteId, number, geometry, "SITE", null);
+            this(siteId, number, geometry, "SITE", null, List.of(), false, null, false);
         }
     }
 
@@ -519,7 +538,7 @@ public class RestationingChecks {
      * is (owner, 29 Nov 2026: «منطقة انتشار وحدة أخرى تعتبر مشغولة»). A camp being placed is held to the camps only.
      */
     private static final String OCCUPIED_AREAS = """
-            select a.site_id as id, s.code, a.role, ST_AsGeoJSON(a.geom) as geo from deployment_area a
+            select a.site_id as id, s.code, a.role, a.id as area, coalesce(a.organization_id, os.organization_id) as owner, ST_AsGeoJSON(a.geom) as geo from deployment_area a
               join site s on s.id = a.site_id
               left join org_stationing os on os.id = a.stationing_id
              where a.state = 'ACTIVE' and a.valid_from <= :now
@@ -532,37 +551,272 @@ public class RestationingChecks {
         return ("ALTERNATIVE".equals(role) ? "منطقة الانتشار الفرعية" : "منطقة الانتشار الرئيسية") + " لمنطقة التمركز رقم " + siteCode;
     }
 
-    /** Every piece of occupied ground now, for units {@code moving} (their own camp and areas are not occupied for them). */
+    /**
+     * Every piece of occupied ground now, for units {@code moving} (their own camp and areas are not occupied for them). A piece
+     * says where on it they may be (parts given to them), and whether it is the land of a unit they are attached to (ADR-148).
+     */
     public List<OccupiedGround> occupiedGround(List<UUID> moving, Instant now) {
-        List<OccupiedGround> out = new ArrayList<>(jdbc.sql(OCCUPIED_SITES + " order by s.code")
-                .param("now", Db.ts(now)).param("moving", Db.ids(moving))
-                .query((rs, n) -> new OccupiedGround(Db.uuid(rs, "id"), rs.getString("code"), json.map(rs.getString("geo")))).list());
-        out.addAll(jdbc.sql(OCCUPIED_AREAS + " order by s.code, a.role desc")
-                .param("now", Db.ts(now)).param("moving", Db.ids(moving))
-                .query((rs, n) -> new OccupiedGround(Db.uuid(rs, "id"), rs.getString("code"), json.map(rs.getString("geo")), "AREA",
-                        rs.getString("role"))).list());
-        return out;
+        List<Piece> all = new ArrayList<>(pieces(null, moving, now, true));
+        Set<Piece> same = exempt(all, moving, now);
+        all.addAll(reserved(null, moving, true));
+        return all.stream().map(p -> new OccupiedGround(p.site(), p.code(), json.map(p.geo()), p.role() == null ? "SITE" : "AREA", p.role(),
+                p.free().stream().map(json::map).toList(), p.host() != null, p.pending(), same.contains(p))).toList();
     }
 
-    /** Other units' deployment areas in force intersecting a geometry now, named by kind and camp number. */
-    public List<String> occupiedAreasIntersecting(String geoJson, List<UUID> moving, Instant now) {
-        return jdbc.sql(OCCUPIED_AREAS + " and ST_Intersects(a.geom, " + GEOM.formatted(":g") + ") order by s.code, a.role desc")
-                .param("now", Db.ts(now)).param("moving", Db.ids(moving)).param("g", geoJson)
-                .query((rs, n) -> occupiedAreaLabel(rs.getString("code"), rs.getString("role"))).list();
-    }
-
-    /** What a deployment area may not overlap: other units' camps and their deployment areas in force. */
+    /** What a deployment area may not overlap: other units' camps, their deployment areas in force and parts given to them. */
     public List<String> takenForArea(String geoJson, List<UUID> moving, Instant now) {
-        List<String> out = new ArrayList<>(occupiedIntersecting(geoJson, moving, now));
-        out.addAll(occupiedAreasIntersecting(geoJson, moving, now));
-        return out;
+        return blocking(geoJson, moving, now, true, false);
     }
 
     /** Occupied geography intersecting a geometry now (also the atomic re-check at activation), named by number. */
     public List<String> occupiedIntersecting(String geoJson, List<UUID> moving, Instant now) {
-        return jdbc.sql(OCCUPIED_SITES + " and ST_Intersects(coalesce(g.geom, s.marker), " + GEOM.formatted(":g") + ") order by s.code")
-                .param("now", Db.ts(now)).param("moving", Db.ids(moving)).param("g", geoJson)
-                .query((rs, n) -> occupiedLabel(rs.getString("code"))).list();
+        return blocking(geoJson, moving, now, false, false);
+    }
+
+    /** As {@link #takenForArea}, with the ground other sent requests hold: what a request still being placed may not overlap. */
+    public List<String> takenOrReserved(String geoJson, List<UUID> moving, Instant now) {
+        return blocking(geoJson, moving, now, true, true);
+    }
+
+    /** {@code reserved}: also the ground of other sent requests. Never at activation: two requests would hold each other back. */
+    private List<String> blocking(String geoJson, List<UUID> moving, Instant now, boolean areas, boolean reserved) {
+        List<Piece> all = new ArrayList<>(pieces(geoJson, moving, now, areas));
+        if (reserved) {
+            all.addAll(reserved(geoJson, moving, areas));
+        }
+        return all.stream().filter(p -> !p.allowed() && p.host() == null).map(Piece::label).distinct().toList();
+    }
+
+    private static final String PRIMARY_NAME = "منطقة الانتشار الرئيسية";
+    private static final String ALTERNATIVE_NAME = "منطقة الانتشار الفرعية";
+
+    /**
+     * The ground held by other units' requests from the moment they are sent until they take effect or end (owner, 29 Dec 2026;
+     * ADR-149). A request of the moving units themselves never holds anything against them. A returned request holds what it was
+     * last sent with, not what is being drawn in it now. Named by its request number, never by a unit.
+     */
+    private List<Piece> reserved(String geoJson, List<UUID> moving, boolean areas) {
+        var q = jdbc.sql("""
+                with r as (
+                  select q.id, q.number, q.state, q.requesting_unit_id as unit,
+                         case when q.state = 'RETURNED_FOR_CHANGES' then coalesce((select v.content from restationing_revision v where v.request_id = q.id order by v.n desc limit 1), q.content)
+                              else q.content end as c
+                    from restationing_request q
+                   where q.purpose in ('RESTATIONING', 'INITIAL_STATIONING', 'DEPLOYMENT_AREAS') and q.parent_request_id is null
+                     and q.state in ('UNDER_REVIEW', 'RETURNED_FOR_CHANGES', 'PAUSED_HIERARCHY_CHANGED', 'APPROVED_NOT_ACTIVATED', 'TEMPORARY_SCHEDULED')),
+                g as (
+                  select r.*, x.role, case when jsonb_typeof(x.geo) = 'object' then ST_SetSRID(ST_GeomFromGeoJSON(x.geo::text), 4326) end as geom from r
+                   cross join lateral (values (cast(null as text), r.c->'site'->'geometry'), ('PRIMARY', r.c->'primary'), ('ALTERNATIVE', r.c->'alternative')) x(role, geo)
+                   where x.geo is not null and jsonb_typeof(x.geo) = 'object')
+                select id, number, state, unit, role, ST_AsGeoJSON(geom) as geo from g
+                 where not exists (select 1 from jsonb_array_elements_text(g.c->'scope') s where s = any(string_to_array(:moving, ',')))"""
+                + (areas ? "" : " and role is null") + (geoJson == null ? "" : " and ST_Intersects(geom, " + GEOM.formatted(":g") + ")") + " order by number, role nulls first")
+                .param("moving", Db.ids(moving));
+        return (geoJson == null ? q : q.param("g", geoJson)).query((rs, n) -> new Piece(Db.uuid(rs, "id"), null, rs.getString("number"), rs.getString("role"), rs.getString("geo"),
+                List.of(), false, null, Set.of("APPROVED_NOT_ACTIVATED", "TEMPORARY_SCHEDULED").contains(rs.getString("state")) ? "APPROVED" : "PENDING", Db.uuid(rs, "unit"))).list();
+    }
+
+    /** How a request's reserved ground is named: what it is and its request number, never the unit. */
+    public static String reservedLabel(String number, String role, String pending) {
+        String what = role == null ? "الموقع" : "ALTERNATIVE".equals(role) ? "منطقة الانتشار الفرعية" : "منطقة الانتشار الرئيسية";
+        return what + " في الطلب " + number + ("APPROVED".equals(pending) ? " (محجوزة)" : " (قيد الاعتماد)");
+    }
+
+    /**
+     * «مسافة الأمان» (ADR-149): from the edge of one part of the request to the edge of other units' ground, nearest first. A camp
+     * is measured to camps, an area to camps and areas, as occupied ground is. Left out: the units' own ground, whatever is in the
+     * same camp as they are or were given a part of, and the land of the unit they are attached to (its approval is asked
+     * instead). The three nearest are returned, and every one inside a limit.
+     */
+    List<Near> near(String part, String label, String geoJson, List<UUID> moving, StationingPolicy policy, Instant now, List<String> problems) {
+        if (geoJson == null || moving.isEmpty() || !polygonal(geoJson)) {
+            return List.of();
+        }
+        boolean areas = !"site".equals(part);
+        List<Piece> all = new ArrayList<>(pieces(null, moving, now, areas));
+        all.removeAll(exempt(all, moving, now));
+        all.addAll(reserved(null, moving, areas));
+        if (all.isEmpty()) {
+            return List.of();
+        }
+        StationingPolicy.Separation limit = policy.separation() == null ? new StationingPolicy.Separation(null, null) : policy.separation();
+        List<Near> out = new ArrayList<>();
+        jdbc.sql("""
+                select x.i, ST_Distance(ST_SetSRID(ST_GeomFromGeoJSON(x.geo::text), 4326)::geography, %s::geography) as d
+                  from jsonb_array_elements(cast(:all as jsonb)) with ordinality x(geo, i) order by 2, 1""".formatted(GEOM.formatted(":g")))
+                .param("all", "[" + String.join(",", all.stream().map(Piece::geo).toList()) + "]").param("g", geoJson)
+                .query((rs, n) -> {
+                    double d = rs.getDouble("d");
+                    Piece p = all.get(rs.getInt("i") - 1);
+                    if (d <= 0) {
+                        return null; // on it: the occupied-ground rule already says so
+                    }
+                    String level = limit.blockM() != null && d < limit.blockM() ? "BLOCK" : limit.warnM() != null && d < limit.warnM() ? "WARN" : "OK";
+                    if (out.size() < 3 || !"OK".equals(level)) {
+                        out.add(new Near(part, label, p.label(), Math.round(d), level, p.owner() == null ? stationedAt(p.site(), now) : List.of(p.owner())));
+                    }
+                    return null;
+                }).list();
+        out.stream().filter(x -> "BLOCK".equals(x.level())).forEach(x -> problems.add(label + " أقرب من مسافة الأمان إلى " + x.name() + ": "
+                + x.distanceM() + " م، وأقل مسافة مسموحة " + Math.round(limit.blockM()) + " م."));
+        return out;
+    }
+
+    /** The occupied ground no separation distance is kept from: the same camp, a camp or area they have a part of, their host's land. */
+    private Set<Piece> exempt(List<Piece> all, List<UUID> moving, Instant now) {
+        if (moving.isEmpty()) {
+            return Set.of();
+        }
+        Set<UUID> same = new java.util.HashSet<>(currentSites(moving, now).values());
+        all.stream().filter(p -> p.area() == null && (p.host() != null || !p.free().isEmpty())).forEach(p -> same.add(p.site()));
+        Map<UUID, UUID> roots = roots(java.util.stream.Stream.concat(all.stream().map(Piece::site), same.stream()).distinct().toList());
+        Set<UUID> camps = same.stream().map(s -> roots.getOrDefault(s, s)).collect(java.util.stream.Collectors.toSet());
+        return all.stream().filter(p -> p.host() != null || !p.free().isEmpty() || p.area() == null && camps.contains(roots.getOrDefault(p.site(), p.site())))
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private boolean polygonal(String geoJson) {
+        return siteProblem(geoJson) == null;
+    }
+
+    private List<UUID> stationedAt(UUID site, Instant now) {
+        return jdbc.sql("select distinct organization_id from org_stationing where site_id = :s and valid_from <= :now and (valid_to is null or valid_to > :now) and start_held_at is null")
+                .param("s", site).param("now", Db.ts(now)).query(UUID.class).list();
+    }
+
+    /** The outermost site each of these lies in: two sites with the same one are in the same camp. */
+    private Map<UUID, UUID> roots(List<UUID> sites) {
+        Map<UUID, UUID> out = new java.util.HashMap<>();
+        jdbc.sql("""
+                with recursive up(id, at, parent_id) as (select id, id, parent_id from site where id = any(string_to_array(:ids, ',')::uuid[])
+                  union select up.id, s.id, s.parent_id from site s join up on s.id = up.parent_id)
+                select id, at from up where parent_id is null""").param("ids", Db.ids(sites))
+                .query((rs, n) -> out.put(Db.uuid(rs, "id"), Db.uuid(rs, "at"))).list();
+        return out;
+    }
+
+    /** The unit whose land a geometry is on, when the moving units are attached to it: its approval is asked, the ground does not block. {@code site}: its camp; null for a deployment area. */
+    public record Host(OrgUnit owner, UUID site) {
+        UUID unit() {
+            return owner.id();
+        }
+    }
+
+    public List<Host> hosts(String geoJson, List<UUID> moving, Instant now) {
+        return pieces(geoJson, moving, now, true).stream().filter(p -> !p.allowed() && p.host() != null).map(p -> new Host(p.host(), p.area() == null ? p.site() : null)).toList();
+    }
+
+    /** {@code allowed}: the geometry lies inside a part of this piece given to the moving units (or to one above them all). */
+    private record Piece(UUID site, UUID area, String code, String role, String geo, List<String> free, boolean allowed, OrgUnit host,
+                         String pending, UUID owner) {
+        Piece(UUID site, UUID area, String code, String role, String geo, List<String> free, boolean allowed, OrgUnit host, UUID owner) {
+            this(site, area, code, role, geo, free, allowed, host, null, owner);
+        }
+
+        String label() {
+            return pending != null ? reservedLabel(code, role, pending) : area == null ? occupiedLabel(code) : occupiedAreaLabel(code, role);
+        }
+    }
+
+    private record Given(UUID site, UUID area, UUID unit, UUID partSite, String geo, boolean covers) {
+    }
+
+    private List<Piece> pieces(String geoJson, List<UUID> moving, Instant now, boolean areas) {
+        String hit = geoJson == null ? "" : " and ST_Intersects(%s, " + GEOM.formatted(":g") + ")";
+        java.util.function.UnaryOperator<String> on = x -> geoJson == null ? "" : hit.formatted(x);
+        java.util.function.Function<String, JdbcClient.StatementSpec> ask = sql -> {
+            JdbcClient.StatementSpec q = jdbc.sql(sql).param("now", Db.ts(now)).param("moving", Db.ids(moving));
+            return geoJson == null ? q : q.param("g", geoJson);
+        };
+        Set<UUID> chain = new java.util.HashSet<>();
+        for (int i = 0; i < moving.size(); i++) {
+            List<UUID> up = hierarchy.path(moving.get(i)).stream().map(OrgUnit::id).toList();
+            if (i == 0) {
+                chain.addAll(up);
+            } else {
+                chain.retainAll(up);
+            }
+        }
+        // the parts given to these units, or to a unit above them all that they are placed on behalf of
+        List<Given> mine = chain.isEmpty() ? List.of() : jdbc.sql("""
+                with recursive t(leaf, id, parent_id) as (select id, id, parent_id from land_part where ended_at is null and unit_id = any(string_to_array(:c, ',')::uuid[])
+                  union select t.leaf, p.id, p.parent_id from land_part p join t on p.id = t.parent_id)
+                select p.site_id, p.area_id, p.unit_id, p.part_site_id, ST_AsGeoJSON(l.geom) as geo, %s as covers from t join land_part p on p.id = t.id join land_part l on l.id = t.leaf"""
+                .formatted(geoJson == null ? "false" : "ST_Area(ST_Difference(" + GEOM.formatted(":g") + ", l.geom)::geography) <= 1"))
+                .params(geoJson == null ? Map.of("c", Db.ids(List.copyOf(chain))) : Map.of("c", Db.ids(List.copyOf(chain)), "g", geoJson))
+                .query((rs, n) -> new Given(Db.uuid(rs, "site_id"), Db.uuid(rs, "area_id"), Db.uuid(rs, "unit_id"), Db.uuid(rs, "part_site_id"), rs.getString("geo"), rs.getBoolean("covers"))).list();
+        Map<UUID, OrgUnit> known = new java.util.HashMap<>();
+        boolean hosted = !moving.isEmpty() && jdbc.sql("select exists (select 1 from unit_attachment where ended_at is null)").query(Boolean.class).single();
+        List<Piece> out = new ArrayList<>(ask.apply(OCCUPIED_SITES + on.apply("coalesce(g.geom, s.marker)") + " order by s.code").query((rs, n) -> {
+            UUID site = Db.uuid(rs, "id");
+            List<Given> here = mine.stream().filter(m -> m.area() == null && (m.site().equals(site) || site.equals(m.partSite()) || above(site, m.site()))).toList();
+            return new Piece(site, null, rs.getString("code"), null, rs.getString("geo"), here.stream().map(Given::geo).distinct().toList(), here.stream().anyMatch(Given::covers), hosted ? hostOf(site, moving, now, known) : null, null);
+        }).list());
+        if (areas) {
+            out.addAll(ask.apply(OCCUPIED_AREAS + on.apply("a.geom") + " order by s.code, a.role desc").query((rs, n) -> {
+                UUID area = Db.uuid(rs, "area"), owner = Db.uuid(rs, "owner");
+                List<Given> here = mine.stream().filter(m -> area.equals(m.area()) || m.area() != null && m.unit().equals(owner)).toList();
+                return new Piece(Db.uuid(rs, "id"), area, rs.getString("code"), rs.getString("role"), rs.getString("geo"), here.stream().map(Given::geo).distinct().toList(),
+                        here.stream().anyMatch(Given::covers), hosted && attached(moving, owner, now) ? hierarchy.unit(owner).orElse(null) : null, owner);
+            }).list());
+        }
+        // a part given to a unit outside this chain is taken, also for the unit whose land it is
+        out.addAll(ask.apply("""
+                select p.site_id, p.area_id, p.unit_id, coalesce(ps.code, s.code) as code, a.role, ST_AsGeoJSON(p.geom) as geo from land_part p join site s on s.id = p.site_id
+                  left join site ps on ps.id = p.part_site_id left join deployment_area a on a.id = p.area_id
+                 where p.ended_at is null and p.created_at <= :now and not (p.unit_id = any(string_to_array(:moving, ',')::uuid[]))""" + (areas ? "" : " and p.area_id is null") + on.apply("p.geom"))
+                .query((rs, n) -> {
+                    UUID unit = Db.uuid(rs, "unit_id");
+                    boolean related = chain.contains(unit) || moving.stream().anyMatch(m -> under(unit, m));
+                    return related ? null : new Piece(Db.uuid(rs, "site_id"), Db.uuid(rs, "area_id"), rs.getString("code"), rs.getString("role"), rs.getString("geo"), List.of(), false, null, unit);
+                }).list().stream().filter(java.util.Objects::nonNull).toList());
+        return out;
+    }
+
+    private boolean above(UUID site, UUID inside) {
+        return jdbc.sql("""
+                with recursive up(id, parent_id) as (select id, parent_id from site where id = :i union select s.id, s.parent_id from site s join up on s.id = up.parent_id)
+                select count(*) from up where id = :s""").param("i", inside).param("s", site).query(Long.class).single() > 0;
+    }
+
+    /** The unit stationed on a site (alone, or with its own sub-units), when every moving unit is attached to it; null otherwise. */
+    private OrgUnit hostOf(UUID site, List<UUID> moving, Instant now, Map<UUID, OrgUnit> known) {
+        if (moving.isEmpty()) {
+            return null;
+        }
+        return known.computeIfAbsent(site, s -> {
+            boolean reserved = jdbc.sql("""
+                    select count(*) from reservation v join resource r on r.id = v.resource_id where r.site_id = :s and v.status = 'ACTIVE' and v.period_start <= :now
+                       and (v.period_end is null or v.period_end > :now)""").param("s", s).param("now", Db.ts(now)).query(Long.class).single() > 0;
+            List<UUID> there = jdbc.sql("""
+                    select distinct organization_id from org_stationing where site_id = :s and valid_from <= :now and (valid_to is null or valid_to > :now) and start_held_at is null""")
+                    .param("s", s).param("now", Db.ts(now)).query(UUID.class).list().stream().filter(u -> !moving.contains(u)).toList();
+            if (reserved) {
+                return null;
+            }
+            // its own sub-units there with it are its to answer for
+            return there.stream().filter(h -> there.stream().allMatch(u -> under(u, h)) && attached(moving, h, now)).findFirst().flatMap(hierarchy::unit).orElse(null);
+        });
+    }
+
+    private boolean attached(List<UUID> moving, UUID host, Instant now) {
+        if (moving.isEmpty() || host == null) {
+            return false;
+        }
+        List<Map<String, Object>> to = jdbc.sql("select unit_id, include_descendants as subs from unit_attachment where host_id = :h and ended_at is null and (ends_on is null or ends_on >= :today)")
+                .param("h", host).param("today", java.time.LocalDate.ofInstant(now, ae.mover.common.Times.DISPLAY_ZONE)).query().listOfRows();
+        return !to.isEmpty() && moving.stream().allMatch(m -> to.stream().anyMatch(a -> a.get("unit_id").equals(m) || Boolean.TRUE.equals(a.get("subs")) && under(m, (UUID) a.get("unit_id"))));
+    }
+
+    /** The route, with the approval of whoever's land the camp or an area of the request is on. */
+    private List<RouteStage> onLand(List<RouteStage> route, List<UUID> moving, Instant now, String... geos) {
+        List<OrgUnit> owners = new ArrayList<>();
+        for (String g : geos) {
+            if (g != null) {
+                hosts(g, moving, now).stream().map(Host::owner).filter(o -> owners.stream().noneMatch(x -> x.id().equals(o.id()))).forEach(owners::add);
+            }
+        }
+        return owners.isEmpty() ? route : RouteDerivation.withLand(route, owners);
     }
 
     /** The site each unit is stationed at now (an active temporary overlays the permanent base, V2 D7). */
@@ -703,7 +957,7 @@ public class RestationingChecks {
             if (cfg.minAreaM2() != null && area < cfg.minAreaM2()) {
                 problems.add(label + " أصغر من المساحة المسموحة (" + Math.round(area) + " م²، الحد الأدنى " + Math.round(cfg.minAreaM2()) + " م²).");
             }
-            conflicts = takenForArea(toGeo, moving, now);
+            conflicts = takenOrReserved(toGeo, moving, now);
             if (!conflicts.isEmpty()) {
                 // O-08: a hard block, never a warning
                 problems.add(label + " تتداخل مع أرض مشغولة: " + String.join("، ", conflicts) + " — يجب نقلها إلى أرض خالية.");

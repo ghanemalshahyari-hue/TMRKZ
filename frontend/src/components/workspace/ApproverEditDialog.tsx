@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MlMap } from 'maplibre-gl';
 import { api } from '../../api/client';
-import type { RestationingChecks, RestationingRequest, SiteGeometry } from '../../api/types';
+import type { Separation, RestationingChecks, RestationingRequest, SiteGeometry } from '../../api/types';
 import { formatArea } from '../../lib/footprint';
 import { useApp } from '../../lib/app';
-import { fromServer, occupiedFeatures, overlapsOccupied, type OccupiedSite } from '../../lib/occupied';
+import { fromServer, HOST_NOTE, nearestGround, nearFeatures, nearText, occupiedFeatures, onHostLand, overlapsOccupied, type OccupiedSite } from '../../lib/occupied';
 import { centre, legText } from '../../lib/requestMap';
 import { distanceM } from '../../lib/geo';
 import { occupiedText } from '../../lib/deploymentAreasFlow';
@@ -56,6 +56,7 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
   const [busy, setBusy] = useState(false);
   const [checks, setChecks] = useState<RestationingChecks | null>(null);
   const [occupied, setOccupied] = useState<OccupiedSite[]>([]);
+  const [separation, setSeparation] = useState<Separation | null>(null);
   const [sampler, setSampler] = useState<DemSampler | null | undefined>(undefined);
   const [limits, setLimits] = useState<SlopeLimits>(INITIAL_SLOPE_LIMITS);
   const [slopeOn, setSlopeOn] = useState(true);
@@ -76,7 +77,11 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
     api.occupiedGroundFor(request.id).then((rows) => on && setOccupied(rows.map(fromServer))).catch(() => on && setOccupied([]));
     // the installed elevation model and the policy's slope colours
     installedTerrain3d().then((t) => on && setSampler(t ? new DemSampler(t.url) : null)).catch(() => on && setSampler(null));
-    api.stationingPolicy().then((p) => on && p.inForce?.values.slopeDisplay && setLimits(p.inForce.values.slopeDisplay)).catch(() => undefined);
+    api.stationingPolicy().then((p) => {
+      if (!on) return;
+      if (p.inForce?.values.slopeDisplay) setLimits(p.inForce.values.slopeDisplay);
+      setSeparation(p.inForce?.values.separation ?? null);
+    }).catch(() => undefined);
     return () => {
       on = false;
     };
@@ -103,6 +108,8 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
 
   const shape = (live?.geometry ?? original) as SiteGeometry | null;
   const hits = useMemo(() => overlapsOccupied(shape, occupied).map((o) => o.name), [shape, occupied]);
+  const near = useMemo(() => nearestGround(shape, occupied, separation), [shape, occupied, separation]);
+  const hosted = useMemo(() => onHostLand(shape, occupied), [shape, occupied]);
   useEffect(() => {
     editor.current?.setConflict(hits.length > 0);
   }, [hits.length]);
@@ -160,7 +167,11 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
   };
   // the request as drawn, with the corrected area where it is now: the map draws its distance arrows, the editor its shape
   const shown = useMemo(() => ({ ...request, content: { ...request.content, [part]: shape } }) as RestationingRequest, [request, part, shape]);
-  const occupiedFc = useMemo(() => (occupied.length ? occupiedFeatures(occupied) : null), [occupied]);
+  const occupiedFc = useMemo(() => {
+    if (!occupied.length) return null;
+    const fc = occupiedFeatures(occupied);
+    return { ...fc, features: [...fc.features, ...nearFeatures(near)] };
+  }, [occupied, near]);
   const toolButton = (t: Tool, label: string, title: string) => (
     <button type="button" className={'button compact' + (tool === t ? ' primary' : '')} aria-pressed={tool === t} data-tool={t} title={title} onClick={() => setTool(t)}>{label}</button>
   );
@@ -187,6 +198,8 @@ export function ApproverEditDialog({ request, part, onDone, onClose }: {
             </span>
           ))}
           {hits.length > 0 && <span className="da-chip is-bad" data-testid="approver-edit-occupied">✗ {occupiedText(hits)}</span>}
+          {near && <span className={'da-chip' + (near.level === 'BLOCK' ? ' is-bad' : near.level === 'WARN' ? ' is-warn' : '')} data-testid="approver-edit-near">{nearText(near)}</span>}
+          {hosted && <span className="da-chip is-warn">{HOST_NOTE}</span>}
         </div>
         <div style={{ height: 480, position: 'relative' }}>
           <RequestMap request={shown} checks={checks} mode="terrain" onMap={onMap} fit fitMaxZoom={13} occupied={occupiedFc} editing={part} />

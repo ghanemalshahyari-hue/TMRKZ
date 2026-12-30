@@ -20,7 +20,7 @@ export async function chooseUnit(page, name) {
 }
 
 export async function tab(page, name) {
-  await page.locator('.aw-main').getByRole('tab', { name, exact: true }).click();
+  await page.getByTestId('access-workspace').getByRole('tab', { name, exact: true }).click();
   await page.waitForTimeout(700);
 }
 
@@ -29,15 +29,13 @@ export async function filter(page, text) {
   await page.waitForTimeout(900);
 }
 
-/** «إضافة مستخدم» by User ID, with no permission yet (ADR-133): the account exists in the directory, with no HR record. */
+/** «إضافة مستخدم» by User ID, with no permission yet (ADR-144): the account exists in the directory, with no HR record. */
 export async function addUser(page, login) {
   await page.getByTestId('add-user').click();
   const d = page.getByTestId('add-user-dialog');
   await d.waitFor();
-  await d.getByTestId('add-user-search').fill(login);
-  await d.getByRole('button', { name: 'بحث', exact: true }).click();
-  await d.locator('[data-testid=add-user-hit-login], [data-testid=add-user-hit], [data-testid=add-user-hit-hr]').first().click();
-  await d.locator('[data-role=NONE] input').check();
+  await d.getByTestId('add-by-login').check();
+  await d.getByTestId('add-user-login').fill(login);
   await page.getByTestId('add-user-save').click();
   await d.waitFor({ state: 'detached', timeout: 15000 });
   await page.waitForTimeout(1200);

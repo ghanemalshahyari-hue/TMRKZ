@@ -36,6 +36,12 @@ public class CertificateController {
         return certificates.check(access.context(actor), in);
     }
 
+    /** Why the protected connection to the directory fails: every address tried, no credential sent, nothing changed. */
+    @PostMapping("/directory/probe")
+    public Map<String, Object> probeDirectory(Actor actor) {
+        return certificates.probeDirectory(access.context(actor));
+    }
+
     @GetMapping("/sessions/{id}")
     public Map<String, Object> view(Actor actor, @PathVariable String id) {
         return certificates.view(access.context(actor), id);

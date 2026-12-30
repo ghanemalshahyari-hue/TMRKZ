@@ -451,7 +451,7 @@ public class AccessAdminService {
         return departments(ctx);
     }
 
-    /** The departments a unit provides («إلحاق الوحدات وتعيين مهام التوفير», the ATTACH right). */
+    /** The departments a unit provides («تعيين مهام التوفير», the ATTACH right). */
     public List<String> providers(AccessContext ctx, UUID org) {
         ctx.require(Permission.MANAGE_ACCESS);
         return jdbc.sql("select role_code from provider_unit where organization_id = :o order by 1").param("o", org).query(String.class).list();

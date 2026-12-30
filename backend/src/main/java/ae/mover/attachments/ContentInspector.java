@@ -55,6 +55,11 @@ public class ContentInspector {
         return new Inspection(type, true, "اجتاز الفحص المدمج (التحقق من النوع والتوقيعات المعروفة).");
     }
 
+    /** The known-signature check alone, for a file whose kind is decided elsewhere (ADR-147). */
+    public boolean knownBad(byte[] bytes) {
+        return new String(bytes, 0, Math.min(bytes.length, 1 << 20), StandardCharsets.ISO_8859_1).contains(EICAR);
+    }
+
     private static String sniff(String name, byte[] b) {
         if (startsWith(b, "%PDF-".getBytes(StandardCharsets.US_ASCII)) && name.endsWith(".pdf")) {
             return "application/pdf";

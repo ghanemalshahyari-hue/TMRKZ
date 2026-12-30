@@ -321,6 +321,29 @@ export type MainUnitFound = {
 };
 export type MainUnitSearch = { units: number; mains: number; hr: boolean; syncedAt: string | null; found: MainUnitFound[] };
 
+/** «إلحاق الوحدات» (ADR-146): a unit recorded as being with another one; nothing of its place in the hierarchy changes. */
+export type UnitAttachment = {
+  id: string;
+  unit: { id: string; name: string };
+  host: { id: string; name: string };
+  includeDescendants: boolean;
+  subUnits: number;
+  since: string;
+  /** The last day it is in force, `YYYY-MM-DD`; null: until it is ended. */
+  endsOn: string | null;
+  daysLeft: number | null;
+  note: string | null;
+  by: string | null;
+  endedAt: string | null;
+  endReason: string | null;
+  endedBy: string | null;
+  canChange: boolean;
+};
+export type UnitAttachmentsView = { canAttach: boolean; out: UnitAttachment[]; in: UnitAttachment[]; below: UnitAttachment[]; ended: UnitAttachment[] };
+export type AttachmentTerms = { includeDescendants: boolean; endsOn: string | null; note: string | null };
+/** `own`: in the attached unit's own chain, so not a host. */
+export type AttachmentHost = { id: string; name: string; path: string | null; childCount: number; own: boolean };
+
 export type MainUnitCardView = {
   /** declared in TMRKZ, not by HR; and whether it may be declared here (HR says nothing of it) */
   declared: boolean;
@@ -1103,7 +1126,7 @@ export type OidcTestResult = { ok: boolean; step: string; message: string; issue
 export type AssistantView = {
   keyConfigured: boolean;
   source: 'SAVED' | 'ENV' | 'NONE';
-  saved: { enabled: boolean; baseUrl: string; model: string; timeoutSeconds: number; apiKeySet: boolean } | null;
+  saved: { enabled: boolean; baseUrl: string; model: string; timeoutSeconds: number; apiKeySet: boolean; readFiles?: boolean } | null;
   env: { enabled: boolean; baseUrl: string; model: string; apiKeySet: boolean; timeoutSeconds: number };
   effective: { enabled: boolean; baseUrl: string | null; model: string | null; apiKeySet: boolean; timeoutSeconds: number };
   updatedAt?: string | null;
@@ -1111,7 +1134,7 @@ export type AssistantView = {
   secretError?: string;
   error?: string;
 };
-export type AssistantForm = { enabled: boolean; baseUrl: string; model: string; apiKey?: string; timeoutSeconds: number };
+export type AssistantForm = { enabled: boolean; baseUrl: string; model: string; apiKey?: string; timeoutSeconds: number; readFiles?: boolean };
 export type AssistantTestResult = { ok: boolean; step: string; message: string; status?: number; url: string; elapsedMs: number; knownModel?: boolean };
 
 export type HrTestResult = { ok: boolean; databaseVersion?: string; unitColumns?: number; personColumns?: number; failure?: string; message?: string; elapsedMs: number };
@@ -1510,6 +1533,8 @@ export type RestationingChecks = {
   needsDistanceException?: boolean;
   /** The proposed site's area beyond the policy's maximum: flagged, the final approver decides or returns it (ADR-087). */
   areaOverMax?: boolean;
+  /** Other units' ground near each part, edge to edge (ADR-149); {@code unit} only for who may see that unit. */
+  near?: { part: string; label: string; name: string; distanceM: number; level: 'OK' | 'WARN' | 'BLOCK'; unit?: string | null }[];
 };
 
 /** One authoritative stationing of a unit at a site (`GET /stationing/current`); a site link is a different record. */
@@ -1542,6 +1567,7 @@ export type SlopeClassValue = { code: string; label: string; fromPct: number; to
 export type RoutingLevelValue = { level: number; approves: boolean; label: string; finalStage: boolean; dependsOn: StationingFact[] };
 /** What ground that is not flat adds to a maximum: an amount (metres, or m² for the footprint) or a percentage of it. */
 export type TerrainExtra = { kind: 'ABSOLUTE' | 'PERCENT'; value: number };
+export type Separation = { blockM?: number | null; warnM?: number | null };
 export type StationingPolicyValues = {
   maxFootprintAreaM2: number;
   deploymentRequirement: 'REQUIRED' | 'OPTIONAL' | null;
@@ -1568,6 +1594,8 @@ export type StationingPolicyValues = {
   approvalStages?: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean } | null;
   /** ADR-116: a deployment area larger than its maximum — WARN (sent with a warning, the final approver decides), LIMIT (the same up to tolerancePct above, refused beyond); null: refused above the maximum. */
   areaOverMax?: { mode: 'WARN' | 'LIMIT'; tolerancePct?: number | null } | null;
+  /** ADR-149 «مسافة الأمان», edge to edge: nearer than blockM is not sent; from there to warnM the final approver decides. */
+  separation?: Separation | null;
 };
 export type StationingPolicyVersion = {
   id: string;

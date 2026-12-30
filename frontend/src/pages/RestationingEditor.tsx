@@ -28,7 +28,7 @@ import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { VERDICT, connectors, discrepancy, maxFootprintOn, previewLeg, serverLegFor, type Connector, type ConnectorKind } from '../lib/terrainAnalysis';
 import { renderSymbol } from '../lib/unitSymbols';
 import { canOpen as flowCanOpen, completed, deriveRequesting, firstOpen, unitsAtSite, type FlowInput, type FlowStep } from '../lib/newRequestFlow';
-import { occupiedFeatures, occupiedFor, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
+import { HOST_NOTE, nearestGround, nearText, occupiedFeatures, occupiedFor, onHostLand, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
 import type { RefSite } from '../lib/sitesLayer';
 import { readyShape, type ShapeKind } from '../lib/shapeTransform';
 import { SiteNameNote } from '../components/SiteNameNote';
@@ -607,6 +607,12 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
   const occupiedRef = useRef(occupied);
   occupiedRef.current = occupied;
   const occupiedFc = useMemo(() => occupiedFeatures(occupied), [occupied]);
+  const placedShape = content.site?.geometry && ['Polygon', 'MultiPolygon'].includes(content.site.geometry.type) ? (content.site.geometry as SiteGeometry) : null;
+  const nearHere = useMemo(() => {
+    const n = purpose === 'SITE_REGISTRATION' ? null : nearestGround(placedShape, occupied, policyValues?.separation);
+    return n && { text: nearText(n), level: n.level };
+  }, [placedShape, occupied, policyValues, purpose]);
+  const hostHere = useMemo(() => onHostLand(placedShape, occupied), [placedShape, occupied]);
   const leg = (k: 'primary' | 'alternative') => checks?.legs?.find((l) => l.leg === k);
 
   // ---- terrain: the geometries, their analysis, the connectors and the 3D view (owner brief «TRUE OFFLINE 3D TERRAIN»)
@@ -877,6 +883,8 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
               maxAreaM2={null}
               fresh
               occupiedHits={occupiedHits}
+              near={nearHere}
+              onHost={hostHere}
               shape={isShape(content.site?.geometry) ? 'DRAWN' : null}
               markerOnly={false}
               canCopy={false}
@@ -973,6 +981,8 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
               setMode={(m) => editorRef.current?.setMode(m)}
               maxAreaM2={maxAreaM2}
               occupiedHits={occupiedHits}
+              near={nearHere}
+              onHost={hostHere}
               shape={content.site?.shape ?? null}
               markerOnly={markerOnly}
               canCopy={!!currentShape}
@@ -1179,7 +1189,7 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
  * ground, the vertex coordinates (optional), and ↶ تراجع · ↷ إعادة · إعادة الضبط · تعديل الرؤوس · ◎ المقترح ·
  * ⇆ مقارنة الموقعين. Updated on every frame of a drag from the editor, without re-rendering the map. Nothing is saved.
  */
-function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, shape, markerOnly, canCopy, currentArea, origin, target, setTarget, onMoveTab, onDrawTab, picking, onPick, shaping, onShape, fresh = false }: {
+function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, near, onHost, shape, markerOnly, canCopy, currentArea, origin, target, setTarget, onMoveTab, onDrawTab, picking, onPick, shaping, onShape, fresh = false }: {
   /** A site being registered: there is no present site to copy, to measure from or to compare with (ADR-133). */
   fresh?: boolean;
   shaping: ShapeKind | null;
@@ -1189,6 +1199,9 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
   setMode: (m: 'move' | 'vertices') => void;
   maxAreaM2: number | null;
   occupiedHits: string[];
+  /** The nearest other ground, in words, and whether the shape is on the host's land (ADR-148, ADR-149). */
+  near: { text: string; level: string } | null;
+  onHost: boolean;
   shape: string | null;
   markerOnly: boolean;
   canCopy: boolean;
@@ -1352,8 +1365,14 @@ function PlaceControls({ editor, listeners, setMode, maxAreaM2, occupiedHits, sh
         </dd>
         <dt>الإشغال</dt>
         <dd className={occupiedHits.length ? 'n' : nothing ? '' : 'y'} data-testid={occupiedHits.length ? 'occupied-warning' : undefined}>
-          {nothing && !occupiedHits.length ? '—' : occupiedHits.length ? '✕ يتداخل مع أرض مشغولة: ' + occupiedHits.join('، ') : '✓ لا تداخل'}
+          {nothing && !occupiedHits.length ? '—' : occupiedHits.length ? '✕ يتداخل مع أرض مشغولة: ' + occupiedHits.join('، ') : onHost ? HOST_NOTE : '✓ لا تداخل'}
         </dd>
+        {near && !nothing && (
+          <>
+            <dt>المسافة</dt>
+            <dd className={near.level === 'BLOCK' ? 'n' : ''} data-testid="near-site" data-level={near.level}>{near.text}</dd>
+          </>
+        )}
       </dl>
       {/* the area over the maximum: one click brings the shape within it (owner, 17 Nov 2026) */}
       {!open && area != null && maxAreaM2 != null && area > maxAreaM2 && (

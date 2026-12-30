@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import { Marker, NavigationControl, ScaleControl } from 'maplibre-gl';
-import { api, newIdempotencyKey, type SiteDeletionImpact, type SiteDeletionRequest, type SiteOccupants, type SiteSetupBody, type SiteSetupCheck } from '../api/client';
+import { api, newIdempotencyKey, urls, type SiteDeletionImpact, type SiteDeletionRequest, type SiteOccupants, type SiteSetupBody, type SiteSetupCheck } from '../api/client';
 import type { GeoPolygon, RestationingLeg, RestationingRequest, SiteDetail, SiteGeometry, StationingPolicyValues } from '../api/types';
 import { PITCH_3D, SITE_LOOK, SiteEditor, addOverlayLayer, frame, installedTerrain3d, type MapView, type SiteLive } from '../components/map/maplibre';
 import type { BasemapMode, Terrain3dSource } from '../components/map/maplibre/offlineStyle';
@@ -63,6 +63,20 @@ const OCCUPIED_STOP = 'أرض مشغولة لوحدة أخرى: لا يُرسم 
  * site, the links of units to it (a link is not stationing) and an audited correction of authoritative stationing. It never
  * changes Oracle's hierarchy: one physical site is one object, however many units use it.
  */
+/** «الملف المرجعي»: the file this site was read from, when it came from one (ADR-147). */
+function SourceFiles({ siteId }: { siteId: string }) {
+  const [files, setFiles] = useState<Awaited<ReturnType<typeof api.siteSourceFiles>>>([]);
+  useEffect(() => {
+    let on = true;
+    setFiles([]);
+    api.siteSourceFiles(siteId).then((f) => on && setFiles(f)).catch(() => undefined);
+    return () => void (on = false);
+  }, [siteId]);
+  return files.length === 0 ? null : (
+    <p className="micro" data-testid="site-source">الملف المرجعي: {files.map((f, i) => <span key={f.id}>{i > 0 && '، '}<a href={urls.readingOriginal(f.id)}>{f.name}</a></span>)}</p>
+  );
+}
+
 export function SiteSetupPage() {
   const app = useApp();
   const registered = useRegisteredSites();
@@ -882,6 +896,7 @@ export function SiteSetupPage() {
         <div className="tz-drawer-head">
           <span className="tz-drawer-toggle"><Icon name="tent" /><span>موقع تمركز مبدئي</span></span>
           {canSites && <button className="button primary compact tz-new" data-testid="add-site" aria-pressed={adding && !made} disabled={adding && !made} onClick={() => startAdd()}>＋ موقع جديد</button>}
+          {canSites && !adding && <a className="button compact" data-testid="from-file" href="#siteSetup/files">من ملف</a>}
         </div>
         {/* «موقع جديد» right under its button, the whole height of the panel (owner, 10 Nov 2026) */}
         <div className="sw-fill" data-testid="setup-context">
@@ -1229,6 +1244,7 @@ export function SiteSetupPage() {
           </div>
         </div>
         {!cardEdit && <dl className="sw-sum sc-facts" data-testid="site-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        {!cardEdit && <SourceFiles siteId={site.siteId} />}
         {!cardEdit && (
           <div className="sc-actions" data-testid="site-actions">
             {mayManage && <button type="button" className="button primary" data-testid="edit-site" onClick={openEdit}>تعديل</button>}

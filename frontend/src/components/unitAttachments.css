@@ -1,0 +1,30 @@
+/* «إلحاق وحدة» (ADR-146). Theme variables only; no color-mix, dvh or nesting (the VM's Edge 105). */
+.dialog-content.ua-window { display: grid; gap: 12px; align-content: start; }
+.ua-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.ua-tabs button { flex: 1 1 auto; border: 0; border-radius: 9px; padding: 7px 10px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.ua-tabs button[aria-selected='true'] { background: var(--paper); color: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.ua-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ua-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.ua-list li[data-soon] { border-color: var(--orange); }
+.ua-list li[data-soon] small { color: var(--orange); }
+.ua-list li > div { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
+.ua-list p { margin: 0; }
+.ua-list small { display: block; color: var(--muted); font-size: 12px; }
+.ua-to { color: var(--muted); }
+.ua-acts { display: flex; gap: 6px; flex: none; }
+.ua-none { margin: 0; padding: 14px 0; text-align: center; color: var(--muted); }
+.ua-window details { font-size: 12.5px; }
+.ua-window summary { cursor: pointer; color: var(--muted); }
+.ua-window details .ua-list { margin-top: 8px; }
+.ua-form { display: grid; gap: 14px; }
+.ua-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+.ua-tree { max-height: 230px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.ua-chosen { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 10px; overflow-wrap: anywhere; }
+.ua-choice { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.ua-choice label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ua-choice input { width: auto; min-height: 0; margin: 0; }
+.ua-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.ua-pair .field { margin: 0; }
+.ua-save { display: flex; gap: 8px; }
+.ua-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ua-chip { padding: 1px 10px; border: 1px solid var(--line); border-radius: 99px; font-size: 11.5px; color: var(--ink); }

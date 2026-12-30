@@ -313,7 +313,7 @@ public class SystemController {
     /** The notifications that open a page are read once that page is opened, however it was reached (owner, 29 Nov 2026). */
     @PostMapping("/notifications/read-link")
     public ResponseEntity<Void> markLinkRead(Actor actor, @RequestBody LinkInput in) {
-        if (in != null && in.link() != null && in.link().matches("^#[A-Za-z]{1,40}(/[0-9a-f-]{36})?$")) {
+        if (in != null && in.link() != null && in.link().matches("^#[A-Za-z]{1,40}(/[a-z]{1,20})?(/[0-9a-f-]{36})?$")) {
             jdbc.sql("update notification set read_at = now() where person_id = :p and link = :l and read_at is null")
                     .param("p", actor.personId()).param("l", in.link()).update();
         }

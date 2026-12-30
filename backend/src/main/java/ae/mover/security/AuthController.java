@@ -201,7 +201,7 @@ public class AuthController {
             case AMBIGUOUS -> new ApiException(ErrorCode.IDENTITY_NOT_LINKED,
                     "اسم المستخدم يطابق أكثر من حساب في الدليل؛ أُحيل الأمر إلى مسؤول الصلاحيات.", Map.of("reason", "AMBIGUOUS"));
             case TLS -> new ApiException(ErrorCode.DIRECTORY_TLS_FAILED,
-                    "تعذر تأمين الاتصال بالدليل المؤسسي؛ لم تُرسل بيانات الدخول. أبلغ الدعم الفني.");
+                    "تعذر تأمين الاتصال بالدليل المؤسسي؛ لم تُرسل بيانات الدخول. أبلغ مدير النظام: يعرف السبب ويصلحه من «إدارة النظام» ← «الهوية والدخول» ← «فحص الاتصال المؤمَّن».");
             case NOT_CONFIGURED -> new ApiException(ErrorCode.IDENTITY_PROVIDER_NOT_CONFIGURED, "الدخول اليدوي غير مهيأ في هذه البيئة.");
             case UNAVAILABLE -> new ApiException(ErrorCode.DIRECTORY_UNAVAILABLE, "الدليل المؤسسي غير متاح الآن؛ حاول لاحقاً.");
         };

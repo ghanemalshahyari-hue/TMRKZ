@@ -128,11 +128,11 @@ class MatrixColumnsIT extends IntegrationTest {
                 .as("the 8 canonical roles lead the matrix in the brief's order (ADR-095)").isEqualTo(CANONICAL);
         // The suite shares one database across test classes and Spring contexts: the property above only stops THIS context's
         // Bootstrap from seeding MOVER's facility roles, it cannot remove the rows other contexts (IntegrationTest sets the flag
-        // true) seeded before, and other classes add their own roles through IntegrationTest.role() ("T_" codes). Neither can
+        // true) seeded before, and other classes add their own roles through IntegrationTest.role() ("T_" codes) or a department (AccessAdminIT, "AVAILABILITY_T"). Neither can
         // exist on production (V64 deletes the facility roles; Bootstrap never seeds them with the flag off; "T_" roles are
         // test fixtures). With exactly those rows set aside, the matrix must still be EXACTLY the 8 canonical roles: any other
         // role — seeded, restored or re-created — fails here. On a fresh database nothing is set aside.
-        List<String> production = codes.stream().filter(c -> !c.startsWith("T_") && !LEGACY_TEST_ENV_ROLES.contains(c)).toList();
+        List<String> production = codes.stream().filter(c -> !c.startsWith("T_") && !c.startsWith("AVAILABILITY_T") && !LEGACY_TEST_ENV_ROLES.contains(c)).toList();
         assertThat(production).as("matrix exposes exactly the 8 canonical roles in the brief's order (ADR-095)").isEqualTo(CANONICAL);
 
         // No banned code may appear anywhere in the response.

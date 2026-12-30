@@ -91,7 +91,7 @@ class FyiConfigurationIT extends RestationingTestBase {
         assertThat(jdbc.sql("select count(*) from fyi_designation where unit_id in (:a, :b)").param("a", other).param("b", otherSec)
                 .query(Long.class).single()).as("the superseded table is not written").isZero();
 
-        assertThat(jdbc.sql("select count(*) from notification where person_id = :p and title like 'للعلم:%' and body = :b")
+        assertThat(jdbc.sql("select count(*) from notification where person_id = :p and title like 'للعلم:%' and link = :b")
                 .param("p", reader).param("b", "#restationing/" + id).query(Long.class).single()).as("a member of a unit below is told once").isEqualTo(1);
         Res opened = login("fyiReader").get("/restationing-requests/" + id);
         assertThat(opened.status()).as(opened.toString()).isEqualTo(200);

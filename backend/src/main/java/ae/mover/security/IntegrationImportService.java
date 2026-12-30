@@ -720,7 +720,8 @@ public class IntegrationImportService {
                 IntegrationSettingsService.Assistant b = settings.savedAssistantForm() != null ? settings.savedAssistantForm() : settings.envAssistantForm();
                 String envKey = settings.savedAssistantForm() == null ? settings.envAssistantKey() : null;
                 return new IntegrationSettingsService.Assistant(boolOr(val.apply("enabled"), b.enabled()), or(val.apply("baseUrl"), b.baseUrl()),
-                        or(val.apply("model"), b.model()), or(val.apply("apiKey"), envKey), intOr(val.apply("timeoutSeconds"), b.timeoutSeconds()));
+                        or(val.apply("model"), b.model()), or(val.apply("apiKey"), envKey), intOr(val.apply("timeoutSeconds"), b.timeoutSeconds()),
+                        b.readFiles());
             }
         }
     }

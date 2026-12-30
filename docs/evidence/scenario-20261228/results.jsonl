@@ -750,3 +750,38 @@
 {"chain":"peekn","ok":false,"what":"جديد — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for getByTestId('add-site')\u001b[22m | \u001b[2m    - locator resolved to <button disabled aria-pressed=\"true\" data-testid=\"add-site\" class=\"button primary compact tz-new\">＋ موقع جديد</button>\u001b[22m"}
 {"chain":"site-name","ok":true,"what":"تنبيه في الموقع الجديد مع اختلاف الكتابة","extra":""}
 {"chain":"site-name","ok":true,"what":"دون أخطاء","extra":""}
+{"chain":"journey3","ok":true,"what":"الوحدة الجديدة محفوظة بعد التحديث","extra":"فرع التجربة 600"}
+{"chain":"journey3","ok":true,"what":"الاسم المعدّل محفوظ","extra":""}
+{"chain":"journey3","ok":true,"what":"إيقاف الوحدة محفوظ","extra":""}
+{"chain":"journey3","ok":true,"what":"حُفظت الصلاحية","extra":""}
+{"chain":"journey3","ok":true,"what":"الصلاحية ظهرت لصاحبتها عند الدخول","extra":"تمركز TMRKZ الرئيسية الموقف العملياتي التقارير المزيد م مستخدم للعلم"}
+{"chain":"journey3","ok":false,"what":"إنهاء الصلاحية — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main tr, main li').filter({ hasText: 'مريم' }).filter({ has: getByRole('button', { name: 'إنهاء', exact: true }) }).last().getByRole('button', { name: 'إنهاء', exact: true })\u001b[22m | "}
+{"chain":"journey3","ok":true,"what":"تعديل إرشادات الدخول ظهر في صفحة الدخول","extra":""}
+{"chain":"journey3","ok":true,"what":"وأُعيد كما كان","extra":"نظام المواقع والمرافق والإجراءات الإدارية"}
+{"chain":"journey3","ok":true,"what":"سجل الإجراءات يعرض ما جرى","extra":""}
+{"chain":"journey3","ok":true,"what":"السجل بلا رموز برمجية","extra":""}
+{"chain":"journey3","ok":true,"what":"تصدير الصفحة يعمل","extra":"tmrkz-audit-page-1.json"}
+{"chain":"journey3","ok":false,"what":"إنهاء الصلاحية — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('main tr, main li').filter({ hasText: 'مستخدم للعلم' }).filter({ has: getByRole('button', { name: 'إنهاء', exact: true }) }).last().getByRole('button', { name: 'إنهاء', exact: true })\u001b[22m | "}
+{"chain":"direct","ok":false,"what":"المعتمدون غائبون — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.aw-find').getByRole('option').first()\u001b[22m | "}
+{"chain":"direct","ok":false,"what":"عودة المعتمدين — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.aw-find').getByRole('option').first()\u001b[22m | "}
+{"chain":"direct","ok":true,"what":"رقم طلب الصلاحية","extra":"ص-2026/0003"}
+{"chain":"direct","ok":true,"what":"أُضيف p13.other «مدير صلاحيات الوحدة» في القيادة الرئيسية ب","extra":""}
+{"chain":"direct","ok":true,"what":"مدير صلاحيات الجهة الأخرى يظهر","extra":"يسير: ينتظر قرار «مراجعة مدير صلاحيات الوحدة» (ليس عطلاً). الوحدة الطالبة قسم الحركة أ الحالة قيد المراجعة آخر تحديث 29 ديسمبر 2026، 12:36 الخطوة المنتظرة: مراجعة مدير صلاحيات الوحدة عند الجهة قسم الحركة أ من يستطيع القرار الآن المراجع تنتظر منذ 29 ديسمبر 2026، 12:36 اختر الجهة م"}
+{"chain":"direct","ok":true,"what":"p14.admin: دون أخطاء خفية","extra":""}
+{"chain":"direct","ok":true,"what":"وصل إلى مدير صلاحيات الجهة التي وُجّه إليها","extra":""}
+{"chain":"direct","ok":true,"what":"p13.other: دون أخطاء خفية","extra":""}
+{"chain":"direct","ok":true,"what":"عاد إلى مدير صلاحيات الوحدة","extra":""}
+{"chain":"direct","ok":true,"what":"p02.access: دون أخطاء خفية","extra":""}
+{"chain":"direct","ok":true,"what":"p14.admin: دون أخطاء خفية","extra":""}
+{"chain":"direct","ok":true,"what":"dark: لا فيض أفقي","extra":""}
+{"chain":"direct","ok":true,"what":"p14.admin: دون أخطاء خفية","extra":""}
+{"chain":"direct","ok":true,"what":"phone: لا فيض أفقي","extra":""}
+{"chain":"direct","ok":true,"what":"p14.admin: دون أخطاء خفية","extra":""}
+{"chain":"direct","ok":true,"what":"إيقاف الحساب: p07.h2","extra":""}
+{"chain":"direct","ok":true,"what":"p14.admin: دون أخطاء خفية","extra":""}
+{"chain":"journey3","ok":true,"what":"اختفت الصلاحية بعد إنهائها","extra":""}
+{"chain":"direct","ok":true,"what":"تفعيل الحساب: p07.h2","extra":""}
+{"chain":"direct","ok":true,"what":"p14.admin: دون أخطاء خفية","extra":""}
+{"chain":"mapnames","ok":false,"what":"فاتح — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.rb-row').filter({ hasText: 'RS-2026-0036' }).first().locator('.rb-act')\u001b[22m | "}
+{"chain":"mapnames","ok":false,"what":"داكن — توقف","extra":"locator.click: Timeout 10000ms exceeded. | Call log: | \u001b[2m  - waiting for locator('.rb-row').filter({ hasText: 'RS-2026-0036' }).first().locator('.rb-act')\u001b[22m | "}
+{"chain":"mapnames","ok":true,"what":"areas-light","extra":""}

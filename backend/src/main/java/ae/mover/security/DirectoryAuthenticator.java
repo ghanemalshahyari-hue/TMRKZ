@@ -386,6 +386,11 @@ public class DirectoryAuthenticator {
             this.failure = failure;
         }
 
+        /** For a refused protected connection: why, in words for whoever administers (never for the public sign-in page). */
+        public String tlsReason() {
+            return DirectoryProbe.reason(getCause());
+        }
+
         public Failure failure() {
             return failure;
         }
@@ -755,7 +760,7 @@ public class DirectoryAuthenticator {
             return ctx;
         } catch (IOException e) {
             close(ctx);
-            log.warn("Directory TLS negotiation failed: {}", e.getMessage());
+            log.warn("Directory TLS negotiation with {} failed: {}", props().url(), e.getMessage());
             throw new DirectoryException(Failure.TLS, "TLS negotiation with the directory failed", e);
         } catch (NameNotFoundException e) {
             close(ctx);
@@ -774,7 +779,7 @@ public class DirectoryAuthenticator {
         for (Throwable t = root; t != null; t = t.getCause()) {
             if (t instanceof SSLHandshakeException || t instanceof javax.net.ssl.SSLException
                     || t instanceof java.security.cert.CertificateException) {
-                log.warn("Directory certificate refused: {}", t.getMessage());
+                log.warn("Directory certificate refused by {}: {}", props().url(), t.getMessage());
                 return new DirectoryException(Failure.TLS, "directory certificate not trusted", e);
             }
         }

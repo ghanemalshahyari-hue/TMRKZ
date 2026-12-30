@@ -31,3 +31,13 @@ export const frame = async (p, pts, size = 0) => { for (let i = 0; i < 14; i++) 
   if (w > (m.r - m.l) * .6 || h > (m.b - m.t) * .55) { await p.mouse.move(cx, cy); await p.mouse.wheel(0, 200); await p.waitForTimeout(700); continue; }
   if (size && Math.max(w, h) < size) { await p.mouse.move(cx, cy); await p.mouse.wheel(0, -250); await p.waitForTimeout(700); continue; } return; } };
 export const click = async (p, q, wait = 700) => { await p.mouse.move(q.x - 25, q.y + 8); await p.mouse.move(q.x, q.y, { steps: 4 }); await p.mouse.click(q.x, q.y); await p.waitForTimeout(wait); };
+
+/** On «إدارة الصلاحيات والوحدات»: the person is added to the unit, and the window that gives one more role is opened for them (ADR-144). */
+export async function giveRole(p, login, unit) {
+  const T = (i) => p.getByTestId(i);
+  await p.locator('.aw-find input').fill(unit); await p.waitForTimeout(1500);
+  await p.locator('.aw-hits [role=option]').filter({ has: p.locator('b', { hasText: unit }) }).first().click(); await T('aw-matrix').waitFor(); await p.waitForTimeout(1000);
+  await T('add-user').click(); await T('add-user-search').fill(login); await p.keyboard.press('Enter'); await T('add-user-card').waitFor(); await T('add-user-save').click();
+  const row = p.locator('tr.um-fresh', { hasText: login }); await row.waitFor(); await p.waitForTimeout(800);
+  await row.getByTestId('aw-details').click(); await T('aw-edit-roles').click(); await T('permission-add').click(); await T('add-user-other').waitFor(); await p.waitForTimeout(700);
+}

@@ -16,7 +16,7 @@ import { MapFrame } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
 import { MAP_COLOURS, RequestMap } from '../components/workspace/RequestMap';
 import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
-import { occupiedFeatures, occupiedFor, overlapsOccupied, useOccupiedGround } from '../lib/occupied';
+import { HOST_NOTE, nearestGround, nearFeatures, nearText, occupiedFeatures, occupiedFor, onHostLand, metres, overlapsOccupied, useOccupiedGround, type NearGround } from '../lib/occupied';
 import { SlopeControl } from '../components/workspace/TerrainPanel';
 import { INITIAL_SLOPE_LIMITS } from '../lib/terrainRgb';
 import { resolveAreaDefault, type AreaDefault } from '../lib/deploymentDefault';
@@ -270,6 +270,21 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
     const on = (g: unknown, drawing: 'site' | 'area') => (g ? overlapsOccupied(g as SiteGeometry, occupiedFor(occupied, drawing)).map((o) => o.name) : []);
     return { site: on(newSite, 'site'), primary: on(areas.primary, 'area'), alternative: on(areas.alternative, 'area') } as Record<Target, string[]>;
   }, [occupied, newSite, areas.primary, areas.alternative]);
+  // «أقرب منطقة» and «مسافة الأمان» (ADR-149): from the edge of each shape to the nearest other ground, measured on a drop
+  const separation = policy?.values.separation ?? null;
+  const nearest = useMemo(() => {
+    const of = (g: unknown, drawing: 'site' | 'area') => (g && scopeIds.length ? nearestGround(g as SiteGeometry, occupiedFor(occupied, drawing), separation) : null);
+    return { site: of(newSite, 'site'), primary: of(areas.primary, 'area'), alternative: of(areas.alternative, 'area') } as Record<Target, NearGround | null>;
+  }, [occupied, newSite, areas.primary, areas.alternative, separation, scopeIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onHost = useMemo(() => ({
+    site: onHostLand(newSite as SiteGeometry | null, occupiedFor(occupied, 'site')), primary: onHostLand(areas.primary as unknown as SiteGeometry | null, occupied), alternative: onHostLand(areas.alternative as unknown as SiteGeometry | null, occupied),
+  }) as Record<Target, boolean>, [occupied, newSite, areas.primary, areas.alternative]);
+  const nearChips = (t: Target) => (
+    <>
+      {nearest[t] && <span className={'da-chip' + (nearest[t].level === 'BLOCK' ? ' is-bad' : nearest[t].level === 'WARN' ? ' is-warn' : '')} data-testid={`near-${t}`} data-level={nearest[t].level}>{nearText(nearest[t])}</span>}
+      {onHost[t] && <span className="da-chip is-warn" data-testid={`host-${t}`}>{HOST_NOTE}</span>}
+    </>
+  );
   const sameAsSaved = !!loaded && scopeIds.length === loaded.content.scope.length && scopeIds.every((id) => loaded.content.scope.includes(id));
   // a saved request keeps its requesting unit while its units are as saved (the server checks again on every save)
   const requester = isRS ? requestingUnitOf(picked, units ?? []) ?? (sameAsSaved && loaded ? ({ id: loaded.requestingUnit.id, name: loaded.requestingUnit.name } as HubUnit) : null) : byId(unitId) ?? (sameAsSaved && loaded ? ({ id: loaded.requestingUnit.id, name: loaded.requestingUnit.name } as HubUnit) : null);
@@ -300,8 +315,11 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
   // on the map: the camps at every step; other units' deployment areas, in their own colour, while a main or sub area is drawn
   const occStep = useMemo(() => occupiedFor(occupied, role ? 'area' : 'site'), [occupied, role]);
   const occupiedFc = useMemo(
-    () => occupiedFeatures(scopeIds.length ? occStep : occStep.filter((o) => o.kind === 'AREA' || !ownCamps.has(o.siteId))),
-    [occStep, ownCamps, scopeIds.join(',')], // eslint-disable-line react-hooks/exhaustive-deps
+    () => {
+      const fc = occupiedFeatures(scopeIds.length ? occStep : occStep.filter((o) => o.kind === 'AREA' || !ownCamps.has(o.siteId)));
+      return { ...fc, features: [...fc.features, ...nearFeatures(target ? nearest[target] : null)] };
+    },
+    [occStep, ownCamps, scopeIds.join(','), nearest, target], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const legOf = (r: AreaRole) => (policy ? policy.values[r] : null);
   const maxSite = policy?.values.maxFootprintAreaM2 ?? null;
@@ -357,7 +375,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
     m.addSource('da-pointer', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     addOverlayLayer(m, {
       id: 'da-pointer', type: 'line', source: 'da-pointer', layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['match', ['get', 'tone'], 'ok', '#2f9e6e', 'warn', '#c98a1b', 'bad', '#c0392b', '#334155'], 'line-width': ['match', ['get', 'part'], 'shaft', 2.4, 3], 'line-dasharray': ['match', ['get', 'part'], 'shaft', ['literal', [2.4, 1.6]], ['literal', [1, 0]]] },
+      paint: { 'line-color': ['match', ['get', 'tone'], 'ok', '#2f9e6e', 'warn', '#c98a1b', 'bad', '#c0392b', '#334155'], 'line-width': ['match', ['get', 'part'], 'shaft', 2.4, 3] },
     }, 'top');
     m.getCanvasContainer().addEventListener('mouseleave', () => { tip.hidden = true; clearArrow(); });
     editor.current = new SiteEditor(m, {
@@ -764,6 +782,8 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
     for (const t of ['site', 'primary', 'alternative'] as Target[]) {
       const at = stages.indexOf(t as (typeof stages)[number]);
       if (at >= 0 && to > at + 1 && occHits[t].length) return `${t === 'site' ? SITE_NAME : AREA_NAME[t as AreaRole]} ${occupiedText(occHits[t])}`;
+      const n = nearest[t];
+      if (at >= 0 && to > at + 1 && n?.level === 'BLOCK') return `${t === 'site' ? SITE_NAME : AREA_NAME[t as AreaRole]} أقرب من مسافة الأمان (${metres(separation?.blockM ?? 0)}) إلى ${n.name}: ${metres(n.distanceM)}`;
     }
     return '';
   };
@@ -907,6 +927,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
           {x.verdict && <span className={'da-chip is-' + x.verdict.tone}>{x.verdict.text}</span>}
           {av && <span className={'da-chip is-' + av.tone} data-testid={`area-verdict-${r}`}>{av.text}</span>}
           {occHits[r].length > 0 && <span className="da-chip is-bad" data-testid={`occupied-${r}`}>✗ {occupiedText(occHits[r])}</span>}
+          {nearChips(r)}
           {assessedOf(r)?.moved && <span className="da-chip is-warn" data-testid={`reach-moved-${r}`}>أُعيدت إلى أقصى مسافة</span>}
           <button type="button" className={'da-chip da-info' + (info === r ? ' on' : '')} aria-expanded={info === r} aria-label="التفاصيل" data-testid={`info-${r}`} onClick={() => setInfo(info === r ? null : r)}>ⓘ</button>
         </div>
@@ -982,6 +1003,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
           {dimsChip('site')}
           <span className={'da-chip is-' + (siteOver ? 'warn' : 'ok')} data-testid="site-verdict">{siteOver ? '! أكبر من الحد الأقصى' : '✓ ضمن الحد الأقصى'}</span>
           {occHits.site.length > 0 && <span className="da-chip is-bad" data-testid="occupied-site">✗ {occupiedText(occHits.site)}</span>}
+          {nearChips('site')}
         </div>
       )}
       {siteOver && maxSite != null && (

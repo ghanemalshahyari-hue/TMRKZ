@@ -84,6 +84,8 @@ class StartFreshIT extends RestationingTestBase {
         assertThat(list.status()).as(list.toString()).isEqualTo(200);
         assertThat(list.body().path("units").findValuesAsText("id")).contains(sec.toString(), team.toString());
 
+        // an attachment goes with its unit (ADR-146)
+        jdbc.sql("insert into unit_attachment(id, unit_id, host_id, include_descendants) values (gen_random_uuid(), :u, :h, true), (gen_random_uuid(), :h, :u, false)").param("u", sec).param("h", org("ATHOST", null)).update();
         Res preview = login("fresh").post("/start-fresh/units/preview", units(sec));
         assertThat(preview.status()).as(preview.toString()).isEqualTo(200);
         assertThat(preview.body().path("units").asInt()).isEqualTo(2);
@@ -98,6 +100,7 @@ class StartFreshIT extends RestationingTestBase {
 
         Res done = login("fresh").post("/start-fresh/units/delete", deleting(units(sec), "وحدات تجريبية انتهى الاختبار عليها", CONFIRM));
         assertThat(done.status()).as(done.toString()).isEqualTo(200);
+        assertThat(jdbc.sql("select count(*) from unit_attachment where unit_id = :u or host_id = :u").param("u", sec).query(Long.class).single()).isZero();
         assertThat(done.body().path("units").asInt()).isEqualTo(2);
         assertThat(count("select count(*) from organization where id in (:p0, :p1)", sec, team)).as("both units are gone").isZero();
         assertThat(count("select count(*) from restationing_request where id = cast(:p0 as uuid)", rq)).as("their request is gone").isZero();

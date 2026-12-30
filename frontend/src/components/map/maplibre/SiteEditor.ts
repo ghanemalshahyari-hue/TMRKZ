@@ -144,7 +144,7 @@ export class SiteEditor {
     this.maxAreaM2 = options.maxAreaM2;
     this.onDrawShape = options.onDrawShape ?? null;
     map.addSource('rs-edit', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addSource('rs-edit-link', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('rs-edit-link', { type: 'geojson', lineMetrics: true, data: { type: 'FeatureCollection', features: [] } });
     addOverlayLayer(map, {
       id: 'rs-edit-fill',
       type: 'fill',
@@ -173,7 +173,7 @@ export class SiteEditor {
     map.addSource('rs-edit-box', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     addOverlayLayer(map, { id: 'rs-edit-box', type: 'line', source: 'rs-edit-box', paint: { 'line-color': NAVY, 'line-width': 1.2, 'line-dasharray': [2, 2] } }, 'top');
     // the move from the current site, for information: a dashed connector (the distance sits on it)
-    addOverlayLayer(map, { id: 'rs-edit-link', type: 'line', source: 'rs-edit-link', paint: { 'line-color': NAVY, 'line-width': 2, 'line-dasharray': [3, 3] } }, 'top');
+    addOverlayLayer(map, { id: 'rs-edit-link', type: 'line', source: 'rs-edit-link', layout: { 'line-cap': 'round' }, paint: { 'line-width': 5, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(30, 50, 80, 0.12)', 0.35, 'rgba(30, 50, 80, 0.5)', 1, NAVY] } }, 'top');
     // its direction (owner brief «TRUE OFFLINE 3D TERRAIN», §9): an arrowhead short of the edited shape's centre
     if (!map.hasImage('stw-arrow')) map.addImage('stw-arrow', arrowImage(NAVY), { pixelRatio: 2 });
     map.addSource('rs-edit-head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });

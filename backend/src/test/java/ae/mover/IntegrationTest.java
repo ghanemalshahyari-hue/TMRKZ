@@ -302,6 +302,19 @@ public abstract class IntegrationTest {
                     .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())));
         }
 
+        /** A file and plain fields to any address. */
+        public Res uploadTo(String path, String fileName, byte[] content, Map<String, String> fields) {
+            String boundary = "----mover" + UUID.randomUUID();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            fields.forEach((k, v) -> out.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + k + "\"\r\n\r\n" + v + "\r\n").getBytes(StandardCharsets.UTF_8)));
+            out.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + fileName
+                    + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.writeBytes(content);
+            out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+            return send(HttpRequest.newBuilder(URI.create(url(path))).header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .header("X-Requested-With", "mover").POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())));
+        }
+
         Res send(HttpRequest.Builder b) {
             try {
                 HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());

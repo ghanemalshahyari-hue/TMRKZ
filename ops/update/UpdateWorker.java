@@ -70,7 +70,9 @@ public class UpdateWorker {
 
     /** Never written by an update whatever the installed rules say (a release cannot relax these). */
     static final List<String> PROTECTED_CORE = List.of(".env", ".env.*", "certs/**", "data/**", "backups/**", "map-data/**",
-            "map-runtime/**", "ops/local/.generated/**", "ops/tls/private/**", ".git/**", "release/**", "tmrkz-images.tar", "tmrkz-images.tar.sha256");
+            "map-runtime/**", "ops/local/.generated/**", "ops/tls/private/**", ".git/**", "release/**", "tmrkz-images.tar", "tmrkz-images.tar.sha256",
+            // ADR-145: a certificate or a key is the installation's own wherever it is kept; a release never carries one
+            "**/*.pem", "**/*.crt", "**/*.cer", "**/*.der", "**/*.key", "**/*.csr", "**/*.p7b", "**/*.p12", "**/*.pfx", "**/*.jks");
     static final Set<String> CONFIG = Set.of("docker-compose.yml", "docker-compose.override.yml");
     static final Set<String> TRANSFERRED = Set.of("app", "config", "docs");
 

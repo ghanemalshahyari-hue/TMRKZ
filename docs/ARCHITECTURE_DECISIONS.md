@@ -4126,3 +4126,154 @@ an HR synchronisation, an appointment or the access manager's choice (ADR-027, A
 
 **Evidence.** `RequestDirectionIT` DIR-1…5; `WorkflowGraphIT.gapsInTheClimb`, `levelsOfAScope`, `routesByTime`; `SeparationOfDutiesIT`, `ExecutionIntegrityIT`, `HrSyncAcceptanceIT`;
 `tests/acceptance/scenario/direct.mjs`.
+
+## ADR-144 Adding a user as «تنقل» does, and a refused directory explained and repaired on the screen (29 Dec 2026)
+
+**Context.** The owner: the permissions page is hard to understand, above all adding a user; make it work exactly as «تنقل» does. And someone he added is told «تعذر تأمين الاتصال» although the
+connection exists; the problem came back. The message hid the reason, and a certificate could be trusted from the screen only when the directory section had been saved in «إعدادات التكامل».
+
+**Decision, the page.**
+- «إدارة الصلاحيات والوحدات» opens on the permission table of the chosen unit. The views are chosen beside the search; the cards view is gone; the last column, «التفاصيل», shows what the person holds and why.
+- «إضافة مستخدم» is one small window for the unit already chosen (`AddToUnitDialog`), with two ways: a number that HR or TMRKZ recognises, or the User ID alone. It asks for no permission; the table then
+  opens on the new row with the focus on its first permission. The units page opens the same window. This replaces the three questions of ADR-133 for an ordinary user; that window stays for a system
+  administrator, for «تعيين مسؤول إدارة الوصول والصلاحيات» (role fixed) and for one more role with a title and dates.
+- A unit is made, edited, and deleted or stopped on this page too (CONFIGURE), with the units page's own window.
+- Kept different from «تنقل»: «مقدم الطلب» stays a «تعيين» button (owner, 21 Nov 2026), and there is no «حساب نشط» box when adding; an account is stopped from its card.
+
+**Decision, the connection.**
+- `POST /settings/certificates/directory/probe` (global administrator) tries every address of the directory in force, records the certificates each server shows and says why it is refused: issuer not trusted,
+  another name, expired, no protected channel, no answer. No credential is sent and nothing changes. Several servers behind one name are told apart, since one may be refused and another not.
+- When the issuer is unknown, the issuing certificate the server shows is offered with its fingerprint; when the server shows only its own, that one, with a warning. The person confirms, and the ordinary check,
+  live test, audit and restore of «الشهادات» (ADR-105) apply it, in force at once.
+- The environment's directory can hold such certificates without a saved section (`integration_setting` kind `DIRECTORY_CA`, V78). The check of the chain and of the host name is never switched off.
+- The public sign-in message stays general and names where the administrator finds the reason; the log and the administrator's lookup say it.
+
+**Consequences.** What refused the owner's user on the VM is not known yet; the probe will say it there. A server whose own certificate was trusted must be trusted again when it is renewed.
+
+**Evidence.** `DirectoryProbeTest`, `DirectoryTrustIT`, `CertificateCenterIT`; `tests/acceptance/scenario/access-add.mjs`, `directory-trust.mjs`.
+
+## ADR-145 An update never takes a certificate away; a missing one is put back at the start (29 Dec 2026)
+
+**Context.** Owner: «each time we update we lose the certificate», «why don't you fetch and generate the certificate automatically». On 27 Nov a browser update had deleted `ops/tls/private`; that folder was then protected by name. The folder of trusted directory issuers, `ops/keycloak/truststores`, was not: it lies in `ops/**`, and a file there that a release does not carry was listed as `DELETED`. A release never carries a certificate, so the directory's issuer was removed. Without it the sign-in answers «تعذر تأمين الاتصال».
+
+**Decision.**
+- Every certificate, request, key and key store (`pem crt cer der key csr p7b p12 pfx jks`) is protected by its kind, in `managed-paths.conf` and in the worker's own list.
+- `ops/tls/keep-certificates.sh`, run by `start.sh`, copies the https certificate and the trusted issuers to `backups/certificates` and puts back what is missing: from there, or the first time from the backups that earlier updates made. It never overwrites a real one, and never restores an expired one or one made for another address.
+- With https on and no certificate anywhere it makes a temporary one and the request for the organisation's CA. Only that CA can issue one that browsers accept.
+- A directory's issuer is fetched by «فحص الاتصال المؤمَّن» (ADR-144) but trusted only after a person confirms its fingerprint: trusting whatever answers would let another machine pose as the directory and receive passwords.
+
+**Consequences.** `backups/certificates` holds the https private key, readable by its owner only. An issuer removed on purpose is also removed with `keep-certificates.sh forget <file>`. An installation's old worker still applies its old rules to the next browser update, so the update that brings this one goes through CONNECT_VM option F, which deletes nothing outside the source folders.
+
+**Evidence.** `tests/acceptance/update-center/certificates-kept.sh` (12 rules, 17 loss and restore checks). Which certificate the VM lost is not verified from here.
+
+## ADR-146 «إلحاق الوحدات»: a unit recorded as being with another one (29 Dec 2026)
+
+**Context.** The owner answered the 24 questions of the idea page and asked for four additions in order: attachment, parts of a camp, separation distance, reading files. This is the first. «تنقل» has a general attachment (informational) beside its availability one; the owner wants the first, and allows a unit to be with several hosts.
+
+**Decision.**
+- `unit_attachment` (V79): unit, host, whether its sub-units go with it (shown on every attachment; «الوحدة فقط» unless changed, as in «تنقل»), an optional last day, a note. Ended, never deleted, except with the unit in «حذف الوحدة».
+- Started, changed and ended by «مدير صلاحيات الوحدة» of the attached unit or of one above it (`MANAGE_ACCESS`); the owner asked for no separate right (first built on one). That right is now named «تعيين مهام التوفير» and keeps only the providing departments. One window as in «تنقل»: the lists, and a new one with both units found by search or from the tree; ended with one confirmation. It takes effect at once; the host reads it and cannot change it. No approval.
+- It changes neither the hierarchy, nor a permission, nor an approval route. It opens to the host the unit's name, the number of its sub-units, the period and the note, and nothing else; the people of one side are not named to the other.
+- The host is searched among all active units by name, because it lies outside the searcher's own units. Only an access manager of the attached unit may search, and sees the names and their path.
+- Told: the nearest unit operations approver and access manager of both units. When nobody holds either at the host, the person attaching is told so.
+- Seven days before the last day both sides are told once (the day before, for a period of a week or less); after it, or when either unit is stopped, the attachment ends by itself.
+
+**Not in this step.** The host's approval of an attached unit's request on the host's land. Today ground another unit occupies refuses every such request, so this approval comes with the parts of a camp, which first make such a request possible.
+
+**Evidence.** `UnitAttachmentIT` AT-1…6; `unitAttachments.test.ts`; `scenario/attach.mjs`.
+
+## ADR-147 «قراءة المواقع من ملف»: a file read, its places proposed, a person saves them (29 Dec 2026)
+
+**Context.** Owner: any file (PDF, Word, Excel, PowerPoint, pictures, handwriting, text) is loaded, the model understands it, the person explains the rest in words, and the places are recorded. The model server is reached by an address and a key. The installed images hold fixed libraries and the VM has no internet.
+
+**Decision.**
+- **The model reads, rules verify, a person saves.** Every coordinate is found by rules (`Coordinates`: decimal, minutes, seconds, UTM, MGRS, Arabic digits, table headings) and marked in the text; the model says only which mark belongs to which place. It cannot write a number, use a mark of a part it was not shown, or add a name that is neither in the file nor said by the person. A coordinate no place claims still becomes a row.
+- **What looks wrong stops its row and is not corrected:** longitude before latitude, a grid position without its zone, a square that does not exist, a place outside the country, a unit not in the hierarchy.
+- **Pictures** go to a model that sees. Its numbers are read by the same rules, each such row waits until the person says they compared it, and one position given to several places is dropped as invented (met in the trial). A drawn map with no coordinates is never estimated: the person marks two known points on it, then the place of each site.
+- **The conversation** changes rows, and the list under each reply is what the program saw change. «تراجع» takes the last change back, with the sentence that asked for it; a change by hand closes that way back.
+- **Saving** goes through the same service, right and checks as «موقع جديد», row by row, with a reason; a refusal stays on its row. The original is kept beside the site. A reading is seen by its author only.
+- **No new library.** Office files are opened with the JDK (zip and StAX); PDF and pictures in the browser with PDF.js, checked in Chromium 105. Old Office formats and files with macros are refused.
+- **The server.** Content goes only to the server in «إعدادات التكامل», named on the page before sending; «قراءة المواقع من الملفات» switches it off there. Without a model the text is searched for coordinates by rules alone.
+- Tables: `file_reading`, `file_reading_file`, `file_reading_message`, `site_source_file` (V80).
+
+**Extended the same day: everything at once.** Owner: all the camps are loaded together, with a progress bar, and what fails says so and is mended.
+- **Many files, or a folder** (300 files, 3000 rows). Reading starts by itself after the upload and goes on at the server, file after file; each file has its own state, count and reason. One that fails stops no other, and is read again alone; rows the person has touched are kept. A refused key or an unreachable server stops the whole reading once and tells the people who may set the server. A busy server is asked again. A restart takes the reading up where it was; a file on which the server stops three times is left out with a reason.
+- **Told when it ends** by a notice, and the errors can be copied as one list.
+- **The shape is optional.** A place written as one point stays a point until the person asks for a circle, for all of them or for some. The radius is limited by the policy's largest site, and the site's note says that its boundary is a circle round a point and not a drawn one.
+- **Many rows at once:** search, filters, one change for the chosen rows, a message about the chosen rows only, saving in lots of 15 with a parent before its followers. The same place in two files is one row naming both.
+- V81 (state of each file, circle), V82 (a notice may open a part of a page: `#siteSetup/files/<id>`).
+
+**Consequences.** How well prose and handwriting are understood depends on the model chosen; the rows a small model misses or misnames are for the person to correct. If the model server is outside the organisation's network, the content of the files leaves it: that is the owner's decision when setting it, and is still an open question.
+
+**Evidence.** `CoordinatesTest`, `FileTextTest`, `PlaceReaderTest`, `FileReadingIT` FR-1…9; `filePages`, `pictureFit`, `fileReadings` tests; `scenario/file-reading.mjs` with real local models (qwen2.5 14b, qwen2.5vl 7b) on eight invented files.
+
+## ADR-148 «أجزاء المناطق»: a camp or a deployment area divided among units (29 Dec 2026)
+
+**Context.** Second of the four additions. A unit gives a place inside its land to its sub-units, or to a unit attached to it; a small unit may be a point with a coverage, anywhere inside.
+
+**Decision.**
+- `land_part` (V83): the site or area, the unit, a square, a rectangle or a circle, a note. Ended with a reason, never deleted. A part may be divided again, among the receiver's own sub-units only.
+- Given by «معتمد عمليات الوحدة» of the land's owner (or of a unit above it), without approval. The unit is told, and its main unit. A unit of another organisation must be attached first (ADR-146).
+- A unit stationed nowhere is stationed in its part, which becomes a site inside the camp. A unit already stationed gets a prepared re-stationing request, on its usual route. A part of a deployment area is only recorded.
+- `site.part_gap_m`: an optional least distance between the parts of one camp.
+- When the attachment ends the part stays, marked, until the owner decides.
+- **The host's approval.** A request of an attached unit on its host's land is no longer refused as occupied: a stage «موافقة صاحب الأرض» is added before the operations approval. Inside a part given to it there is no such stage.
+
+**Evidence.** `LandPartIT` LP-1…4; `landParts.test.ts`; `scenario/parts.mjs` (STEP=parts).
+
+## ADR-149 «مسافة الأمان»: how near other units' ground is, and ground reserved from sending (29 Dec 2026)
+
+**Context.** Third addition. The owner wants to see easily whether a place is near another area, with two limits he sets later: he gave no numbers.
+
+**Decision.**
+- Measured edge to edge on the ellipsoid (`RestationingChecks.near`), and shown even without any limit: live on the map while a shape is placed, and in the checks of every request.
+- `StationingPolicy.separation`: `blockM` (nearer is not sent) and `warnM` (nearer is sent, and the final approver decides), both optional. A request keeps the policy version it was sent with.
+- A camp is measured to camps, an area to camps and areas, as occupied ground already is. Left out: the same camp and its parts, and the host's land.
+- The number and the camp's number are for everyone; the unit's name only for who may see that unit.
+- **Reserved ground.** From its sending until it takes effect or ends, a request holds its site and areas against other units, named by its number. A returned request holds what it was last sent with. A draft holds nothing. The activation re-check looks at occupied ground only, so two requests sent before this change cannot hold each other back.
+- The initial setup («تهيئة المواقع») records what exists and is not held to the distance; it is held to reserved ground.
+- The program measures and applies the limits. It never proposes a place.
+
+**Evidence.** `SeparationIT` SP-1…3; `nearGround.test.ts`; `scenario/parts.mjs` (STEP=distance).
+
+## ADR-150 «قصّ المنطقة»: the land is cut, and the lines of the map say what they are (29 Dec 2026)
+
+**Context.** The owner had not seen the features of ADR-146…149 and asked for the simplest way of dividing a land, as a standing rule for every screen, and for map lines that are new and beautiful. The window of ADR-148 was a form: unit, shape, size, turn, note, then a place, and all of it again for each part.
+
+**Decision.**
+- **Cut, give, save.** A drawn line cuts the land; a number divides it into equal areas; a square, a rectangle or a circle is cut out of it. A press on a piece and a press on a unit gives it, and the next piece without a unit is chosen by itself. One press saves all the pieces, or none (`POST /land-parts/many`). «تراجع» takes back any step. A piece without a unit stays with the owner.
+- `POST /land-parts/cut` answers with the pieces and stores nothing (`LandCuts`, PostGIS and plane geometry; no new dependency). A line is carried on to the edges of each piece it mostly crosses. The camp's gap is left at every cut. Equal pieces are cut across the longer side again and again. The rules of ADR-148 are checked again at the save.
+- It is still the person who decides where: the program divides the land they opened, on their press, and proposes no unit and no place.
+- Left out of the window: the turn (a line may have any direction) and the note.
+- **Reading files.** The rows that raise no question are chosen from the start and the reason is written, so saving is one press; rows with a doubt wait for the person.
+- **Lines.** A shape carries its colour along the inside of its edge. Others' ground is a quiet hatch with a thin edge. The move is one stroke growing stronger towards the new site. A leg is a thin stroke on a white casing. A distance is a measured line between two points with its number on a plate. A range is a soft band without an outline.
+
+**Evidence.** `LandPartIT` LP-5, LP-6; `landParts.test.ts`, `nearGround.test.ts`; `scenario/parts.mjs`, `scenario/file-reading.mjs` (save, many).
+## ADR-151 The words of a picture are read on this server (29 Dec 2026)
+
+**Context.** Owner: no model that sees pictures is needed; a library such as OCR or Docling may be used. ADR-147 sent every picture to a vision model on the external server.
+
+**Measured** on invented Arabic pages (tables, degrees and minutes, military grid, a letter, a fax, a page photographed from the side), on this computer's processor:
+
+| Reader | Added to the image | A page | Numbers right on the same 8 pages |
+|---|---|---|---|
+| Docling 2 with EasyOCR | about 5 GB | 11–61 s | 63 of 94 |
+| EasyOCR alone | about 5 GB with its libraries | 7–14 s | 76 of 94 |
+| PaddleOCR, Arabic model, through RapidOCR | about 1 GB with its libraries | 2–4 s | 55 of 94 |
+| Tesseract as it comes, best setting | about 120 MB | 0.3 s | 77 of 94 |
+| Tesseract behind our own page cutting and digit reader | the same | 1–2 s | 91 of 94 |
+
+The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses most when small; Docling left those tables as pictures; Tesseract and the PaddleOCR model did not read them. Our own reader was made while looking at these 8 pages, so its fair measure is the one under «Limits».
+
+**Decision.**
+- **Tesseract 5**, from the packages of the images' own Linux, with its Arabic and Latin models. `PictureText` (JDK only) flattens the shade, straightens the page, takes the table's lines away, cuts it into cells and has each read; a table row is again one line with « | » between its cells, so the rules, the text model and the rows of ADR-147 are unchanged.
+- **The digits ٠–٩** are read by a small network of our own (`PictureDigits`, 118 KB, weights in `resources/ocr/digits.bin`), trained on invented numbers by `ops/tools/picture-digits/train.py`. Touching and broken digits are tried in every way of parting them.
+- **Not sure is said.** A number read twice differently, or a digit below the limit, is named on its row; what could not be read stands as «؟» and its row stops. Every row from a picture still waits until the person says they compared it.
+- **Nothing of a picture leaves the server.** The vision model and its setting are gone. Pictures are also read while the assistant is off.
+- The picture's side grew from 1,600 to 2,400 pixels. At most 30 pictures a file, as before.
+
+**Cost.** The runtime images carry a new package: a server without it says so on the reading and reads everything else. The VM therefore needs the new image file, not only the update.
+
+**Limits.** On 60 further pages, 40 of them drawn after the reader was finished: 809 of 840 numbers right, 6 wrong ones all marked, none wrong in silence, the rest shown as unread. Names: about three of four without a wrong letter. Digits in the style of handwriting are often not read, and the vision model read them better. Real scans of the organisation were not available.
+
+**Evidence.** `PictureTextTest` PT-1…4, `PlaceReaderTest` PR-1…3, `FileReadingIT` FR-6; `scenario/file-reading.mjs` (digits).

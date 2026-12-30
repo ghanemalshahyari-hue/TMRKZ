@@ -7,6 +7,8 @@ COPY backend/src ./src
 RUN mvn -B -q -DskipTests package
 
 FROM eclipse-temurin:25.0.1_8-jre-alpine
+# reads the pictures of «قراءة المواقع من ملف» on the server itself (ADR-151)
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-ara tesseract-ocr-data-eng
 RUN addgroup -S tmrkz && adduser -S -G tmrkz -h /opt/tmrkz tmrkz \
     && mkdir -p /var/lib/tmrkz /opt/tmrkz/map-packages && chown -R tmrkz:tmrkz /var/lib/tmrkz
 COPY --from=build /src/target/mover-backend.jar /opt/tmrkz/tmrkz-backend.jar

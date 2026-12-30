@@ -1202,7 +1202,7 @@ button.text-link:hover { text-decoration: underline; }
 .rq-step h3 { margin: 0 0 8px; }
 .rq-direct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; align-items: start; }
 .rq-direct-tree .ut-nodes[role="tree"] { max-height: 320px; overflow: auto; }
-:root[data-theme] .rq-dialog .note.red { color: var(--red); border-color: var(--red); }
+:root[data-theme] .rq-dialog .note.red, :root[data-theme] .int-settings .note.red, :root[data-theme] .au-form .note.red { color: var(--red); border-color: var(--red); }
 .rq-direct-form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .rq-repair { margin: 10px 0 0; }
 @media (max-width: 760px) { .rq-direct { grid-template-columns: minmax(0, 1fr); } }

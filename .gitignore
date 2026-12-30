@@ -67,3 +67,5 @@ ops/hr-demo/.generated/
 
 # release transfer packages (ops/release/pack-release.sh): large, outside Git
 release/
+# Files made up during the file-reading trial
+tests/acceptance/scenario/files/.generated/

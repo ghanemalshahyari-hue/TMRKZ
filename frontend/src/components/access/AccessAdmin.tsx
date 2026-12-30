@@ -518,7 +518,7 @@ export function ProvidersSection({ file, global, onChanged }: { file: WorkspaceU
       <ul className="aw-unit-roles">
         {departments.map((d) => (
           <li key={d.code}>
-            <label title={may ? undefined : 'يحتاج حق «إلحاق الوحدات وتعيين مهام التوفير»'}>
+            <label title={may ? undefined : 'يحتاج حق «تعيين مهام التوفير»'}>
               <input type="checkbox" checked={file.providers.includes(d.code)} disabled={!may} onChange={() => flip(d.code, !file.providers.includes(d.code))} />
               {!may && <Icon name="lock" />} {departmentName(d.name)}
             </label>

@@ -101,14 +101,23 @@ public class IntegrationSettingsService {
     /**
      * «المساعد الذكي» (ADR-056, owner 20 Nov 2026): the OpenAI-compatible server the assistant asks, replacing the
      * {@code TMRKZ_AI_*} environment values without a restart. {@code apiKey} is write-only (null keeps the stored one);
-     * the saved {@code enabled} wins over the environment.
+     * the saved {@code enabled} wins over the environment. {@code readFiles}: whether «قراءة الملفات» may send files to this server (on unless switched off, ADR-147).
      */
-    public record Assistant(Boolean enabled, String baseUrl, String model, String apiKey, Integer timeoutSeconds) {
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+    public record Assistant(Boolean enabled, String baseUrl, String model, String apiKey, Integer timeoutSeconds, Boolean readFiles) {
+
+        public Assistant(Boolean enabled, String baseUrl, String model, String apiKey, Integer timeoutSeconds) {
+            this(enabled, baseUrl, model, apiKey, timeoutSeconds, null);
+        }
 
         @Override
         public String toString() {
             return "Assistant[" + baseUrl + " " + model + "]"; // never the api key
         }
+    }
+
+    /** The issuing certificates trusted for the environment's directory (ADR-144); a saved section keeps its own list. */
+    private record DirectoryCa(String caCertificatesPem) {
     }
 
     private record Stored<T>(T form, String secret, UUID updatedBy, java.time.Instant updatedAt, String secretError) {
@@ -228,6 +237,9 @@ public class IntegrationSettingsService {
             if (d != null && Boolean.TRUE.equals(d.form().enabled())) {
                 ldap = toLdap(d.form(), d.secret());
                 directoryPem = d.form().caCertificatesPem();
+            } else if (envLdap.configured()) {
+                directoryPem = both(environmentCa(), d == null ? null : d.form().caCertificatesPem());
+                ldap = envLdap.withCa(directoryPem);
             }
         } catch (RuntimeException e) {
             log.warn("Saved directory settings not applied; the environment's apply: {}", e.getMessage());
@@ -283,6 +295,11 @@ public class IntegrationSettingsService {
     }
 
     // ---- storage ---------------------------------------------------------------------------------------------------
+
+    private String environmentCa() {
+        Stored<DirectoryCa> c = stored("DIRECTORY_CA", DirectoryCa.class);
+        return c == null ? null : c.form().caCertificatesPem();
+    }
 
     private <T> Stored<T> stored(String kind, Class<T> type) {
         Map<String, Object> row = jdbc.sql("select settings::text as s, secret_ciphertext, secret_key_id, updated_by, updated_at from integration_setting where kind = :k")
@@ -709,12 +726,17 @@ public class IntegrationSettingsService {
         };
     }
 
+    /** Whether CA certificates can be kept for the service: its saved section, or the directory of the environment (ADR-144). */
+    boolean holdsTrust(String kind) {
+        return sectionSaved(kind) || "DIRECTORY".equals(kind) && envLdap.configured();
+    }
+
     /** The CA certificates the saved section holds now (PEM; null or blank when none). */
     String savedCaPem(String kind) {
         return switch (kind) {
             case "DIRECTORY" -> {
                 Stored<Directory> d = stored("DIRECTORY", Directory.class);
-                yield d == null ? null : d.form().caCertificatesPem();
+                yield d == null ? environmentCa() : d.form().caCertificatesPem();
             }
             case "OIDC" -> {
                 Stored<Oidc> o = stored("OIDC", Oidc.class);
@@ -728,7 +750,7 @@ public class IntegrationSettingsService {
     LdapProperties savedDirectoryWith(String pem) {
         Stored<Directory> d = stored("DIRECTORY", Directory.class);
         if (d == null) {
-            return null;
+            return envLdap.configured() ? envLdap.withCa(pem) : null;
         }
         Directory f = d.form();
         return toLdap(new Directory(f.enabled(), f.server(), f.port(), f.securityMode(), f.domain(), f.baseDn(), f.bindDn(), null,
@@ -747,7 +769,7 @@ public class IntegrationSettingsService {
         return switch (kind) {
             case "DIRECTORY" -> {
                 Stored<Directory> d = stored("DIRECTORY", Directory.class);
-                yield d == null ? null : d.form().server();
+                yield d != null ? d.form().server() : envLdap.configured() ? URI.create(envLdap.url()).getHost() : null;
             }
             case "OIDC" -> {
                 Stored<Oidc> o = stored("OIDC", Oidc.class);
@@ -766,6 +788,10 @@ public class IntegrationSettingsService {
         switch (kind) {
             case "DIRECTORY" -> {
                 Stored<Directory> d = stored("DIRECTORY", Directory.class);
+                if (d == null && envLdap.configured()) {
+                    write("DIRECTORY_CA", new DirectoryCa(text(pem)), null, by);
+                    return;
+                }
                 if (d == null) {
                     throw ApiException.validation("قسم الدليل غير محفوظ في «إعدادات التكامل».");
                 }
@@ -889,7 +915,8 @@ public class IntegrationSettingsService {
             if (s != null) {
                 return new Assistant(Boolean.TRUE.equals(s.form().enabled()), s.form().baseUrl(), s.form().model(),
                         s.secret() == null ? envAssistant.apiKey() : s.secret(),
-                        s.form().timeoutSeconds() == null ? envAssistant.timeoutSeconds() : s.form().timeoutSeconds());
+                        s.form().timeoutSeconds() == null ? envAssistant.timeoutSeconds() : s.form().timeoutSeconds(),
+                        s.form().readFiles());
             }
         } catch (RuntimeException ignore) {
             // the environment answers below
@@ -916,6 +943,7 @@ public class IntegrationSettingsService {
             saved.put("baseUrl", a.form().baseUrl());
             saved.put("model", a.form().model());
             saved.put("timeoutSeconds", a.form().timeoutSeconds());
+            saved.put("readFiles", !Boolean.FALSE.equals(a.form().readFiles()));
             saved.put("apiKeySet", a.secret() != null);
             out.put("saved", saved);
             out.put("updatedAt", a.updatedAt() == null ? null : a.updatedAt().toString());
@@ -967,13 +995,14 @@ public class IntegrationSettingsService {
         }
         String stored = storedAssistantKey();
         String apiKey = in.apiKey() == null ? stored : (in.apiKey().isEmpty() ? null : in.apiKey());
-        Assistant kept = new Assistant(enabled, baseUrl, model, null, timeout);
+        Assistant kept = new Assistant(enabled, baseUrl, model, null, timeout, !Boolean.FALSE.equals(in.readFiles()));
         write("ASSISTANT", kept, apiKey, ctx.personId());
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("enabled", enabled);
         detail.put("baseUrl", baseUrl);
         detail.put("model", model);
         detail.put("timeoutSeconds", timeout);
+        detail.put("readFiles", kept.readFiles());
         detail.put("apiKeyChanged", in.apiKey() != null);
         audit.recordAs(ctx.actor(), "INTEGRATION_ASSISTANT_SAVED", "SETTINGS", "integration/assistant",
                 "إعدادات التكامل — المساعد الذكي", detail, "حفظ إعدادات المساعد");

@@ -41,6 +41,7 @@ import { FloatingAssist } from './components/assist/FloatingAssist';
 const StationingPolicyPage = lazy(() => import('./pages/StationingPolicyPage').then((m) => ({ default: m.StationingPolicyPage })));
 const RestationingPage = lazy(() => import('./pages/RestationingPage').then((m) => ({ default: m.RestationingPage })));
 const PosturePage = lazy(() => import('./pages/PosturePage').then((m) => ({ default: m.PosturePage })));
+const FileReadingPage = lazy(() => import('./pages/FileReadingPage').then((m) => ({ default: m.FileReadingPage })));
 const SiteSetupPage = lazy(() => import('./pages/SiteSetupPage').then((m) => ({ default: m.SiteSetupPage })));
 
 const POLL_MS = 30_000;
@@ -128,6 +129,18 @@ export function App() {
   if (checking) return <div className="login-shell"><div className="empty" data-testid="session-check">{waiting ? 'الخادم غير متاح الآن (قد يُعاد تشغيله). تُستأنف جلستك تلقائياً عند عودته…' : 'جارٍ التحقق من الجلسة…'}</div></div>;
   if (!me) return <LoginPage onLogin={(m) => (landFor(m.id), setMe(m))} />;
   return <Workspace me={me} setMe={setMe} />;
+}
+
+/** «تهيئة المواقع»: the map screen, or «قراءة المواقع من ملف» at #siteSetup/files (ADR-147). */
+function SiteSetupRoot() {
+  const here = () => /^#siteSetup\/files(\/|$)/.test(location.hash);
+  const [files, setFiles] = useState(here);
+  useEffect(() => {
+    const on = () => setFiles(here());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return files ? <FileReadingPage /> : <SiteSetupPage />;
 }
 
 function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
@@ -324,7 +337,7 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
     ),
     siteSetup: () => (
       <Suspense fallback={<div className="tz-suspense-pane" aria-busy="true" />}>
-        <SiteSetupPage />
+        <SiteSetupRoot />
       </Suspense>
     ),
     requests: () => <RequestsPage />,

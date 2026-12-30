@@ -28,8 +28,11 @@ public class OrgController {
     private final UnitSymbolService symbols;
 
     private final MainUnitCard mainUnit;
+    private final UnitAttachments attachments;
 
-    public OrgController(AccessService access, OrganizationService orgs, GrantAdminService grants, UnitSymbolService symbols, MainUnitCard mainUnit) {
+    public OrgController(AccessService access, OrganizationService orgs, GrantAdminService grants, UnitSymbolService symbols, MainUnitCard mainUnit,
+                         UnitAttachments attachments) {
+        this.attachments = attachments;
         this.mainUnit = mainUnit;
         this.access = access;
         this.symbols = symbols;
@@ -86,6 +89,37 @@ public class OrgController {
     @org.springframework.web.bind.annotation.PutMapping("/organizations/{id}/main-unit")
     public MainUnitCard.Card declareMainUnit(Actor actor, @PathVariable UUID id, @RequestBody(required = false) MainUnitCard.DeclareInput in) {
         return mainUnit.declare(access.context(actor), id, in);
+    }
+
+    // ---- «إلحاق الوحدات» (ADR-146) ----------------------------------------------------------------------------
+
+    @GetMapping("/organizations/{id}/attachments")
+    public Map<String, Object> attachments(Actor actor, @PathVariable UUID id) {
+        return attachments.of(access.context(actor), id);
+    }
+
+    /** The units this one may be attached to: by name (two letters at least), or the tree one level at a time. */
+    @GetMapping("/organizations/{id}/attachment-hosts")
+    public List<Map<String, Object>> attachmentHosts(Actor actor, @PathVariable UUID id, @RequestParam(required = false) String q,
+                                                     @RequestParam(required = false) UUID parent) {
+        return attachments.hosts(access.context(actor), id, q, parent);
+    }
+
+    @PostMapping("/organizations/{id}/attachments")
+    public Map<String, Object> attach(Actor actor, @PathVariable UUID id, @RequestBody UnitAttachments.AttachInput in) {
+        return attachments.attach(access.context(actor), id, in);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/unit-attachments/{id}")
+    public ResponseEntity<Void> changeAttachment(Actor actor, @PathVariable UUID id, @RequestBody UnitAttachments.AttachInput in) {
+        attachments.change(access.context(actor), id, in);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/unit-attachments/{id}/end")
+    public ResponseEntity<Void> endAttachment(Actor actor, @PathVariable UUID id, @RequestBody UnitAttachments.EndInput in) {
+        attachments.end(access.context(actor), id, in);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/people")

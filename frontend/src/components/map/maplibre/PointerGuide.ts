@@ -22,7 +22,7 @@ export class PointerGuide {
     map.addSource(this.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     addOverlayLayer(map, {
       id: this.id, type: 'line', source: this.id, layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['match', ['get', 'tone'], 'ok', '#2f9e6e', 'warn', '#c98a1b', 'bad', '#c0392b', '#334155'], 'line-width': ['match', ['get', 'part'], 'shaft', 2.4, 3], 'line-dasharray': ['match', ['get', 'part'], 'shaft', ['literal', [2.4, 1.6]], ['literal', [1, 0]]] },
+      paint: { 'line-color': ['match', ['get', 'tone'], 'ok', '#2f9e6e', 'warn', '#c98a1b', 'bad', '#c0392b', '#334155'], 'line-width': ['match', ['get', 'part'], 'shaft', 2.4, 3] },
     }, 'top');
     map.getCanvasContainer().addEventListener('mouseleave', this.hide);
   }

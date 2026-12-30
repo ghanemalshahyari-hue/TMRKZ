@@ -125,6 +125,13 @@ public record LdapProperties(
         return p;
     }
 
+    /** The same directory, trusting these CA certificates in addition to the CA folder (null: the folder alone). */
+    LdapProperties withCa(String pem) {
+        return new LdapProperties(url, startTls, bindDn, bindCredential, usersDn, usernameAttribute, uuidAttribute, employeeNumberAttribute,
+                userObjectClass, caDir, issuer, connectTimeoutMs, readTimeoutMs, maxFailures, lockMinutes, unitIdAttribute, unitNameAttribute,
+                mainUnitIdAttribute, rankAttribute, positionAttribute, directBindPattern, pem, domain);
+    }
+
     /** The {@code DC=} parts of a DN as a DNS domain ({@code OU=x,DC=corp,DC=example} → {@code corp.example}); null if none. */
     public static String domainOf(String dn) {
         if (dn == null || dn.isBlank()) {

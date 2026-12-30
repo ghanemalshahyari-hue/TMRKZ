@@ -1,11 +1,12 @@
 // «إدارة الطلبات» (ADR-143) from the screens only, on the fictional environment: a request waits at a unit, reaches an approver
 // added later, and is directed from the hierarchy when it is stuck. ONLY="…" runs some scenes; NUM=… continues with one request.
 import { mkdirSync } from 'node:fs';
-import { film, at, frame, click } from './ui.mjs';
+import { film, at, frame, click, giveRole } from './ui.mjs';
 const F = await film('direct'); const { ok, open, nav, reload, scene, done } = F;
 const D = 'docs/evidence/direct-20261228/'; mkdirSync(D, { recursive: true });
 let n = 0; let num = process.env.NUM; let access = process.env.ACCESS;
 const B = 'القيادة الرئيسية ب'; const A1 = 'إدارة الخدمات أ';
+const ABSENT = (process.env.ABSENT ?? 'p06.h1,p07.h2').split(',');
 const T = (p, i) => p.getByTestId(i);
 const pic = (p, w) => p.screenshot({ path: `${D}${String(++n).padStart(2, '0')}-${w}.png` });
 const main = (p) => p.locator('main').innerText();
@@ -28,11 +29,9 @@ const account = async (p, login, on) => {
   ok((await b.innerText()) !== want, `${want}: ${login}`);
   await p.locator('dialog[open]').getByRole('button', { name: 'إغلاق', exact: true }).last().click();
 };
-/** «إضافة مستخدم»: the person, the role by its name, the unit from the tree */
+/** «إضافة مستخدم»: the person added to the unit, then any role from their details, with the unit from the tree (ADR-144) */
 const appoint = async (p, who, role, unit) => {
-  await go(p, 'home', 800); await nav(p, 'مركز الصلاحيات'); await T(p, 'add-user-top').click(); await p.waitForTimeout(1500);
-  await T(p, 'add-user-search').fill(who); await p.locator('.au-search button').click(); await p.waitForTimeout(1500);
-  await T(p, 'add-user-hit').first().click(); await p.waitForTimeout(800);
+  await go(p, 'home', 800); await nav(p, 'مركز الصلاحيات'); await giveRole(p, who, unit);
   const card = p.locator('.au-roles').getByText(role, { exact: true });
   if (await card.count()) await card.first().click();
   else { const s = T(p, 'add-user-other'); await s.selectOption({ label: (await s.locator('option').allInnerTexts()).find((x) => x.startsWith(role)) }); }
@@ -51,8 +50,7 @@ const waiting = async (p, number) => { await nav(p, 'الاعتمادات'); ret
 const approve = async (p, number) => { const i = await waiting(p, number); if (!ok(await i.count(), `${p.who}: وصله ${number}`)) return pic(p, 'missing'); await i.first().click(); await p.waitForTimeout(3000); await pic(p, 'decide'); await p.locator('.rs-actions').getByRole('button', { name: 'اعتماد الطلب', exact: true }).click(); await p.waitForTimeout(3000); await reload(p); ok(!(await p.locator('.rs-actions').getByRole('button', { name: 'اعتماد الطلب', exact: true }).count()), `${p.who}: اعتمد`); };
 
 await scene('المعتمدون غائبون', async () => {
-  const p = await open('p14.admin'); await account(p, 'p06.h1', false);
-  await account(p, 'p07.h2', false); clean(p);
+  const p = await open('p14.admin'); for (const w of ABSENT) await account(p, w, false); clean(p);
 });
 await scene('طلب بلا معتمد', async () => {
   const p = await open('p01.new'); const km = 1 / 101; const day = (k) => new Date(Date.now() + k * 864e5 + 4 * 36e5).toISOString().slice(0, 10);
@@ -83,7 +81,7 @@ await scene('معتمد يضاف لاحقاً', async () => {
   await appoint(p, 'p12.view', 'معتمد السلسلة الهرمية', A1); clean(p);
   const l = await open('p12.view'); await approve(l, num); clean(l);
 });
-await scene('عودة المعتمدين', async () => { const p = await open('p14.admin'); await account(p, 'p06.h1', true); await account(p, 'p07.h2', true); clean(p); });
+await scene('عودة المعتمدين', async () => { const p = await open('p14.admin'); for (const w of ABSENT) await account(p, w, true); clean(p); });
 await scene('طلب صلاحية', async () => {
   const p = await open(process.env.ASKER ?? 'p05.req'); await go(p, 'requestAccess'); if (await T(p, 'access-withdraw').count()) { access = (await T(p, 'access-mine').locator('li').first().innerText()).match(/ص-\d+\/\d+/)?.[0]; } else {
     if (!(await p.locator('[data-role][aria-pressed=true], [data-role][aria-checked=true], [data-role] input:checked').count())) await p.locator('[data-role]:not([aria-disabled=true]):not(:disabled)').first().click();

@@ -338,24 +338,36 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
         m.addSource('occ', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         // only where the sites stand on their own (OCCUPIED_FROM_ZOOM): grouped, the camps are inside the bubbles (owner, 30 Nov 2026)
         const occFrom = OCCUPIED_FROM_ZOOM;
-        addOverlayLayer(m, { id: 'occ-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'fill-pattern': 'tz-hatch-occupied' } });
-        addOverlayLayer(m, { id: 'occ-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'line-color': MAP_COLOURS.OCCUPIED, 'line-width': 2.2 } });
+        addOverlayLayer(m, { id: 'occ-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'fill-pattern': 'tz-hatch-occupied', 'fill-opacity': 0.75 } });
+        addOverlayLayer(m, { id: 'occ-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_SITE'], paint: { 'line-color': MAP_COLOURS.OCCUPIED, 'line-width': 1.3 } });
         addOverlayLayer(m, { id: 'occ-area-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'fill-pattern': 'tz-hatch-occupied-area', 'fill-opacity': 0.8 } });
-        addOverlayLayer(m, { id: 'occ-area-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'line-color': MAP_COLOURS.OCCUPIED_AREA, 'line-width': 2, 'line-dasharray': [3, 2] } });
+        addOverlayLayer(m, { id: 'occ-area-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_AREA'], paint: { 'line-color': MAP_COLOURS.OCCUPIED_AREA, 'line-width': 1.3 } });
+        // held by another unit's sent request (ADR-149); the host's land and the part given to these units (ADR-148)
+        addOverlayLayer(m, { id: 'occ-pending-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_PENDING'], paint: { 'fill-color': '#c98a1b', 'fill-opacity': 0.22 } });
+        addOverlayLayer(m, { id: 'occ-pending-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_PENDING'], paint: { 'line-color': '#c98a1b', 'line-width': 2.2, 'line-dasharray': [2, 2] } });
+        addOverlayLayer(m, { id: 'occ-host-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_HOST'], paint: { 'line-color': '#4a6b8a', 'line-width': 2.2, 'line-dasharray': [5, 2] } });
+        addOverlayLayer(m, { id: 'occ-free-fill', type: 'fill', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_FREE'], paint: { 'fill-color': '#2f9e6e', 'fill-opacity': 0.18 } });
+        addOverlayLayer(m, { id: 'occ-free-line', type: 'line', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_FREE'], paint: { 'line-color': '#2f9e6e', 'line-width': 2.4 } });
+        // the distance to the nearest other ground, as on a drawing: a thin measured line between two points, its length on a plate
+        addOverlayLayer(m, { id: 'occ-near', type: 'line', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_NEAR'], paint: { 'line-color': ['match', ['get', 'level'], 'BLOCK', '#c0392b', 'WARN', '#b07508', '#3d4f5c'], 'line-width': 1.8 } });
+        addOverlayLayer(m, { id: 'occ-near-end', type: 'circle', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_NEAR_END'], paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': ['match', ['get', 'level'], 'BLOCK', '#c0392b', 'WARN', '#b07508', '#3d4f5c'], 'circle-stroke-width': 2.2 } });
+        for (const [id, colour] of Object.entries({ BLOCK: '#b3261e', WARN: '#8a5a00', OK: '#3d4f5c' })) addPlate(m, 'tz-near-' + id, colour, '#ffffff');
+        addOverlayLayer(m, { id: 'occ-near-label', type: 'symbol', source: 'occ', filter: ['==', ['get', 'role'], 'OCC_NEAR'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 12.5, 'text-rotation-alignment': 'viewport', ...labelPillLayout, 'icon-rotation-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-image': ['match', ['get', 'level'], 'BLOCK', 'tz-near-BLOCK', 'WARN', 'tz-near-WARN', 'tz-near-OK'] as never, 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff' } });
         addOverlayLayer(m, { id: 'occ-marker', type: 'circle', source: 'occ', minzoom: occFrom, filter: ['==', ['get', 'role'], 'OCC_MARKER'], paint: { 'circle-radius': 8, 'circle-color': MAP_COLOURS.OCCUPIED, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
         addOverlayLayer(m, {
           id: 'occ-label',
           type: 'symbol',
           source: 'occ',
           minzoom: occFrom,
+          filter: ['!', ['in', ['get', 'role'], ['literal', ['OCC_NEAR', 'OCC_NEAR_END']]]],
           layout: { 'text-field': ['get', 'name'], 'text-font': [LABEL_FONT], 'text-size': 11.5, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 30, 'text-allow-overlap': false, 'text-padding': 4 },
-          paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 },
+          paint: { 'text-color': ['match', ['get', 'role'], 'OCC_AREA', '#5a3519', 'OCC_PENDING', '#7a5200', 'OCC_HOST', '#2c4560', 'OCC_FREE', '#1c6547', '#8e1f17'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 },
         });
         m.addImage('tz-hatch-alternative', hatch(MAP_COLOURS.ALTERNATIVE).image, hatch(MAP_COLOURS.ALTERNATIVE).options);
         m.addImage('tz-arrow', arrow(MAP_COLOURS.MOVE).image, arrow(MAP_COLOURS.MOVE).options);
         m.addImage('tz-arrow-primary', arrow(MAP_COLOURS.PRIMARY).image, arrow(MAP_COLOURS.PRIMARY).options);
         m.addImage('tz-arrow-alternative', arrow(MAP_COLOURS.ALTERNATIVE).image, arrow(MAP_COLOURS.ALTERNATIVE).options);
-        m.addSource('rs', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        m.addSource('rs', { type: 'geojson', lineMetrics: true, data: { type: 'FeatureCollection', features: [] } });
         const role = (r: string) => ['==', ['get', 'role'], r] as ['==', ['get', string], string];
         // deployment bands (leg 1 around the stationing site, leg 2 around the primary area)
         addOverlayLayer(m, { id: 'rs-band', type: 'fill', source: 'rs', filter: role('BAND'), paint: { 'fill-color': ['match', ['get', 'leg'], 'primary', MAP_COLOURS.BAND_PRIMARY, MAP_COLOURS.BAND_ALTERNATIVE], 'fill-opacity': 0.06 } });
@@ -364,7 +376,7 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
           type: 'line',
           source: 'rs',
           filter: role('BAND'),
-          paint: { 'line-color': ['match', ['get', 'leg'], 'primary', MAP_COLOURS.BAND_PRIMARY, MAP_COLOURS.BAND_ALTERNATIVE], 'line-width': 1.6, 'line-dasharray': [4, 3] },
+          paint: { 'line-color': ['match', ['get', 'leg'], 'primary', MAP_COLOURS.BAND_PRIMARY, MAP_COLOURS.BAND_ALTERNATIVE], 'line-width': 5, 'line-blur': 4, 'line-opacity': 0.4 },
         });
         addOverlayLayer(m, {
           id: 'rs-fill',
@@ -397,6 +409,8 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
           layout: { visibility: 'none', 'line-join': 'round' },
           paint: { 'line-color': byRole3d as never, 'line-width': 12, 'line-blur': 7, 'line-opacity': 0.55 },
         });
+        // the colour runs along the inside of the edge: a shape reads as ground, not as one more line (owner, 29 Dec 2026)
+        addOverlayLayer(m, { id: 'rs-inner', type: 'line', source: 'rs', filter: ['in', ['get', 'role'], ['literal', ['CURRENT', 'SITE', 'PRIMARY', 'ALTERNATIVE']]], layout: { 'line-join': 'round' }, paint: { 'line-color': byRole2d as never, 'line-width': 7, 'line-offset': 4.5, 'line-opacity': 0.32 } });
         addOverlayLayer(m, {
           id: 'rs-line',
           type: 'line',
@@ -409,10 +423,11 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
             'line-dasharray': ['match', ['get', 'role'], 'ALTERNATIVE', ['literal', [2.6, 1.6]], ['literal', [1, 0]]],
           },
         });
-        // the re-stationing move: neutral, information only
-        addOverlayLayer(m, { id: 'rs-move', type: 'line', source: 'rs', filter: role('MOVE'), layout: { 'line-cap': 'round' }, paint: { 'line-color': MAP_COLOURS.MOVE, 'line-width': 2.6, 'line-dasharray': [2, 1.6] } });
-        // a deployment leg, centre to centre: dashed in its area's colour (the label carries distance, range, verdict)
-        addOverlayLayer(m, { id: 'rs-leg', type: 'line', source: 'rs', filter: role('LEG'), layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'leg'], 'primary', MAP_COLOURS.PRIMARY, MAP_COLOURS.ALTERNATIVE], 'line-width': 2.4, 'line-dasharray': [2.2, 1.6] } });
+        // the re-stationing move: neutral, information only. One stroke growing stronger towards the new site
+        addOverlayLayer(m, { id: 'rs-move', type: 'line', source: 'rs', filter: role('MOVE'), layout: { 'line-cap': 'round' }, paint: { 'line-width': 5, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(60, 76, 89, 0.12)', 0.35, 'rgba(60, 76, 89, 0.55)', 1, MAP_COLOURS.MOVE] } });
+        // a deployment leg, centre to centre: a thin stroke in its area's colour on a white casing (the label carries distance, range, verdict)
+        addOverlayLayer(m, { id: 'rs-leg-case', type: 'line', source: 'rs', filter: role('LEG'), paint: { 'line-color': '#ffffff', 'line-width': 5.5, 'line-opacity': 0.85 } });
+        addOverlayLayer(m, { id: 'rs-leg', type: 'line', source: 'rs', filter: role('LEG'), layout: { 'line-cap': 'round' }, paint: { 'line-color': ['match', ['get', 'leg'], 'primary', MAP_COLOURS.PRIMARY, MAP_COLOURS.ALTERNATIVE], 'line-width': 2.4 } });
         addOverlayLayer(
           m,
           {

@@ -39,12 +39,13 @@ mkdir -p "$CTX/backend" && cp backend/pom.xml "$CTX/backend/" && cp -r backend/s
 cat > "$CTX/backend/Dockerfile" <<'EOF'
 FROM maven:3.9.16-eclipse-temurin-25
 # pg_restore 17 for «مركز ترحيل قاعدة البيانات» (ADR-094): a pg_dump -Fc file restored into a staging database; its own
-# layer before the Maven layers so a code change never repeats it
+# layer before the Maven layers so a code change never repeats it. Tesseract with its Arabic and Latin models reads
+# the pictures of «قراءة المواقع من ملف» on the server itself (ADR-151)
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg lsb-release \
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
- && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 && rm -rf /var/lib/apt/lists/*
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 COPY pom.xml /deps/pom.xml
 COPY src /deps/src
 # the test runner (surefire-junit-platform and the JUnit launcher) is fetched only when a test really runs: two unit tests
@@ -73,6 +74,7 @@ say "proving that both build this folder's source with no network"
 docker run --rm --platform "$PLATFORM" --network none -e TMRKZ_BUILD_ONLY=1 -v "$HERE/backend:/workspace/backend:ro" "$BACKEND"
 docker run --rm --platform "$PLATFORM" --network none -e TMRKZ_BUILD_ONLY=1 -e VITE_STATIONING_V3=true -v "$HERE/frontend:/workspace/frontend:ro" "$WEB"
 docker run --rm --platform "$PLATFORM" --network none --entrypoint pg_restore "$BACKEND" --version
+docker run --rm --platform "$PLATFORM" --network none --entrypoint tesseract "$BACKEND" --list-langs | grep -qx ara || { say "STOP: the reader of pictures has no Arabic"; exit 1; }
 
 say "checking that every image is for $PLATFORM"
 for img in "$BACKEND" "$WEB" $SERVERS; do

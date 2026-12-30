@@ -50,7 +50,7 @@ docker run -d --pull never --name "$FGA" --network "$NET" openfga/openfga:v1.8.1
   --authn-method preshared --authn-preshared-keys "$FGA_KEY" --playground-enabled=false --log-level warn >/dev/null
 # every cached Spring test context keeps its own connection pool; V17MigrationIT and V47MigrationIT also open probe databases
 docker run -d --pull never --name "$PG" --network "$NET" -e POSTGRES_DB=mover_test -e POSTGRES_USER=mover -e POSTGRES_PASSWORD=devpass \
-  postgis/postgis:17-3.5-alpine -c max_connections=500 >/dev/null
+  postgis/postgis:17-3.5-alpine -c max_connections=1000 >/dev/null
 until docker exec "$PG" pg_isready -U mover -d mover_test >/dev/null 2>&1; do sleep 1; done
 sleep 2
 HOST_DIR="$(pwd -W 2>/dev/null || pwd)"

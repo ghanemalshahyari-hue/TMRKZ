@@ -171,6 +171,11 @@ public class SiteSetupService {
         return new SetupInput(site, in.boundary(), in.units(), in.reason(), in.reference(), in.effectiveFrom());
     }
 
+    /** A piece of a camp given to a unit with no stationing yet (ADR-148): the same write and checks; the caller has checked the right. */
+    Map<String, Object> registerPart(AccessContext acting, SetupInput in) {
+        return write(acting, in, null);
+    }
+
     private Map<String, Object> write(AccessContext ctx, SetupInput in, String idemKey) {
         Instant now = clock.instant();
         // serialised with every activation: the occupied ground checked below cannot change before this transaction ends

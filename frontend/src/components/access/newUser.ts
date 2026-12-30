@@ -1,4 +1,4 @@
-import type { NewUserAdded, NewUserHr, NewUserLogin, NewUserPerson, NewUserRole } from '../../api/client';
+import type { NewUserAdded, NewUserBody, NewUserHr, NewUserLogin, NewUserPerson, NewUserRole } from '../../api/client';
 
 /** Who was chosen in «إضافة مستخدم»: someone in TMRKZ, an HR employee not in it yet, or a User ID added now (ADR-133). */
 export type Who =
@@ -20,6 +20,14 @@ export const whoName = (w: Who): string =>
   w.kind === 'LOGIN' ? w.name.trim() || w.login.displayName || w.login.userId : w.person.displayName;
 
 export const whoLogin = (w: Who): string | null => (w.kind === 'LOGIN' ? w.login.userId : w.person.userId);
+
+/** Who it is, as the server takes it: someone in TMRKZ, an HR employee imported on saving, or a User ID. */
+export const whoBody = (w: Who): Pick<NewUserBody, 'personId' | 'employeeNo' | 'userId' | 'displayName'> => ({
+  personId: w.kind === 'LOGIN' ? null : w.person.personId,
+  employeeNo: w.kind === 'HR' && !w.person.personId ? w.person.employeeNo : null,
+  userId: w.kind === 'LOGIN' ? w.login.userId : null,
+  displayName: w.kind === 'LOGIN' ? w.name.trim() || null : null,
+});
 
 /** The short line under a person's name: number, login, unit, and what they already hold. */
 export function personLine(p: NewUserPerson): string {

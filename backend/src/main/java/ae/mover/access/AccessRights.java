@@ -37,7 +37,7 @@ public class AccessRights {
         DUTY("إدارة صلاحية المناوبة", true),
         ROUTING("متابعة الخطوات بلا معتمد", true),
         UNIT_OPERATIONS("إدارة اعتماد عمليات الوحدة حسب الوقت", false),
-        ATTACH("إلحاق الوحدات وتعيين مهام التوفير", false);
+        ATTACH("تعيين مهام التوفير", false);
 
         public final String label;
         public final boolean byDefault;

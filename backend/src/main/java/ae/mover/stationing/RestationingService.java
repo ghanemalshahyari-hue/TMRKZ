@@ -198,6 +198,9 @@ public class RestationingService {
     private final StationingRoutes routes;
     private final ae.mover.access.Stations stations;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<LandParts> land;
+
     public RestationingService(JdbcClient jdbc, Json json, AuditService audit, StationingPolicyStore policies, RestationingChecks checks,
                                OrgHierarchy hierarchy, StationingOutbox outbox, PersonKeys keys, TransactionTemplate tx, PlaceInfo placeInfo,
                                StationingRoutes routes, ae.mover.access.Stations stations) {
@@ -508,10 +511,17 @@ public class RestationingService {
                 throw ApiException.validation("لا توجد هذه المنطقة في الطلب لتعديلها.");
             }
             // occupied ground is a hard block here as on every sending (O-08; owner, 29 Nov 2026): the request's own units are free
-            List<String> taken = checks.takenForArea(geo, c.scope(), now);
+            List<String> taken = checks.takenOrReserved(geo, c.scope(), now);
             if (!taken.isEmpty()) {
                 throw ApiException.validation(("primary".equals(in.part()) ? "منطقة الانتشار الرئيسية" : "منطقة الانتشار الفرعية")
                         + " تتداخل مع أرض مشغولة: " + String.join("، ", taken) + " — انقلها إلى أرض خالية.");
+            }
+            // «مسافة الأمان» (ADR-149): an approver may not draw it nearer than a request may be sent
+            List<String> tooNear = new ArrayList<>();
+            policies.byVersion(r.policyVersion()).ifPresent(pv -> checks.near(in.part(),
+                    "primary".equals(in.part()) ? "منطقة الانتشار الرئيسية" : "منطقة الانتشار الفرعية", geo, c.scope(), pv.values(), now, tooNear));
+            if (!tooNear.isEmpty()) {
+                throw ApiException.validation(tooNear.get(0));
             }
             double before = geoArea(json.write("primary".equals(in.part()) ? c.primary() : c.alternative()));
             RestationingContent next = new RestationingContent(c.kind(), c.start(), c.end(), c.scope(), c.occupants(), c.site(),
@@ -555,7 +565,7 @@ public class RestationingService {
             String sent = jdbc.sql("select checks::text from restationing_revision where request_id = :id order by n desc limit 1")
                     .param("id", id).query(String.class).optional().orElse(null);
             if (sent != null) {
-                return json.map(sent);
+                return named(ctx, json.map(sent));
             }
         }
         Optional<PolicyVersion> pv = r.policyVersion() == null ? policies.inForce(now) : policies.byVersion(r.policyVersion());
@@ -568,7 +578,26 @@ public class RestationingService {
         }
         Result res = r.extension() ? extensionChecks(r, pv.get().values(), now)
                 : checks.evaluate(r.purpose(), r.unit(), r.content(), pv.get().values(), pv.get().version(), now, pathOf(r));
-        return checkView(res, pv.get().version());
+        return named(ctx, json.map(json.write(checkView(res, pv.get().version()))));
+    }
+
+    /** Near ground is measured for everyone and named by its number; the unit's name goes only to who may see that unit (ADR-149). */
+    private Map<String, Object> named(AccessContext ctx, Map<String, Object> view) {
+        if (!(view.get("near") instanceof List<?> near) || near.isEmpty()) {
+            return view;
+        }
+        Set<UUID> mine = reach(ctx, Permission.VIEW);
+        Map<String, Object> out = new LinkedHashMap<>(view);
+        out.put("near", near.stream().map(x -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            ((Map<?, ?>) x).forEach((k, v) -> m.put(String.valueOf(k), v));
+            List<String> names = !(m.remove("units") instanceof List<?> ids) ? List.of()
+                    : ids.stream().map(i -> UUID.fromString(String.valueOf(i))).filter(mine::contains)
+                            .map(i -> hierarchy.unit(i).map(OrgUnit::name).orElse(null)).filter(java.util.Objects::nonNull).toList();
+            m.put("unit", names.isEmpty() ? null : String.join("، ", names));
+            return m;
+        }).toList());
+        return out;
     }
 
     // ---- submission -----------------------------------------------------------------------------------------
@@ -689,6 +718,11 @@ public class RestationingService {
             if (res.areaOverMax()) {
                 // the area beyond the maximum, sent for the final approver to decide (ADR-087)
                 detail.put("areaOverMax", Map.of("areaM2", Math.round(res.siteAreaM2()), "maxM2", Math.round(res.maxFootprintAreaM2())));
+            }
+            List<RestationingChecks.Near> close = res.near().stream().filter(x -> "WARN".equals(x.level())).toList();
+            if (!close.isEmpty()) {
+                // inside the warning distance, sent for the final approver to decide (ADR-149)
+                detail.put("near", close.stream().map(x -> Map.of("part", x.part(), "name", x.name(), "distanceM", x.distanceM())).toList());
             }
             if (res.needsDistanceException()) {
                 // O-17: the written reason of every distance exception, with the submission it belongs to; the final approver
@@ -1341,6 +1375,7 @@ public class RestationingService {
         }
         Instant stationedFrom = from;
         records.forEach((unit, record) -> insertAreas(r, unit, record, site, stationedFrom));
+        land.getObject().settled(site, c.scope(), id, siteGeo, ctx.personId(), now);
         String state = !c.temporary() ? "ACTIVATED_PERMANENT" : from.isAfter(now) ? "TEMPORARY_SCHEDULED" : "ACTIVE_TEMPORARY";
         jdbc.sql("""
                 update restationing_request set state = :st, activated_by = :by, activated_at = :now, site_id = :site, updated_at = :now,
@@ -2749,6 +2784,7 @@ public class RestationingService {
         m.put("maxFootprintAreaM2", Math.round(res.maxFootprintAreaM2()));
         m.put("areaOverMax", res.areaOverMax());
         m.put("siteConflicts", res.siteConflicts());
+        m.put("near", res.near());
         List<Map<String, Object>> legs = new ArrayList<>();
         List<Map<String, Object>> terrainAudit = new ArrayList<>();
         for (RestationingChecks.Leg l : res.legs()) {

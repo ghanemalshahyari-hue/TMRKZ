@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, IntegrationStatus, IntegrationView, OidcTestResult , AssistantView, AssistantForm, AssistantTestResult } from '../api/types';
 import { useApp } from '../lib/app';
+import { DirectoryDoctor } from './DirectoryDoctor';
 import { fullTime } from '../lib/dates';
 import {
   AD_PRESET,
@@ -160,6 +161,8 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
         الدخول اليدوي: يُتحقق من اسم المستخدم وكلمة المرور بربطٍ مباشر بالدليل عبر اتصال مؤمَّن (LDAPS أو StartTLS) بشهادة الجهة المصدرة.
         التغيير يسري فور الحفظ من غير إعادة تشغيل، ويتقدم على قيم ملف البيئة.
       </p>
+      {/* a trust added here is kept in this section too: the form is read again, so a later save does not drop it */}
+      <DirectoryDoctor onRepaired={() => (load(), onChanged())} />
       <div className="form-grid">
         {field('server', 'خادم الدليل', 'الاسم الذي صدرت له الشهادة')}
         <label className="field">
@@ -511,7 +514,7 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
 function AssistantSection({ onChanged }: { onChanged: () => void }) {
   const app = useApp();
   const [view, setView] = useState<AssistantView | null>(null);
-  const [form, setForm] = useState<AssistantForm>({ enabled: false, baseUrl: '', model: '', apiKey: '', timeoutSeconds: 60 });
+  const [form, setForm] = useState<AssistantForm>({ enabled: false, baseUrl: '', model: '', apiKey: '', timeoutSeconds: 60, readFiles: true });
   const [keyStored, setKeyStored] = useState(false);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<AssistantTestResult | null>(null);
@@ -526,6 +529,7 @@ function AssistantSection({ onChanged }: { onChanged: () => void }) {
         model: saved?.model ?? v.env?.model ?? '',
         apiKey: '',
         timeoutSeconds: saved?.timeoutSeconds ?? v.env?.timeoutSeconds ?? 60,
+        readFiles: saved?.readFiles ?? true,
       });
       setKeyStored(!!saved?.apiKeySet);
     } catch (e) { app.toast((e as Error).message); }
@@ -561,6 +565,10 @@ function AssistantSection({ onChanged }: { onChanged: () => void }) {
         <label className="field"><span>مهلة الاستجابة (ثانية)</span>
           <input type="number" min={5} max={300} value={form.timeoutSeconds ?? 60} onChange={(e) => setForm({ ...form, timeoutSeconds: Number(e.target.value) })} /></label>
       </div>
+      <label className="setting-row">
+        <span><b>قراءة المواقع من الملفات</b><small>يُرسل نص الملفات التي يرفعها المستخدمون إلى خادم النموذج أعلاه. الصور تُقرأ على هذا الخادم ولا تُرسل. عند الإيقاف لا يُرسل شيء.</small></span>
+        <input className="toggle" type="checkbox" checked={form.readFiles !== false} onChange={(e) => setForm({ ...form, readFiles: e.target.checked })} aria-label="قراءة المواقع من الملفات" />
+      </label>
       {problem && <div className="note red" style={{ marginTop: 10 }}>{problem}</div>}
       <div className="flex" style={{ gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
         <button className="button primary" disabled={busy || !!problem} onClick={() => act(() => api.saveIntegrationAssistant({ ...form, apiKey: form.apiKey?.length ? form.apiKey : undefined }), 'حُفظت إعدادات المساعد')}>حفظ</button>

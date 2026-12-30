@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { askReason, askSure } from '../components/ask';
 import { api } from '../api/client';
 import type { Delegation, Member, OrgDetail } from '../api/types';
-import { AddUserDialog } from '../components/access/AddUserDialog';
-import { addedText } from '../components/access/newUser';
+import { openAddUser } from '../components/access/addUserLink';
+import { UnitFormDialog } from '../components/access/UnitFormDialog';
 import { PermissionsDialog } from '../components/access/PermissionsDialog';
 import { PersonPicker } from '../components/access/pickers';
 import { MainUnitsDialog } from '../components/MainUnitsDialog';
 import { DeleteUnitDialog } from '../components/StartFresh';
 import { MainUnitCard } from '../components/MainUnitCard';
+import { UnitLandCard } from '../components/LandParts';
+import { AttachButton, AttachmentChips, useAttachments } from '../components/UnitAttachments';
 import { OrgSymbol, SymbolAssignment, SymbolLegend } from '../components/UnitSymbol';
 import { Icon } from '../components/ui';
 import { rememberReturn } from '../lib/returnContext';
@@ -21,8 +23,6 @@ import { counted } from '../lib/ago';
 import { stationingSiteHash } from '../lib/stationingLink';
 
 type DelegationForm = { membership: Member; delegateId: string; validFrom: string; validTo: string; reason: string };
-type UnitForm = { code: string; name: string; parentId: string };
-type UnitEditForm = { name: string; parentId: string };
 type LevelItem = { level: number; name: string; unitCount: number };
 
 const unitInHash = () => /^#org\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
@@ -35,13 +35,11 @@ export function OrgPage() {
   const [selected, setSelected] = useState<string | null>(unitInHash);
   const [loaded, setLoaded] = useState<OrgDetail | null>(null);
   const [delegations, setDelegations] = useState<Delegation[]>([]);
-  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [mains, setMains] = useState(false);
   const [delegationForm, setDelegationForm] = useState<DelegationForm | null>(null);
-  const [createUnitForm, setCreateUnitForm] = useState<UnitForm | null>(null);
-  const [editUnitForm, setEditUnitForm] = useState<UnitEditForm | null>(null);
+  const [unitForm, setUnitForm] = useState<'NEW' | 'EDIT' | null>(null);
   const [levels, setLevels] = useState<LevelItem[]>([]);
   const [levelName, setLevelName] = useState('');
   const [levelNum, setLevelNum] = useState(1);
@@ -53,6 +51,7 @@ export function OrgPage() {
     return () => window.removeEventListener('hashchange', on);
   }, []);
   const current = selected ?? orgs[0]?.id ?? null;
+  const attached = useAttachments(current, revision);
   // only the chosen unit's own data: while another loads, nothing on the page may name or act on the one before
   const detail = loaded?.org.id === current ? loaded : null;
 
@@ -120,21 +119,6 @@ export function OrgPage() {
     await run(() => api.revokeDelegation(d.id, reason), 'أُلغي التفويض؛ تتوقف الإجراءات المفوضة فوراً');
   };
 
-  const saveUnit = async () => {
-    if (!createUnitForm) return;
-    const f = createUnitForm;
-    if (!f.code.trim() || !f.name.trim()) return setFormError('أكمل رمز الوحدة واسمها.');
-    const ok = await run(() => api.createUnit({ code: f.code.trim(), name: f.name.trim(), parentId: f.parentId || undefined }), 'أُنشئت الوحدة');
-    if (ok) setCreateUnitForm(null);
-  };
-
-  const saveUnitEdit = async () => {
-    if (!editUnitForm || !current) return;
-    if (!editUnitForm.name.trim()) return setFormError('اسم الوحدة مطلوب.');
-    const ok = await run(() => api.updateUnit(current, { name: editUnitForm.name.trim(), parentId: editUnitForm.parentId || null }), 'حُدثت بيانات الوحدة');
-    if (ok) setEditUnitForm(null);
-  };
-
   const retireUnit = async () => {
     if (!current) return;
     const reason = await askReason('إيقاف الوحدة', { ok: 'إيقاف الوحدة' });
@@ -171,7 +155,7 @@ export function OrgPage() {
         actions={<>
           <span className="pill">{orgs.length} جهة ضمن نطاقك</span>
           {canAdmin && <button className="button compact" data-testid="org-main-units" onClick={() => setMains(true)}>الوحدات الرئيسية</button>}
-          {canAdmin && <button className="button compact primary" onClick={() => { setFormError(''); setCreateUnitForm({ code: '', name: '', parentId: current ?? '' }); }}>＋ وحدة جديدة</button>}
+          {canAdmin && <button className="button compact primary" onClick={() => setUnitForm('NEW')}>＋ وحدة جديدة</button>}
         </>}
       />
       <div className="org-layout">
@@ -199,6 +183,8 @@ export function OrgPage() {
               <OrgSymbol orgId={current} size={44} withText />
               <h2>{name}</h2>
             </div>
+            <AttachmentChips view={attached} />
+            {current && attached && <div className="flex" style={{ margin: '8px 0 6px' }}><AttachButton key={current} unit={{ id: current, name }} view={attached} /></div>}
             {app.can('CREATE_RESTATIONING') && current && (
               <div className="flex" style={{ gap: 8, margin: '8px 0 6px' }}>
                 {/* Owner UX consolidation §5 (20 Nov 2026): the unit → مساحة التمركز path, with the unit preselected. */}
@@ -214,7 +200,7 @@ export function OrgPage() {
             )}
             {canAdmin && detail && (
               <div className="flex" style={{ gap: 8, flexWrap: 'wrap', margin: '8px 0 6px' }}>
-                <button className="button compact" onClick={() => { setFormError(''); setEditUnitForm({ name: detail.org.name, parentId: detail.org.parentId ?? '' }); }}>تعديل الوحدة</button>
+                <button className="button compact" onClick={() => setUnitForm('EDIT')}>تعديل الوحدة</button>
                 {detail.org.status === 'ACTIVE' && <button className="button compact danger" onClick={retireUnit}>إيقاف الوحدة</button>}
                 {app.me.startFresh && current && <button className="button compact danger" data-testid="org-delete" onClick={() => setDeleting({ id: current, name: detail.org.name })}>حذف الوحدة وما يتبعها</button>}
               </div>
@@ -227,6 +213,7 @@ export function OrgPage() {
             </p>
             {detail && !detail.members.some((m) => m.active) && <p className="micro muted">لا أفراد نشطين في هذه الوحدة.</p>}
           </section>
+          {current && <UnitLandCard key={'land' + current} unitId={current} revision={revision} />}
           <section className="card">
             <div className="column-heading flex spread">
               <h3>أفراد الوحدة</h3>
@@ -234,7 +221,7 @@ export function OrgPage() {
                 <button
                   className="button compact primary"
                   data-testid="org-add-user"
-                  onClick={() => setAdding(true)}
+                  onClick={() => openAddUser({ id: current, name })}
                 >
                   ＋ إضافة مستخدم
                 </button>
@@ -407,18 +394,6 @@ export function OrgPage() {
         </div>
       </div>
 
-      {adding && current && (
-        <AddUserDialog
-          unit={{ id: current, name }}
-          onClose={() => setAdding(false)}
-          onAdded={(added, unit) => {
-            setAdding(false);
-            app.toast(addedText(added));
-            if (unit && unit.id !== current) setSelected(unit.id);
-            app.bump();
-          }}
-        />
-      )}
       {editing && <PermissionsDialog personId={editing} organizationId={current ?? undefined} onClose={() => setEditing(null)} onChanged={app.bump} />}
       {deleting && <DeleteUnitDialog unit={deleting} onClose={() => setDeleting(null)} onDeleted={() => (setDeleting(null), setSelected(null), app.bump())} />}
       {mains && <MainUnitsDialog onClose={() => setMains(false)} onOpen={(id) => (setMains(false), setSelected(id))} />}
@@ -470,52 +445,10 @@ export function OrgPage() {
         )}
       </Dialog>
 
-      {/* Create Unit Dialog */}
-      <Dialog open={!!createUnitForm} onClose={() => setCreateUnitForm(null)} className="small-dialog">
-        {createUnitForm && (
-          <>
-            <DialogHead title="وحدة جديدة" onClose={() => setCreateUnitForm(null)} />
-            <div className="dialog-content">
-              <label className="field"><span>رمز الوحدة</span><input dir="ltr" value={createUnitForm.code} onChange={(e) => setCreateUnitForm({ ...createUnitForm, code: e.target.value })} /></label>
-              <label className="field"><span>اسم الوحدة</span><input value={createUnitForm.name} onChange={(e) => setCreateUnitForm({ ...createUnitForm, name: e.target.value })} /></label>
-              <label className="field"><span>الوحدة الأم — اختياري</span>
-                <select value={createUnitForm.parentId} onChange={(e) => setCreateUnitForm({ ...createUnitForm, parentId: e.target.value })}>
-                  <option value="">بلا (جذر)</option>
-                  {orgs.map((o) => <option key={o.id} value={o.id}>{'—'.repeat(o.depth)} {o.name}</option>)}
-                </select>
-              </label>
-              <div className="error-text" role="alert">{formError}</div>
-            </div>
-            <div className="dialog-actions">
-              <button className="button primary" onClick={saveUnit}>إنشاء</button>
-              <button className="button" onClick={() => setCreateUnitForm(null)}>إلغاء</button>
-            </div>
-          </>
-        )}
-      </Dialog>
-
-      {/* Edit Unit Dialog */}
-      <Dialog open={!!editUnitForm} onClose={() => setEditUnitForm(null)} className="small-dialog">
-        {editUnitForm && (
-          <>
-            <DialogHead eyebrow="تعديل الوحدة" title={'تعديل ' + name} onClose={() => setEditUnitForm(null)} />
-            <div className="dialog-content">
-              <label className="field"><span>اسم الوحدة</span><input value={editUnitForm.name} onChange={(e) => setEditUnitForm({ ...editUnitForm, name: e.target.value })} /></label>
-              <label className="field"><span>الوحدة الأم</span>
-                <select value={editUnitForm.parentId} onChange={(e) => setEditUnitForm({ ...editUnitForm, parentId: e.target.value })}>
-                  <option value="">بلا (جذر)</option>
-                  {orgs.filter((o) => o.id !== current).map((o) => <option key={o.id} value={o.id}>{'—'.repeat(o.depth)} {o.name}</option>)}
-                </select>
-              </label>
-              <div className="error-text" role="alert">{formError}</div>
-            </div>
-            <div className="dialog-actions">
-              <button className="button primary" onClick={saveUnitEdit}>حفظ</button>
-              <button className="button" onClick={() => setEditUnitForm(null)}>إلغاء</button>
-            </div>
-          </>
-        )}
-      </Dialog>
+      {unitForm && (
+        <UnitFormDialog unit={unitForm === 'EDIT' && detail ? { id: detail.org.id, name: detail.org.name } : null}
+          parentId={(unitForm === 'EDIT' ? detail?.org.parentId : current) ?? ''} onClose={() => setUnitForm(null)} onSaved={() => setUnitForm(null)} />
+      )}
 
       {/* Level Management — shown below the main layout for CONFIGURE holders */}
       {canAdmin && (

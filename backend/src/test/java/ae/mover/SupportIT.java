@@ -146,7 +146,7 @@ class SupportIT extends IntegrationTest {
         assertThat(plain.toString()).doesNotContain("tmrkz://okf/how-to/add-user");
         assertThat(login("suser").get("/help/doc?resource=tmrkz://okf/how-to/add-user").status()).isEqualTo(404);
         JsonNode doc = login("suser").get("/help/doc?resource=tmrkz://okf/how-to/sign-in").body();
-        assertThat(doc.path("body").asText()).contains("الدخول الآلي بالحساب المؤسسي");
+        assertThat(doc.path("body").asText()).contains("الدخول الآلي برقم الــــ U");
         assertThat(login("sadmin").get("/help/status").body().path("refused").size()).isZero();
         assertThat(login("suser").get("/help/status").body().has("refused")).isFalse();
     }

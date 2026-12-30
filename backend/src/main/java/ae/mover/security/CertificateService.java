@@ -207,7 +207,7 @@ public class CertificateService {
         for (String kind : List.of("DIRECTORY", "OIDC")) {
             Map<String, Object> st = new LinkedHashMap<>();
             st.put("id", kind);
-            st.put("saved", settings.sectionSaved(kind));
+            st.put("saved", settings.holdsTrust(kind));
             st.put("server", settings.savedServer(kind));
             List<Map<String, Object>> certs = new ArrayList<>();
             try {
@@ -247,6 +247,45 @@ public class CertificateService {
             }
         }
         out.put("sessions", sessions);
+        return out;
+    }
+
+    // ---- why the directory's protected connection fails (ADR-144) ----------------------------------------------------------
+
+    /**
+     * Tries every address of the directory in force, sends no credential, changes nothing, and answers the exact reason of a refusal
+     * together with the certificates whose trust would lift it. Trusting them is the ordinary check and explicit application.
+     */
+    public Map<String, Object> probeDirectory(AccessContext ctx) {
+        require(ctx);
+        LdapProperties p = settings.ldap();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("configured", p.configured());
+        if (!p.configured()) {
+            out.put("ok", false);
+            out.put("message", "الدليل المؤسسي غير مهيأ: أكمل قسم الدليل في «إعدادات التكامل».");
+            out.put("addresses", List.of());
+            return out;
+        }
+        Instant now = clock.instant();
+        List<DirectoryProbe.Address> found = DirectoryProbe.run(p);
+        long good = found.stream().filter(DirectoryProbe.Address::ok).count();
+        long down = found.stream().filter(a -> "UNREACHABLE".equals(a.reason())).count();
+        boolean ok = good > 0 && good + down == found.size(); // an address that does not answer is told, not a refusal
+        out.put("ok", ok);
+        out.put("server", java.net.URI.create(p.url()).getHost());
+        out.put("message", ok ? "الاتصال المؤمَّن بالدليل سليم" + (down > 0 ? "؛ لا يرد من عناوينه " + down + "." : good > 1 ? " مع خوادمه كلها (" + good + ")." : ".")
+                : good > 0 ? "بعض خوادم الدليل مقبول وبعضها مرفوض (" + good + " من " + found.size() + ")؛ لذلك ينجح الاتصال مرة ويفشل مرة."
+                : found.stream().filter(a -> !"UNREACHABLE".equals(a.reason())).findFirst().or(() -> found.stream().findFirst())
+                        .map(DirectoryProbe.Address::message).orElse("لم يُجرَّب أي عنوان."));
+        out.put("addresses", found.stream().map(a -> DirectoryProbe.view(a, now)).toList());
+        List<X509Certificate> offer = DirectoryProbe.offer(found);
+        if (!offer.isEmpty()) {
+            StringBuilder pem = new StringBuilder();
+            offer.forEach(c -> pem.append(CertificateInspector.pem(c)));
+            out.put("offer", Map.of("certificates", offer.stream().map(c -> CertificateInspector.describe(c, now)).toList(), "pem", pem.toString(),
+                    "issuer", offer.stream().allMatch(c -> c.getBasicConstraints() >= 0)));
+        }
         return out;
     }
 
@@ -405,7 +444,7 @@ public class CertificateService {
         if (parsed.key() != null) {
             add(checks, "PRIVATE_KEY", "FAIL", "في الملفات مفتاح خاص؛ ثقة " + label + " تحتاج شهادات الجهات المصدرة وحدها، ولا يُحفظ المفتاح.");
         }
-        boolean saved = settings.sectionSaved(kind);
+        boolean saved = settings.holdsTrust(kind);
         if (!saved) {
             add(checks, "SECTION", "FAIL", "قسم " + label + " غير محفوظ في «إعدادات التكامل»: احفظه (أو استورده من ملف إعدادات) أولاً؛"
                     + " تُضاف الشهادات إلى ذلك القسم. (تبقى شهادات مجلد الثقة TMRKZ_TRUSTSTORE_DIR موثوقة كما هي.)");

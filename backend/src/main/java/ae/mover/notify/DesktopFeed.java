@@ -56,13 +56,16 @@ public class DesktopFeed {
             case "SUPPORT_REPLY" -> "تمركز — وصلك رد من الدعم الفني. افتح المنصة لعرض التفاصيل.";
             case "SUPPORT_RESOLVED" -> "تمركز — حُلّ بلاغك. أكّد الإغلاق أو أعد فتحه.";
             case "DUTY_PERMIT" -> "تمركز — صدر لك تصريح مناوبة. فعّله عند بدء المناوبة.";
+            case "FILE_READING" -> "تمركز — تحديث على قراءة الملفات. افتح المنصة لعرض التفاصيل.";
+            case "LAND_PART" -> "تمركز — تحديث على جزء مخصص من منطقة. افتح المنصة لعرض التفاصيل.";
+            case "UNIT_ATTACHMENT" -> "تمركز — تحديث على إلحاق وحدة. افتح المنصة لعرض التفاصيل.";
             default -> "تمركز — لديك إشعار جديد. افتح المنصة لعرض التفاصيل.";
         };
     }
 
     /** Where a click goes: the request list for a request, the re-stationing request for its information copy, else home. */
     static String url(String requestId, String body, String link) {
-        if (link != null && link.matches("^#[A-Za-z]{1,40}(/[0-9a-f-]{36})?$")) {
+        if (link != null && link.matches("^#[A-Za-z]{1,40}(/[a-z]{1,20})?(/[0-9a-f-]{36})?$")) {
             return "/" + link;
         }
         if (requestId != null) {

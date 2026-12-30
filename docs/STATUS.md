@@ -2109,3 +2109,35 @@ other site is, and names in requests not yet approved are not compared.
   every file read back, SHA256SUMS 1,136 files OK including the image parts; the guides name it (`docs/evidence/usb-20261229/usb-refresh.py`,
   `usb-verify.py`). Option F was rehearsed in a container without a network: a good start, and a failing start put back. The folder before it:
   `backups/usb-previous-20261218-070122-19a4f37`. Not on the VM yet: it brings V76 and V77 over 19a4f37, so back up the database first.
+
+## Adding a user as «تنقل»; «تعذر تأمين الاتصال» says why (29 Dec 2026; owner; ADR-144)
+- **The page** opens on the chosen unit's permission table. «إضافة مستخدم» is a small window for that unit: a number, or a User ID without HR; then the new row with its first permission in focus.
+  Units are made, edited, and deleted or stopped there too.
+- **The connection:** «إدارة النظام» ← «الهوية والدخول» ← «فحص الاتصال المؤمَّن» tries every server of the directory, says the reason, and can trust the issuer shown after its fingerprint is confirmed. V78.
+- **Tried from the screens** (`scenario/access-add.mjs`, `scenario/directory-trust.mjs`, fictional environment): both ways of adding, a manager, a unit made and renamed; the owner's message
+  reproduced by taking the test CA away, explained, repaired, and the sign-in working again without a restart.
+- **Open.** The cause on the VM is not known: nothing in this PC's logs shows it. A likely one is a domain controller whose issuer is not in the trust folder. The whole backend suite was not run. The affected classes pass; also passed: `journey3.mjs`,
+  the account, permission-request and appearance scenes of `direct.mjs` (its other scenes were not rerun), and the page in dark, on a phone and in Chromium 105 (`access-look.mjs`).
+
+## Certificates survive updates (29 Dec 2026; owner; ADR-145)
+- The browser update deleted the directory's trusted issuers (`ops/keycloak/truststores/*.pem`): reproduced on its own rules, then fixed; certificates and keys are now protected by kind.
+- `start.sh` saves the certificates to `backups/certificates` and puts back missing ones, also from earlier updates' backups; a temporary https certificate is made when there is none.
+- **Open.** Not on the VM. The update that brings it must go through CONNECT_VM option F: the VM's present update worker still has the old rules.
+
+## «إلحاق الوحدات», the first of four ordered additions (29 Dec 2026; owner; ADR-146)
+- One window as in «تنقل», open to «مدير صلاحيات الوحدة» without a separate right. A unit is recorded as being with another one, from «الوحدات» or «مركز الصلاحيات»: at once, with or without its sub-units, with an optional last day. Both sides are told, and the main unit sees where its units are. V79.
+- **Tried from the screens** (`scenario/attach.mjs`, fictional environment): attached, seen by the main unit, changed, seen by the host from its alert, seen by the operations approver, on a phone and in the dark theme, ended.
+- **Open.** The host's approval of a request on its land comes with the second addition (parts of a camp). Then the separation distance (the owner gave no numbers: they will be settings) and the reading of files.
+  The affected backend classes pass; the whole backend suite was not run. Not tried in the VM's older browser.
+
+## «قراءة المواقع من ملف», «أجزاء المناطق», «مسافة الأمان» (29 Dec 2026; owner; ADR-147, ADR-148, ADR-149)
+- **Files:** any number of files or a folder is read at the server with a progress bar; each file shows its state, count and error, and is read again alone. The person corrects, may give points a circle, and saves. V80…V82.
+- **Parts:** the operations approver gives a place in a camp or area to a sub-unit or an attached unit, without approval. The host approves an attached unit's request on its land. V83.
+- **Distance:** the nearest other ground is shown while drawing and in the checks, edge to edge. Two optional limits in «سياسة التمركز»; none is set. A sent request reserves its ground.
+- **Tried from the screens** on the fictional environment: `scenario/file-reading.mjs` with real local models, `scenario/parts.mjs`; the parts window also in Chromium 105.
+- **Checks.** The whole backend suite was run (574 tests): nine failed. Seven failed for the test copy (missing files, too many connections, one that passed when rerun) and pass on a complete copy. `FyiConfigurationIT` expected an older form of the notice and was corrected. One remains, also failing at 048eaaf: `OperationalPostureScaleIT` counts 5,006 index scans at 5,000 units where 50 is the limit; that computation takes 19 ms, but the whole page takes about 6.4 s there, nearly all of it permission confirmations. All screen tests pass (561).
+- **Simplest way (ADR-150, same day):** the land is cut by a drawn line, into equal pieces or by a shape; a press gives a piece; one press saves all. The map's lines are told apart. Clean rows of a read file are chosen from the start. `LandPartIT` 6/6, frontend 565/565, `scenario/parts.mjs` passed; the cut also tried in Chromium 105. The whole backend suite was not run again after this change. The owner has not reviewed it.
+- **Pictures read on the server (ADR-151, same day):** Tesseract and a small digit reader of our own replace the vision model; no picture leaves the server. 809 of 840 numbers right on 60 invented pages, none wrong without a mark; handwriting stays weak. The backend image has a new package: `pack-images.sh` must be run and the image file taken to the VM. The packed file was not made yet.
+- **Checks before the commit (30 Dec 2026).** The whole backend suite: 581 tests, six failed. Four were the test copy or the test database (map package and SQL files missing in the copy, connections used up: the limit is now 1,000)
+  and pass when rerun; `MatrixColumnsIT` met a department left by another test class and now sets it aside. `OperationalPostureScaleIT` remains, as before this work. Frontend 565/565.
+- **Open.** Nothing here is on the VM. The owner has not given the distance numbers, nor said whether the model server is inside the organisation's network.

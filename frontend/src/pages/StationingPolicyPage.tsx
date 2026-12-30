@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type {
+import type { Separation,
   HierarchyLevel,
   PolicyChange,
   StationingPolicyValues,
@@ -25,7 +25,7 @@ const POLICY_KEY: Record<string, string> = {
   alternative: 'منطقة الانتشار الفرعية', terrainSlopeClassification: 'تصنيف الانحدار', terrainAllowancesM: 'إضافات التضاريس',
   terrainClassPriority: 'أولوية فئات التضاريس', terrainAppliesTo: 'ما تنطبق عليه التضاريس', exception: 'تجاوز المسافة',
   crossBranch: 'إضافة وحدة من فرع آخر', routing: 'مراحل الاعتماد', footprintTerrainExtra: 'إضافة التضاريس لمساحة الموقع',
-  deploymentAreaDefault: 'منطقة الانتشار الافتراضية', slopeDisplay: 'عرض الانحدار', approvalStages: 'مراحل الاعتماد', areaOverMax: 'تجاوز الحد الأقصى للمنطقة',
+  deploymentAreaDefault: 'منطقة الانتشار الافتراضية', slopeDisplay: 'عرض الانحدار', approvalStages: 'مراحل الاعتماد', areaOverMax: 'تجاوز الحد الأقصى للمنطقة', separation: 'مسافة الأمان',
 };
 
 const AUTHORITIES: [StationingPolicyValues['crossBranch']['authorities'][number], string][] = [
@@ -95,6 +95,10 @@ export function StationingPolicyPage() {
   const set = (patch: Partial<StationingPolicyValues>) => {
     setValues({ ...values, ...patch });
     setCheck(null);
+  };
+  const setSeparation = (patch: Separation) => {
+    const next = { blockM: values.separation?.blockM ?? null, warnM: values.separation?.warnM ?? null, ...patch };
+    set({ separation: next.blockM == null && next.warnM == null ? null : next });
   };
   const classes = values.terrainSlopeClassification.classes;
   const slopeLimits = values.slopeDisplay ?? INITIAL_SLOPE_LIMITS;
@@ -249,6 +253,13 @@ export function StationingPolicyPage() {
               <label>النسبة المسموحة فوق أقصى مساحة (٪) <NumberField value={values.areaOverMax.tolerancePct ?? 0} onChange={(v) => set({ areaOverMax: { mode: 'LIMIT', tolerancePct: v ?? 0 } })} /></label>
             )}
             <small className="muted">يُطبَّق على طلبات مناطق الانتشار وإعادة التمركز؛ تحديد مواقع التمركز المبدئية بلا مسار اعتماد فيُرفض فيه ما يتجاوز أقصى مساحة.</small>
+          </fieldset>
+          {/* ADR-149: two limits, each optional; the distance itself is always shown */}
+          <fieldset className="rs-inline" data-testid="policy-separation">
+            <legend>مسافة الأمان بين المناطق (من الحافة إلى الحافة)</legend>
+            <label>مسافة المنع (م): الأقرب منها لا يُرسل <NumberField value={values.separation?.blockM ?? null} onChange={(v) => setSeparation({ blockM: v ?? null })} /></label>
+            <label>مسافة التنبيه (م): الأقرب منها يقرره المعتمد النهائي <NumberField value={values.separation?.warnM ?? null} onChange={(v) => setSeparation({ warnM: v ?? null })} /></label>
+            <small className="muted">اتركهما فارغين لعرض المسافة فقط دون منع أو تنبيه. لا تُطبَّق داخل الموقع الواحد، ولا على أرض الوحدة الملحق بها، ولا عند تسجيل المواقع القائمة في «تهيئة المواقع».</small>
           </fieldset>
           <label>
             الحد الأقصى لمساحة الموقع المقترح ({areaWord})

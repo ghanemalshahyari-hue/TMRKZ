@@ -68,6 +68,9 @@ if [ -z "$LDAP" ] || [ "$LDAP" = "ldap://openldap:389" ]; then
   fi
   [ -n "$(value TMRKZ_TRUSTSTORE_DIR)" ] || setenv TMRKZ_TRUSTSTORE_DIR ./ops/local/.generated/truststore
 fi
+# ADR-145: the certificates of this machine are copied to backups/certificates, and any that an update or a folder copy took away
+# are put back before anything starts; a problem here never stops the start
+sh ops/tls/keep-certificates.sh || echo "  note: the certificates could not be checked (sh ops/tls/keep-certificates.sh)"
 # data kept by an older version of this installation stays in Docker volumes until it is moved here (RUN.md section 7)
 if [ -z "$(ls -A data/db 2>/dev/null)" ] && docker volume inspect tmrkz-mover_db-data >/dev/null 2>&1; then
   echo "  note: data/db is empty, and an older TMRKZ database is in the Docker volume tmrkz-mover_db-data â€” RUN.md section 7"
@@ -231,6 +234,13 @@ state_of() {  # running/healthy, running/starting, running/unhealthy, exited/ â€
 }
 logs_since() { docker compose logs --no-color --no-log-prefix --since "$SINCE" "$1" 2>/dev/null || true; }
 SINCE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+# certificates put back above (ADR-145): what already runs is restarted once, so that it reads the folders as they are now
+if [ -f ops/local/.generated/certificates-restored ]; then
+  for s in backend keycloak proxy; do
+    [ -z "$(docker compose ps -q "$s" 2>/dev/null)" ] || docker compose restart "$s" >/dev/null 2>&1 || true
+  done
+  rm -f ops/local/.generated/certificates-restored
+fi
 docker compose up -d backend web-build keycloak \
   || stop_here "a server the application needs did not start (Compose names it above)" db db-init openfga-migrate openfga keycloak backend
 t=0
