@@ -31,7 +31,7 @@ mkdir -p "$VM/certs" "$VM/map-runtime" "$VM/ops/local/.generated" "$VM/backups/u
 cp ops/local/.generated/release-signing.pub "$VM/ops/local/.generated/release-trust.pub"
 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=invented directory issuer" -keyout "$BASE/x.key" -out "$VM/ops/keycloak/truststores/organisation-ca.pem" 2>/dev/null
 # every file «changed on this machine» since the last browser update, as the drag tool or option F leaves them
-(cd "$VM" && find backend/src/main frontend/src ops/update ops/local/workspace docs -type f | awk '{print "app\t0000000000000000000000000000000000000000000000000000000000000000\t1\t" $0}') > "$VM/backups/updates/installed-MANIFEST.tsv"
+(cd "$VM" && find backend/src/main frontend/src ops/update ops/local/workspace docs -type f | awk '{print "0000000000000000000000000000000000000000000000000000000000000000\t" $0}') > "$VM/backups/updates/installed-MANIFEST.tsv"
 NAME="$(cd "$VM" && docker compose config --no-interpolate 2>/dev/null | sed -n 's/^name: //p' | head -n 1)"
 [ "$NAME" = "tmrkz-vmsim" ] || { echo "refused: project «$NAME»"; exit 2; }
 (cd "$VM" && TMRKZ_IP=localhost TMRKZ_PORT="$PORT" sh start.sh)
