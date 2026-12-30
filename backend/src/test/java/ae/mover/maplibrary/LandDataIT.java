@@ -202,6 +202,15 @@ class LandDataIT extends IntegrationTest {
     }
 
     @Test
+    void theDatabaseGoingAwayIsNotTheFilesFault() {
+        assertThat(LandDataService.databaseAway(new RuntimeException(new java.sql.SQLException("could not write", "XX000")))).isTrue();
+        assertThat(LandDataService.databaseAway(new RuntimeException(new java.sql.SQLException("terminating connection", "57P01")))).isTrue();
+        assertThat(LandDataService.databaseAway(new RuntimeException(new java.sql.SQLException("closed", "08006")))).isTrue();
+        assertThat(LandDataService.databaseAway(new RuntimeException(new java.sql.SQLException("bad value", "22P02")))).isFalse();
+        assertThat(LandDataService.databaseAway(new IllegalStateException("stopped"))).isFalse();
+    }
+
+    @Test
     void aNewFileTakesThePlaceAndABadOneChangesNothing() throws Exception {
         UUID org = org("LNE", null);
         person("landadmin", "SYSTEM_ADMIN", org);

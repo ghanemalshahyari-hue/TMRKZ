@@ -64,6 +64,7 @@ public class LandDataService {
     private final TransactionTemplate tx;
     private final Path root;
     private final String shipped;
+    private static final long RETRY_MS = 15_000;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "land-data");
         t.setDaemon(true);
@@ -186,7 +187,39 @@ public class LandDataService {
         worker.execute(() -> load(no));
     }
 
+    /** Loads it; when the database went away in the middle, waits for it and begins again (three times in all). */
     private void load(int no) {
+        for (int i = 0; i < 20; i++) {
+            try {
+                attempt(no);
+                return;
+            } catch (RuntimeException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    return;
+                }
+                log.warn("land data {}: the database did not answer; trying again shortly: {}", no, e.toString());
+            }
+            try {
+                Thread.sleep(RETRY_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** The database stopped, restarted or refused the connection: nothing is wrong with the file. */
+    static boolean databaseAway(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.sql.SQLTransientConnectionException || t instanceof java.sql.SQLException q && q.getSQLState() != null
+                    && q.getSQLState().matches("(08|57P|58|XX).*")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void attempt(int no) {
         Integer attempts = jdbc.sql("update land_dataset set attempts = attempts + 1, percent = 0 where no = :n and state = 'WORKING' returning attempts")
                 .param("n", no).query(Integer.class).optional().orElse(null);
         if (attempts == null) {
@@ -204,6 +237,9 @@ public class LandDataService {
         } catch (MapFileException e) {
             fail(no, e.getMessage());
         } catch (Exception | OutOfMemoryError e) {
+            if (e instanceof RuntimeException away && databaseAway(e)) {
+                throw away;
+            }
             // a server that is stopping leaves it WORKING: it begins again when the server is back
             if (!Thread.currentThread().isInterrupted()) {
                 log.error("land data {}", no, e);
