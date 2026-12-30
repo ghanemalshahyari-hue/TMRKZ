@@ -532,19 +532,20 @@ public class AccessWorkspaceService {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", id.toString());
             row.put("displayName", p.get("display_name"));
-            row.put("employeeNo", shownNumber(no, (String) p.get("username")));
+            ae.mover.security.EmploymentContextResolver.Context who = employment.of(id);
+            row.put("employeeNo", ae.mover.security.EmploymentContextResolver.placeholder(no) && who.employeeNo() != null ? who.employeeNo()
+                    : shownNumber(no, (String) p.get("username")));
             String[] hrInfo = hr.getOrDefault(id, new String[2]);
             // from the source in force (the directory's own words while HR is not), the posting's title when it states none
-            Map<String, Object> who = employment.who(id);
-            row.put("rank", who.get("rank") != null ? who.get("rank") : hrInfo[0]);
-            row.put("position", who.get("position") != null ? who.get("position") : hrInfo[1]);
-            row.put("username", p.get("username"));
+            row.put("rank", who.rank() != null ? who.rank() : hrInfo[0]);
+            row.put("position", who.position() != null ? who.position() : hrInfo[1]);
+            row.put("username", p.get("username") != null ? p.get("username") : who.username());
             row.put("active", "ACTIVE".equals(p.get("status")));
             row.put("added", p.get("added"));
             row.put("acting", p.get("acting"));
             row.put("signedIn", p.get("signed_in"));
             row.put("asking", p.get("asking")); // the number of their open permission request, decided from «طلبات الصلاحيات»
-            row.put("withoutHr", no != null && no.startsWith(UnitMemberService.LOCAL_USER_PREFIX));
+            row.put("withoutHr", no != null && no.startsWith(UnitMemberService.LOCAL_USER_PREFIX) && who.employeeNo() == null);
             row.put("lock", personLock(ctx, id, (Boolean) p.get("bootstrap"), (Boolean) p.get("platform")));
             row.put("hrUnavailable", p.get("hr_unavailable"));
             row.put("accessDisabled", p.get("access_disabled"));

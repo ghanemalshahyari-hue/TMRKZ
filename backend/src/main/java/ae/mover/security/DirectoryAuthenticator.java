@@ -547,6 +547,75 @@ public class DirectoryAuthenticator {
         }
     }
 
+    /** Someone already registered, to be read again (ADR-159): their login, and the stable identifier their sign-in is linked by, if any. */
+    public record Target(java.util.UUID person, String login, String uuid) {
+    }
+
+    /** One person read: their entry, or null and why (NOT_FOUND, AMBIGUOUS, OTHER_ENTRY, UNREADABLE). */
+    public interface EachRead {
+        void accept(Target target, DirectoryUser user, String why);
+    }
+
+    /**
+     * Reads the entries of people already registered over one connection: the service account's, else the bind of
+     * {@code asLogin}/{@code asPassword}, used for this only. An entry with another stable identifier than the linked one is somebody
+     * else's and is not given. Stops, leaving the rest unread, when {@code budget} is over.
+     */
+    public void readEach(String asLogin, String asPassword, java.util.List<Target> targets, java.time.Duration budget, EachRead each)
+            throws DirectoryException {
+        LookupMode mode = lookupMode();
+        boolean typed = asLogin != null && !asLogin.isBlank() && asPassword != null && !asPassword.isEmpty() && asPassword.length() <= 1024;
+        if (mode == LookupMode.UNAVAILABLE || mode == LookupMode.OWN_ACCOUNT && !typed) {
+            throw new DirectoryException(Failure.NOT_CONFIGURED, "no directory account to read with", null);
+        }
+        checkAttributes(props().usernameAttribute());
+        LdapContext ctx;
+        if (mode == LookupMode.SERVICE_ACCOUNT) {
+            ctx = connect(props().bindDn(), props().bindCredential(), false);
+        } else {
+            String own = bare(asLogin.trim());
+            if (!DIRECT_LOGIN.matcher(own).matches()) {
+                throw invalid();
+            }
+            ctx = connect(props().directBindPattern().replace(LdapProperties.USERNAME_MARKER, own), asPassword, true);
+        }
+        try {
+            long until = System.nanoTime() + budget.toNanos();
+            int broken = 0;
+            for (Target t : targets) {
+                if (System.nanoTime() > until) {
+                    return;
+                }
+                String login = bare(t.login().trim().toLowerCase(Locale.ROOT));
+                DirectoryUser user = null;
+                String why = null;
+                try {
+                    if (!DIRECT_LOGIN.matcher(login).matches()) {
+                        why = "NOT_FOUND";
+                    } else {
+                        user = user(props().upnSuffix() != null ? uniqueAd(ctx, login, login + "@" + props().upnSuffix(), false)
+                                : unique(ctx, props().usernameAttribute(), login), login);
+                        if (t.uuid() != null && !t.uuid().equalsIgnoreCase(user.uuid())) {
+                            user = null;
+                            why = "OTHER_ENTRY";
+                        }
+                    }
+                    broken = 0;
+                } catch (DirectoryException e) {
+                    why = e.failure() == Failure.INVALID_CREDENTIALS ? "NOT_FOUND" : e.failure() == Failure.AMBIGUOUS ? "AMBIGUOUS" : "UNREADABLE";
+                } catch (NamingException e) {
+                    if (++broken >= 3) {
+                        throw translate(e); // the connection, not the person
+                    }
+                    why = "UNREADABLE";
+                }
+                each.accept(t, user, why);
+            }
+        } finally {
+            close(ctx);
+        }
+    }
+
     /**
      * Direct user bind (ADR-070): the person's own bind over the protected channel, then, on that same authenticated
      * connection, exactly one entry for the login under the users DN.

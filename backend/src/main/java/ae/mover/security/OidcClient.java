@@ -356,6 +356,11 @@ public class OidcClient {
         DirectoryProfile profile = new DirectoryProfile(single(claims, props().enterpriseKeyClaim()), single(claims, props().rankClaim()),
                 single(claims, props().positionClaim()), single(claims, props().unitIdClaim()), single(claims, props().unitNameClaim()),
                 single(claims, props().mainUnitIdClaim()), props().employmentClaims());
+        if (profile.rank() == null && profile.position() == null && profile.unitId() == null && profile.unitName() == null
+                && profile.mainUnitId() == null) {
+            // ADR-159: claims are named here but the provider sends none of them; what the directory stated earlier is not wiped
+            profile = new DirectoryProfile(profile.employeeNumber(), null, null, null, null, null, false);
+        }
         return new Identity(claims.getIssuer(), claims.getSubject(), enterpriseKey == null || enterpriseKey.isEmpty() ? null : enterpriseKey,
                 name, username, at, idToken, purpose, returnTo, sessionId, platform, profile);
     }

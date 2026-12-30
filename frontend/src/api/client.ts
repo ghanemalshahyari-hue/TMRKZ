@@ -135,7 +135,7 @@ import type {
   Permission,
   Scope,
   RoutingLevelValue,
- IntegrationView, IntegrationStatus, DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, OidcTestResult } from './types';
+ IntegrationView, IntegrationStatus, DirectoryRefreshResult, DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, OidcTestResult } from './types';
 
 export const API_BASE = '/api/v1';
 
@@ -1410,6 +1410,8 @@ export const api = {
   // «اربط بالتطبيق» (ADR-092 companion): create the person + identity link and place them in their unit (writes to the DB)
   connectIntegrationDirectory: (form: DirectoryForm, testLogin?: string, testPassword?: string) =>
     post<DirectoryConnectResult>('/settings/integration/directory/connect', { settings: form, testLogin, testPassword }),
+  // «تحديث بيانات المستخدمين» (ADR-159): everyone registered is read again from the directory with the settings in force
+  refreshDirectoryPeople: (login?: string, password?: string) => post<DirectoryRefreshResult>('/settings/integration/directory/refresh', { login, password }),
   integrationOidc: () => get<IntegrationView>('/settings/integration/oidc'),
   saveIntegrationOidc: (form: OidcForm) => put<IntegrationView>('/settings/integration/oidc', form),
   clearIntegrationOidc: () => del<IntegrationView>('/settings/integration/oidc'),

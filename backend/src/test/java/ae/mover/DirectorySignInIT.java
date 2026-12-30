@@ -379,6 +379,7 @@ class DirectorySignInIT extends IntegrationTest {
         JsonNode me = JSON.readTree(call(boot.cookie(), "GET", "/me", null).body());
         assertThat(me.path("permissions").toString()).contains("CONFIGURE", "MANAGE_ACCESS").doesNotContain("\"VIEW\"");
         UUID bootPerson = UUID.fromString(me.path("id").asText());
+        assertThat(resolver.of(bootPerson).employeeNo()).as("ADR-159: the first administrator's data is kept too").isEqualTo("E-" + uid("first"));
         assertThat(bootPerson).isNotEqualTo(directoryPerson);
         assertThat(jdbc.sql("select valid_to - valid_from from membership where person_id = :p").param("p", bootPerson).query(String.class).single())
                 .isEqualTo("3 days");
@@ -619,6 +620,80 @@ class DirectorySignInIT extends IntegrationTest {
         UUID late = unitWithId("SEENLATE", top, "SEEN-NONE-" + sfx);
         assertThat(all.get("/access/workspace/without-unit").body().findValuesAsText("id")).doesNotContain(lost);
         assertThat(listed(all, late, lost)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("REFRESH-1 whoever is registered already gets the directory's data without signing in; no permission, no move; the first administrator too (ADR-159)")
+    void registeredPeopleReadAgain() throws Exception {
+        UUID top = org("RFTOP", null);
+        UUID main = unitWithId("RF", top, "RF-" + sfx);
+        person("rfAdmin", role("RFALL", "ALL", "MANAGE_ACCESS", "CONFIGURE", "VIEW"), top);
+        person("rfMgr", role("RFMGR", "ORGANIZATION", "MANAGE_ACCESS", "CONFIGURE", "VIEW"), main);
+        Api admin = login("rfAdmin");
+        // added by their user number, never signed in: no number, rank or position, as in the owner's table
+        employee("rf1", "RF-" + sfx, "وحدة", "RF-" + sfx);
+        UUID added = UUID.randomUUID();
+        jdbc.sql("insert into person(id, employee_no, display_name, username, status, source) values (:id, :e, :l, :l, 'ACTIVE', 'LOCAL')")
+                .param("id", added).param("e", "USER-" + uid("rf1")).param("l", uid("rf1")).update();
+        membership(added, "REQUESTER", main, null);
+        // the first administrator: linked by the first sign-in, whose data was never kept
+        employee("rf2", "RF-" + sfx, "وحدة", "RF-" + sfx);
+        UUID boot = UUID.randomUUID();
+        jdbc.sql("insert into person(id, employee_no, display_name, status, source, bootstrap) values (:id, :e, 'مدير أول', 'ACTIVE', 'LOCAL', true)")
+                .param("id", boot).param("e", "BOOTSTRAP-" + uid("rf2")).update();
+        membership(boot, "REQUESTER", main, null);
+        // registered, and the directory does not know them
+        UUID gone = UUID.randomUUID();
+        jdbc.sql("insert into person(id, employee_no, display_name, username, status, source) values (:id, :e, :l, :l, 'ACTIVE', 'LOCAL')")
+                .param("id", gone).param("e", "USER-" + uid("rfgone")).param("l", uid("rfgone")).update();
+        JsonNode before = listed(admin, main, added.toString());
+        assertThat(before.path("withoutHr").asBoolean()).isTrue();
+        assertThat(before.path("rank").isNull()).isTrue();
+        long grants = count("select count(*) from membership where person_id = :p", added);
+
+        assertThat(login("rfMgr").post("/settings/integration/directory/refresh", Map.of()).status()).as("one unit's manager may not").isEqualTo(403);
+        Res r = admin.post("/settings/integration/directory/refresh", Map.of());
+        assertThat(r.status()).as(String.valueOf(r.body())).isEqualTo(200);
+        assertThat(r.body().path("updated").asInt()).isGreaterThanOrEqualTo(2);
+        assertThat(r.body().path("left").asInt()).isZero();
+        assertThat(r.body().path("skippedCount").asInt()).isPositive();
+
+        for (UUID p : java.util.List.of(added, boot)) {
+            JsonNode row = listed(admin, main, p.toString());
+            assertThat(row.path("rank").asText()).as(row.toString()).isEqualTo("نقيب");
+            assertThat(row.path("position").asText()).isEqualTo("ضابط عمليات");
+            assertThat(row.path("employeeNo").asText()).isEqualTo("E-" + uid(p.equals(added) ? "rf1" : "rf2"));
+            assertThat(row.path("withoutHr").asBoolean()).isFalse();
+            assertThat(row.path("signedIn").asBoolean()).as("read, not signed in").isFalse();
+        }
+        assertThat(listed(admin, main, added.toString()).path("displayName").asText()).isEqualTo("موظف rf1");
+        assertThat(count("select count(*) from membership where person_id = :p", added)).isEqualTo(grants);
+
+        // the unit in the directory changes: the refresh leaves it to their own sign-in
+        UUID next = unitWithId("RFNEXT", top, "RFNEXT-" + sfx);
+        Signed s = signIn(uid("rf1"), PASSWORD_OK);
+        assertThat(s.status()).as(String.valueOf(s.body())).isEqualTo(200);
+        assertThat(resolver.unitOf(added)).isEqualTo(main);
+        LDAP.modify("dn: uid=" + uid("rf1") + "," + PEOPLE, "changetype: modify", "replace: departmentNumber", "departmentNumber: RFNEXT-" + sfx, "-",
+                "replace: employeeType", "employeeType: رائد");
+        assertThat(admin.post("/settings/integration/directory/refresh", Map.of()).status()).isEqualTo(200);
+        assertThat(resolver.of(added).rank()).isEqualTo("رائد");
+        assertThat(resolver.unitOf(added)).isEqualTo(main);
+        signIn(uid("rf1"), PASSWORD_OK);
+        assertThat(resolver.unitOf(added)).isEqualTo(next);
+    }
+
+    @Test
+    @DisplayName("REFRESH-2 with HR in force, a person HR has no record of still shows the directory's rank and position (ADR-159)")
+    void directoryDataWhileHrIsInForce() throws Exception {
+        employee("rf3", "RFX-" + sfx, "وحدة", "RFX-" + sfx);
+        Signed s = signIn(uid("rf3"), PASSWORD_OK);
+        UUID id = UUID.fromString(JSON.readTree(call(s.cookie(), "GET", "/me", null).body()).path("id").asText());
+        jdbc.sql("update hr_source set enabled = true").update();
+        assertThat(resolver.mode()).isEqualTo(ae.mover.security.EmploymentContextResolver.Source.ORACLE);
+        assertThat(resolver.of(id).rank()).isEqualTo("نقيب");
+        assertThat(resolver.of(id).position()).isEqualTo("ضابط عمليات");
+        jdbc.sql("update hr_source set enabled = false").update();
     }
 
     @Test

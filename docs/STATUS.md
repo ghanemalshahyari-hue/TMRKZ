@@ -2191,3 +2191,9 @@ Limits: which version the VM runs is not known here. The browser brings no new i
 ## «تحديد مواقع التمركز المبدئية» opens on its first screen (30 Dec 2026; owner)
 
 The tab opened straight inside the new-site form, so a person had to press «رجوع» first (a choice of 17 Nov 2026, now reversed by the owner). It opens on «ماذا تريد أن تفعل؟» with three rows, each saying when to use it: «＋ موقع جديد», «من ملف», «موقع مسجل» (goes to the search of the list). The new-site button beside a site’s card keeps its words on narrow screens (it was a bare «+»). The form opens only when asked for. Checked with `tests/acceptance/scenario/setup-start.mjs` on the fictional environment. Not on the VM yet.
+
+## Number, rank and position of people already registered (30 Dec 2026; owner; ADR-159)
+
+The owner's table showed people without number, rank or position although the variables were chosen. Causes and the fix are in ADR-159: «تحديث بيانات المستخدمين», also part of saving the choice. On the local copy (:8088, V89) and the fictional environment. The ten classes the change touches pass; the whole backend suite was not run.
+
+Limits: not on the VM yet; which of the causes applies to each person there is shown by the button's own answer.

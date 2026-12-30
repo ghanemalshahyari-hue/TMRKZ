@@ -205,6 +205,7 @@ public class AuditService {
             Map.entry("DB_MIGRATION_RUN", "تنفيذ ترحيل قاعدة البيانات"),
             Map.entry("DB_MIGRATION_VALIDATED", "التحقق من نسخة الترحيل"),
             Map.entry("DIRECTORY_USER_CONNECTED", "ربط مستخدم من الدليل"),
+            Map.entry("DIRECTORY_PEOPLE_REFRESHED", "تحديث بيانات المستخدمين من الدليل"),
             Map.entry("DUTY_PERMIT_ACTIVATED", "تفعيل تصريح مناوبة"),
             Map.entry("DUTY_PERMIT_ENDED", "إنهاء تصريح مناوبة"),
             Map.entry("DUTY_PERMIT_ISSUED", "إصدار تصريح مناوبة"),

@@ -1124,6 +1124,8 @@ export type IntegrationStatus = { directory: { state: 'UP' | 'DOWN' | 'NOT_CONFI
 export type DirectoryTestResult = { ok: boolean; step: string; message: string; dn?: string | null; displayName?: string | null; url: string; direct: boolean; elapsedMs: number };
 export type DirectoryInspectAttr = { name: string; values: string[]; binary: boolean };
 export type DirectoryInspectResult = { ok: boolean; step: string; message: string; dn?: string | null; displayName?: string | null; attributes: DirectoryInspectAttr[]; url: string; elapsedMs: number };
+export type DirectoryRefreshResult = { total: number; updated: number; withoutRank: number; withoutPosition: number; skippedCount: number; left: number;
+  skipped: { name: string; login: string; reason: 'NOT_FOUND' | 'AMBIGUOUS' | 'OTHER_ENTRY' | 'UNREADABLE' }[] };
 export type DirectoryConnectResult = { ok: boolean; message: string; personId?: string | null; displayName?: string | null; employeeNumber?: string | null; username?: string | null; unitName?: string | null; matchedBy: 'ID' | 'NAME' | 'AMBIGUOUS' | 'NONE' };
 export type OidcTestResult = { ok: boolean; step: string; message: string; issuer: string | null; statedIssuer?: string | null; keys?: number | null; redirectUri: string | null; elapsedMs: number };
 /** ADR-056 + ADR-092 (owner, 20 Nov 2026): the AI model of «المساعد الذكي» as it comes from the settings endpoint. */

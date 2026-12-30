@@ -104,6 +104,7 @@ public class IdentityService {
                 if (m.person() != null) {
                     return replaceBootstrap((UUID) linked.get("id"), person, m.person());
                 }
+                employment.record(person, id); // ADR-159: their number, rank and position are shown like anyone's
                 return person;
             }
             if (DIRECTORY.equals(linked.get("method")) && holdsNothing(person)) {
@@ -256,6 +257,22 @@ public class IdentityService {
                   and (lower(p.display_name) = lower(p.username)
                        or exists (select 1 from person_directory_profile d where d.person_id = p.id and d.display_name = p.display_name))""")
                 .param("n", name).param("p", person).update();
+    }
+
+    /**
+     * What the directory states now about someone already registered (ADR-159), as their sign-in would record it, except that nobody
+     * is moved to another unit and nobody is listed as signed in.
+     */
+    @Transactional
+    public void refreshed(UUID person, DirectoryAuthenticator.DirectoryUser u, String issuer) {
+        OidcClient.Identity id = new OidcClient.Identity(issuer, u.uuid(), null, u.displayName(), u.username(), clock.instant(), null,
+                "DIRECTORY_REFRESH", "/", null, false, u.profile());
+        // someone added by User ID is recognised at their first sign-in by «USER-login»: until then only the screens show the number
+        if (jdbc.sql("select count(*) from identity_link where person_id = :p").param("p", person).query(Integer.class).single() > 0) {
+            numberFromDirectory(person, id);
+        }
+        nameFromDirectory(person, id);
+        employment.refresh(person, id);
     }
 
     /** The person a first directory sign-in created for this login (ADR-068), if any and still LOCAL. */
@@ -554,6 +571,7 @@ public class IdentityService {
         }
         jdbc.sql("update bootstrap_admin set used_at = :now, person_id = :p where login = :l")
                 .param("now", Db.ts(now)).param("p", person).param("l", login).update();
+        employment.record(person, id);
         audit.system("BOOTSTRAP_ADMIN_CREATED", "PERSON", person.toString(), id.displayName(), Map.of("login", login, "validHours", 72));
         return person;
     }

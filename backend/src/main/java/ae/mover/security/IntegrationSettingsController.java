@@ -37,15 +37,18 @@ public class IntegrationSettingsController {
     private final IntegrationSettingsService settings;
     private final DirectoryAuthenticator directory;
     private final DirectoryConnectService connect;
+    private final DirectoryRefreshService refresh;
     private final ae.mover.assistant.AssistantTester assistantTester;
     private final OidcClient oidc;
 
     public IntegrationSettingsController(AccessService access, IntegrationSettingsService settings, DirectoryAuthenticator directory,
-                                         DirectoryConnectService connect, OidcClient oidc, ae.mover.assistant.AssistantTester assistantTester) {
+                                         DirectoryConnectService connect, OidcClient oidc, ae.mover.assistant.AssistantTester assistantTester,
+                                         DirectoryRefreshService refresh) {
         this.access = access;
         this.settings = settings;
         this.directory = directory;
         this.connect = connect;
+        this.refresh = refresh;
         this.assistantTester = assistantTester;
         this.oidc = oidc;
     }
@@ -140,6 +143,21 @@ public class IntegrationSettingsController {
         out.put("unitName", r.unitName());
         out.put("matchedBy", r.matchedBy());
         return out;
+    }
+
+    /** The account the directory is read with when there is no service account; never stored. */
+    public record DirectoryReader(String login, String password) {
+
+        @Override
+        public String toString() {
+            return "DirectoryReader[]";
+        }
+    }
+
+    /** «تحديث بيانات المستخدمين» (ADR-159): everyone already registered is read again with the settings in force. */
+    @PostMapping("/directory/refresh")
+    public Map<String, Object> refreshPeople(Actor actor, @RequestBody(required = false) DirectoryReader in) {
+        return refresh.refresh(access.context(actor), in == null ? null : in.login(), in == null ? null : in.password());
     }
 
     /**

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, IntegrationStatus, IntegrationView, OidcTestResult , AssistantView, AssistantForm, AssistantTestResult } from '../api/types';
+import type { DirectoryRefreshResult, DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, IntegrationStatus, IntegrationView, OidcTestResult , AssistantView, AssistantForm, AssistantTestResult } from '../api/types';
 import { useApp } from '../lib/app';
 import { DirectoryDoctor } from './DirectoryDoctor';
 import { DirectoryVariables } from './DirectoryVariables';
@@ -82,6 +82,27 @@ function EnvRow({ env, keys }: { env: Record<string, unknown>; keys: [string, st
   );
 }
 
+const NOT_READ: Record<DirectoryRefreshResult['skipped'][number]['reason'], string> = {
+  NOT_FOUND: 'لا يوجد في الدليل بهذا الاسم',
+  AMBIGUOUS: 'أكثر من سجل بهذا الاسم',
+  OTHER_ENTRY: 'السجل في الدليل ليس لصاحب هذا الحساب',
+  UNREADABLE: 'تعذرت قراءة سجله',
+};
+
+/** What the refresh did, and for whom nothing came, with the reason. */
+function RefreshResult({ r }: { r: DirectoryRefreshResult }) {
+  return (
+    <div className={'note ' + (r.skippedCount || r.withoutRank || r.withoutPosition || r.left ? 'orange' : '')} style={{ marginTop: 10 }} data-testid="directory-refresh-result">
+      <b>حُدّث {r.updated} من {r.total}.</b>
+      {r.withoutRank > 0 && <div>{r.withoutRank} دون رتبة: متغير الرتبة فارغ لهم في الدليل، أو اختير متغير غير صحيح.</div>}
+      {r.withoutPosition > 0 && <div>{r.withoutPosition} دون منصب: متغير المنصب فارغ لهم في الدليل، أو اختير متغير غير صحيح.</div>}
+      {r.left > 0 && <div>بقي {r.left}: اضغط الزر مرة أخرى لإكمالهم.</div>}
+      {r.skippedCount > 0 && <div>لم يُحدَّث {r.skippedCount}:</div>}
+      {r.skipped.map((s) => <div key={s.login} className="micro">{s.name} (<bdi dir="ltr">{s.login}</bdi>): {NOT_READ[s.reason]}</div>)}
+    </div>
+  );
+}
+
 function DirectorySection({ live, onChanged }: { live: IntegrationStatus['directory'] | null; onChanged: () => void }) {
   const app = useApp();
   const [view, setView] = useState<IntegrationView | null>(null);
@@ -91,6 +112,7 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
   const [test, setTest] = useState<DirectoryTestResult | null>(null);
   const [inspect, setInspect] = useState<DirectoryInspectResult | null>(null);
   const [connected, setConnected] = useState<DirectoryConnectResult | null>(null);
+  const [refreshed, setRefreshed] = useState<DirectoryRefreshResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [showEnv, setShowEnv] = useState(false);
 
@@ -122,6 +144,19 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
     setConnected(null);
   };
   const save = () => act(async () => { setView(await api.saveIntegrationDirectory(form)); setForm({ ...form, bindPassword: '' }); onChanged(); }, 'حُفظت إعدادات الدليل المؤسسي وسرت فوراً');
+  // everyone already registered is read again (ADR-159): by the service account, else by the account typed for the test
+  const serviceAccount = passwordStored && !!((view?.saved ?? view?.env) as { bindDn?: string | null } | null)?.bindDn;
+  const canRefresh = serviceAccount || (!!testLogin.trim() && !!testPassword);
+  const unsaved = !view || JSON.stringify({ ...form, bindPassword: '' }) !== JSON.stringify({ ...inForce(view), bindPassword: '' });
+  const readAgain = async () => setRefreshed(await api.refreshDirectoryPeople(testLogin.trim() || undefined, testPassword || undefined));
+  const saveAndRefresh = () => act(async () => {
+    setRefreshed(null);
+    const v = await api.saveIntegrationDirectory(form);
+    setView(v);
+    setForm(inForce(v));
+    onChanged();
+    if (canRefresh) await readAgain();
+  }, canRefresh ? 'حُفظ الاختيار وحُدّثت بيانات المستخدمين' : 'حُفظ الاختيار وسرى فوراً');
   /** One press: the connection; and with a user name, everything the directory holds about them, then their own sign-in. */
   const run = () => act(async () => {
     setTest(null);
@@ -274,7 +309,7 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
           </div>
           {inspect.ok && (
             <>
-              <DirectoryVariables form={form} saved={view && view.source !== 'NONE' ? inForce(view) : null} variables={inspect.attributes} busy={busy || !!problem} onPick={pick} onSave={save} />
+              <DirectoryVariables form={form} saved={view && view.source !== 'NONE' ? inForce(view) : null} variables={inspect.attributes} busy={busy || !!problem} onPick={pick} onSave={saveAndRefresh} refreshes={canRefresh} />
               <div className="int-connect">
                 <b>اربط هذا المستخدم بالتطبيق</b>
                 <small className="muted">
@@ -306,6 +341,23 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
               </div>
             </div>
           )}
+        </div>
+      )}
+      {view && view.source !== 'NONE' && (
+        <div className="int-connect" style={{ marginTop: 12 }} data-testid="directory-people">
+          <b>بيانات المستخدمين المسجلين</b>
+          <small className="muted">
+            يقرأ من الدليل الرقم والاسم والرتبة والمنصب لكل المسجلين دفعة واحدة، دون انتظار دخول كل شخص. لا يغيّر أي صلاحية ولا ينقل أحداً من وحدته.
+            {!serviceAccount && ' يُقرأ بالحساب المكتوب في خانتي الاختبار أعلاه، ولا تُحفظ كلمة مروره.'}
+          </small>
+          <div className="flex" style={{ gap: 10, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="button" className="button primary" data-testid="directory-refresh" disabled={busy || !canRefresh || unsaved}
+              onClick={() => act(async () => { setRefreshed(null); await readAgain(); })}>
+              {busy ? 'جارٍ التنفيذ…' : 'تحديث بيانات المستخدمين'}
+            </button>
+            {(unsaved || !canRefresh) && <span className="micro muted">{unsaved ? 'احفظ التغييرات أولاً.' : 'اكتب اسم مستخدم وكلمة مروره في خانتي الاختبار أعلاه.'}</span>}
+          </div>
+          {refreshed && <RefreshResult r={refreshed} />}
         </div>
       )}
       {showEnv && view && (

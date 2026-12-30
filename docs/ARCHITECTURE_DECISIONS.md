@@ -4390,3 +4390,19 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 - The buildings and roads file comes in two parts under 24 MB.
 
 **Limit.** The browser cannot bring new container images. Without the images of 30 Dec everything works except reading the words of pictures (ADR-151), which says so.
+
+## ADR-159 The directory's data of everyone already registered is read again (30 Dec 2026)
+
+**Context.** Owner, with photos of a unit's permission table: the variables were chosen (ADR-152), yet the military number, rank and position stay empty.
+
+**Found.** Four causes, each enough by itself. (1) A choice of variables took effect for a person only at their own next manual sign-in; nobody already registered was read again. (2) Someone added by user number who never signed in had no data at all. (3) The first administrator's sign-in returned before the directory's data was kept, so theirs stayed empty for ever. (4) With HR in force, a person HR has no record of was shown without the rank and position the directory states. Also, an identity provider with named claims that it does not send wiped what the directory had stated.
+
+**Decision.**
+- **«تحديث بيانات المستخدمين»** in the directory's settings reads number, name, rank and position of everyone registered, over one connection: the service account's when there is one, else the account typed for the test, used for that bind only (ADR-100: no service account is required). «حفظ الاختيار» does it in the same press when it can. The answer says how many came, how many have no rank or position in the directory, and who was not read and why.
+- It gives and takes no permission. A change of unit is still taken only at the person's own sign-in, because it ends what was held for the old unit. Someone who never signed in is not listed as signed in (V89, `signed_in`), and keeps the internal key their first sign-in is recognised by.
+- An entry whose stable identifier is not the one the account is linked to is somebody else's: not read, and said.
+- The first administrator's data is kept at every sign-in. HR still decides; what HR leaves empty, or a person it does not know, is shown as the directory states it. Claims that are never sent wipe nothing.
+
+**Limits.** Whoever may configure and manages access over everything may press it. 60 seconds a press, the people without data first; the rest by another press. People signing in only through Keycloak, with no claims and no service account, get their data by this press. The owner's own directory was not available.
+
+**Evidence.** `DirectorySignInIT` REFRESH-1, REFRESH-2, `ActiveDirectoryDirectBindTest.readEveryoneAgain`, `scenario/people-refresh.mjs`.

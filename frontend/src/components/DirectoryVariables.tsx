@@ -7,7 +7,7 @@ const short = (s: string) => (s.length > 60 ? s.slice(0, 60) + '…' : s);
  * The variables the directory returned for the test user, and which of them the app reads for each of its fields (ADR-152).
  * Every choice shows its real value beside it, so the right one is recognised by looking. Nothing is saved until «حفظ الاختيار».
  */
-export function DirectoryVariables({ form, saved, variables, busy, onPick, onSave }: {
+export function DirectoryVariables({ form, saved, variables, busy, onPick, onSave, refreshes }: {
   form: DirectoryForm;
   /** the names in force now, to say what changed; null when no directory is set up yet */
   saved: DirectoryForm | null;
@@ -15,6 +15,8 @@ export function DirectoryVariables({ form, saved, variables, busy, onPick, onSav
   busy: boolean;
   onPick: (p: Partial<DirectoryForm>) => void;
   onSave: () => void;
+  /** the save also reads everyone already registered again (ADR-159) */
+  refreshes: boolean;
 }) {
   const [words, setWords] = useState('');
   const name = (key: keyof DirectoryForm) => String(form[key] ?? '').trim();
@@ -65,7 +67,7 @@ export function DirectoryVariables({ form, saved, variables, busy, onPick, onSav
       )}
       <div className="flex" style={{ gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
         <button type="button" className="button primary" data-testid="directory-pick-save" disabled={busy || !changed.length} onClick={onSave}>
-          حفظ الاختيار
+          {refreshes ? 'حفظ الاختيار وتحديث المستخدمين' : 'حفظ الاختيار'}
         </button>
         <span className="micro muted" data-testid="directory-pick-state">
           {changed.length ? 'لم يُحفظ بعد: ' + changed.map((f) => f.label).join('، ') : 'هذا هو المستخدم حالياً.'}

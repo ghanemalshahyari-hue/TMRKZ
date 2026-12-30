@@ -67,6 +67,11 @@ public class EmploymentContextResolver {
     /** Placeholder employee number of a directory person whose directory entry carries none (person.employee_no is required). */
     public static final String DIRECTORY_NUMBER_PREFIX = "DIR-";
 
+    /** A number of our own making, never one a person carries: a first sign-in without one, a User ID, the first administrator. */
+    public static boolean placeholder(String number) {
+        return number != null && (number.startsWith(DIRECTORY_NUMBER_PREFIX) || number.startsWith("USER-") || number.startsWith("BOOTSTRAP-"));
+    }
+
     private final JdbcClient jdbc;
     private final Clock clock;
     private final AuditService audit;
@@ -186,13 +191,14 @@ public class EmploymentContextResolver {
         Instant observed;
         String mainId = null;
         String mainName = null;
-        if (mode == Source.ORACLE) {
-            rank = text(h, "rank_name");
-            position = text(h, "position_title");
+        if (mode == Source.ORACLE && h != null) {
+            // HR first; what its record leaves empty is shown as the directory states it (ADR-159)
+            rank = first(text(h, "rank_name"), text(d, "rank"));
+            position = first(text(h, "position_title"), text(d, "position"));
             observed = jdbc.sql("select published_at from hr_snapshot where status = 'PUBLISHED'").query().listOfRows().stream()
                     .findFirst().map(r -> Db.toInstant(r.get("published_at"))).orElse(null);
         } else {
-            // the directory in force; what it does not state (attribute not configured) is read from an earlier Oracle record
+            // the directory in force, or a person HR has no record of; what it does not state (attribute not configured) is read from an earlier Oracle record
             rank = first(text(d, "rank"), text(h, "rank_name"));
             position = first(text(d, "position"), text(h, "position_title"));
             observed = d == null ? null : Db.toInstant(d.get("observed_at"));
@@ -217,7 +223,7 @@ public class EmploymentContextResolver {
             }
         }
         String number = (String) p.get("employee_no");
-        if (number != null && (number.startsWith(DIRECTORY_NUMBER_PREFIX) || number.startsWith("USER-"))) {
+        if (placeholder(number)) {
             number = mode == Source.LDAP || h == null ? text(d, "employee_number") : null; // a placeholder, never shown as a number
         }
         String username = first(text(h, "domain_account"), first((String) p.get("username"), text(d, "username")));
@@ -235,13 +241,29 @@ public class EmploymentContextResolver {
         Source mode = mode();
         // the directory in force (Mode A): the unit it placed the person in before this sign-in, to see a move (owner §23)
         Placement was = mode == Source.LDAP ? placement(person, Source.LDAP, profile(person), null) : null;
+        record(person, id);
+        if (mode == Source.ORACLE) {
+            checkAgreement(person);
+        } else if (was != null && was.origin() == UnitOrigin.SOURCE && pr.employment()) {
+            Placement now = placement(person, Source.LDAP, profile(person), null);
+            if (now.origin() == UnitOrigin.SOURCE && now.org() != null && !now.org().equals(was.org())
+                    && (was.byId() && now.byId() || !sameLine(was.org(), now.org()))) {
+                seats.getObject().directoryMove(person, was.org(), now.org(), clock.instant());
+                place(person);
+            }
+        }
+    }
+
+    /** What the directory stated at a sign-in, kept as it is; no seat or permission follows from it. */
+    public void record(UUID person, OidcClient.Identity id) {
+        DirectoryProfile pr = id.profile();
         jdbc.sql("""
                 insert into person_directory_profile(person_id, issuer, username, employee_number, display_name, rank, position,
                                                      unit_external_id, unit_name, main_unit_external_id, main_unit_name, observed_at)
                 values (:p, :i, :u, :e, :n, :r, :pos, :unit, :uname, :main, :mname, :now)
                 on conflict (person_id) do update set issuer = excluded.issuer, username = excluded.username,
                   employee_number = coalesce(excluded.employee_number, person_directory_profile.employee_number),
-                  display_name = excluded.display_name, observed_at = excluded.observed_at""")
+                  display_name = excluded.display_name, observed_at = excluded.observed_at, signed_in = true""")
                 .param("p", person).param("i", id.issuer()).param("u", ae.mover.authz.UnitMemberService.normalLogin(id.username()))
                 .param("e", pr.employeeNumber()).param("n", DirectoryProfile.clean(id.displayName())).param("r", pr.rank())
                 .param("pos", pr.position()).param("unit", pr.unitId()).param("uname", pr.unitName()).param("main", pr.mainUnitId())
@@ -254,16 +276,29 @@ public class EmploymentContextResolver {
                     .param("main", pr.mainUnitId()).param("mname", pr.mainUnitName()).param("p", person).update();
         }
         place(person);
-        if (mode == Source.ORACLE) {
-            checkAgreement(person);
-        } else if (was != null && was.origin() == UnitOrigin.SOURCE && pr.employment()) {
-            Placement now = placement(person, Source.LDAP, profile(person), null);
-            if (now.origin() == UnitOrigin.SOURCE && now.org() != null && !now.org().equals(was.org())
-                    && (was.byId() && now.byId() || !sameLine(was.org(), now.org()))) {
-                seats.getObject().directoryMove(person, was.org(), now.org(), clock.instant());
-                place(person);
-            }
-        }
+    }
+
+    /**
+     * The same person's data read again without their sign-in (ADR-159): number, name, rank and position. Their unit is taken only when
+     * none was ever stated: a change of unit ends what was held for the old one, and that is decided at their own sign-in.
+     */
+    public void refresh(UUID person, OidcClient.Identity id) {
+        DirectoryProfile pr = id.profile();
+        jdbc.sql("""
+                insert into person_directory_profile(person_id, issuer, username, employee_number, display_name, rank, position, observed_at, signed_in)
+                values (:p, :i, :u, :e, :n, :r, :pos, :now, false)
+                on conflict (person_id) do update set rank = excluded.rank, position = excluded.position,
+                  employee_number = coalesce(excluded.employee_number, person_directory_profile.employee_number),
+                  display_name = coalesce(excluded.display_name, person_directory_profile.display_name)""")
+                .param("p", person).param("i", id.issuer()).param("u", ae.mover.authz.UnitMemberService.normalLogin(id.username()))
+                .param("e", pr.employeeNumber()).param("n", DirectoryProfile.clean(id.displayName())).param("r", pr.rank())
+                .param("pos", pr.position()).param("now", Db.ts(clock.instant())).update();
+        jdbc.sql("""
+                update person_directory_profile set unit_external_id = :unit, unit_name = :uname, main_unit_external_id = :main, main_unit_name = :mname
+                where person_id = :p and unit_external_id is null and unit_name is null and main_unit_external_id is null""")
+                .param("unit", pr.unitId()).param("uname", pr.unitName()).param("main", pr.mainUnitId()).param("mname", pr.mainUnitName())
+                .param("p", person).update();
+        place(person);
     }
 
     /**
@@ -285,7 +320,7 @@ public class EmploymentContextResolver {
     public List<UUID> withoutUnit() {
         String sql = """
                 select d.person_id from person_directory_profile d join person p on p.id = d.person_id and p.status = 'ACTIVE' and not coalesce(p.bootstrap, false)
-                where d.placed_org_id is null and not p.access_disabled
+                where d.placed_org_id is null and d.signed_in and not p.access_disabled
                   and not exists (select 1 from identity_link l where l.person_id = p.id and l.method = 'PLATFORM')
                   and not exists (select 1 from membership m where m.person_id = p.id and (m.valid_to is null or m.valid_to > now()))
                 order by d.observed_at desc limit 200""";

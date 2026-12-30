@@ -266,4 +266,22 @@ class ActiveDirectoryDirectBindTest {
             assertThat(u.profile().unitId()).isNull();
         }
     }
+
+    @Test
+    @DisplayName("ADR-159: with no service account, one person's own bind reads everyone registered again; whoever does not match is told why")
+    void readEveryoneAgain() throws Exception {
+        DirectoryAuthenticator auth = new DirectoryAuthenticator(props(null, null, "employeeID", "objectGUID", "user", "MilNumber", STAFF, "corp.test"));
+        Map<String, String> got = new java.util.LinkedHashMap<>();
+        List<DirectoryAuthenticator.Target> people = List.of(new DirectoryAuthenticator.Target(null, "u12345", null),
+                new DirectoryAuthenticator.Target(null, "5002", "00112233445566778899aabbccddeeff"), new DirectoryAuthenticator.Target(null, "nobody", null),
+                new DirectoryAuthenticator.Target(null, "jdoe", "00112233445566778899aabbccddeeff"), new DirectoryAuthenticator.Target(null, "7003", null));
+        DirectoryAuthenticator.EachRead keep = (t, u, why) -> got.put(t.login(), u == null ? why : u.profile().rank() + "/" + u.profile().position() + "/" + u.employeeNumber());
+        auth.readEach("jdoe", PASSWORD, people, java.time.Duration.ofSeconds(20), keep);
+        assertThat(got).containsEntry("u12345", "Rank of u12345/Position/M-u12345").containsEntry("5002", "Rank of u12345/Position/M-u12345")
+                .containsEntry("nobody", "NOT_FOUND").containsEntry("jdoe", "OTHER_ENTRY").containsEntry("7003", "AMBIGUOUS");
+        assertThatThrownBy(() -> auth.readEach("jdoe", "wrong", people, java.time.Duration.ofSeconds(20), keep))
+                .isInstanceOfSatisfying(DirectoryException.class, e -> assertThat(e.failure()).isEqualTo(Failure.INVALID_CREDENTIALS));
+        assertThatThrownBy(() -> auth.readEach(null, null, people, java.time.Duration.ofSeconds(20), keep))
+                .isInstanceOfSatisfying(DirectoryException.class, e -> assertThat(e.failure()).isEqualTo(Failure.NOT_CONFIGURED));
+    }
 }
