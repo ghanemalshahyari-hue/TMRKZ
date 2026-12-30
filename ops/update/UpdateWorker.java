@@ -208,8 +208,9 @@ public class UpdateWorker {
                     flags.add("CONFIG");
                     flags.add("NEEDS_RESTART");
                 }
+                // named so since ADR-158: pages before ADR-137 left files flagged LOCALLY_MODIFIED out, which made half a release
                 if (have != null && baseline.containsKey(e.path()) && !have.equals(baseline.get(e.path()))) {
-                    flags.add("LOCALLY_MODIFIED");
+                    flags.add("REPLACES_LOCAL");
                 }
                 if (e.size() > MAX_FILE) {
                     blocked = true;
@@ -231,7 +232,7 @@ public class UpdateWorker {
                 if (!wanted.containsKey(i.getKey()) && ("app".equals(cls) || "docs".equals(cls))) {
                     List<String> flags = new ArrayList<>();
                     if (baseline.containsKey(i.getKey()) && !i.getValue().equals(baseline.get(i.getKey()))) {
-                        flags.add("LOCALLY_MODIFIED");
+                        flags.add("REPLACES_LOCAL");
                     }
                     changes.add(new Change(i.getKey(), cls, "DELETED", null, 0, i.getValue(), flags, false, null));
                 }

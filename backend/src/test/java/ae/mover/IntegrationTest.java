@@ -44,6 +44,7 @@ import ae.mover.workflow.WorkflowService;
         "mover.storage.root=${java.io.tmpdir}/mover-test-files",
         "mover.map.root=../map-packages",
         "tmrkz.land.shipped-dir=",
+        "tmrkz.db.backup-before-migration=false",
         "mover.signature.attestation-key=test-attestation-key-0123456789abcdef-0123",
         "mover.outbox.enabled=false",
         "tmrkz.hr.settings-key=test-hr-settings-key-0123456789abcdef-0123",

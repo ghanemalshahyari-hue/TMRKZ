@@ -174,11 +174,16 @@ class LandDataIT extends IntegrationTest {
         land.takeShipped(dir.resolve("missing"));
         land.takeShipped(dir);
         assertThat(is(200, admin.get("/map/library")).body().path("land")).isEmpty();
-        Files.write(dir.resolve("uae-2026-01.landdata"), sample());
+        // in two parts, as the browser update carries it: nothing happens until both are there
+        byte[] whole = sample();
+        Files.write(dir.resolve("uae-2026-01.landdata.part-2-of-2"), Arrays.copyOfRange(whole, 100, whole.length));
+        land.takeShipped(dir);
+        assertThat(is(200, admin.get("/map/library")).body().path("land")).isEmpty();
+        Files.write(dir.resolve("uae-2026-01.landdata.part-1-of-2"), Arrays.copyOf(whole, 100));
         land.takeShipped(dir);
         JsonNode l = settled(admin);
         assertThat(l.get(0).path("state").asText()).as(l.toString()).isEqualTo("READY");
-        assertThat(Files.exists(dir.resolve("uae-2026-01.landdata"))).isTrue();
+        assertThat(Files.exists(dir.resolve("uae-2026-01.landdata.part-1-of-2"))).isTrue();
         // deleted by a person: it stays deleted at the next start
         is(200, admin.send(delete("/map/land/" + l.get(0).path("no").asInt())));
         land.takeShipped(dir);

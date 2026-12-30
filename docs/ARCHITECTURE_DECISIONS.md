@@ -4378,3 +4378,15 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 - «إنهاء الرسم» was grey for a camp above the largest area although a double click finished it; both now follow one rule and the area is a warning as before.
 
 **Evidence.** `LandDataIT` (3), `land.test.ts`, `drawState.test.ts`; seven public places equal to a separate count of the source with other tools (±1 building, under 0.5 % in ground and length), 23–340 ms; `scenario/land-*.mjs`, also in Chromium 105; a backup verified by restoring it.
+
+## ADR-158 An older installation updated from the browser only (30 Dec 2026)
+
+**Context.** Owner: «I only want to update using UI». The server's installed worker is older than ADR-145 and would delete certificates under `ops/keycloak/truststores`; the browser takes files up to 24 MB; the page has no database backup; pages before ADR-137 left out files changed on the machine.
+
+**Decision.**
+- **Two choices of a folder.** `ops/update/make-first-step.sh` signs a folder with two files only: the rules and the worker. The old worker applies it and restarts as the new one. It ticks no deletion, because a release that lacks most files is a «mass deletion». The whole release follows, compared by the new worker, which never lists a certificate.
+- The new worker names a file changed on the machine `REPLACES_LOCAL`, so every version of the page ticks it. What is replaced is backed up, as before.
+- **Database:** `BackupBeforeMigration` writes the whole database to `data/files/db-backups` before a new version changes it (last three kept). If that fails nothing is changed, the program does not start and the worker puts the previous version back.
+- The buildings and roads file comes in two parts under 24 MB.
+
+**Limit.** The browser cannot bring new container images. Without the images of 30 Dec everything works except reading the words of pictures (ADR-151), which says so.

@@ -51,7 +51,7 @@ if [ "${MAPS_MB:-0}" -gt 2048 ]; then
 fi
 # shellcheck disable=SC2086
 set -f
-dc exec -T backend tar czf - -C /var/lib/tmrkz --exclude=./backups $LEAVE . > "$OUT/files.tgz"
+dc exec -T backend tar czf - -C /var/lib/tmrkz --exclude=./backups --exclude=./db-backups $LEAVE . > "$OUT/files.tgz"
 set +f
 
 echo "[backup] map packages → $OUT/map-packages.tgz"

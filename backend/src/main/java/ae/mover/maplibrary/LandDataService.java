@@ -7,13 +7,15 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Array;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -48,6 +50,7 @@ public class LandDataService {
 
     private static final Logger log = LoggerFactory.getLogger(LandDataService.class);
     private static final int BATCH = 5000;
+    private static final Pattern SHIPPED = Pattern.compile("(.+\\.landdata)(?:\\.part-(\\d)-of-(\\d))?");
     static final double MAX_AREA_M2 = 3_000e6;
     private static final int MAX_POINTS = 20_000;
     /** Above this many the shapes are left out of the answer: the numbers stay exact. */
@@ -108,29 +111,39 @@ public class LandDataService {
             if (!Files.isDirectory(dir)) {
                 return;
             }
-            Path from;
+            // a large file comes in parts (name.landdata.part-1-of-2): the browser update takes files up to 24 MB
+            TreeMap<String, TreeMap<Integer, Path>> found = new TreeMap<>();
+            Map<String, Integer> of = new java.util.HashMap<>();
             try (Stream<Path> list = Files.list(dir)) {
-                from = list.filter(p -> p.getFileName().toString().endsWith(LandFile.ENDING) && Files.isRegularFile(p)).max(Comparator.comparing(p -> p.getFileName().toString())).orElse(null);
+                list.filter(Files::isRegularFile).forEach(p -> {
+                    Matcher m = SHIPPED.matcher(p.getFileName().toString());
+                    if (m.matches()) {
+                        found.computeIfAbsent(m.group(1), k -> new TreeMap<>()).put(m.group(2) == null ? 1 : Integer.parseInt(m.group(2)), p);
+                        of.put(m.group(1), m.group(3) == null ? 1 : Integer.parseInt(m.group(3)));
+                    }
+                });
             }
-            if (from == null) {
+            String name = found.descendingKeySet().stream().filter(k -> found.get(k).size() == of.get(k)).findFirst().orElse(null);
+            if (name == null || jdbc.sql("select count(*) from land_shipped where name = :n").param("n", name).query(Integer.class).single() > 0) {
                 return;
             }
-            String name = from.getFileName().toString();
-            if (jdbc.sql("select count(*) from land_shipped where name = :n").param("n", name).query(Integer.class).single() > 0) {
-                return;
+            Files.createDirectories(root);
+            Path copy = root.resolve("shipped.tmp");
+            try (var out = Files.newOutputStream(copy)) {
+                for (Path p : found.get(name).values()) {
+                    Files.copy(p, out);
+                }
             }
             String release;
-            try (LandFile f = new LandFile(from)) {
+            try (LandFile f = new LandFile(copy)) {
                 release = text(json.tree(f.line()), "release");
             }
             Map<String, Object> now = current();
             if (now != null && release.compareTo((String) now.get("release")) <= 0) {
                 jdbc.sql("insert into land_shipped(name, taken_at) values (:n, :t) on conflict do nothing").param("n", name).param("t", Db.ts(clock.instant())).update();
+                Files.deleteIfExists(copy);
                 return;
             }
-            Files.createDirectories(root);
-            Path copy = root.resolve("shipped.tmp");
-            Files.copy(from, copy, StandardCopyOption.REPLACE_EXISTING);
             long bytes = Files.size(copy);
             Integer no = tx.execute(s -> {
                 if (jdbc.sql("insert into land_shipped(name, taken_at) values (:n, :t) on conflict do nothing").param("n", name).param("t", Db.ts(clock.instant())).update() == 0) {
