@@ -2178,6 +2178,12 @@ Delivered on the local copy, not committed and not on the VM: separators, floati
 
 ## Buildings and roads in an area (30 Dec 2026; owner; ADR-157)
 
-Delivered on the local copy (:8088, V88) with the whole UAE loaded; not committed, not on the USB or the VM. «المباني والطرق» on every map, and the count beside a camp or area being drawn and on a request.
+Delivered on the local copy (:8088, V88) with the whole UAE loaded; not on the VM. «المباني والطرق» on every map, and the count beside a camp or area being drawn and on a request.
 
 Limits: open data of December 2026; new or remote buildings may be missing. How complete it is was not measured on the ground. The whole backend suite was not run; the feature's classes and all frontend tests pass. The restore was checked for the database; the reload after it is checked by a test.
+
+## Updating the server from the browser only (30 Dec 2026; owner; ADR-158)
+
+«مركز التحديث» takes two folders in order: the first step (two files: certificates protected, new worker), then the whole release. Rehearsed on throw-away installations at 1f4b2de (30 Nov) and 19a4f37 (18 Dec) with the images before 30 Dec: both ended «طُبق وتحقق», an invented directory issuer in `ops/keycloak/truststores` unchanged, the database saved in `data/files/db-backups` before V88, the UAE loaded, also after a database restart in the middle.
+
+Limits: which version the VM runs is not known here. The browser brings no new images: until those of 30 Dec are loaded, the words of pictures are not read. The whole backend suite was not run.
