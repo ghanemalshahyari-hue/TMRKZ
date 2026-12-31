@@ -12,6 +12,7 @@ import './styles/theme.generated.css';
 import './styles/theme.css';
 import { App } from './App';
 import { ScreenWatch } from './components/ScreenWatch';
+import { WaitingPage } from './components/WaitingPage';
 
 // a page open across a rebuild asks for script files the new build no longer has: reload once onto the new build (the session
 // and the address are kept); at most once a minute, so a real outage does not loop
@@ -38,3 +39,8 @@ const watchHost = document.createElement('div');
 watchHost.id = 'screen-watch-root';
 document.body.appendChild(watchHost);
 createRoot(watchHost).render(<ScreenWatch log={screenLog} />);
+
+// «جارٍ تحديث تمركز» over whatever is open while the server does not answer (ADR-161); beside the application, which stays as it was
+const waitingHost = document.createElement('div');
+document.body.appendChild(waitingHost);
+createRoot(waitingHost).render(<WaitingPage />);

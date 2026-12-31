@@ -321,7 +321,7 @@ export type GrantChange = {
 
 /** «الوحدات الرئيسية» (ADR-136): what TMRKZ's own database holds, with or without HR. */
 export type MainUnitFound = {
-  id: string; name: string; code: string; number: string | null; active: boolean; main: boolean; declared: boolean; under: Ref | null; path: string; canDeclare: boolean;
+  id: string; name: string; code: string; number: string | null; active: boolean; main: boolean; declared: boolean; under: Ref | null; path: string; canDeclare: boolean; directory?: boolean;
 };
 export type MainUnitSearch = { units: number; mains: number; hr: boolean; syncedAt: string | null; found: MainUnitFound[] };
 
@@ -1124,6 +1124,9 @@ export type IntegrationStatus = { directory: { state: 'UP' | 'DOWN' | 'NOT_CONFI
 export type DirectoryTestResult = { ok: boolean; step: string; message: string; dn?: string | null; displayName?: string | null; url: string; direct: boolean; elapsedMs: number };
 export type DirectoryInspectAttr = { name: string; values: string[]; binary: boolean };
 export type DirectoryInspectResult = { ok: boolean; step: string; message: string; dn?: string | null; displayName?: string | null; attributes: DirectoryInspectAttr[]; url: string; elapsedMs: number };
+type PlacementMatch = { id: string; name: string; by: 'NUMBER' | 'NAME' | 'NEAR' };
+/** Where the directory's unit values lead (ADR-164): `line` is the unit the person is placed in, then each one above it. */
+export type DirectoryPlacement = { main: PlacementMatch | null; unit: PlacementMatch | null; placed: string | null; line: { id: string; name: string; main: boolean }[] };
 export type DirectoryRefreshResult = { total: number; updated: number; withoutRank: number; withoutPosition: number; skippedCount: number; left: number;
   skipped: { name: string; login: string; reason: 'NOT_FOUND' | 'AMBIGUOUS' | 'OTHER_ENTRY' | 'UNREADABLE' }[] };
 export type DirectoryConnectResult = { ok: boolean; message: string; personId?: string | null; displayName?: string | null; employeeNumber?: string | null; username?: string | null; unitName?: string | null; matchedBy: 'ID' | 'NAME' | 'AMBIGUOUS' | 'NONE' };
@@ -1588,7 +1591,8 @@ export type StationingPolicyValues = {
   terrainAppliesTo: 'MAX_ONLY';
   exception: { allowed: boolean; maxExtraM: number };
   crossBranch: { allowed: boolean; authorities: ('OTHER_UNIT' | 'OTHER_UNIT_PARENT' | 'SITE_RESPONSIBLE')[]; independent: boolean };
-  routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[] };
+  /** `toMain` (ADR-163): every unit up to the last one below the main unit approves; the levels are not read. */
+  routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[]; toMain?: boolean | null };
   /**
    * The initial footprint of a deployment area placed by a single map click (owner decision, 5 Nov 2026). Null or
    * absent: not configured (every version published before it). CIRCLE is drawn as a regular 16-vertex polygon of that area.

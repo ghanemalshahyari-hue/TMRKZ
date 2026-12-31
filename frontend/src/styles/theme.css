@@ -1,6 +1,6 @@
 /* The two colour themes (owner, 6 Nov 2026). The choice is on <html data-theme>, set before the first paint (lib/theme.ts).
    Variables are here; fixed colours of the older stylesheets are overridden in theme.generated.css. The application and the
-   sign-in pages share one palette: the sand of the sign-in page when light, navy and teal when dark.
+   sign-in pages share one palette: the sand of the sign-in page when light, the slate and gold of «تنقل» and «موسوعة» when dark.
    Contrast (WCAG 2.2 AA) is measured on the pages by tests/acceptance/theme-contrast.mjs. */
 
 :root[data-theme='light'] {
@@ -45,45 +45,58 @@
   --tz-shadow: 0 12px 30px rgba(74, 59, 34, .1);
 }
 
-/* Dark is graphite and sand (owner, 17 Nov 2026: "the dark theme is too much blue … other than green and dark blue"): warm
-   neutral surfaces, the light theme's sand as the accent; status colours keep their meaning. Before: navy and teal. */
+/* Dark is the one of «تنقل» and «موسوعة» (owner, 31 Dec 2026: "the dark mode should be the same across all apps"; ADR-165): slate
+   surfaces with the gold accent, value for value. Status colours keep their meaning. Before: graphite and sand (17 Nov 2026). */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ink: #efeae1;
-  --muted: #a79e8f;
-  --line: #3a3630;
-  --paper: #22201d;
-  --canvas: #161513;
-  --nav: #1c1b18;
-  --accent: #d4ab6a;
-  --soft: #2d2922;
-  --green: #4cc98a;
-  --orange: #e9b04f;
-  --red: #ef7d74;
-  --blue: #7fb0e6;
-  --shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  --ink: #e6e9ee;
+  --muted: #98a3b3;
+  --line: #2c3644;
+  --paper: #171d25;
+  --canvas: #0e1319;
+  --nav: #1d252f;
+  --accent: #c29a5b;
+  --soft: #262f3b;
+  --green: #62c590;
+  --orange: #e3ae45;
+  --red: #f1887f;
+  --blue: #86b9ea;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --tz-mark-1: #a58b6b;
   --tz-mark-2: #c29a5b;
-  --tz-mark-3: #2a2620;
+  --tz-mark-3: #1d252f;
   --tz-mark-ink: #e6e9ee;
   --tz-mark-latin: #cdb08a;
 
-  --tz-bg: #161513;
-  --tz-bg-2: #1c1b18;
-  --tz-panel: #22201d;
-  --tz-panel-2: #2a2824;
+  --tz-bg: #0e1319;
+  --tz-bg-2: #0e1319;
+  --tz-panel: #171d25;
+  --tz-panel-2: #1d252f;
   --tz-raise: rgba(255, 255, 255, 0.035);
-  --tz-line: rgba(214, 200, 172, 0.14);
-  --tz-line-2: rgba(214, 200, 172, 0.28);
-  --tz-text: #efeae1;
-  --tz-text-2: #d2cabd;
-  --tz-muted: #a79e8f;
-  --tz-teal: #d4ab6a;
-  --tz-teal-2: #c19656;
-  --tz-teal-soft: rgba(212, 171, 106, 0.14);
-  --tz-cyan: #7fb0e6;
-  --tz-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  --tz-line: #2c3644;
+  --tz-line-2: #3b4859;
+  --tz-text: #e6e9ee;
+  --tz-text-2: #b6bfcb;
+  --tz-muted: #98a3b3;
+  --tz-teal: #dcb56e;
+  --tz-teal-2: #c29a5b;
+  --tz-teal-soft: rgba(194, 154, 91, 0.16);
+  --tz-green: #62c590;
+  --tz-amber: #e3ae45;
+  --tz-red: #f1887f;
+  --tz-coral: #f1887f;
+  --tz-cyan: #86b9ea;
+  --tz-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
+/* plain ground on every page, as in the two other programs */
+:root[data-theme='dark'] .tz-app.is-console { background: var(--tz-bg); }
+:root[data-theme='dark'] { scrollbar-color: #3b4859 #11171e; }
+/* what is chosen: a gold tint with gold text; a filled gold carries dark ink */
+:root[data-theme='dark'] .tz-nav-item.active { background: #2c2516; border-color: #5d4a26; color: #dcb56e; }
+:root[data-theme='dark'] .tz-avatar-btn .avatar { background: #c29a5b; color: #141a21; }
+:root[data-theme='dark'] .handoff-hero { background: linear-gradient(180deg, #171d25, #1d252f); border: 1px solid #2c3644; }
+:root[data-theme='dark'] .handoff-hero :is(p, .eyebrow) { color: #b6bfcb; }
+:root[data-theme='dark'] .handoff-hero .button.primary { background: #c29a5b; border-color: #c29a5b; color: #141a21; }
 
 body { transition: background-color 0.15s; }
 
@@ -95,7 +108,7 @@ body { transition: background-color 0.15s; }
 /* one primary button everywhere, in both themes */
 :root[data-theme='dark'] .button.primary { background: var(--accent) !important; border-color: var(--accent) !important; }
 :root[data-theme='light'] .button.primary { background: linear-gradient(135deg, #8b5a2b 0%, #724518 62%, #4b2a12 100%) !important; border-color: #724518 !important; color: #fff !important; }
-:root[data-theme='dark'] .button.primary { color: #04221c !important; }
+:root[data-theme='dark'] .button.primary { color: #141a21 !important; }
 
 /* the current page in the top bar */
 :root[data-theme='light'] .tz-nav-item.active { color: #5e3a18; background: #f2ebda; border-color: #d3b98a; }
@@ -138,7 +151,7 @@ body { transition: background-color 0.15s; }
 :root[data-theme] .toggle { box-shadow: inset 0 0 0 1px var(--tz-line-2); }
 :root[data-theme] .toggle:checked { background: var(--accent) !important; box-shadow: none; }
 :root[data-theme] .toggle:checked:after { background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
-:root[data-theme='dark'] .toggle:not(:checked):after { background: #6f8796; }
+:root[data-theme='dark'] .toggle:not(:checked):after { background: #8d98a8; }
 :root[data-theme] .toggle:disabled { opacity: 0.55; cursor: default; }
 :root[data-theme] .toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -149,11 +162,11 @@ body { transition: background-color 0.15s; }
 :root[data-theme] .tz-slope-verdict.care,
 :root[data-theme] .tz-slope-verdict.risk { color: #fff; }
 :root[data-theme='dark'] .tz-slope > button.on,
-:root[data-theme='dark'] .tz-view-switch button.on { color: #241a0b; }
+:root[data-theme='dark'] .tz-view-switch button.on { color: #141a21; }
 :root[data-theme] .tz-slope-verdict.care { background: #b45f0d; }
-:root[data-theme='dark'] .stw-zoom button { color: #eeedea; }
+:root[data-theme='dark'] .stw-zoom button { color: #e6e9ee; }
 :root[data-theme] .react-flow__handle .fs-handle-label { color: var(--ink); text-shadow: 0 0 3px var(--tz-panel), 0 0 3px var(--tz-panel); }
-:root[data-theme='dark'] .rq-pager nav button[aria-current='page'] { color: #14231a; }
+:root[data-theme='dark'] .rq-pager nav button[aria-current='page'] { color: #141a21; }
 :root[data-theme] .legend-swatch { color: #fff; text-shadow: 0 0 2px rgba(0, 0, 0, 0.55); }
 :root[data-theme='dark'] .rh-chip.green b { color: #8fb88a; }
 :root[data-theme='light'] .rh-chip.orange b { color: #8f5d0a; }
@@ -163,4 +176,4 @@ body { transition: background-color 0.15s; }
 
 /* a message that must be read: dark with light text in both themes (28 Dec 2026: «اكتب سبب القرار» was cream on cream) */
 :root[data-theme='light'] .toast { background: #3b2412; color: #fffaf0; border: 1px solid #724518; }
-:root[data-theme='dark'] .toast { background: #efe6d5; color: #241a0b; border: 1px solid #d4ab6a; }
+:root[data-theme='dark'] .toast { background: #e6e9ee; color: #141a21; border: 1px solid #c29a5b; }

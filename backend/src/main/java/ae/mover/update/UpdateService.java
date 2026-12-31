@@ -38,8 +38,6 @@ import ae.mover.audit.AuditService;
 import ae.mover.common.ApiException;
 import ae.mover.common.ErrorCode;
 import ae.mover.common.Json;
-import ae.mover.security.AuthService;
-import ae.mover.security.OidcProperties;
 
 /**
  * «مركز التحديث» (ADR-104): the browser side of an update, as a broker that is authorised and audited but never writes an
@@ -47,8 +45,8 @@ import ae.mover.security.OidcProperties;
  * the staging volume shared with the maintenance worker (ops/update/UpdateWorker.java), records the approval, and reports the
  * worker's progress. The worker verifies the signature, compares, builds, backs up, applies, verifies and rolls back.
  *
- * <p>Every operation: configuration AND access management over everything. Approving and rolling back also need a recent
- * interactive sign-in (the step-up rule of decisions). Each file is accepted only when its SHA-256 is the one in the compared,
+ * <p>Every operation: configuration AND access management over everything. No second sign-in is asked for before
+ * approving or rolling back (owner, 31 Dec 2026; ADR-166): the rights, the signature and the audit stand. Each file is accepted only when its SHA-256 is the one in the compared,
  * signed list, under a path the comparison named.
  */
 @Service
@@ -73,20 +71,16 @@ public class UpdateService {
 
     private final Path root;
     private final AuditService audit;
-    private final AuthService auth;
-    private final OidcProperties oidc;
     private final Json json;
     private final Clock clock;
     private final long minFree;
     private final SecureRandom random = new SecureRandom();
 
-    public UpdateService(@Value("${tmrkz.update.dir:/update}") String dir, AuditService audit, AuthService auth, OidcProperties oidc,
+    public UpdateService(@Value("${tmrkz.update.dir:/update}") String dir, AuditService audit,
                          Json json, Clock clock, @Value("${tmrkz.update.min-free-mb:100}") long minFreeMb) {
         this.minFree = minFreeMb << 20;
         this.root = Path.of(dir);
         this.audit = audit;
-        this.auth = auth;
-        this.oidc = oidc;
         this.json = json;
         this.clock = clock;
     }
@@ -100,13 +94,6 @@ public class UpdateService {
         ctx.require(Permission.CONFIGURE);
         if (!ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
             throw ApiException.forbidden("يُحدِّث التطبيق مدير نظام عام فقط (إعداد النظام وإدارة الصلاحيات على كل الوحدات).");
-        }
-    }
-
-    private void stepUp(AccessContext ctx) {
-        Instant at = ctx.actor().sessionId() == null ? null : auth.authenticatedAt(ctx.actor().sessionId()).orElse(null);
-        if (at == null || at.isBefore(clock.instant().minusSeconds(oidc.reauthMaxAgeSeconds()))) {
-            throw new ApiException(ErrorCode.REAUTHENTICATION_REQUIRED, "سجّل الدخول من جديد ثم اعتمد؛ لم يُسجل أي قرار.");
         }
     }
 
@@ -301,7 +288,6 @@ public class UpdateService {
 
     public Map<String, Object> approve(AccessContext ctx, String id, ApproveInput in) {
         require(ctx);
-        stepUp(ctx);
         Path s = session(id);
         String reason = in == null || in.reason() == null ? "" : in.reason().trim();
         if (reason.length() < 3) {
@@ -360,7 +346,6 @@ public class UpdateService {
 
     public Map<String, Object> rollback(AccessContext ctx, String id, ReasonInput in) {
         require(ctx);
-        stepUp(ctx);
         Path s = session(id);
         String reason = in == null || in.reason() == null ? "" : in.reason().trim();
         if (reason.length() < 3) {

@@ -15,7 +15,7 @@ const EXPLAIN: Partial<Record<FlowNode['type'], string>> = {
 
 /** Levels to choose from: those the HR source has, never a fixed list. */
 function LevelChecks({ levels, chosen, onChange, label }: { levels: HierarchyLevel[]; chosen: number[]; onChange: (v: number[]) => void; label: string }) {
-  if (!levels.length) return <small className="muted">تظهر المستويات بعد استيراد الهيكل.</small>;
+  if (!levels.length) return <small className="muted">تظهر المستويات بعد إضافة الوحدات.</small>;
   return (
     <div className="fs-levels" role="group" aria-label={label}>
       {levels.map((l) => (

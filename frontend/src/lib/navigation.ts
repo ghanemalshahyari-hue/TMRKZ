@@ -103,6 +103,8 @@ const PRIMARY: { label: string; icon: string; views: View[]; wayKey?: 'SITE_SETU
   // Owner, 20 Nov 2026: «المواقع» is merged into «الموقف العملياتي» — the posture map already shows every site this person
   // may see. The SitesPage view stays reachable from «المزيد» for people who want the list view.
   { label: 'الوحدات', icon: 'tree', views: ['org'] },
+  // Owner, 31 Dec 2026: on the bar itself, for whoever manages access
+  { label: 'إدارة الصلاحيات', icon: 'user', views: ['permissions'] },
   // «الاعتمادات» appears only when the person actually holds REVIEW (admin without it no longer lands on a refusal page)
   { label: 'الاعتمادات', icon: 'shield', views: ['review', 'accessInbox'] },
   { label: 'التقارير', icon: 'chart', views: ['audit', 'calendar'] },

@@ -135,7 +135,9 @@ import type {
   Permission,
   Scope,
   RoutingLevelValue,
- IntegrationView, IntegrationStatus, DirectoryRefreshResult, DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, OidcTestResult } from './types';
+ IntegrationView, IntegrationStatus, DirectoryRefreshResult, DirectoryTestResult, DirectoryInspectResult, DirectoryPlacement, DirectoryConnectResult, OidcTestResult } from './types';
+
+import { serverGone } from '../lib/serverAway';
 
 export const API_BASE = '/api/v1';
 
@@ -331,6 +333,7 @@ async function call<T>(method: string, path: string, opts: RequestOptions = {}):
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   if (!res.ok) {
+    serverGone(res.status);
     const err = parseApiError(res.status, text);
     if (res.status === 401 && !opts.silent401) unauthorizedListeners.forEach((fn) => fn());
     throw err;
@@ -360,6 +363,7 @@ async function conditionalGet<T>(path: string, ifNoneMatch: string | null, signa
   if (res.status === 304) return { status: 304, etag };
   const text = await res.text();
   if (!res.ok) {
+    serverGone(res.status);
     const err = parseApiError(res.status, text);
     if (res.status === 401) unauthorizedListeners.forEach((fn) => fn());
     throw err;
@@ -529,9 +533,9 @@ export type SiteSetupResult = { site: Site; units: { organizationId: string; nam
 /** One piece of ground other units hold, as the server names it: a number, never a unit (ADR-113, ADR-148, ADR-149). */
 export type OccupiedRow = { siteId: string; number: string; geometry: GeoJsonGeometry | null; kind?: string | null; role?: string | null; free?: GeoJsonGeometry[]; host?: boolean; pending?: 'PENDING' | 'APPROVED' | null; same?: boolean };
 export type OverviewItem = { id: string; number: string; type: string; state: string; stateLabel?: string; updatedAt?: string; requestingUnit?: { name: string }; requester?: { name: string }; since?: string; person?: string; mine?: boolean; myTurn?: boolean; currentStage?: string; currentStageKind?: string; fyi?: boolean; fyiPending?: boolean; activatable?: boolean; exceedsPolicy?: boolean };
-export type StationingRouteVersion = { id: string; version: number; routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[] }; stages: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean }; reason: string | null; publishedAt: string | null; publishedBy: string | null };
+export type StationingRouteVersion = { id: string; version: number; routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[]; toMain?: boolean | null }; stages: { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean }; reason: string | null; publishedAt: string | null; publishedBy: string | null };
 export type StationingRouteRow = { purpose: string; published: StationingRouteVersion | null; draft: StationingRouteVersion | null };
-export type StationingRouteTry = { stages: { key: string; kind: string; label: string; unit: string | null; holders: number; inheritedFrom?: string | null; skipped?: boolean }[]; complete: boolean; problems: string[]; mainUnit?: string | null; activators?: number; fyiHolders?: number };
+export type StationingRouteTry = { stages: { key: string; kind: string; label: string; unit: string | null; holders: number; inheritedFrom?: string | null; skipped?: boolean; people?: string[]; stopsHere?: 'NO_HOLDER' | 'ONLY_ME' | 'ALL_AWAY' }[]; complete: boolean; problems: string[]; mainUnit?: string | null; activators?: number; fyiHolders?: number };
 export type HomeCard = { key: string; label: string; value: number; href: string };
 export type PostureUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site?: { id: string; name: string; geometry: { type: string; coordinates: unknown } | null } | null; kind?: string; plannedEnd?: string | null; primary?: unknown; alternative?: unknown; otherUnitsAtSite?: number; request?: { purpose: string; state: string } | null };
 
@@ -1184,7 +1188,7 @@ export const api = {
   stationingRoutes: () => get<{ routes: StationingRouteRow[]; policyInForce: boolean }>('/stationing/routes'),
   saveStationingRoute: (purpose: string, route: { routing: unknown; stages: unknown }) => put<StationingRouteVersion>(`/stationing/routes/${purpose}/draft`, route),
   publishStationingRoute: (purpose: string, reason: string) => post<StationingRouteVersion>(`/stationing/routes/${purpose}/publish`, { reason }),
-  tryStationingRoute: (purpose: string, body: { routing: unknown; stages: unknown; orgId: string }) => post<StationingRouteTry>(`/stationing/routes/${purpose}/simulate`, body),
+  tryStationingRoute: (purpose: string, body: { routing: unknown; stages: unknown; orgId: string; mainId?: string; mine?: boolean; policy?: boolean }) => post<StationingRouteTry>(`/stationing/routes/${purpose}/simulate`, body),
   requestHub: () => get<RequestHub>('/request-hub'),
   hubUnit: (id: string) => get<HubUnit>(`/request-hub/units/${id}`),
   requestOverview: (filter: string, opts?: { silent401?: boolean }) => get<OverviewItem[]>('/request-hub/overview' + query({ filter }), opts),
@@ -1411,6 +1415,9 @@ export const api = {
   // «اربط بالتطبيق» (ADR-092 companion): create the person + identity link and place them in their unit (writes to the DB)
   connectIntegrationDirectory: (form: DirectoryForm, testLogin?: string, testPassword?: string) =>
     post<DirectoryConnectResult>('/settings/integration/directory/connect', { settings: form, testLogin, testPassword }),
+  /** Where these unit values would place whoever carries them (ADR-164); it writes nothing. */
+  directoryPlacement: (stated: { unitId: string | null; unitName: string | null; mainUnitId: string | null; mainUnitName: string | null }) =>
+    post<DirectoryPlacement>('/settings/integration/directory/placement', stated),
   // «تحديث بيانات المستخدمين» (ADR-159): everyone registered is read again from the directory with the settings in force
   refreshDirectoryPeople: (login?: string, password?: string) => post<DirectoryRefreshResult>('/settings/integration/directory/refresh', { login, password }),
   integrationOidc: () => get<IntegrationView>('/settings/integration/oidc'),

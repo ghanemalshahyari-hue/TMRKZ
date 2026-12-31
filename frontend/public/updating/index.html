@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تمركز</title>
+<!-- «جارٍ تحديث تمركز» (ADR-161), as in the owner's «موسوعة»: shown by the web server itself (frontend/nginx.conf and
+     ops/tls/proxy.conf.template) while the application does not answer, and over an open screen (WaitingPage.tsx). It needs
+     nothing from the application. page.js reads /updating/live.json and returns people by itself. -->
+<style>
+:root { color-scheme: light; --bg: #f4eee3; --panel: #fffdf9; --line: #e8dfcf; --fg: #1e1813; --muted: #665b4d; --accent: #6b4a2e; }
+:root[data-theme=dark] { color-scheme: dark; --bg: #0e1319; --panel: #171d25; --line: #29323f; --fg: #e6e9ee; --muted: #98a3b3; --accent: #c29a5b; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--fg);
+  font-family: "Segoe UI", Tahoma, "DejaVu Sans", Arial, sans-serif; line-height: 1.7; }
+main { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 32px 28px;
+  text-align: center; box-shadow: 0 20px 56px rgba(30, 24, 19, .14); }
+svg { display: block; margin: 0 auto 10px; }
+h1 { margin: 6px 0 4px; font-size: 26px; }
+p { margin: 6px 0; color: var(--muted); font-size: 16px; }
+.bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 20px 0 8px; }
+.bar i { display: block; width: 40%; height: 100%; border-radius: 99px; background: var(--accent); animation: go 1.6s ease-in-out infinite; }
+.bar.known i { animation: none; transition: width .8s ease; }
+@keyframes go { 0% { transform: translateX(160%); } 100% { transform: translateX(-260%); } }
+@media (prefers-reduced-motion: reduce) { .bar i { animation: none; } .bar:not(.known) i { width: 100%; opacity: .5; } }
+.now { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 15px; min-height: 1.7em; }
+.now b { color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 37 420 420" width="88" height="88" aria-hidden="true"><path d="M300,48 L466,128 V352 L300,446 L134,352 V128 Z" fill="#FBF6EC" stroke="#B0874A" stroke-width="22" stroke-linejoin="round"/><g transform="translate(300 250) scale(1.9) translate(-373 -231)"><path d="M373,300 C360,272 323,254 323,212 A50,50 0 1 1 423,212 C423,254 386,272 373,300 Z" fill="#B0874A"/><circle cx="373" cy="212" r="36" fill="#FBF6EC"/><path d="M373,189 L398,229 H380 L373,215 L366,229 H348 Z" fill="#6B4A2E" stroke="#6B4A2E" stroke-width="4" stroke-linejoin="round"/></g></svg>
+<h1 id="title" role="status">تمركز متوقف لحظات</h1>
+<p>بياناتك محفوظة، وتعود إلى البرنامج تلقائياً.</p>
+<div class="bar" id="bar" role="progressbar" aria-label="تقدم التحديث" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div>
+<div class="now"><b id="percent"></b><span id="since"></span></div>
+</main>
+<script src="/updating/page.js"></script>
+</body>
+</html>

@@ -33,7 +33,7 @@ export const NAV: [View, string, string][] = [
   // the workflow engine runs whatever this says; only the page of the chart studio follows its own rollout (ADR-045)
   ...(FLOW_STUDIO_UI_ENABLED ? ([['workflow', 'layers', 'مسار الموافقات']] as [View, string, string][]) : []),
   ['forms', 'grid', 'نماذج الطلبات'],
-  ['permissions', 'shield', 'مركز الصلاحيات'],
+  ['permissions', 'shield', 'إدارة الصلاحيات'],
   ['accessInbox', 'shield', 'طلبات الصلاحيات'],
   ['requestAccess', 'shield', 'طلب صلاحية'],
   ['settings', 'filter', 'إعدادات النظام'],

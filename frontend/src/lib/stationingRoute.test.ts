@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyRoute, ladder, makeFinal, patchLevel, previewRoute, routeGraph, setApproves, setLast, switchApproves, withLevels, withoutDuplicates } from './stationingRoute';
+import { emptyRoute, ladder, makeFinal, namesNoLevel, patchLevel, previewRoute, routeGraph, setApproves, setLast, switchApproves, toMainUnit, withLevels, withoutAbsent, withoutDuplicates } from './stationingRoute';
 
 const LEVELS = [{ level: 7, units: 1, examples: [] }, { level: 8, units: 1, examples: [] }, { level: 9, units: 1, examples: [] }];
 
@@ -49,11 +49,27 @@ describe('the ladder of levels on «سياسة التمركز»', () => {
     levels: levels.map((l) => ({ approves: false, finalStage: false, label: '', dependsOn: [], ...l })),
   });
 
-  it('lists every hierarchy level deepest first, with a level the hierarchy no longer has', () => {
+  it('lists every hierarchy level deepest first, and no level the structure does not have (owner, 31 Dec 2026)', () => {
     const rows = ladder(R([{ level: 12 }, { level: 8 }]), LEVELS);
-    expect(rows.map((r) => r.level)).toEqual([12, 9, 8, 7]);
-    expect(rows[0].info).toBeNull();
-    expect(rows[1].cfg).toBeNull();
+    expect(rows.map((r) => r.level)).toEqual([9, 8, 7]);
+    expect(rows[0].cfg).toBeNull();
+    expect(ladder(R([{ level: 12 }]), [])).toEqual([]);
+  });
+
+  it('climbs to the main unit without a level being chosen, closed by the final approval (ADR-163)', () => {
+    const r = toMainUnit(emptyRoute(LEVELS));
+    expect(r.stages.finalByPermission).toBe(true);
+    expect(routeGraph(r).nodes.map((n) => n.id)).toEqual(['start', 'main', 'fin', 'end']);
+    expect(namesNoLevel(R([{ level: 12, approves: true }]), LEVELS)).toBe(true);
+    expect(namesNoLevel(R([{ level: 8, approves: true }]), LEVELS)).toBe(false);
+    expect(namesNoLevel(r.routing, LEVELS)).toBe(false);
+  });
+
+  it('drops a saved level nobody stands on when it signs nothing; one that signs goes only when asked', () => {
+    const r = R([{ level: 12 }, { level: 11, approves: true }, { level: 8 }]);
+    expect(withoutAbsent(r, LEVELS).levels.map((l) => l.level)).toEqual([11, 8]);
+    expect(withoutAbsent(r, LEVELS, true).levels.map((l) => l.level)).toEqual([8]);
+    expect(withoutAbsent(r, [])).toBe(r);
   });
 
   it('counts a repeated level by its first entry, and an edit drops the repeat', () => {

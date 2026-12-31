@@ -223,6 +223,7 @@ why() {
   done
 }
 stop_here() {
+  rm -f data/live/live.json 2>/dev/null || true
   echo; echo "  TMRKZ did not start: $1"; shift; why "$@"
   echo "  ---- docker compose ps -a"; docker compose ps -a --format 'table {{.Service}}\t{{.Status}}' 2>&1 | sed 's/^/    /'
   echo "  a redacted report to send back: sh ops/diagnose.sh > /tmp/tmrkz-diagnose.txt"
@@ -240,6 +241,14 @@ if [ -f ops/local/.generated/certificates-restored ]; then
     [ -z "$(docker compose ps -q "$s" 2>/dev/null)" ] || docker compose restart "$s" >/dev/null 2>&1 || true
   done
   rm -f ops/local/.generated/certificates-restored
+fi
+# people see «جارٍ تحديث تمركز» while a new release starts (ADR-161); backend-run.sh goes on from here
+mkdir -p data/live
+RELEASE="$(sed -n 's/.*"release":"\([^"]*\)".*/\1/p' release/RELEASE.json 2>/dev/null | head -n 1)"
+if [ -n "$RELEASE" ] && [ "$RELEASE" != "$(cat data/live/release 2>/dev/null)" ]; then
+  at="$(date +%s)"
+  printf '{"state":"running","step":"prepare","from":0,"to":5,"pace":30,"started":%s,"at":%s}\n' "$at" "$at" > data/live/live.json 2>/dev/null || true
+  chmod 644 data/live/live.json 2>/dev/null || true
 fi
 docker compose up -d backend web-build keycloak \
   || stop_here "a server the application needs did not start (Compose names it above)" db db-init openfga-migrate openfga keycloak backend
@@ -306,6 +315,8 @@ if ! setup_done; then
   docker compose up -d keycloak-setup >/dev/null 2>&1
   setup_done || echo "  note: keycloak-setup did not finish cleanly — see: docker compose logs keycloak-setup"
 fi
+rm -f data/live/live.json 2>/dev/null || true
+[ -z "$RELEASE" ] || echo "$RELEASE" > data/live/release 2>/dev/null || true
 echo
 echo "  TMRKZ is running: $URL"
 echo "  sign in as admin or developer (passwords: TMRKZ_PLATFORM_ADMIN_PASSWORD / TMRKZ_PLATFORM_DEVELOPER_PASSWORD in .env)"

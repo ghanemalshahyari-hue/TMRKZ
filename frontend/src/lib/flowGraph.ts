@@ -33,7 +33,7 @@ export const WHEN_LABEL: Record<FlowWhen, string> = { approved: 'عند المو
 /** The kinds of place a step can be given, in plain words. */
 export const PLACE_KINDS: { value: OrgFrom; label: string; hint: string }[] = [
   { value: 'REQUEST_ORG', label: 'وحدة مقدم الطلب', hint: 'الوحدة التي قدّمت الطلب' },
-  { value: 'BY_SCOPE', label: 'حسب الوحدات المعيّنة للمعتمد', hint: 'أقرب معتمد عُيّنت له وحدة مقدم الطلب في مركز الصلاحيات' },
+  { value: 'BY_SCOPE', label: 'حسب الوحدات المعيّنة للمعتمد', hint: 'أقرب معتمد عُيّنت له وحدة مقدم الطلب في إدارة الصلاحيات' },
   { value: 'UP', label: 'جهة أعلى منها', hint: 'صعوداً في الهيكل بعدد مستويات' },
   { value: 'AT_LEVEL', label: 'الجهة عند مستوى محدد', hint: 'أول جهة فوقها في هذا المستوى' },
   { value: 'FIXED', label: 'جهة محددة', hint: 'كل الطلبات تمر عليها' },

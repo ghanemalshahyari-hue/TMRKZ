@@ -204,8 +204,8 @@ public class GrantSource {
                   select id from organization where id = :root
                   union select o.id from organization o join t on o.parent_id = t.id)
                 select o.id from t join organization o on o.id = t.id and o.status = 'ACTIVE'
-                join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
-                where h.level = any(string_to_array(:levels, ',')::int[])""")
+                join unit_level l on l.organization_id = o.id
+                where l.level = any(string_to_array(:levels, ',')::int[])""")
                 .param("root", root)
                 .param("levels", String.join(",", levels.stream().map(String::valueOf).toList()))
                 .query(UUID.class).list());

@@ -4426,3 +4426,77 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 **Limits.** A name that differs from the directory's by more than the margin of error is taken for another unit (hamza, taa marbuta, tashkeel and spacing never count). The owner's own directory was not available.
 
 **Evidence.** `DirectorySignInIT` ACTING-1; `scenario/no-hr.mjs`, pressed through on the fictional environment.
+
+## ADR-161 «جارٍ تحديث تمركز»: a waiting page while the program is updated (31 Dec 2026)
+
+**Context.** Owner: the same page as in «موسوعة» when a new version is uploaded. Until now an open screen gave error messages while the server started again, and a sign-in address showed the web server's own error.
+
+**Decision.**
+- One page, `frontend/public/updating/`, shown by the web server (`frontend/nginx.conf`) and by the https entry point (`ops/tls/proxy.conf.template`) in place of a 502, 503 or 504 they had to make up themselves; the backend's own answers pass unchanged. It needs nothing from the application and returns people by itself. Status 503 with Retry-After.
+- An open screen is covered by the same page (`serverAway.ts`, `WaitingPage.tsx`) after the health address has failed twice; the screen stays under it with what was typed. A computer without a network is not covered: the forms keep their copy on the device (ADR-141). «مركز التحديث» is not covered while it follows its own update.
+- Afterwards, when the pages are of a new version: nothing typed on the screen, it loads by itself, at most once a minute; something typed, the person is asked.
+- Progress comes from what does the work: `start.sh` (a release not started here before) and `backend-run.sh` write the step to `data/live/live.json` (no names, no data). The bar moves at the step's usual pace and never passes the end of a step that is not done. A restart that is not an update says «تمركز متوقف لحظات».
+- The web and the https entry point ask Docker for the address of the backend and the web on each request, so a container made again is found. The pages are published new files first, old files last.
+
+**Limits.** The page comes with the application's other pages, so «مركز التحديث» brings it without a new container; the update that first brings it does not show it throughout. The title «جارٍ تحديث» and the progress need the containers started once with the new Compose files (`start.sh`); until then the page says «تمركز متوقف لحظات». While the web container itself is made again (some seconds) an installation without the https entry point answers nothing. The percentage is an estimate from usual times.
+
+**Evidence.** `scenario/waiting-page.mjs`, `serverAway.test.ts`, `ops/tls/test-tls.sh`.
+
+## ADR-162 The approval path offers only the levels the structure has (31 Dec 2026)
+
+**Context.** Owner, on «مسار الاعتماد» of an installation without HR: levels 10 to 7 were listed as «غير موجود في الهيكل الحالي», with a note that levels appear after an import from HR. The levels must come from HR or from the registered units, and the person chooses among them. The list read HR's level only, while the route of a request was already built from the units' own place in the structure.
+
+**Decision.**
+- One rule for a unit's level, in the view `unit_level` (V90): HR's level when it gives one, else the level written on the unit, else one more than the unit above it; the top is 1. It is the rule the route already uses (`OrganizationHierarchy.withLevels`).
+- The list of levels, a requester's own level, rights given for chosen levels and the coverage of a place all read it.
+- The screen lists the levels units stand on now, with their number and examples. A saved level nobody stands on is not listed: when it approves nothing it is dropped on loading; when it approves, a note says so and one press removes it. Nothing is saved until the person publishes.
+
+**Limits.** Units the directory names but nobody has registered in TMRKZ are not listed. Without HR the numbers are the place in the structure (1 at the top), so the levels of a policy written for HR's numbers mean nothing there; see ADR-163.
+
+**Evidence.** `MainUnitRouteIT` LEVELS-1, `HierarchyLevelsTest`, `stationingRoute.test.ts`, `scenario/route-levels.mjs`.
+
+## ADR-163 The main unit is known by itself, and the approval path climbs to it (31 Dec 2026)
+
+**Context.** Owner, when told to choose the approving levels and the last one again: «I do not go to every unit to say the main level; HR or LDAP has the main unit's identifier.» The main unit was known from HR only, or marked by hand; the directory's own statement (main unit number and name) was used to place a person but never to say that the unit is a main unit. And no policy could be published without a level chosen as the last.
+
+**Decision.**
+- **V91:** where HR says nothing of a unit, the unit the directory states as somebody's main unit is a main unit (view `main_unit`, `said_by = 'DIRECTORY'`, table `unit_main_directory`). It is found by HR's number, or by its name exactly as written; a near name teaches nothing. Learned at sign-in, at «تحديث بيانات المستخدمين», and every 15 minutes for everyone already read. The number stated with it is kept, and finds the unit later when the name says nothing.
+- **«حتى الوحدة الرئيسية — تلقائي»** (`Routing.toMain`): every unit from the start up to the last one below the main unit approves; no level is named; the main unit does not sign; the final approval closes the path and is required. Without a known main unit the climb goes to the top, as «تنقل». A unit with no approver is passed and recorded (ADR-062).
+- It is the first choice on «سياسة التمركز» and «مسار الموافقات», already chosen on a new policy and where none of the published levels has a unit. A choice of levels stays for whoever wants it. A policy in force is never changed without «نشر».
+- Marking a main unit by hand stays, as an option.
+
+**Limits.** A main unit is known only when it is registered in TMRKZ and at least one of its people has been read from the directory. The owner's own directory was not available.
+
+**Evidence.** `DirectorySignInIT` MAIN-DIR, `MainUnitRouteIT` TOMAIN-1 and TOMAIN-2, `stationingRoute.test.ts`, `scenario/route-levels.mjs`.
+
+## ADR-164 The policy is tried on its own screen: the person's own data, then a request (31 Dec 2026)
+
+**Context.** Owner, on «سياسة التمركز»: enter my own directory login, see all my data pulled, choose the variable of each field, then in a second card try a request and see how it goes and where it stops.
+
+**Decision.** Two cards after «مسار الاعتماد» (`PolicyTrial.tsx`):
+- **The data.** The person's own login and password read their directory record; the variable of each field is chosen among those that came, with their values. «أين يضعك البرنامج» answers at once which main unit and sub-unit are found, or why not (`POST /settings/integration/directory/placement`, CONFIGURE, saves nothing). The variables are saved only by their own button. The password is used for the read and dropped; a refused password shows nothing, also when a service account could still read the record.
+- **The request.** A unit, a purpose and the route as it stands on the screen, published or not: each step in order with who holds it, what is passed over, and the step where it would stop (nobody holds it, only the requester holds it, everybody is away). It uses the route builder of a real request. No request is created. Names of approvers are shown only to whoever manages access everywhere.
+
+**Limits.** The trial answers for today's rights. The owner's own directory was not available.
+
+**Evidence.** `MainUnitRouteIT` TRIAL-1, `DirectorySignInIT` MAIN-DIR, `scenario/policy-trial.mjs`.
+
+## ADR-165 One dark theme with the two other programs (31 Dec 2026)
+
+**Context.** Owner: the dark mode must be the same in all three programs; the other two are right, TMRKZ is not. TMRKZ was graphite and sand (17 Nov 2026).
+
+**Decision.** The dark theme takes their values: ground `#0e1319`, surfaces `#171d25` and `#1d252f`, lines `#2c3644`, text `#e6e9ee`, gold `#c29a5b`, and their green, amber, red and blue. Changed in `theme.css`, the generator `gen-theme.py`, the sign-in page and its picture, and the theme of the identity sign-in page. A filled gold carries dark ink; what is chosen is a gold tint with gold text. The light theme is unchanged.
+
+**Limits.** The «tmrkz» theme of the identity page is inside its container image, so an installation using it needs that image rebuilt; the default there is the plain Keycloak page, which this does not touch.
+
+**Evidence.** `scenario/dark-look.mjs`: the shared values, and the contrast of every visible text on 16 pages and both sign-in pages.
+
+## ADR-166 No second sign-in in «مركز التحديث» (31 Dec 2026)
+
+**Context.** Owner: remove the user check; it blocks the work. Asked where, they approved «مركز التحديث» only.
+
+**Decision.** Approving and rolling back an update no longer ask for a recent sign-in. What stays: configuration and access rights over everything, a written reason, the audit, the signature of the release (or the explicit acceptance of an unsigned one, ADR-128), and the backup before applying. Certificates, trusting a directory's issuer, and approvals and signatures still ask.
+
+**Consequence.** A session left open by a general administrator can apply an update without the password.
+
+**Evidence.** `UpdateCenterIT`: a session whose sign-in is an hour old approves.

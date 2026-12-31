@@ -21,6 +21,11 @@ import com.fasterxml.jackson.databind.JsonNode;
  */
 class MainUnitRouteIT extends RestationingTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    OrgHierarchy places;
+    @org.springframework.beans.factory.annotation.Autowired
+    ae.mover.access.GrantSource grantSource;
+
     String chain;
 
     @BeforeEach
@@ -205,5 +210,95 @@ class MainUnitRouteIT extends RestationingTestBase {
         assertThat(tried.path("complete").asBoolean()).as(tried.toString()).isTrue();
         assertThat(tried.path("mainUnit").asText()).isEqualTo("وحدة TOP");
         assertThat(keys(tried.path("stages"))).containsExactly("H:" + dept, "O:operations", "F:final");
+    }
+
+    @Test
+    @DisplayName("LEVELS-1 without HR the levels offered are those the units stand on, the same the route is built from; no other")
+    void levelsWithoutHr() {
+        jdbc.sql("delete from hr_unit").update();
+        java.util.Set<Integer> offered = new java.util.TreeSet<>();
+        login("sysadmin").get("/stationing/hierarchy-levels").body().forEach(l -> offered.add(l.path("level").asInt()));
+        java.util.Set<Integer> stood = new java.util.TreeSet<>();
+        for (UUID u : jdbc.sql("select id from organization where status = 'ACTIVE'").query(UUID.class).list()) {
+            int level = places.unit(u).orElseThrow().level();
+            stood.add(level);
+            assertThat(jdbc.sql("select level from unit_level where organization_id = :u").param("u", u).query(Integer.class).single()).isEqualTo(level);
+        }
+        assertThat(offered).isEqualTo(stood).contains(1, 2, 3).doesNotContain(10);
+        int below = places.unit(sec).orElseThrow().level();
+        assertThat(grantSource.reach(top, java.util.List.of(below))).as("a right for one level reaches the units on it").contains(sec).doesNotContain(top, dept);
+    }
+
+    private JsonNode tried(String startAt, UUID unit, boolean finalByPermission) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("routing", Map.of("startAt", startAt, "levels", List.of(), "toMain", true));
+        body.put("stages", Map.of("unitOperations", true, "finalByPermission", finalByPermission, "fyiBeforeActivation", false));
+        body.put("orgId", unit.toString());
+        return login("sysadmin").post("/stationing/routes/RESTATIONING/simulate", body).body();
+    }
+
+    @Test
+    @DisplayName("TOMAIN-1 «حتى الوحدة الرئيسية» needs no level: every unit below the main unit approves, wherever the main unit stands (ADR-163)")
+    void toTheMainUnitWithoutLevels() {
+        assertThat(keys(tried("SELF", team, true).path("stages"))).as("no main unit known: to the top")
+                .containsExactly("H:" + team, "H:" + sec, "H:" + dept, "H:" + top, "O:operations", "F:final");
+        main(top);
+        assertThat(keys(tried("SELF", team, true).path("stages"))).containsExactly("H:" + team, "H:" + sec, "H:" + dept, "O:operations", "F:final");
+        assertThat(keys(tried("PARENT", team, true).path("stages"))).containsExactly("H:" + sec, "H:" + dept, "O:operations", "F:final");
+        main(dept);
+        assertThat(keys(tried("PARENT", team, true).path("stages"))).containsExactly("H:" + sec, "O:operations", "F:final");
+        assertThat(keys(tried("PARENT", dept, true).path("stages"))).as("the main unit's own request").containsExactly("H:" + dept, "O:operations", "F:final");
+        JsonNode open = tried("SELF", team, false);
+        assertThat(open.path("complete").asBoolean()).isFalse();
+        assertThat(open.path("problems").toString()).contains("الاعتماد النهائي");
+    }
+
+    @Test
+    @DisplayName("TOMAIN-2 published for a type, a request takes that route to the end")
+    void aRequestTakesIt() {
+        main(top);
+        Api admin = login("sysadmin");
+        Map<String, Object> route = Map.of("routing", Map.of("startAt", "SELF", "levels", List.of(), "toMain", true),
+                "stages", Map.of("unitOperations", true, "finalByPermission", true, "fyiBeforeActivation", false));
+        try {
+            assertThat(admin.put("/stationing/routes/RESTATIONING/draft", route).status()).isEqualTo(200);
+            assertThat(admin.post("/stationing/routes/RESTATIONING/publish", Map.of("reason", "حتى الوحدة الرئيسية")).status()).isEqualTo(200);
+            String id = create("req", permanent(List.of(sec)));
+            assertThat(keys(sent(id).path("route"))).containsExactly("H:" + sec, "H:" + dept, "O:operations", "F:final");
+            for (String who : List.of("apSec", "apDept", "ops")) {
+                assertThat(decide(who, id, "APPROVE").status()).as(who).isEqualTo(200);
+            }
+            assertThat(decide("fin", id, "APPROVE").body().path("state").asText()).isEqualTo("ACTIVATED_PERMANENT");
+        } finally {
+            jdbc.sql("update restationing_request set route_version_id = null where route_version_id is not null").update();
+            jdbc.sql("delete from stationing_route_version where purpose = 'RESTATIONING'").update();
+        }
+    }
+
+    @Test
+    @DisplayName("TRIAL-1 a request tried says who decides each step and where it stops; the requester never decides their own; a unit is taken for the main one without being written (ADR-164)")
+    void triedRequest() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("routing", Map.of("startAt", "SELF", "levels", List.of(), "toMain", true));
+        body.put("stages", Map.of("unitOperations", true, "finalByPermission", true, "fyiBeforeActivation", false));
+        body.put("orgId", sec.toString());
+        body.put("mainId", dept.toString());
+        String path = "/stationing/routes/RESTATIONING/simulate";
+        long mains = jdbc.sql("select count(*) from main_unit").query(Long.class).single();
+        JsonNode r = login("sysadmin").post(path, body).body();
+        assertThat(keys(r.path("stages"))).containsExactly("H:" + sec, "O:operations", "F:final");
+        assertThat(r.path("mainUnit").asText()).isEqualTo("وحدة DEPT");
+        assertThat(r.path("stages").toString()).doesNotContain("stopsHere");
+        assertThat(jdbc.sql("select count(*) from main_unit").query(Long.class).single()).as("nothing is written").isEqualTo(mains);
+
+        vacate("ops");
+        JsonNode stops = login("sysadmin").post(path, body).body().path("stages");
+        assertThat(stops.get(1).path("stopsHere").asText()).isEqualTo("NO_HOLDER");
+        assertThat(stops.get(2).has("stopsHere")).as("only where it stops first").isFalse();
+        membership(personId("sysadmin"), role("TRIALOPS", "ORGANIZATION", "VIEW", "DECIDE_UNIT_OPERATIONS"), sec, null);
+        assertThat(login("sysadmin").post(path, body).body().path("stages").toString()).doesNotContain("stopsHere");
+        body.put("mine", true);
+        assertThat(login("sysadmin").post(path, body).body().path("stages").get(1).path("stopsHere").asText()).isEqualTo("ONLY_ME");
+        assertThat(login("req").post(path, body).status()).isEqualTo(403);
     }
 }

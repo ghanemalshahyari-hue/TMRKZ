@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import type { HierarchyLevel, StationingFact, StationingPolicyValues } from '../api/types';
-import { ladder, makeFinal, patchLevel, previewRoute, switchApproves, withoutDuplicates, type RoutingValue } from '../lib/stationingRoute';
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { HierarchyLevel, MainUnitSearch, StationingFact, StationingPolicyValues } from '../api/types';
+import { ladder, makeFinal, patchLevel, previewRoute, switchApproves, withoutAbsent, withoutDuplicates, type RoutingValue } from '../lib/stationingRoute';
 import './routingLadder.css';
 
 const FACTS: [StationingFact, string][] = [
@@ -19,14 +20,22 @@ const n = (v: number) => v.toLocaleString('ar-AE');
  * climbs, one row per level (never typed, never repeated), each with «يعتمد», its stage name, «المرحلة النهائية» and what
  * re-opens its approval; under it, the route the server builds for a unit at a chosen level (RouteDerivation.derive).
  */
-export function RoutingLadder({ routing, levels, stages, onChange }: {
+export function RoutingLadder({ routing, levels, stages, suggested, onChange }: {
   routing: RoutingValue;
   levels: HierarchyLevel[];
   stages?: StationingPolicyValues['approvalStages'];
+  /** «حتى الوحدة الرئيسية» was put here by the page, not by the policy in force. */
+  suggested?: boolean;
   onChange: (next: RoutingValue) => void;
 }) {
+  const toMain = !!routing.toMain;
+  const [mains, setMains] = useState<MainUnitSearch | null>(null);
+  useEffect(() => {
+    if (toMain) api.mainUnits('').then(setMains).catch(() => setMains(null));
+  }, [toMain]);
   const rows = ladder(routing, levels);
-  const final = routing.levels.find((l) => l.finalStage)?.level ?? null;
+  const absent = levels.length ? routing.levels.filter((l) => l.approves && !levels.some((x) => x.level === l.level)).length : 0;
+  const final = rows.find((r) => r.cfg?.finalStage)?.level ?? null;
   const repeated = rows.filter((r) => r.duplicates > 0).map((r) => r.level);
   const deepest = levels.length ? Math.max(...levels.map((l) => l.level)) : null;
   const [from, setFrom] = useState<number | null>(null);
@@ -54,8 +63,31 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
       <div className="rt-step">
         <span className="rt-num">2</span>
         <div className="rt-step-body">
-          <b>المستويات التي تعتمد</b>
-          <small className="muted">مستويات الهيكل كما يرسلها Oracle، بالترتيب الذي يصعد به الطلب. شغّل «يعتمد» للمستوى الذي يوقّع، واجعل مستوى واحداً «المرحلة النهائية»: عنده يقف المسار{stages?.finalByPermission ? '، أو تحت الوحدة الرئيسية إن جاءت قبله: لا توقّع، أياً كان مستواها' : ''}.</small>
+          <b>إلى أين يصعد الطلب؟</b>
+          <div className="rt-seg" role="radiogroup" aria-label="آخر المسار">
+            <button type="button" role="radio" aria-checked={toMain} data-to="MAIN" className={toMain ? 'on' : ''} onClick={() => onChange({ ...routing, toMain: true })}>
+              <span>حتى الوحدة الرئيسية — تلقائي</span>
+              <small>لا تختار شيئاً: الوحدة الرئيسية معروفة من الموارد البشرية أو من بيانات الدخول</small>
+            </button>
+            <button type="button" role="radio" aria-checked={!toMain} data-to="LEVELS" className={toMain ? '' : 'on'} onClick={() => onChange({ ...routing, toMain: false })}>
+              <span>مستويات أختارها</span>
+              <small>تحدد من يعتمد وأين يقف المسار</small>
+            </button>
+          </div>
+          {toMain ? (
+            <div className="rt-main" data-testid="routing-to-main">
+              {suggested && <div className="rt-alert" data-testid="routing-suggested">لا وحدة على أي من المستويات المختارة في السياسة المنشورة، فاختير لك الصعود حتى الوحدة الرئيسية. يسري بعد «النشر».</div>}
+              <p>يعتمد معتمد كل وحدة في طريق الطلب، حتى آخر وحدة تحت الوحدة الرئيسية. الرئيسية نفسها لا توقّع، والوحدة التي لا معتمد لها تُتجاوز ويُسجَّل ذلك.</p>
+              {mains && (
+                <p className="muted" data-testid="routing-mains">
+                  {mains.mains === 0
+                    ? 'لا توجد وحدة رئيسية معروفة بعد. تُعرف عند ربط الموارد البشرية أو عند أول دخول لأحد منسوبيها، وحتى ذلك الحين يصعد الطلب إلى أعلى الهيكل.'
+                    : 'الوحدات الرئيسية المعروفة الآن (' + n(mains.mains) + '): ' + mains.found.filter((u) => u.main).slice(0, 6).map((u) => u.name).join('، ') + (mains.mains > 6 ? '…' : '') + '.'}
+                </p>
+              )}
+            </div>
+          ) : (<>
+          <small className="muted">المستويات الموجودة في هيكلكم الآن، من الموارد البشرية أو من الوحدات المسجلة، بالترتيب الذي يصعد به الطلب. شغّل «يعتمد» للمستوى الذي يوقّع، واجعل مستوى واحداً «المرحلة النهائية»: عنده يقف المسار{stages?.finalByPermission ? '، أو تحت الوحدة الرئيسية إن جاءت قبله: لا توقّع، أياً كان مستواها' : ''}.</small>
           {final == null && levels.length > 0 && <div className="rt-alert" role="alert">لم تُحدَّد المرحلة النهائية بعد — لا تُنشر السياسة بدونها.</div>}
           {repeated.length > 0 && (
             <div className="rt-alert">
@@ -63,8 +95,14 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
               <button type="button" className="chip" onClick={() => onChange(withoutDuplicates(routing))}>إزالة التكرار</button>
             </div>
           )}
-          {levels.length === 0 && <p className="muted">تظهر المستويات بعد استيراد الوحدات من الموارد البشرية.</p>}
-          <ol className="rt-ladder">
+          {absent > 0 && (
+            <div className="rt-alert" data-testid="routing-absent">
+              في السياسة المحفوظة مستويات تعتمد ولا توجد عليها وحدة الآن ({n(absent)})، ولا أثر لها.
+              <button type="button" className="chip" onClick={() => onChange(withoutAbsent(routing, levels, true))}>حذفها</button>
+            </div>
+          )}
+          {levels.length === 0 && <p className="muted" data-testid="routing-empty">لا توجد وحدات بعد. أضف وحداتكم من «إدارة الصلاحيات»، فتظهر مستوياتها هنا لتختار منها.</p>}
+          {levels.length > 0 && <ol className="rt-ladder">
             <li className="rt-edge">الوحدات الأدنى — من هنا يبدأ الطلب ↑</li>
             {rows.map(({ level, cfg, info }) => {
               const approves = !!cfg?.approves;
@@ -77,13 +115,11 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
                   <div className="rt-head">
                     <span className="rt-badge">L{level}</span>
                     <span className="rt-meta">
-                      {info ? (
+                      {info && (
                         <>
                           <b>{n(info.units)} {info.units === 1 ? 'وحدة' : 'وحدات'}</b>
                           <span className="muted" title={info.examples.join('، ')}> · {info.examples.join('، ')}{info.units > info.examples.length ? '…' : ''}</span>
                         </>
-                      ) : (
-                        <span className="rs-bad">غير موجود في الهيكل الحالي</span>
                       )}
                     </span>
                     {above && !approves ? (
@@ -98,9 +134,6 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
                       <button type="button" className="rt-make-final" data-final={level} onClick={() => onChange(makeFinal(routing, level))} title="يقف المسار عند هذا المستوى">
                         اجعلها المرحلة النهائية
                       </button>
-                    )}
-                    {!info && (
-                      <button type="button" className="chip" aria-label={'حذف المستوى L' + level} onClick={() => onChange({ ...routing, levels: routing.levels.filter((l) => l.level !== level) })}>✕</button>
                     )}
                   </div>
                   {approves && (
@@ -130,7 +163,8 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
               );
             })}
             <li className="rt-edge">أعلى الهيكل</li>
-          </ol>
+          </ol>}
+          </>)}
         </div>
       </div>
 
@@ -138,8 +172,19 @@ export function RoutingLadder({ routing, levels, stages, onChange }: {
         <span className="rt-num">3</span>
         <div className="rt-step-body" data-testid="routing-preview">
           <b>معاينة المسار</b>
-          {fromLevel == null || !preview ? (
-            <small className="muted">تظهر بعد استيراد الوحدات.</small>
+          {toMain ? (
+            <>
+              <ol className="rt-chain">
+                <li className="start">{routing.startAt === 'SELF' ? 'الوحدة الطالبة' : 'الجهة فوق الوحدة الطالبة'}</li>
+                <li>كل وحدة فوقها</li>
+                <li className="final">آخر وحدة تحت الرئيسية ★</li>
+                {after.map((a) => <li key={a} className="after">{a}</li>)}
+                <li className="end">التفعيل</li>
+              </ol>
+              <small className="muted">من يحمل كل مرحلة تحدده الصلاحيات، لا هذه الصفحة.</small>
+            </>
+          ) : fromLevel == null || !preview ? (
+            <small className="muted">تظهر بعد إضافة الوحدات.</small>
           ) : (
             <>
               <label className="rt-from">

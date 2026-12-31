@@ -38,12 +38,14 @@ public class IntegrationSettingsController {
     private final DirectoryAuthenticator directory;
     private final DirectoryConnectService connect;
     private final DirectoryRefreshService refresh;
+    private final EmploymentContextResolver employment;
     private final ae.mover.assistant.AssistantTester assistantTester;
     private final OidcClient oidc;
 
     public IntegrationSettingsController(AccessService access, IntegrationSettingsService settings, DirectoryAuthenticator directory,
                                          DirectoryConnectService connect, OidcClient oidc, ae.mover.assistant.AssistantTester assistantTester,
-                                         DirectoryRefreshService refresh) {
+                                         DirectoryRefreshService refresh, EmploymentContextResolver employment) {
+        this.employment = employment;
         this.access = access;
         this.settings = settings;
         this.directory = directory;
@@ -143,6 +145,18 @@ public class IntegrationSettingsController {
         out.put("unitName", r.unitName());
         out.put("matchedBy", r.matchedBy());
         return out;
+    }
+
+    /** The unit values of a directory entry, as the variables chosen on the screen read them. */
+    public record StatedUnits(String unitId, String unitName, String mainUnitId, String mainUnitName) {
+    }
+
+    /** «أين يضعك البرنامج» (ADR-164): the main unit and sub-unit these values lead to, and the units above; it writes nothing. */
+    @PostMapping("/directory/placement")
+    public EmploymentContextResolver.Explained placement(Actor actor, @RequestBody StatedUnits in) {
+        access.context(actor).require(Permission.CONFIGURE);
+        return employment.explain(DirectoryProfile.clean(in.unitId()), DirectoryProfile.clean(in.unitName()),
+                DirectoryProfile.clean(in.mainUnitId()), DirectoryProfile.clean(in.mainUnitName()));
     }
 
     /** The account the directory is read with when there is no service account; never stored. */

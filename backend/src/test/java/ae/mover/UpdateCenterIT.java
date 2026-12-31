@@ -149,11 +149,8 @@ class UpdateCenterIT extends IntegrationTest {
         cookie.setPath("/");
         cookie.setVersion(0);
         ((CookieManager) stale.http.cookieHandler().orElseThrow()).getCookieStore().add(URI.create("http://localhost:" + port), cookie);
-        Res stepUp = stale.post("/updates/sessions/" + id + "/approve", Map.of("paths", both, "reason", "تحديث التوثيق"));
-        assertThat(stepUp.status()).isEqualTo(403);
-        assertThat(stepUp.code()).isEqualTo("REAUTHENTICATION_REQUIRED");
-
-        Res approved = admin.post("/updates/sessions/" + id + "/approve", Map.of("paths", both, "reason", "تحديث التوثيق"));
+        // ADR-166: no second sign-in is asked for
+        Res approved = stale.post("/updates/sessions/" + id + "/approve", Map.of("paths", both, "reason", "تحديث التوثيق"));
         assertThat(approved.status()).as(approved.toString()).isEqualTo(200);
         Path s = STAGE.resolve("sessions").resolve(id);
         assertThat(Files.readAllLines(s.resolve("approval-paths.txt"))).containsExactlyElementsOf(both);

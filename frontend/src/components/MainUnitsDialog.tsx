@@ -8,7 +8,7 @@ import { Dialog, DialogHead } from './ui';
 import './mainUnitCard.css';
 
 const said = (u: MainUnitFound): string =>
-  u.main ? (u.declared ? 'رئيسية — محددة في تمركز' : 'رئيسية — من الموارد البشرية') : u.under ? 'فرعية — تتبع «' + u.under.name + '»' : 'لا تُعرف وحدتها الرئيسية';
+  u.main ? (u.declared ? 'رئيسية — محددة في تمركز' : u.directory ? 'رئيسية — من بيانات الدخول' : 'رئيسية — من الموارد البشرية') : u.under ? 'فرعية — تتبع «' + u.under.name + '»' : 'لا تُعرف وحدتها الرئيسية';
 
 /** Declares a unit a main one, or takes that back, with its reason; returns whether it was done. */
 export async function declareMain(id: string, name: string, main: boolean): Promise<boolean> {
@@ -50,18 +50,18 @@ export function MainUnitsDialog({ onClose, onOpen }: { onClose: () => void; onOp
   const q = text.trim();
   return (
     <Dialog open onClose={onClose} className="large-dialog au-dialog">
-      <DialogHead title="الوحدات الرئيسية" small="ابحث في الوحدات الموجودة في قاعدة بيانات تمركز، وحدّد الرئيسية منها." onClose={onClose} />
+      <DialogHead title="الوحدات الرئيسية" small="تُعرف تلقائياً من الموارد البشرية أو من بيانات الدخول. ابحث هنا لتراها." onClose={onClose} />
       <div className="dialog-content mu-search" data-testid="main-units">
         <input type="search" data-focus autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="اسم الوحدة أو رمزها أو رقمها…" aria-label="البحث عن وحدة" data-testid="main-units-search" />
         {result && (
           <p className="micro muted" data-testid="main-units-count">
             في قاعدة البيانات <b>{result.units.toLocaleString('en-US')}</b> وحدة، منها <b>{result.mains.toLocaleString('en-US')}</b> رئيسية ·{' '}
-            {result.hr ? 'مصدر الموارد البشرية مفعّل' + (result.syncedAt ? '، آخر نسخة منه ' + fullDate(result.syncedAt) : '') : 'الموارد البشرية غير مربوطة: حدّد الرئيسية هنا'}
+            {result.hr ? 'مصدر الموارد البشرية مفعّل' + (result.syncedAt ? '، آخر نسخة منه ' + fullDate(result.syncedAt) : '') : 'تُعرف الرئيسية من بيانات الدخول تلقائياً'}
           </p>
         )}
         {error && <div className="error-text" role="alert">{error}</div>}
         {result && !result.found.length && (
-          <div className="note" data-testid="main-units-none">{q ? 'لا توجد وحدة باسم أو رقم «' + q + '» في قاعدة البيانات.' : 'لم تُحدد أي وحدة رئيسية بعد. ابحث عن الوحدة ثم اضغط «تحديد كرئيسية».'}</div>
+          <div className="note" data-testid="main-units-none">{q ? 'لا توجد وحدة باسم أو رقم «' + q + '» في قاعدة البيانات.' : 'لا توجد وحدة رئيسية معروفة بعد. تُعرف تلقائياً من الموارد البشرية، أو من بيانات الدخول عند دخول أحد منسوبيها.'}</div>
         )}
         <ul className="mu-found">
           {result?.found.map((u) => (

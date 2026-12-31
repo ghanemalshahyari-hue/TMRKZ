@@ -9,6 +9,8 @@ import type { Separation,
 } from '../api/types';
 import { NumberField } from '../components/NumberField';
 import { RoutingLadder } from '../components/RoutingLadder';
+import { PolicyTrial } from '../components/PolicyTrial';
+import { namesNoLevel, withoutAbsent } from '../lib/stationingRoute';
 import { TerrainExtraField, type ExtraUnit } from '../components/TerrainExtraField';
 import { Heading } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -51,7 +53,8 @@ function blank(classes: StationingPolicyValues['terrainSlopeClassification']['cl
     terrainAppliesTo: 'MAX_ONLY',
     exception: { allowed: false, maxExtraM: 0 },
     crossBranch: { allowed: false, authorities: [], independent: false },
-    routing: { startAt: 'SELF', levels: levels.map((l) => ({ level: l.level, approves: false, label: '', finalStage: false, dependsOn: [] })) },
+    routing: { startAt: 'SELF', levels: levels.map((l) => ({ level: l.level, approves: false, label: '', finalStage: false, dependsOn: [] })), toMain: true },
+    approvalStages: { unitOperations: false, finalByPermission: true, fyiBeforeActivation: false },
     deploymentAreaDefault: null,
   };
 }
@@ -78,6 +81,8 @@ export function StationingPolicyPage() {
   const [distUnit, setDistUnit] = useState<'km' | 'm'>('km');
   const [areaUnit, setAreaUnit] = useState<'km2' | 'm2'>('km2');
 
+  const [suggested, setSuggested] = useState(false);
+
   const load = async () => {
     const [ov, hist, lv, ds] = await Promise.all([api.stationingPolicy(), api.stationingPolicyVersions(), api.hierarchyLevels(), api.terrainDatasets()]);
     setInForce(ov.inForce);
@@ -86,7 +91,16 @@ export function StationingPolicyPage() {
     setDatasets(ds);
     // a version published before the single-click footprint existed may lack the key: keep it on the page as «not
     // configured» so a JSON import can still set it (the import only takes keys the page already has)
-    setValues(ov.inForce ? { ...structuredClone(ov.inForce.values), deploymentAreaDefault: ov.inForce.values.deploymentAreaDefault ?? null } : blank(ov.initialSlopeClasses, ds[0], lv));
+    const v = ov.inForce?.values;
+    // levels nobody stands on choose nothing: the form then offers the climb to the main unit, in force only once published (ADR-163)
+    const auto = !!v && namesNoLevel(v.routing, lv);
+    setSuggested(auto);
+    setValues(v ? {
+      ...structuredClone(v),
+      routing: auto ? { ...v.routing, levels: [], toMain: true } : withoutAbsent(v.routing, lv),
+      ...(auto ? { approvalStages: { unitOperations: false, fyiBeforeActivation: false, ...v.approvalStages, finalByPermission: true } } : {}),
+      deploymentAreaDefault: v.deploymentAreaDefault ?? null,
+    } : blank(ov.initialSlopeClasses, ds[0], lv));
   };
   useEffect(() => {
     load().catch((e: Error) => app.toast(e.message));
@@ -97,6 +111,8 @@ export function StationingPolicyPage() {
     setValues({ ...values, ...patch });
     setCheck(null);
   };
+  const setRouting = (routing: StationingPolicyValues['routing']) =>
+    set(routing.toMain ? { routing, approvalStages: { unitOperations: false, fyiBeforeActivation: false, ...values.approvalStages, finalByPermission: true } } : { routing });
   const setSeparation = (patch: Separation) => {
     const next = { blockM: values.separation?.blockM ?? null, warnM: values.separation?.warnM ?? null, ...patch };
     set({ separation: next.blockM == null && next.warnM == null ? null : next });
@@ -112,7 +128,7 @@ export function StationingPolicyPage() {
       for (const k of Object.keys(values) as (keyof StationingPolicyValues)[]) if (raw[k] !== undefined) next[k] = raw[k];
       const merged = next as StationingPolicyValues;
       // a file with no routing levels keeps the rows already on the page (the administrator sets them here)
-      if (!raw.routing?.levels?.length) merged.routing = { startAt: raw.routing?.startAt ?? values.routing.startAt, levels: keep };
+      if (!raw.routing?.levels?.length) merged.routing = { startAt: raw.routing?.startAt ?? values.routing.startAt, levels: keep, toMain: raw.routing?.toMain ?? values.routing.toMain };
       setValues(merged);
       if (raw.reason) setReason(raw.reason);
       if (raw.reference) setReference(raw.reference);
@@ -218,7 +234,7 @@ export function StationingPolicyPage() {
           <fieldset className="rs-inline" data-testid="policy-stages">
             <legend>مراحل ما بعد التسلسل الهرمي (من يحملها يُحدَّد بالصلاحيات، لا هنا)</legend>
             {([['unitOperations', 'اعتماد عمليات الوحدة'], ['finalByPermission', 'الاعتماد النهائي مرحلة مستقلة'], ['fyiBeforeActivation', 'تحديد وحدات العلم قبل التفعيل']] as const).map(([k, label]) => (
-              <label key={k}><input type="checkbox" data-stage={k} checked={!!values.approvalStages?.[k]} onChange={(e) => set({ approvalStages: { unitOperations: false, finalByPermission: false, fyiBeforeActivation: false, ...values.approvalStages, [k]: e.target.checked } })} /> {label}</label>
+              <label key={k}><input type="checkbox" data-stage={k} disabled={k === 'finalByPermission' && !!values.routing.toMain} checked={!!values.approvalStages?.[k]} onChange={(e) => set({ approvalStages: { unitOperations: false, finalByPermission: false, fyiBeforeActivation: false, ...values.approvalStages, [k]: e.target.checked } })} /> {label}</label>
             ))}
           </fieldset>
           {(['primary', 'alternative'] as const).map((leg) => (
@@ -392,8 +408,10 @@ export function StationingPolicyPage() {
 
         <section className="card rs-form rs-routing-card">
           <h3>مسار الاعتماد (من الوحدة الطالبة صعوداً في الهيكل التنظيمي)</h3>
-          <RoutingLadder routing={values.routing} levels={levels} stages={values.approvalStages} onChange={(routing) => set({ routing })} />
+          <RoutingLadder routing={values.routing} levels={levels} stages={values.approvalStages} suggested={suggested} onChange={setRouting} />
         </section>
+
+        <PolicyTrial routing={values.routing} stages={values.approvalStages} />
 
         <section className="card rs-form">
           <h3>النشر</h3>

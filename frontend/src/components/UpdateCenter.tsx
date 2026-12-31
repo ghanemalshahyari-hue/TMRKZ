@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, api, type UpdateChange, type UpdateOverview, type UpdateSession } from '../api/client';
+import { api, type UpdateChange, type UpdateOverview, type UpdateSession } from '../api/client';
 import { useApp } from '../lib/app';
 import { fullTime } from '../lib/dates';
 import { sha256File } from '../lib/sha256';
 import { buildRelease, rootOf, underRoot } from '../lib/releaseList';
 import { leftOut, wholeRelease, type LocalCopy } from '../lib/updateSelection';
-import { StepUpNotice, takeResume } from './StepUpNotice';
+import { followingUpdate } from '../lib/serverAway';
 
 const STATE: Record<string, string> = {
   RECEIVED: 'استُلم الإصدار',
@@ -73,15 +73,11 @@ export function UpdateCenter() {
   const picker = useRef<HTMLInputElement>(null);
   // the default selection is made once per update; later refreshes (after an upload) keep what the administrator chose
   const defaultsFor = useRef<string | null>(null);
-  const [stepUp, setStepUp] = useState<null | { action: 'approve' | 'rollback'; reason: string }>(null);
 
   const loadOverview = () => api.updatesOverview().then(setOverview).catch((e: Error) => app.toast(e.message));
   useEffect(() => {
     void loadOverview();
-    const back = takeResume('update:');
-    if (back) api.updateSession(back).then(setSession).catch(() => undefined);
   }, []);
-  const needsStepUp = (e: unknown) => e instanceof ApiError && e.code === 'REAUTHENTICATION_REQUIRED';
 
   // follow the worker while it works; the backend may restart in between (a new build), so errors are expected for a while
   useEffect(() => {
@@ -92,6 +88,10 @@ export function UpdateCenter() {
     }, 1500);
     return () => window.clearTimeout(t);
   }, [session]);
+
+  // this screen shows the update's own steps while the server restarts: the waiting page does not cover it
+  const following = !!session && BUSY.has(session.state);
+  useEffect(() => { followingUpdate(following); return () => followingUpdate(false); }, [following]);
 
   const changes = session?.compare?.changes ?? [];
   const needed = useMemo(() => changes.filter((c) => !c.blocked && (c.change === 'ADDED' || c.change === 'MODIFIED')), [session]);
@@ -169,24 +169,20 @@ export function UpdateCenter() {
     setBusy('اعتماد …');
     try {
       setSession(await api.approveUpdate(session.id, Array.from(selected), reason.trim(), session.signed === false ? acceptUnsigned : undefined));
-      setStepUp(null);
     } catch (e) {
-      if (needsStepUp(e)) setStepUp({ action: 'approve', reason: reason.trim() });
-      else app.toast((e as Error).message);
+      app.toast((e as Error).message);
     } finally {
       setBusy('');
     }
   };
 
-  const rollback = async (id: string, given?: string) => {
-    const why = given ?? window.prompt('سبب الرجوع إلى الإصدار السابق؟');
+  const rollback = async (id: string) => {
+    const why = window.prompt('سبب الرجوع إلى الإصدار السابق؟');
     if (!why || !why.trim()) return;
     try {
       setSession(await api.rollbackUpdate(id, why.trim()));
-      setStepUp(null);
     } catch (e) {
-      if (needsStepUp(e)) setStepUp({ action: 'rollback', reason: why.trim() });
-      else app.toast((e as Error).message);
+      app.toast((e as Error).message);
     }
   };
 
@@ -238,10 +234,6 @@ export function UpdateCenter() {
           <div className="key-value"><span>الحالة</span><b data-testid="update-state" data-state={session.state}>{STATE[session.state] ?? session.state}</b></div>
           {session.message && <p className="micro" data-testid="update-message">{session.message}</p>}
           {offline && <p className="micro muted">الخادم يعيد التشغيل بالبناء الجديد …</p>}
-          {stepUp && (
-            <StepUpNotice resume={'update:' + session.id} onCancel={() => setStepUp(null)}
-              onConfirmed={() => (stepUp.action === 'approve' ? approve() : rollback(session.id, stepUp.reason))} />
-          )}
 
           {session.compare && session.state === 'COMPARED' && (
             <>

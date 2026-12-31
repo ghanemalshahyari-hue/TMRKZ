@@ -124,6 +124,8 @@ services:
       - ./backups:/var/lib/tmrkz/backups:ro
       # «مركز التحديث» (ADR-104): what the administrator sends, for the maintenance worker; never the application folder itself
       - update-staging:/update
+      # the step an update has reached, for the waiting page (ADR-161)
+      - ./data/live:/var/lib/tmrkz-live
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8080/api/v1/system/health"]
       interval: 10s
@@ -173,6 +175,8 @@ services:
       - web-docs:/usr/share/nginx/docs:ro
       - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./ops/local/map-worker.sh:/etc/tmrkz/map-worker.sh:ro
+      # the step an update has reached, for the waiting page (ADR-161)
+      - ./data/live:/srv/tmrkz-live:ro
     networks: [internal, edge]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]

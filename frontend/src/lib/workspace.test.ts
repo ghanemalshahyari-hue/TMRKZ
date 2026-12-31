@@ -135,7 +135,7 @@ describe('permission-hidden navigation (§4, §14)', () => {
     expect(primaryNav(auditor, false).find((l) => l.label === 'التقارير')!.view).toBe('audit');
     expect(restriction('permissions', auditor, false)).toBe(true);
     const admin = can('MANAGE_ACCESS', 'CONFIGURE');
-    expect(moreNav(admin, false).map((l) => l.view)).toContain('permissions');
+    expect(primaryNav(admin, false).map((l) => l.view)).toContain('permissions');
     // a summary-only holder opens الرئيسية and the compact calendar («التقارير») — no list page they cannot act on
     // (ADR-095 retired ACTIVATE_STATIONING; VIEW_SUMMARY is the narrow read-only right left in the catalogue).
     const summaryOnly = can('VIEW_SUMMARY');

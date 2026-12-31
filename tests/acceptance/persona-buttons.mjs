@@ -116,7 +116,7 @@ try {
     ['تصحيح مصنوع', 'post', '/stationing/corrections', { organizationId: org('N-A11'), siteId: sql(`select md5('${NS}:site:SITE-01')::uuid`), reason: 'محاولة مصنوعة' }],
   ]);
   await check('p13.other', 'متابعة من فرع آخر', 'الطلب الذي وصله للعلم', req, [], [...ALL, 'إرجاع للتعديل', 'رفض', 'تعديل الطلب'], [decide, activate, fyi]);
-  await check('p14.admin', 'مدير المنصة', 'مركز الصلاحيات', '#permissions', ['الصلاحيات المعروضة للطلب'], [...ALL, 'اعتماد وتفعيل', 'إرسال التوصية'], [decide, activate, fyi]);
+  await check('p14.admin', 'مدير المنصة', 'إدارة الصلاحيات', '#permissions', ['الصلاحيات المعروضة للطلب'], [...ALL, 'اعتماد وتفعيل', 'إرسال التوصية'], [decide, activate, fyi]);
 } catch (e) {
   rows.push({ persona: 'ABORT', role: '', page: e.message.slice(0, 300), yes: [], no: [], missing: [], extra: [], refused: [], pass: false });
   console.log('FAIL ABORT ' + e.message.slice(0, 400));

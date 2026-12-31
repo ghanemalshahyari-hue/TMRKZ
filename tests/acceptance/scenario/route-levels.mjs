@@ -1,0 +1,28 @@
+// ADR-162, ADR-163: «مسار الاعتماد» climbs to the main unit by itself, or lists only levels the structure has. Fictional environment (:8096); nothing is saved.
+if (process.env.MOVER_URL !== 'http://localhost:8096') throw new Error('fictional environment only');
+import { mkdirSync } from 'node:fs';
+const { BASE, launch, newContext, signInManual } = await import('../lib/browser.mjs');
+const OUT = 'docs/evidence/route-levels-20261231/'; mkdirSync(OUT, { recursive: true });
+let failed = 0; const ok = (c, w, got = '') => (console.log((c ? 'PASS  ' : 'FAIL  ') + w + (c ? '' : ' — ' + String(got).slice(0, 400))), c || failed++);
+const b = await launch(); const p = await (await newContext(b, { viewport: { width: 1440, height: 1000 } })).newPage(); p.setDefaultTimeout(20000);
+const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+let keep = null, real = null;
+await p.route('**/stationing/hierarchy-levels', async (r) => { const res = await r.fetch(); real = await res.json(); await r.fulfill({ response: res, json: keep ? real.filter(keep) : real }); });
+await signInManual(p, 'p14.admin'); await p.waitForSelector('main#main');
+const show = async (name) => { await p.goto(BASE + '/#home'); await p.reload(); await p.goto(BASE + '/#stationingPolicy'); const l = p.getByTestId('policy-routing').first(); await l.waitFor(); await l.scrollIntoViewIfNeeded(); await p.waitForTimeout(700); await p.screenshot({ path: OUT + name + '.png' }); return l; };
+const listed = (l) => l.locator('.rt-level[data-level]').evaluateAll((x) => x.map((e) => +e.dataset.level));
+let l = await show('01-levels'); const all = await listed(l);
+ok(JSON.stringify(all) === JSON.stringify(real.map((x) => x.level).sort((a, c) => c - a)), 'exactly the levels of the structure are offered: ' + all, JSON.stringify(real));
+ok(!(await l.innerText()).includes('غير موجود') && !(await l.innerText()).includes('بعد استيراد'), 'no level that does not exist, no mention of an import');
+const sw = l.locator('[data-approves]').first(), was = await sw.getAttribute('aria-checked'); await sw.click(); ok((await sw.getAttribute('aria-checked')) !== was, 'the person chooses who approves'); await sw.click();
+keep = (x) => x.level < 8; l = await show('02-fewer');
+ok((await listed(l)).every((x) => x < 8) && (await listed(l)).length > 0, 'levels no unit stands on are not listed', await listed(l));
+const note = l.getByTestId('routing-absent'); if (await note.count()) { await note.getByRole('button').click(); ok((await note.count()) === 0, 'an approving level that is gone is removed in one press'); } else console.log('      no approving level was gone');
+keep = (x) => x.level < 4; l = await show('04-suggested');
+ok((await l.getByTestId('routing-suggested').isVisible()) && (await l.locator('[data-to=MAIN]').getAttribute('aria-checked')) === 'true' && !(await listed(l)).length, 'when no chosen level has a unit, the climb to the main unit is offered without any choice');
+ok((await l.getByTestId('routing-mains').innerText()).length > 20, 'and the known main units are named'); console.log('      ' + (await l.getByTestId('routing-mains').innerText()));
+const checked = p.waitForResponse((x) => x.url().includes('/stationing/policy') && x.request().method() === 'POST'); await p.getByRole('button', { name: /تحقق|فحص/ }).first().click(); const c = await (await checked).json();
+ok(!JSON.stringify(c.problems ?? []).match(/مستوى|المسار/), 'the server accepts it', JSON.stringify(c));
+await l.locator('[data-to=LEVELS]').click(); ok((await listed(l)).length > 0, 'levels can still be chosen by whoever wants');
+keep = () => false; l = await show('03-empty'); await l.locator('[data-to=LEVELS]').click(); ok(await l.getByTestId('routing-empty').isVisible() && !(await listed(l)).length, 'without units the screen says so');
+ok(!errors.length, 'no page errors', errors); await b.close(); console.log(failed ? failed + ' FAILED' : 'ALL PASSED'); process.exit(failed ? 1 : 0);

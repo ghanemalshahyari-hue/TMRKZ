@@ -30,8 +30,31 @@ server {
     client_max_body_size 25m;
     proxy_read_timeout 120s;
 
+    # «جارٍ تحديث تمركز» (ADR-161): the same page from here while the web server itself is being made again
+    location ^~ /updating/ {
+        alias /usr/share/tmrkz-updating/;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After "15" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+    location = /updating/live.json {
+        alias /srv/tmrkz-live/live.json;
+        access_log off;
+        log_not_found off;
+        add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+    }
+
     location / {
-        proxy_pass http://web:80;
+        # resolved per request: a web container made again may have another address
+        resolver 127.0.0.11 valid=5s ipv6=off;
+        resolver_timeout 3s;
+        set $tmrkz_web http://web:80;
+        proxy_pass $tmrkz_web;
+        proxy_connect_timeout 5s;
+        error_page 502 503 504 =503 /updating/index.html;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

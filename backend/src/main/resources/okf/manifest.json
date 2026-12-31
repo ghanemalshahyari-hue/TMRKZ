@@ -26,7 +26,7 @@
     {
       "path": "concept/overview.md",
       "resource": "tmrkz://okf/concept/overview",
-      "sha256": "7e600fba5bfe36abb94b9508ecd08d83bf35c2f7c3f2d3d9d9a9c920962ed60c",
+      "sha256": "665d37a74d6d19e494f96495fc2b641410c93451e2fa61f4f8e1c7ed4ab26d4e",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
@@ -46,7 +46,7 @@
     {
       "path": "how-to/add-user.md",
       "resource": "tmrkz://okf/how-to/add-user",
-      "sha256": "d982db34501166f09a91124569201f0f1b2f2f5351e197345aac6d8dfbfe69a9",
+      "sha256": "cd969f33d05f9e1ef6604afadcd52d83e38ca7910f2dd02cbfdda40eaabd01c2",
       "provenance": {
         "origin": "owner 2026-11-11",
         "review_state": "verified-current",
@@ -86,7 +86,7 @@
     {
       "path": "how-to/attach-unit.md",
       "resource": "tmrkz://okf/how-to/attach-unit",
-      "sha256": "e71746c141e19d2a03d613e9d20161929eaa2f1536f1b351b1dc48b474a7e8b3",
+      "sha256": "7a9429e3ba1b16f18714537c4d0d60dfd54cd77e8b15f62f7ca7ac4ba6ff11c8",
       "provenance": {
         "origin": "owner 2026-12-29",
         "review_state": "verified-current",
@@ -246,7 +246,7 @@
     {
       "path": "how-to/manage-requests.md",
       "resource": "tmrkz://okf/how-to/manage-requests",
-      "sha256": "e1c248224e16e0194631afe0d6ba103881929f339c555aba1ff2c0d680d056a5",
+      "sha256": "cbc3b8fde8a189254e08ceae921e4d2b5a1aa07b6e24e04e0c027f1024542584",
       "provenance": {
         "origin": "owner 2026-12-28",
         "review_state": "verified-current",
@@ -286,7 +286,7 @@
     {
       "path": "how-to/permissions-matrix.md",
       "resource": "tmrkz://okf/how-to/permissions-matrix",
-      "sha256": "a8b804a7fa6c894e3debbd73d38ea694385b46e24026abb0e18de39bf686ee1a",
+      "sha256": "22e9723c9e0df053022e4a900d2f5604d1392349186a4c1ccf05c56808a10c8d",
       "provenance": {
         "origin": "owner 2026-11-11",
         "review_state": "verified-current",
@@ -366,17 +366,17 @@
     {
       "path": "how-to/units.md",
       "resource": "tmrkz://okf/how-to/units",
-      "sha256": "c5e828278c1c902f7bb944c215d299f9c1b2c61e0a9a9307b40fec218c4bfd43",
+      "sha256": "1eec3ebc83a6bb80e828fac31762cdf58e59486673b243ed6f1e22b58ec9c911",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
-        "freshness": "2026-12-30"
+        "freshness": "2026-12-31"
       }
     },
     {
       "path": "how-to/update-center.md",
       "resource": "tmrkz://okf/how-to/update-center",
-      "sha256": "4735e1ca2c77d93fec7fcb6861d3225b85495e94b1cea0b7dda2beaf7c76691b",
+      "sha256": "37e4be7e2bfcbfa5f003efafa05e810bf53103cbbb9b70474265501db7e1db2c",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
@@ -396,7 +396,7 @@
     {
       "path": "reference/roles.md",
       "resource": "tmrkz://okf/reference/roles",
-      "sha256": "d1619d7bfaea183121f20f4db9d8783a5795a9031c43df61b15bf7ed0c6a2563",
+      "sha256": "ab05234d289d87db8e07e714796f5c1b17333ecd56a273de134e588494121c80",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
@@ -436,7 +436,7 @@
     {
       "path": "troubleshooting/sign-in-refused.md",
       "resource": "tmrkz://okf/troubleshooting/sign-in-refused",
-      "sha256": "3135a47b80fc9445aa184d9417143c20eb3f34c584159076a79c6286166a3763",
+      "sha256": "20bf0b253099a95cd622c4069566b96368be0c900ad3b976e6cd5f26ff0708b9",
       "provenance": {
         "origin": "owner 2026-11-11",
         "review_state": "verified-current",

@@ -292,6 +292,7 @@ public class AuditService {
             Map.entry("UNITS_DELETED", "حذف وحدات نهائياً"),
             Map.entry("UNIT_CREATED", "إضافة وحدة"),
             Map.entry("MAIN_UNIT_DECLARED", "تحديد وحدة رئيسية"),
+            Map.entry("MAIN_UNIT_FROM_DIRECTORY", "معرفة وحدة رئيسية من بيانات الدخول"),
             Map.entry("MAIN_UNIT_WITHDRAWN", "إلغاء تحديد وحدة رئيسية"),
             Map.entry("UNIT_GRANT_ADDED", "إضافة صلاحية للوحدة"),
             Map.entry("UNIT_GRANT_ENDED", "إنهاء صلاحية للوحدة"),

@@ -4,7 +4,7 @@ import type { HierarchyLevel } from '../../api/types';
 import { useApp } from '../../lib/app';
 import { fullTime } from '../../lib/dates';
 import { PURPOSE_TITLE, type Purpose } from '../../lib/requestPurpose';
-import { emptyRoute, routeGraph, setApproves, setLabel, setLast, withLevels, type RouteValues } from '../../lib/stationingRoute';
+import { emptyRoute, routeGraph, setApproves, setLabel, setLast, toMainUnit, withLevels, type RouteValues } from '../../lib/stationingRoute';
 import { FlowCanvas } from './FlowCanvas';
 import { OrgPicker } from './PlacePicker';
 import { Splits } from '../Resize';
@@ -34,7 +34,7 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
   useEffect(() => {
     if (!levels) return;
     const saved = row?.draft ?? row?.published;
-    setRoute(saved ? withLevels({ routing: saved.routing, stages: saved.stages }, levels) : withLevels(emptyRoute(levels), levels));
+    setRoute(saved ? withLevels({ routing: saved.routing, stages: saved.stages }, levels) : toMainUnit(emptyRoute(levels)));
     setDirty(false);
     setTried(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,15 +75,23 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
     if (saved && levels) change(withLevels({ routing: saved.routing, stages: saved.stages }, levels));
   };
   if (!route || !graph) return <div className="empty">جارٍ التحميل…</div>;
-  const hasLast = route.routing.levels.some((l) => l.finalStage);
+  const toMain = !!route.routing.toMain;
+  const hasLast = toMain || route.routing.levels.some((l) => l.finalStage);
   const copyable = others.filter((r) => r.purpose !== purpose && (r.draft || r.published));
   return (
     <div className="fs-body fs-route-body" data-testid="stationing-route" data-purpose={purpose}>
       <Splits id="route-studio" main={1} />
       <aside className="fs-palette fs-route-levels" aria-label="مستويات المسار">
         <h3>من يعتمد في التسلسل</h3>
-        <small className="muted">المستويات كما يرسلها Oracle. يصعد الطلب من الوحدة الطالبة إلى آخر مستوى تحدده{route.stages.finalByPermission ? '، ولا يبلغ الوحدة الرئيسية: لا توقّع، وينتهي التسلسل تحتها أياً كان مستواها' : ''}.</small>
-        {levels?.length === 0 && <p className="muted">لا توجد مستويات في بيانات الموارد البشرية.</p>}
+        <label className="field"><span>إلى أين يصعد الطلب</span>
+          <select aria-label="آخر المسار" data-testid="route-to" value={toMain ? 'MAIN' : 'LEVELS'} onChange={(e) => change(e.target.value === 'MAIN' ? toMainUnit(route) : { ...route, routing: { ...route.routing, toMain: false } })}>
+            <option value="MAIN">حتى الوحدة الرئيسية — تلقائي</option>
+            <option value="LEVELS">مستويات أختارها</option>
+          </select>
+        </label>
+        {toMain ? <small className="muted">يعتمد معتمد كل وحدة حتى آخر وحدة تحت الوحدة الرئيسية، والرئيسية لا توقّع. وهي معروفة من الموارد البشرية أو من بيانات الدخول.</small> : <>
+        <small className="muted">المستويات الموجودة في هيكلكم الآن. يصعد الطلب من الوحدة الطالبة إلى آخر مستوى تحدده{route.stages.finalByPermission ? '، ولا يبلغ الوحدة الرئيسية: لا توقّع، وينتهي التسلسل تحتها أياً كان مستواها' : ''}.</small>
+        {levels?.length === 0 && <p className="muted">لا توجد وحدات بعد. أضفها من «إدارة الصلاحيات»، فتظهر مستوياتها هنا.</p>}
         {route.routing.levels.map((l) => (
           <div key={l.level} className="fs-route-level" data-level={l.level}>
             <label className="fs-check"><input type="checkbox" data-approves={l.level} checked={l.approves} onChange={(e) => change(setApproves(route, l.level, e.target.checked))} /> <b>L{l.level}</b> يعتمد</label>
@@ -92,6 +100,7 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
             <small className="muted">{levels?.find((x) => x.level === l.level)?.units ?? 0} وحدة</small>
           </div>
         ))}
+        </>}
         <label className="field"><span>يبدأ المسار من</span>
           <select aria-label="بداية المسار" value={route.routing.startAt} onChange={(e) => change({ ...route, routing: { ...route.routing, startAt: e.target.value as 'SELF' | 'PARENT' } })}>
             <option value="SELF">الوحدة الطالبة نفسها</option>
@@ -100,7 +109,7 @@ export function StationingRoutePanel({ purpose, others, onChanged }: { purpose: 
         </label>
         <h3 style={{ marginTop: 12 }}>بعد التسلسل</h3>
         <label className="fs-check"><input type="checkbox" data-stage="unitOperations" checked={route.stages.unitOperations} onChange={(e) => change({ ...route, stages: { ...route.stages, unitOperations: e.target.checked } })} /> اعتماد عمليات الوحدة</label>
-        <label className="fs-check"><input type="checkbox" data-stage="finalByPermission" checked={route.stages.finalByPermission} onChange={(e) => change({ ...route, stages: { ...route.stages, finalByPermission: e.target.checked } })} /> الاعتماد النهائي مرحلة مستقلة</label>
+        <label className="fs-check"><input type="checkbox" data-stage="finalByPermission" disabled={toMain} checked={route.stages.finalByPermission} onChange={(e) => change({ ...route, stages: { ...route.stages, finalByPermission: e.target.checked } })} /> الاعتماد النهائي مرحلة مستقلة</label>
         <label className="fs-check"><input type="checkbox" data-stage="fyiBeforeActivation" checked={route.stages.fyiBeforeActivation} onChange={(e) => change({ ...route, stages: { ...route.stages, fyiBeforeActivation: e.target.checked } })} /> تحديد وحدات العلم قبل التفعيل</label>
         <small className="muted">من يقرر كل مرحلة تحدده الصلاحيات، لا هذه الصفحة.</small>
         {copyable.length > 0 && (

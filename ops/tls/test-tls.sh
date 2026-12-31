@@ -60,7 +60,7 @@ else
   HOST_R="$(pwd -W 2>/dev/null || pwd)"
   docker run -d --name tmrkz-tls-rehearsal --network "$NET" -e TMRKZ_HTTPS_PORT=9443 -p 127.0.0.1:9443:8443 -p 127.0.0.1:9080:8080 \
     -v "$HOST_R/ops/tls/proxy.conf.template:/etc/nginx/templates/default.conf.template:ro" -v "$HOST_T/priv:/etc/tmrkz-tls:ro" \
-    tmrkz/web:1.0.0 >/dev/null
+    -v "$HOST_R/frontend/public/updating:/usr/share/tmrkz-updating:ro" "${TMRKZ_TLS_TEST_IMAGE:-tmrkz/web:1.0.0}" >/dev/null
   # trust and protocol are checked with OpenSSL (curl may use the platform's TLS stack and its revocation rules); HTTP with curl
   tls() { openssl s_client -connect 127.0.0.1:9443 -servername "$NAME" "$@" </dev/null 2>&1; }
   i=0; until tls -brief | grep -q 'Protocol version' || [ $i -ge 20 ]; do i=$((i + 1)); sleep 1; done
@@ -75,6 +75,10 @@ else
   curl -s -D - -o /dev/null $R "https://$NAME:9443/" | grep -qi '^strict-transport-security: max-age=31536000'; ok $? "HSTS sent"
   loc="$(curl -s -D - -o /dev/null -H "Host: $NAME" "http://127.0.0.1:9080/x?y=1" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
   [ "$loc" = "https://$NAME:9443/x?y=1" ]; ok $? "plain http redirects to https ($loc)"
+  # ADR-161: with the web server away the https entry point shows the waiting page itself
+  docker network disconnect "$NET" tmrkz-tls-rehearsal
+  gone="$(docker exec tmrkz-tls-rehearsal curl -sk -m 12 -D - https://127.0.0.1:8443/ 2>/dev/null | tr -d '\r')"
+  echo "$gone" | head -n 1 | grep -q 503 && echo "$gone" | grep -q '/updating/page.js'; ok $? "with the web server away https shows the waiting page"
 fi
 echo "[tls-test] $fails failure(s)"
 exit $fails

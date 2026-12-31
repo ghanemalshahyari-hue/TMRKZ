@@ -413,8 +413,7 @@ public class PlaceResolver {
         }
         Map<UUID, U> units = new HashMap<>();
         jdbc.sql("""
-                select o.id, o.parent_id, o.name, h.level from organization o
-                left join hr_unit h on h.external_id = o.source_external_id and h.snapshot_id = (select s.id from hr_snapshot s where s.status = 'PUBLISHED')
+                select o.id, o.parent_id, o.name, l.level from organization o left join unit_level l on l.organization_id = o.id
                 where o.status = 'ACTIVE'""")
                 .query((rs, n) -> units.put(Db.uuid(rs, "id"), new U(Db.uuid(rs, "id"), Db.uuid(rs, "parent_id"), (Integer) rs.getObject("level"), rs.getString("name")))).list();
         Map<UUID, UUID> rules = "RESPONSIBLE".equals(a.orgFrom()) ? rules(a.responsibility()) : Map.of();

@@ -2,7 +2,7 @@ import type { FlowGraph, FlowNode, HierarchyLevel, RoutingLevelValue, Stationing
 import { autoLayout } from './flowGraph';
 
 export type RouteStages = { unitOperations: boolean; finalByPermission: boolean; fyiBeforeActivation: boolean };
-export type RouteValues = { routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[] }; stages: RouteStages };
+export type RouteValues = { routing: { startAt: 'SELF' | 'PARENT'; levels: RoutingLevelValue[]; toMain?: boolean | null }; stages: RouteStages };
 
 const ALL_FACTS: StationingFact[] = ['SCOPE', 'SITE', 'DURATION', 'DEPLOYMENT', 'AVAILABILITY', 'CLASSIFICATION'];
 
@@ -14,14 +14,21 @@ export function emptyRoute(levels: HierarchyLevel[]): RouteValues {
   };
 }
 
-/** A saved path with the levels Oracle sends today: a new level appears, not approving. */
+/** A saved path with the levels the structure has today: a new level appears, not approving; one that is gone and signed nothing goes. */
 export function withLevels(route: RouteValues, levels: HierarchyLevel[]): RouteValues {
   const known = new Map(route.routing.levels.map((l) => [l.level, l]));
   const blank = emptyRoute(levels).routing.levels;
   const merged = blank.map((b) => known.get(b.level) ?? b);
-  for (const l of route.routing.levels) if (!merged.some((m) => m.level === l.level)) merged.push(l);
+  for (const l of route.routing.levels) if (l.approves && !merged.some((m) => m.level === l.level)) merged.push(l);
   return { ...route, routing: { ...route.routing, levels: merged.sort((a, b) => b.level - a.level) } };
 }
+
+/** «حتى الوحدة الرئيسية» (ADR-163): no level is chosen, and the final approval closes the path, as the main unit does not sign. */
+export const toMainUnit = (r: RouteValues): RouteValues => ({ routing: { ...r.routing, toMain: true }, stages: { ...r.stages, finalByPermission: true } });
+
+/** Whether any level that approves still has a unit on it; when none has, the choice of levels says nothing. */
+export const namesNoLevel = (routing: RoutingValue, levels: HierarchyLevel[]): boolean =>
+  !routing.toMain && !routing.levels.some((l) => l.approves && levels.some((x) => x.level === l.level));
 
 export const setApproves = (r: RouteValues, level: number, approves: boolean): RouteValues => ({
   ...r,
@@ -42,11 +49,12 @@ export const setLabel = (r: RouteValues, level: number, label: string): RouteVal
 /** The path as the studio's chart, from the unit upward: what the server will build. It is drawn, not dragged. */
 export function routeGraph(r: RouteValues): FlowGraph {
   const steps: FlowNode[] = [];
-  const last = r.routing.levels.find((l) => l.finalStage);
+  const last = r.routing.toMain ? true : r.routing.levels.find((l) => l.finalStage);
+  if (r.routing.toMain) steps.push({ id: 'main', type: 'approval', name: 'كل وحدة حتى الوحدة الرئيسية', x: 0, y: 0 });
   // units climb from the deepest level number to the top; levels past the last one are never reached
-  const ordered = [...r.routing.levels].sort((a, b) => b.level - a.level);
+  const ordered = r.routing.toMain ? [] : [...r.routing.levels].sort((a, b) => b.level - a.level);
   for (const l of ordered) {
-    if (last && l.level < last.level) continue;
+    if (typeof last === 'object' && l.level < last.level) continue;
     if (l.approves) steps.push({ id: 'L' + l.level, type: 'approval', name: l.label, x: 0, y: 0, final: !r.stages.finalByPermission && l.finalStage });
   }
   if (r.stages.unitOperations && last) steps.push({ id: 'ops', type: 'approval', name: 'اعتماد عمليات الوحدة', x: 0, y: 0 });
@@ -70,17 +78,24 @@ export const defaultLevelLabel = (level: number) => 'اعتماد المستوى
 export type LadderRow = { level: number; cfg: RoutingLevelValue | null; duplicates: number; info: HierarchyLevel | null };
 
 /**
- * Every level the hierarchy has, and any configured level it no longer has, deepest first: the order a request climbs.
+ * The levels the structure has, and only those (owner, 31 Dec 2026), deepest first: the order a request climbs.
  * A level configured twice counts by its first entry, as on the server (RouteDerivation.derive).
  */
 export function ladder(routing: RoutingValue, levels: HierarchyLevel[]): LadderRow[] {
-  const numbers = new Set([...levels.map((l) => l.level), ...routing.levels.map((l) => l.level)]);
-  return [...numbers]
+  return [...new Set(levels.map((l) => l.level))]
     .sort((a, b) => b - a)
     .map((level) => {
       const all = routing.levels.filter((l) => l.level === level);
       return { level, cfg: all[0] ?? null, duplicates: Math.max(0, all.length - 1), info: levels.find((l) => l.level === level) ?? null };
     });
+}
+
+/** Configured levels no unit stands on: those that sign nothing are dropped, the others are told to the administrator (ADR-162). */
+export function withoutAbsent(routing: RoutingValue, levels: HierarchyLevel[], all = false): RoutingValue {
+  if (!levels.length) return routing;
+  const here = new Set(levels.map((l) => l.level));
+  const kept = routing.levels.filter((l) => here.has(l.level) || (!all && l.approves));
+  return kept.length === routing.levels.length ? routing : { ...routing, levels: kept };
 }
 
 /** Changes one level: its first entry is patched, later entries of the same level dropped, a missing level added. */

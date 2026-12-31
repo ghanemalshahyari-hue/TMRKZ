@@ -2201,3 +2201,25 @@ Limits: not on the VM yet; which of the causes applies to each person there is s
 ## The whole way without HR checked and corrected (30 Dec 2026; owner; ADR-160)
 
 The main unit and sub-unit the directory states are compared with the units here: the main unit by its pulled number (MAIN_UNIT_ID), otherwise by name, and the sub-unit by name inside it, with a 10% margin of error; no number is typed; «بالإنابة» comes from the directory, and a change of unit no longer ends what is held elsewhere. The way from adding to the final approval passes on the screens of the fictional environment (`scenario/no-hr.mjs`). The affected backend classes and the 587 frontend tests pass; the whole backend suite was not run. Not yet on the VM, and not tried with the owner's directory.
+
+## Levels of the approval path (31 Dec 2026; owner; ADR-162)
+
+«مسار الاعتماد» lists only the levels units stand on now, from HR or from the registered units' own place in the structure (V90). Levels that do not exist are gone. Checked on the fictional environment. The main unit is known from HR or from the directory by itself, and «حتى الوحدة الرئيسية — تلقائي» needs no level (ADR-163, V91); a policy already in force changes only when published. Not on the owner's VM.
+
+## «جارٍ تحديث تمركز» while the program is updated (31 Dec 2026; owner; ADR-161)
+
+Delivered on the local copy (:8088); not on the VM. Whoever opens the program, or has it open, during an update sees one waiting page with its progress and returns by themselves; what was typed stays. Tried with a real rebuild on the fictional environment, in browser version 105, through the https entry point, and through `start.sh` on the local copy. The 592 frontend tests pass; no backend code changed.
+
+Limits: complete only from the update after the one that installs it; the percentage is an estimate.
+
+## «إدارة الصلاحيات» on the main bar (31 Dec 2026; owner)
+
+«مركز الصلاحيات» is now called «إدارة الصلاحيات», on the screens and in the assistant's guide, and stands on the main bar after «الوحدات» for whoever manages access (it was under «المزيد»). Who may open it has not changed.
+
+## Trying the policy, and one dark theme (31 Dec 2026; owner; ADR-164, ADR-165)
+
+«سياسة التمركز» has two new cards: the person's own directory data with the variable of each field, and a request tried to see each step and where it stops. The dark theme is now that of the owner's two other programs. Delivered on the local copy (:8088), not on the VM. Tried in the browser on the fictional environment; the owner's own directory was not available. The «tmrkz» identity page changes only where its image is rebuilt.
+
+## No second sign-in in «مركز التحديث» (31 Dec 2026; owner; ADR-166)
+
+Approving or rolling back an update no longer asks the administrator to confirm their identity. Certificates, a directory's issuer, approvals and signatures still ask.

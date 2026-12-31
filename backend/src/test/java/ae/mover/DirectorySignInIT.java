@@ -557,6 +557,39 @@ class DirectorySignInIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("MAIN-DIR without HR (ADR-163): the unit the directory states as the main unit is a main unit from the first sign-in, marked by nobody")
+    void mainUnitFromTheDirectory() throws Exception {
+        UUID top = org("MDTOP", null);
+        person("mdAdmin", role("MDALL", "ALL", "MANAGE_ACCESS", "CONFIGURE", "VIEW"), top);
+        Api admin = login("mdAdmin");
+        UUID main = UUID.fromString(admin.post("/organizations", Map.of("name", "مديرية معروفة " + sfx, "parentId", top.toString())).body().path("id").asText());
+        UUID sub = UUID.fromString(admin.post("/organizations", Map.of("name", "قسم معروف", "parentId", main.toString())).body().path("id").asText());
+        String marks = "select count(*) from main_unit where organization_id = cast(:p as uuid)";
+        assertThat(count(marks, main.toString())).isZero();
+        // the values of the directory explained before anyone signs in (ADR-164): the same answer, and nothing written
+        Map<String, Object> stated = new java.util.HashMap<>(Map.of("unitName", "قسم معروف", "mainUnitName", "مديرية معروفة " + sfx, "mainUnitId", "no-such"));
+        JsonNode said = admin.post("/settings/integration/directory/placement", stated).body();
+        assertThat(said.path("placed").asText()).as(said.toString()).isEqualTo(sub.toString());
+        assertThat(said.path("main").path("by").asText()).isEqualTo("NAME");
+        assertThat(said.path("line").get(1).path("main").asBoolean()).isTrue();
+        assertThat(count(marks, main.toString())).isZero();
+        stated.put("mainUnitName", "اسم لا وجود له");
+        assertThat(admin.post("/settings/integration/directory/placement", stated).body().path("placed").isNull()).isTrue();
+        employee("md1", "x", "قسم معروف", "NM-" + sfx);
+        LDAP.modify("dn: uid=" + uid("md1") + "," + PEOPLE, "changetype: modify", "delete: departmentNumber", "-",
+                "add: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: مديرية معروفة " + sfx);
+        UUID who = UUID.fromString(JSON.readTree(call(signIn(uid("md1"), PASSWORD_OK).cookie(), "GET", "/me", null).body()).path("id").asText());
+        assertThat(count(marks, main.toString())).as("known by itself").isEqualTo(1);
+        assertThat(count(marks, sub.toString())).isZero();
+        assertThat(count(marks, top.toString())).isZero();
+        assertThat(resolver.unitOf(who)).isEqualTo(sub);
+        JsonNode card = admin.get("/organizations/" + main + "/main-unit").body();
+        assertThat(card.path("kind").asText()).as(card.toString()).isEqualTo("MAIN");
+        assertThat(card.path("title").asText()).contains("بيانات الدخول");
+        assertThat(admin.get("/organizations/" + sub + "/main-unit").body().path("main").path("id").asText()).isEqualTo(main.toString());
+    }
+
+    @Test
     @DisplayName("ACTING-1 without HR (ADR-160): the directory's main unit and sub-unit are compared by name with the units made by hand, no number typed; added elsewhere is «بالإنابة» from the first sign-in; the request goes to the own unit, then the system administrator; a move keeps the acting permission")
     void addedWithoutHr() throws Exception {
         jdbc.sql("""

@@ -257,6 +257,9 @@ services:
       - "${TMRKZ_HTTP_REDIRECT_PORT:-80}:8080"
     volumes:
       - ./ops/tls/proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+      # the waiting page shown during an update (ADR-161), and the step the update has reached
+      - ./frontend/public/updating:/usr/share/tmrkz-updating:ro
+      - ./data/live:/srv/tmrkz-live:ro
       - ${TMRKZ_TLS_DIR:-./ops/tls/private}:/etc/tmrkz-tls:ro
     healthcheck:
       test: ["CMD-SHELL", "nginx -t -q && pidof nginx >/dev/null"]

@@ -44,7 +44,12 @@ public class StationingRoutes {
     public record RouteInput(Routing routing, ApprovalStages stages) {
     }
 
-    public record SimulateInput(Routing routing, ApprovalStages stages, UUID orgId) {
+    /**
+     * @param mainId a unit to be taken for the main one, as the directory's values on the screen say (ADR-164)
+     * @param mine   the person trying is the requester, who never approves their own request
+     * @param policy the route of «سياسة التمركز», whose levels may each be the last one (RouteDerivation stops at the first)
+     */
+    public record SimulateInput(Routing routing, ApprovalStages stages, UUID orgId, UUID mainId, Boolean mine, Boolean policy) {
     }
 
     public record PublishInput(String reason) {
@@ -129,6 +134,12 @@ public class StationingRoutes {
             out.add("حدد المستويات وبداية المسار.");
             return out;
         }
+        if (routing.climbsToMain()) {
+            if (stages == null || !stages.finalByPermission()) {
+                out.add(StationingPolicy.MAIN_NEEDS_FINAL + ".");
+            }
+            return out;
+        }
         Set<Integer> seen = new HashSet<>();
         for (RoutingLevel l : routing.levels()) {
             if (!seen.add(l.level())) {
@@ -205,12 +216,17 @@ public class StationingRoutes {
         if (in == null || in.orgId() == null) {
             throw ApiException.validation("اختر الوحدة.");
         }
-        List<String> problems = new ArrayList<>(problems(in.routing(), in.stages()));
+        boolean byPolicy = Boolean.TRUE.equals(in.policy()) && in.routing() != null && in.routing().levels() != null && in.routing().startAt() != null
+                && in.stages() != null && !in.routing().climbsToMain();
+        List<String> problems = byPolicy ? new ArrayList<>() : new ArrayList<>(problems(in.routing(), in.stages()));
+        Set<UUID> me = Boolean.TRUE.equals(in.mine()) ? Set.of(ctx.personId()) : Set.of();
+        boolean names = ctx.canEverywhere(Permission.MANAGE_ACCESS);
         Map<String, Object> out = new LinkedHashMap<>();
         List<Map<String, Object>> stages = new ArrayList<>();
         boolean complete = false;
         if (problems.isEmpty()) {
-            List<OrgUnit> path = hierarchy.path(in.orgId());
+            List<OrgUnit> path = hierarchy.path(in.orgId()).stream().map(u -> u.main() || !u.id().equals(in.mainId()) ? u
+                    : new OrgUnit(u.id(), u.externalId(), u.parentId(), u.level(), u.code(), u.name(), true)).toList();
             List<RouteStage> route = RouteDerivation.route(path, in.routing(), new StationingPolicy.CrossBranch(false, List.of(), false), List.of(), in.stages());
             // the main unit of the branch, below which the hierarchy ends (ADR-132)
             out.put("mainUnit", path.stream().filter(OrgUnit::main).map(OrgUnit::name).findFirst().orElse(null));
@@ -220,7 +236,10 @@ public class StationingRoutes {
             }
             Set<UUID> ids = new HashSet<>();
             path.forEach(u -> ids.add(u.id()));
+            boolean stopped = false;
             for (RouteStage s : route) {
+                Set<UUID> people;
+                String none;
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("key", s.key());
                 m.put("kind", s.kind().name());
@@ -229,14 +248,27 @@ public class StationingRoutes {
                 if (s.unit() != null) {
                     // the stage unit's own seat, or when it has none the nearest approver above covering it (ADR-058)
                     var st = stations.byPermission(Permission.APPROVE_HIERARCHY, s.unit());
-                    m.put("holders", (long) st.people().size());
+                    people = new java.util.LinkedHashSet<>(st.people());
+                    people.removeAll(me);
+                    none = st.away() ? "ALL_AWAY" : st.people().isEmpty() ? "NO_HOLDER" : "ONLY_ME";
                     m.put("inheritedFrom", st.via() == ae.mover.access.Stations.Via.INHERITED ? st.fromName() : null);
                     // ADR-062: a hierarchy level with nobody, own or inherited, is skipped and recorded; the request goes on
-                    m.put("skipped", s.kind() == RouteDerivation.Kind.HIERARCHY && st.empty());
+                    m.put("skipped", s.kind() == RouteDerivation.Kind.HIERARCHY && people.isEmpty() && !st.away());
                 } else {
                     // the nearest scope covering the requesting unit decides (owner, 16 Nov 2026): only those are counted
-                    m.put("holders", (long) stations.nearestPeople(s.kind() == RouteDerivation.Kind.UNIT_OPERATIONS
-                            ? Permission.DECIDE_UNIT_OPERATIONS : Permission.FINAL_APPROVE_STATIONING, in.orgId()).size());
+                    Permission p = s.kind() == RouteDerivation.Kind.UNIT_OPERATIONS ? Permission.DECIDE_UNIT_OPERATIONS : Permission.FINAL_APPROVE_STATIONING;
+                    people = stations.nearestPeople(p, in.orgId(), me);
+                    none = me.isEmpty() || stations.nearestPeople(p, in.orgId()).isEmpty() ? "NO_HOLDER" : "ONLY_ME";
+                }
+                m.put("holders", (long) people.size());
+                if (names && !people.isEmpty()) {
+                    m.put("people", jdbc.sql("select name from person_ranked where id = any(string_to_array(:ids, ',')::uuid[]) order by name limit 3")
+                            .param("ids", Db.ids(List.copyOf(people))).query(String.class).list());
+                }
+                // the first stage nobody can decide: the request waits there
+                if (people.isEmpty() && !Boolean.TRUE.equals(m.get("skipped")) && !stopped) {
+                    stopped = true;
+                    m.put("stopsHere", none);
                 }
                 stages.add(m);
             }

@@ -39,8 +39,11 @@ build() {
   ln -s /modules/node_modules "$WORK/node_modules"
   if ! (cd "$WORK" && npm run -s build); then echo "[web] BUILD FAILED — the published version is kept"; return 1; fi
   [ "${TMRKZ_BUILD_ONLY:-}" = 1 ] && return 0
-  find "$HTML" -mindepth 1 -delete 2>/dev/null
-  cp -r "$WORK/dist/." "$HTML/" && echo "[web] published"
+  # the new files first, the page that names them next, the old files last: nobody asks for a page that is not there (ADR-161)
+  (cd "$WORK/dist" && tar --exclude=./index.html -cf - .) | tar -C "$HTML" -xf - || return 1
+  cp "$WORK/dist/index.html" "$HTML/.index.next" && mv -f "$HTML/.index.next" "$HTML/index.html" || return 1
+  (cd "$HTML" && find . -type f) | while IFS= read -r f; do [ -f "$WORK/dist/$f" ] || rm -f "$HTML/$f"; done
+  echo "[web] published"
 }
 
 publish_docs() {

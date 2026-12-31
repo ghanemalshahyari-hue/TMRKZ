@@ -134,18 +134,58 @@ public class EmploymentContextResolver {
         List<UUID> all = named(name);
         List<UUID> marked = all.stream().filter(this::isMain).toList();
         List<UUID> found = marked.isEmpty() ? all : marked;
-        if (found.isEmpty() && !normalizeArabic(name).isEmpty()) {
-            return onlyNear(jdbc.sql("select o.id, o.name from organization o join main_unit mu on mu.organization_id = o.id where o.status = 'ACTIVE'")
-                    .query().listOfRows(), name);
+        if (found.isEmpty()) {
+            UUID near = normalizeArabic(name).isEmpty() ? null
+                    : onlyNear(jdbc.sql("select o.id, o.name from organization o join main_unit mu on mu.organization_id = o.id where o.status = 'ACTIVE'")
+                            .query().listOfRows(), name);
+            return near != null ? near : knownByNumber(number);
         }
-        if (found.size() < 2) {
-            return found.isEmpty() ? null : found.get(0);
+        if (found.size() == 1) {
+            return found.get(0);
         }
         List<UUID> tops = found.stream().filter(u -> under(u).containsAll(found)).toList();
         if (tops.isEmpty()) {
             tops = found.stream().filter(u -> unitInMain(u, subName) != null).toList();
         }
         return tops.size() == 1 ? tops.get(0) : null;
+    }
+
+    /** The one unit this number was already stated with, when the name says nothing. */
+    private UUID knownByNumber(String number) {
+        if (number == null || number.isBlank()) {
+            return null;
+        }
+        List<UUID> ids = jdbc.sql("select d.organization_id from unit_main_directory d join organization o on o.id = d.organization_id"
+                + " where d.main_number = :n and o.status = 'ACTIVE' limit 2").param("n", number.trim()).query(UUID.class).list();
+        return ids.size() == 1 ? ids.get(0) : null;
+    }
+
+    /**
+     * The unit the directory states as this person's main unit is a main unit (owner, 31 Dec 2026; ADR-163): nobody marks it. It
+     * is the unit of that number, or of that name as written; HR's word, where it has one, comes first (view {@code main_unit}).
+     */
+    private void learnMain(Map<String, Object> d) {
+        UUID main = mainUnit(d);
+        if (main == null) {
+            return;
+        }
+        String number = text(d, "main_unit_external_id");
+        String name = text(d, "main_unit_name");
+        boolean marked = isMain(main);
+        boolean sure = unitById(number) != null || normalizeArabic(orgName(main)).equals(normalizeArabic(name));
+        if (!sure) {
+            return; // only near, or by a number learned before: nothing new is learned from it
+        }
+        int changed = jdbc.sql("""
+                insert into unit_main_directory(organization_id, main_number, main_name, seen_at) values (:o, :n, :name, :now)
+                on conflict (organization_id) do update set main_number = coalesce(excluded.main_number, unit_main_directory.main_number),
+                  main_name = coalesce(excluded.main_name, unit_main_directory.main_name), seen_at = excluded.seen_at
+                where unit_main_directory.main_number is distinct from coalesce(excluded.main_number, unit_main_directory.main_number)
+                   or unit_main_directory.main_name is distinct from coalesce(excluded.main_name, unit_main_directory.main_name)""")
+                .param("o", main).param("n", number).param("name", name).param("now", Db.ts(clock.instant())).update();
+        if (changed > 0 && !marked && isMain(main)) {
+            audit.system("MAIN_UNIT_FROM_DIRECTORY", "ORGANIZATION", main.toString(), orgName(main), Map.of());
+        }
     }
 
     private static UUID onlyNear(List<Map<String, Object>> units, String name) {
@@ -181,6 +221,41 @@ public class EmploymentContextResolver {
     /** The stated name when the unit's is written otherwise. */
     private String otherwise(UUID unit, String stated) {
         return normalizeArabic(orgName(unit)).equals(normalizeArabic(stated)) ? null : stated;
+    }
+
+    /** A unit of TMRKZ a stated value leads to, and by what: {@code NUMBER}, {@code NAME} as written, or {@code NEAR} (within the margin). */
+    public record Matched(UUID id, String name, String by) {
+    }
+
+    /** One unit of the line above a person; {@code main}: the main unit, already known or as these values would make it. */
+    public record Step(UUID id, String name, boolean main) {
+    }
+
+    /** @param line the unit the person would be placed in, then each one above it */
+    public record Explained(Matched main, Matched unit, UUID placed, List<Step> line) {
+    }
+
+    /** Where values of the directory would place whoever carries them (ADR-164): the same rules as a sign-in; it writes nothing. */
+    public Explained explain(String unitId, String unitName, String mainId, String mainName) {
+        UUID main = mainUnit(mainId, mainName, unitName);
+        UUID byId = unitById(unitId);
+        UUID own = byId != null ? byId : unitInMain(main, unitName);
+        UUID placed = own != null ? own : main;
+        List<Step> line = placed == null ? List.of() : jdbc.sql("""
+                with recursive up as (
+                  select id, parent_id, name, 0 as depth from organization where id = :u
+                  union all
+                  select p.id, p.parent_id, p.name, up.depth + 1 from organization p join up on p.id = up.parent_id where up.depth < 64)
+                select up.id, up.name, exists (select 1 from main_unit mu where mu.organization_id = up.id) as main from up order by up.depth""")
+                .param("u", placed).query((rs, n) -> {
+                    UUID id = rs.getObject("id", UUID.class);
+                    return new Step(id, rs.getString("name"), rs.getBoolean("main") || id.equals(main));
+                }).list();
+        return new Explained(matched(main, unitById(mainId) != null, mainName), matched(own, byId != null, unitName), placed, line);
+    }
+
+    private Matched matched(UUID unit, boolean byNumber, String stated) {
+        return unit == null ? null : new Matched(unit, orgName(unit), byNumber ? "NUMBER" : otherwise(unit, stated) == null ? "NAME" : "NEAR");
     }
 
     private boolean isMain(UUID unit) {
@@ -449,6 +524,10 @@ public class EmploymentContextResolver {
      * their first sign-in, before anyone adds them or they ask. It lists; it grants nothing.
      */
     private void place(UUID person) {
+        Map<String, Object> stated = profile(person);
+        if (stated != null) {
+            learnMain(stated);
+        }
         jdbc.sql("update person_directory_profile set placed_org_id = :o where person_id = :p and placed_org_id is distinct from cast(:o as uuid)")
                 .param("o", unitOf(person)).param("p", person).update();
     }
@@ -456,10 +535,9 @@ public class EmploymentContextResolver {
     /** The same for everyone who ever signed in: units and HR postings change between two sign-ins. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${tmrkz.people.place-ms:900000}", initialDelay = 45000)
     public void placeAll() {
-        jdbc.sql("select person_id from person_directory_profile").query(UUID.class).list().forEach(p -> {
-            place(p);
-            markActing(p);
-        });
+        List<UUID> people = jdbc.sql("select person_id from person_directory_profile").query(UUID.class).list();
+        people.forEach(this::place);
+        people.forEach(this::markActing); // after every main unit is known
     }
 
     /** Those who signed in and have no unit, placed again first: a unit made since then takes its people at once. */

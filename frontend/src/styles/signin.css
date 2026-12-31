@@ -1,5 +1,5 @@
 /* TMRKZ sign-in — the same composition as the TNQL/mover sign-in page. Light is the sand of that page (beige ground, frosted
-   cream card, gold rule, brown primary button), and the whole application follows it; dark is the navy and teal. A guidance panel on
+   cream card, gold rule, brown primary button), and the whole application follows it; dark is slate and gold. A guidance panel on
    the physical right edge. Own name, mark and still background; local font; no remote asset.
    Copy of ops/keycloak/themes/tmrkz/login/resources/css/tmrkz.css (keep both identical); the font is the application's.
    Contrast (WCAG 2.2 AA) is measured on the page, in both themes, by tests/acceptance/theme-contrast.mjs. */
@@ -48,44 +48,44 @@
 }
 
 :root[data-theme='dark'] {
-  /* graphite and sand, as the application's dark theme (owner, 17 Nov 2026) */
+  /* slate and gold, as the application's dark theme and the two other programs (owner, 31 Dec 2026; ADR-165) */
   color-scheme: dark;
-  --tm-ground: #161513;
-  --tm-card: rgba(34, 32, 29, .82);
-  --tm-card-solid: #22201d;
-  --tm-ink: #f3efe7;
-  --tm-charcoal: #efeae1;
-  --tm-muted: #a79e8f;
-  --tm-gold: #d4ab6a;
-  --tm-sand: #c19656;
-  --tm-hair: rgba(214, 200, 172, .2);
-  --tm-input: #1c1b18;
-  --tm-input-focus: #1c1b18;
-  --tm-line: rgba(214, 200, 172, .3);
-  --tm-brown: #d4ab6a;
-  --tm-green: #d4ab6a;
-  --tm-glyph: #a79e8f;
-  --tm-placeholder: #978e80;
+  --tm-ground: #0e1319;
+  --tm-card: rgba(23, 29, 37, .84);
+  --tm-card-solid: #171d25;
+  --tm-ink: #f0f2f5;
+  --tm-charcoal: #e6e9ee;
+  --tm-muted: #98a3b3;
+  --tm-gold: #dcb56e;
+  --tm-sand: #c29a5b;
+  --tm-hair: rgba(140, 160, 190, .22);
+  --tm-input: #1d252f;
+  --tm-input-focus: #1d252f;
+  --tm-line: #5b6a7e;
+  --tm-brown: #dcb56e;
+  --tm-green: #dcb56e;
+  --tm-glyph: #98a3b3;
+  --tm-placeholder: #8d98a8;
   --tm-veil: rgba(255, 255, 255, .05);
   --tm-note: rgba(255, 255, 255, .035);
-  --tm-note-meta: #d4ab6a;
-  --tm-card-shadow: 0 0 0 1px rgba(214, 200, 172, .2), 0 30px 60px -30px rgba(0, 0, 0, .5);
-  --tm-board: linear-gradient(180deg, #22201d, #1c1b18);
+  --tm-note-meta: #dcb56e;
+  --tm-card-shadow: 0 0 0 1px rgba(140, 160, 190, .2), 0 30px 60px -30px rgba(0, 0, 0, .6);
+  --tm-board: linear-gradient(180deg, #1d252f, #171d25);
   --tm-shadow: rgba(0, 0, 0, .5);
-  --tm-focus-ring: rgba(212, 171, 106, .24);
-  --tm-focus: #d4ab6a;
-  --tm-submit: linear-gradient(135deg, #d4ab6a 0%, #c19656 100%);
-  --tm-submit-ink: #241a0b;
-  --tm-error-bg: #3a1f20; --tm-error: #f7b0a9; --tm-error-line: rgba(239, 125, 116, .4);
-  --tm-warning-bg: #3a2c12; --tm-warning: #f0c97c; --tm-warning-line: rgba(233, 176, 79, .4);
-  --tm-info-bg: #2d2922; --tm-info: #e6cfa6; --tm-info-line: rgba(212, 171, 106, .35);
-  --tm-success-bg: #1f2e24; --tm-success: #a8e6c4; --tm-success-line: rgba(76, 201, 138, .35);
+  --tm-focus-ring: rgba(194, 154, 91, .26);
+  --tm-focus: #f2f4f7;
+  --tm-submit: linear-gradient(135deg, #dcb56e 0%, #c29a5b 100%);
+  --tm-submit-ink: #141a21;
+  --tm-error-bg: #2e1816; --tm-error: #f1887f; --tm-error-line: #6d2d28;
+  --tm-warning-bg: #2a2212; --tm-warning: #e3ae45; --tm-warning-line: #5d4719;
+  --tm-info-bg: #12263a; --tm-info: #86b9ea; --tm-info-line: #28486a;
+  --tm-success-bg: #13261d; --tm-success: #62c590; --tm-success-line: #25533b;
   --tm-backdrop:
-    radial-gradient(1200px 600px at 85% -10%, rgba(212, 171, 106, .07), transparent 60%),
-    repeating-linear-gradient(0deg, transparent 0 63px, rgba(214, 200, 172, .03) 63px 64px),
-    repeating-linear-gradient(90deg, transparent 0 63px, rgba(214, 200, 172, .03) 63px 64px),
-    linear-gradient(170deg, #1c1b18 0%, #161513 60%, #121110 100%);
-  --tm-backdrop-art: url('../img/tmrkz-login-backdrop-dark.svg?v=20261119');
+    radial-gradient(1200px 600px at 85% -10%, rgba(194, 154, 91, .06), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 63px, rgba(140, 160, 190, .035) 63px 64px),
+    repeating-linear-gradient(90deg, transparent 0 63px, rgba(140, 160, 190, .035) 63px 64px),
+    linear-gradient(170deg, #171d25 0%, #0e1319 60%, #0b0f14 100%);
+  --tm-backdrop-art: url('../img/tmrkz-login-backdrop-dark.svg?v=20261231');
 }
 
 * { box-sizing: border-box; }

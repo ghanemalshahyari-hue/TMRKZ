@@ -26,6 +26,12 @@ describe('navigation — top-bar ways restored (owner, 20 Nov 2026 reversal)', (
     expect(labels).not.toContain('الاعتمادات');
   });
 
+  it('«إدارة الصلاحيات» stands on the bar for whoever manages access, and for nobody else (owner, 31 Dec 2026)', () => {
+    const labels = (...held: Permission[]) => primaryNav((p) => held.includes(p), false).map((l) => l.label);
+    expect(labels('MANAGE_ACCESS')).toContain('إدارة الصلاحيات');
+    expect(labels('VIEW', 'CONFIGURE', 'REVIEW')).not.toContain('إدارة الصلاحيات');
+  });
+
   it('«＋ إنشاء» offers every stationing way the person may use plus «طلب صلاحية»', () => {
     setGrantFacts([]);
     setSupportSeat(null);

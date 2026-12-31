@@ -153,5 +153,5 @@
   width: 16px;
   height: 16px;
 }
-:root[data-theme='dark'] .ml-library-button, :root[data-theme='dark'] .ml-library-panel { border-color: #45413a; background: #22211d; color: #e6e4e0; }
-:root[data-theme='dark'] .ml-library-panel b { color: #b9b2a4; }
+:root[data-theme='dark'] .ml-library-button, :root[data-theme='dark'] .ml-library-panel { border-color: #3b4859; background: #171d25; color: #e6e9ee; }
+:root[data-theme='dark'] .ml-library-panel b { color: #b6bfcb; }

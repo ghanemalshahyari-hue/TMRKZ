@@ -87,6 +87,9 @@ public final class RouteDerivation {
         while (main < path.size() && !path.get(main).main()) {
             main++;
         }
+        if (routing.climbsToMain() && stages != null && stages.finalByPermission() && !path.isEmpty()) {
+            return closed(withInclusions(everyUnit(path.subList(0, Math.max(main, 1)), routing.startAt()), crossBranch, inclusions), stages);
+        }
         if (stages == null || !stages.finalByPermission() || main == path.size()) {
             return withConfiguredStages(derive(path, routing, crossBranch, inclusions), stages);
         }
@@ -94,11 +97,26 @@ public final class RouteDerivation {
         List<RouteStage> levels = climb(below, below.size() == 1 ? new Routing(StartAt.SELF, routing.levels()) : routing);
         if (levels.isEmpty()) {
             OrgUnit last = below.get(below.size() - 1);
-            levels.add(new RouteStage("H:" + last.id(), last.id(), Kind.HIERARCHY,
-                    last.level() == null ? "اعتماد " + last.name() : "اعتماد المستوى " + last.level(),
-                    new ArrayList<>(List.of(new Requirement("HIERARCHY", "اعتماد هرمي"))), false, EnumSet.allOf(Fact.class), null));
+            levels.add(signs(last, last.level() == null ? "اعتماد " + last.name() : "اعتماد المستوى " + last.level()));
         }
         return closed(withInclusions(levels, crossBranch, inclusions), stages);
+    }
+
+    /**
+     * «حتى الوحدة الرئيسية» (ADR-163): every unit of the climb approves, no level is named. In a branch whose main unit is not known
+     * it goes to the top, as «تنقل»; a unit with nobody to approve is passed and recorded like any other (ADR-062).
+     */
+    private static List<RouteStage> everyUnit(List<OrgUnit> below, StartAt startAt) {
+        List<RouteStage> stages = new ArrayList<>();
+        for (OrgUnit u : startAt == StartAt.PARENT && below.size() > 1 ? below.subList(1, below.size()) : below) {
+            stages.add(signs(u, "اعتماد " + u.name()));
+        }
+        return stages;
+    }
+
+    private static RouteStage signs(OrgUnit u, String label) {
+        return new RouteStage("H:" + u.id(), u.id(), Kind.HIERARCHY, label,
+                new ArrayList<>(List.of(new Requirement("HIERARCHY", "اعتماد هرمي"))), false, EnumSet.allOf(Fact.class), null);
     }
 
     /** The hierarchy's own stages: each approving level from the requesting unit (or its parent) up to the configured last one. */

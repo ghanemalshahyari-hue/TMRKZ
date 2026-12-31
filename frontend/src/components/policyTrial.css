@@ -1,0 +1,23 @@
+/* «جرّب ببياناتك» and «جرّب طلباً» on «سياسة التمركز» (ADR-164) */
+.pt-card { min-width: 0; }
+.pt-login { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.pt-login input { width: 100%; }
+.pt-place { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--radius, 10px); background: var(--soft); font-size: .88rem; }
+.pt-place dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.pt-place dt { color: var(--muted); }
+.pt-place dd { margin: 0; }
+.pt-unit { display: flex; flex-direction: column; gap: 4px; }
+.pt-verdict { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); border-inline-start-width: 4px; font-weight: 700; margin-bottom: 8px; }
+.pt-verdict.ok { border-inline-start-color: var(--green); color: var(--green); }
+.pt-verdict.no { border-inline-start-color: var(--red); color: var(--red); }
+.pt-steps { list-style: none; margin: 0 0 8px; padding: 0; position: relative; }
+.pt-steps::before { content: ''; position: absolute; inset-inline-start: 11px; top: 14px; bottom: 14px; width: 2px; background: var(--line); }
+.pt-steps li { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 6px 0; padding-inline-start: 34px; font-size: .88rem; }
+.pt-steps li small { color: var(--muted); }
+.pt-steps li::before { content: '✓'; position: absolute; inset-inline-start: 0; top: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-size: 12px; font-weight: 700; }
+.pt-steps li.skip::before { content: '↷'; background: var(--paper); color: var(--orange); border: 2px dashed var(--orange); }
+.pt-steps li.stop::before { content: '✕'; background: var(--red); }
+.pt-steps li.stop b, .pt-steps li.stop small { color: var(--red); }
+.pt-steps li.later { opacity: .55; }
+.pt-steps li.later::before { content: ''; background: var(--paper); border: 2px solid var(--line); }
+@media (max-width: 700px) { .pt-login { grid-template-columns: 1fr; } }

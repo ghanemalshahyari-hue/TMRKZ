@@ -163,7 +163,7 @@ function RequestDialog({ request, onChange, onClose }: { request: RequestHealthD
         {request.steps.map((s) => <OpenStep key={s.id + (s.unit?.id ?? '')} request={request} step={s} onDone={onChange} />)}
         {request.reason.code === 'HIERARCHY_CHANGED' && <p className="muted">يعيد مقدم الطلب إرساله من صفحته فيُبنى مساره على الهيكل الحالي؛ ثم يمكن توجيهه إن لزم.</p>}
         {request.repairs.map((r) => (
-          <p key={r.code} className="rq-repair"><b>{r.label}</b> — {r.why} {r.endpoint.startsWith('/#') && <a href={r.endpoint.slice(1)}>فتح مركز الصلاحيات</a>}</p>
+          <p key={r.code} className="rq-repair"><b>{r.label}</b> — {r.why} {r.endpoint.startsWith('/#') && <a href={r.endpoint.slice(1)}>فتح إدارة الصلاحيات</a>}</p>
         ))}
         {request.stages.length > 0 && (
           <>

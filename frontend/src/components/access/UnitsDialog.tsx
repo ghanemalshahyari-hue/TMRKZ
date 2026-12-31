@@ -228,7 +228,7 @@ export function UnitsDialog({ roleName, home, homeMain = false, value, everythin
                                   {l.level}
                                 </label>
                               ))}
-                              {levels.length === 0 && <small className="muted">تظهر المستويات بعد استيراد الهيكل.</small>}
+                              {levels.length === 0 && <small className="muted">تظهر المستويات بعد إضافة الوحدات.</small>}
                             </div>
                           )}
                         </td>

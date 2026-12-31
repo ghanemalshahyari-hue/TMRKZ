@@ -255,7 +255,19 @@ public record StationingPolicy(
     public record RoutingLevel(int level, boolean approves, String label, boolean finalStage, Set<Fact> dependsOn) {
     }
 
-    public record Routing(StartAt startAt, List<RoutingLevel> levels) {
+    /**
+     * @param toMain «حتى الوحدة الرئيسية» (owner, 31 Dec 2026; ADR-163): every unit from the start up to the last one below the main
+     *               unit approves, whatever its level; the levels are then not read. Null (every earlier version): by levels.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record Routing(StartAt startAt, List<RoutingLevel> levels, Boolean toMain) {
+        public Routing(StartAt startAt, List<RoutingLevel> levels) {
+            this(startAt, levels, null);
+        }
+
+        boolean climbsToMain() {
+            return Boolean.TRUE.equals(toMain);
+        }
     }
 
     /** The terrain class for a code: label from the classification, allowance from the administrator's values. */
@@ -265,6 +277,9 @@ public record StationingPolicy(
         Double allowance = terrainAllowancesM.get(code);
         return new TerrainClass(code, label, allowance == null ? 0 : allowance);
     }
+
+    /** The main unit itself never signs, so a climb that ends below it is closed by the final approval. */
+    static final String MAIN_NEEDS_FINAL = "المسار حتى الوحدة الرئيسية يحتاج «الاعتماد النهائي» مرحلة مستقلة بعده";
 
     /** Problems that make the policy unpublishable; empty when it is valid. */
     public List<String> problems() {
@@ -326,8 +341,12 @@ public record StationingPolicy(
         if (crossBranch.allowed() && crossBranch.authorities().isEmpty()) {
             out.add("ضم وحدة من فرع آخر يحتاج سلطة واحدة على الأقل");
         }
+        boolean toMain = routing.climbsToMain();
+        if (toMain && (approvalStages == null || !approvalStages.finalByPermission())) {
+            out.add(MAIN_NEEDS_FINAL);
+        }
         Set<Integer> levels = new HashSet<>();
-        for (var l : routing.levels()) {
+        for (var l : toMain ? List.<RoutingLevel>of() : routing.levels()) {
             if (!levels.add(l.level())) {
                 out.add("مستوى مكرر في المسار: " + l.level());
             }
@@ -335,7 +354,7 @@ public record StationingPolicy(
                 out.add("المستوى النهائي يجب أن يعتمد: " + l.level());
             }
         }
-        if (routing.levels().stream().noneMatch(RoutingLevel::finalStage)) {
+        if (!toMain && routing.levels().stream().noneMatch(RoutingLevel::finalStage)) {
             out.add("لا مستوى نهائي في إعداد المسار");
         }
         if (areaOverMax != null) {

@@ -113,14 +113,14 @@ public class StationingController {
     public record HierarchyLevel(int level, long units, List<String> examples) {
     }
 
-    /** The levels the published HR snapshot carries (sent by Oracle; never written in code), for configuring the route. */
+    /** The levels the units of this installation stand on now (HR's, or their place in the structure: view unit_level), to choose from. */
     @GetMapping("/stationing/hierarchy-levels")
     public List<HierarchyLevel> hierarchyLevels(Actor actor) {
         access.context(actor).requireAny(POLICY_READERS);
         return jdbc.sql("""
-                select h.level, count(*) as units, (array_agg(h.name order by h.name))[1:3] as examples
-                  from hr_unit h where h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED') and h.level is not null
-                 group by h.level order by h.level""")
+                select l.level, count(*) as units, (array_agg(o.name order by o.name))[1:3] as examples
+                  from unit_level l join organization o on o.id = l.organization_id and o.status = 'ACTIVE'
+                 group by l.level order by l.level""")
                 .query((rs, n) -> new HierarchyLevel(rs.getInt("level"), rs.getLong("units"), Db.strings(rs, "examples"))).list();
     }
 

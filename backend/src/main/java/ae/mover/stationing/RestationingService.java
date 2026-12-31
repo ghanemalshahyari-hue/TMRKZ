@@ -2888,12 +2888,9 @@ public class RestationingService {
         return out;
     }
 
-    /** A unit's level in the published HR hierarchy, or null. */
+    /** A unit's level: HR's, or its place in the structure (ADR-162). */
     private Integer unitLevel(UUID org) {
-        return jdbc.sql("""
-                select h.level from organization o join hr_unit h on h.external_id = o.source_external_id
-                   and h.snapshot_id = (select id from hr_snapshot where status = 'PUBLISHED') where o.id = :id""")
-                .param("id", org).query(Integer.class).optional().orElse(null);
+        return hierarchy.unit(org).map(OrgUnit::level).orElse(null);
     }
 
     private Map<String, Object> ref(UUID org) {

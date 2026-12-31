@@ -50,7 +50,7 @@ public class MainUnitCard {
 
     /** One unit the search of «الوحدات الرئيسية» found: whether it is a main unit, by whose word, or under which one it stands. */
     public record Found(String id, String name, String code, String number, boolean active, boolean main, boolean declared, Ref under, String path,
-                        boolean canDeclare) {
+                        boolean canDeclare, boolean directory) {
     }
 
     /** @param units every unit in TMRKZ's database; {@code mains}: the main ones; {@code hr}: HR is connected and switched on */
@@ -115,7 +115,7 @@ public class MainUnitCard {
                     java.util.Collections.reverse(above);
                     return new Found(id.toString(), rs.getString("name"), rs.getString("code"), rs.getString("source_external_id"), rs.getBoolean("active"),
                             main, "LOCAL".equals(rs.getString("said_by")), under == null ? null : Ref.of(under.id(), under.name()),
-                            String.join(" ‹ ", above), rs.getBoolean("active") && rs.getBoolean("silent"));
+                            String.join(" ‹ ", above), rs.getBoolean("active") && rs.getBoolean("silent"), "DIRECTORY".equals(rs.getString("said_by")));
                 }).list();
         return new Search(jdbc.sql("select count(*) from organization where status = 'ACTIVE'").query(Long.class).single(),
                 jdbc.sql("select count(*) from main_unit").query(Long.class).single(),
@@ -212,6 +212,12 @@ public class MainUnitCard {
         if (self && unit.main()) {
             return new String[] {"MAIN", "هذه وحدة رئيسية — المعرّف صحيح", "رقمها " + number + " يساوي MAIN_UNIT_ID في الموارد البشرية."};
         }
+        String directory = jdbc.sql("select coalesce(d.main_name, '') || coalesce('، رقمها ' || d.main_number, '') from unit_main_directory d"
+                + " join main_unit mu on mu.organization_id = d.organization_id and mu.said_by = 'DIRECTORY' where d.organization_id = :id")
+                .param("id", id).query(String.class).optional().orElse(null);
+        if (directory != null) {
+            return new String[] {"MAIN", "هذه وحدة رئيسية — معروفة من بيانات الدخول", "يذكرها الدليل المؤسسي وحدةً رئيسية لمنسوبيها: " + directory + "."};
+        }
         if (self || unit.main()) {
             // rows stored before the rule last changed: the next synchronisation settles them
             return new String[] {"WARN", "تُحدَّث مع المزامنة القادمة", "رقمها " + number + "، وMAIN_UNIT_ID عندها " + or(points) + "."};
@@ -234,7 +240,7 @@ public class MainUnitCard {
                             "رقمها " + number + "، وMAIN_UNIT_ID عندها " + points + "، ورقم " + name + " هو " + main.externalId() + "."};
         }
         if (synced == null) {
-            return new String[] {"WARN", "لا تُعرف لها وحدة رئيسية", "الموارد البشرية غير مربوطة بعد. إن كانت هذه وحدة رئيسية فحدّدها هنا."};
+            return new String[] {"WARN", "لا تُعرف لها وحدة رئيسية", "تُعرف تلقائياً من الموارد البشرية، أو من بيانات الدخول عند دخول أحد منسوبيها."};
         }
         long mains = jdbc.sql("""
                 with recursive t(id, depth) as (select cast(:id as uuid), 0

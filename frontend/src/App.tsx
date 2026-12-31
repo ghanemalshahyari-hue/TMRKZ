@@ -100,7 +100,8 @@ export function App() {
         .catch((e: unknown) => {
           if (stop) return;
           const status = e instanceof ApiError ? e.status : 0;
-          if (status === 401 || status === 403 || tries >= 60) {
+          // a server that does not answer (an update) is waited for however long it takes, under the waiting page (ADR-161)
+          if (status === 401 || status === 403 || (tries >= 60 && ![0, 502, 503, 504].includes(status))) {
             setMe(null);
             setWaiting(false);
             setChecking(false);

@@ -392,7 +392,7 @@ if (phase === 'modeA') {
   const nav2 = (await p1b.locator('.tz-top').innerText()).replace(/\s+/g, ' ');
   await shot(p1b, '11-permitted-navigation.png');
   // «تهيئة المواقع» is expected since ADR-078: «معتمد عمليات الوحدة» also manages facilities and site links within its grant
-  const notThere = ['الصلاحيات والوحدات', 'الإعدادات', 'مركز الصلاحيات', 'سجل التدقيق', 'طلبات الصلاحية'].filter((x) => nav2.includes(x));
+  const notThere = ['الصلاحيات والوحدات', 'الإعدادات', 'إدارة الصلاحيات', 'سجل التدقيق', 'طلبات الصلاحية'].filter((x) => nav2.includes(x));
   const s1b = await signIn(P.new1);
   const after = { hub: (await s1b.api('GET', '/request-hub')).status, grants: (await s1b.api('GET', '/access/grants')).status, setup: (await s1b.api('POST', '/site-setup/check', {})).status };
   ok(!notThere.length && after.hub === 200 && after.grants === 403, 'NAV-AFTER', 'بعد التفعيل: يرى ما تسمح به منحتاه فقط، والواجهات تتبع المنح', nav2.slice(0, 220) + ' · ' + JSON.stringify(after));

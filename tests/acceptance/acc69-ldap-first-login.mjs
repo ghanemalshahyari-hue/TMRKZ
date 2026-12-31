@@ -248,7 +248,7 @@ await go(p1b, '#home');
 await p1b.waitForTimeout(1500);
 const nav2 = (await p1b.locator('.tz-top').innerText()).replace(/\s+/g, ' ');
 await shot(p1b, '11-permitted-navigation.png');
-const notThere = ['الصلاحيات والوحدات', 'تهيئة المواقع', 'الإعدادات', 'مركز الصلاحيات', 'سجل التدقيق'].filter((x) => nav2.includes(x));
+const notThere = ['الصلاحيات والوحدات', 'تهيئة المواقع', 'الإعدادات', 'إدارة الصلاحيات', 'سجل التدقيق'].filter((x) => nav2.includes(x));
 // the requester's own entries: «إعادة التمركز» in the bar and «طلب جديد» on the home page (not a bar link)
 const ownEntries = nav2.includes('إعادة التمركز') && (await p1b.getByRole('button', { name: /طلب جديد/ }).count()) > 0;
 ok(!notThere.length && ownEntries, 'NAV-AFTER', 'بعد التفعيل: يرى ما تسمح به منحتاه فقط، لا كامل التطبيق', nav2.slice(0, 260));

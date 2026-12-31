@@ -16,7 +16,7 @@ const clean = (p) => ok(!p.trouble.length, p.who + ': دون أخطاء خفية
 
 /** «إيقاف الحساب» or «تفعيل الحساب» from the account card, found by the login */
 const account = async (p, login, on) => {
-  await go(p, 'home', 800); await nav(p, 'مركز الصلاحيات'); await p.locator('.aw-find').waitFor(); const find = p.locator('.aw-find');
+  await go(p, 'home', 800); await nav(p, 'إدارة الصلاحيات'); await p.locator('.aw-find').waitFor(); const find = p.locator('.aw-find');
   await find.getByRole('radio', { name: 'الأشخاص' }).click(); await find.locator('input').first().fill(login); await p.waitForTimeout(1500);
   await find.getByRole('option').first().click(); await p.waitForTimeout(2500);
   await p.locator('tr', { hasText: login }).locator('.aw-name').first().click(); await p.waitForTimeout(1200);
@@ -31,7 +31,7 @@ const account = async (p, login, on) => {
 };
 /** «إضافة مستخدم»: the person added to the unit, then any role from their details, with the unit from the tree (ADR-144) */
 const appoint = async (p, who, role, unit) => {
-  await go(p, 'home', 800); await nav(p, 'مركز الصلاحيات'); await giveRole(p, who, unit);
+  await go(p, 'home', 800); await nav(p, 'إدارة الصلاحيات'); await giveRole(p, who, unit);
   const card = p.locator('.au-roles').getByText(role, { exact: true });
   if (await card.count()) await card.first().click();
   else { const s = T(p, 'add-user-other'); await s.selectOption({ label: (await s.locator('option').allInnerTexts()).find((x) => x.startsWith(role)) }); }
