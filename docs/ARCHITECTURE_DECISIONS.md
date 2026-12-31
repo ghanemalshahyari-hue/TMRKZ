@@ -4406,3 +4406,23 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 **Limits.** Whoever may configure and manages access over everything may press it. 60 seconds a press, the people without data first; the rest by another press. People signing in only through Keycloak, with no claims and no service account, get their data by this press. The owner's own directory was not available.
 
 **Evidence.** `DirectorySignInIT` REFRESH-1, REFRESH-2, `ActiveDirectoryDirectBindTest.readEveryoneAgain`, `scenario/people-refresh.mjs`.
+
+## ADR-160 The whole way without HR: main unit and sub-unit compared, «بالإنابة», and what a move ends (30 Dec 2026)
+
+**Context.** Owner: HR is not connected; everything about a person comes from the directory. Someone added to a unit belongs to it; when it is not their own unit they are «بالإنابة». A person without permissions asks, their unit's manager agrees, the system administrator gives the final approval. «Make sure of all of it.»
+
+**Found.** (1) The directory's unit number was matched only with the number HR gives, so a unit made by hand was never recognised. (2) «بالإنابة» was read from the HR posting only, so without HR nobody was ever marked. (3) When the directory reported another unit, every permission outside the new unit's branch ended: also one held where the person was acting, and possibly the system administrator's. (4) A person acting outside their main unit was taken for a member of the unit they act in when the sub-unit's name matched nothing. (5) A person without a unit was told to look in HR.
+
+**Decision.**
+- **The directory's two units are compared, main and sub** (owner's correction the same day; a first version matched a number typed by the administrator and was withdrawn before release). The main unit is found by HR's number where HR gave one, otherwise by its name among the units marked main, as «تنقل» does: pulled with MAIN_UNIT_ID = ID, or marked here (view `main_unit`; a unit not yet marked counts only when no main unit has the name; Arabic-normalized; of several with the name, the topmost of one line or the only one holding the sub-unit, otherwise none). The sub-unit is found by its name inside that main unit, never outside it nor in another main unit within it.
+- **Margin of error** (owner): the number first, then the name as written, then a name within 10% of the letters (`NearName`: one letter in a word of five or more, same words in the same order; numbers, ordinals, directions and short words must be the same), only when exactly one unit is that near. The reviewer of the person's request sees the directory's own wording, «مطابقة تقريبية». A near match, before or after, never ends a permission.
+- A new unit can be marked «هذه وحدة رئيسية» when it is made.
+- A unit made here needs no number: the screen asks for its name and place only, and the program numbers it itself.
+- Theirs: their sub-unit and what is under it, and their main unit. Any other unit is «بالإنابة», also when their main unit is not held in TMRKZ.
+- **«بالإنابة»** follows the person's own unit from the source in force: when added, at each sign-in, at «تحديث بيانات المستخدمين», and every 15 minutes. When their own unit is unknown nothing is said, and the unit they were added to is theirs.
+- Requests of a person who acts elsewhere go to their own unit.
+- **A move reported by the directory** ends only what was held for the unit left (its line above and below). What is held where they act stays; the system administrator is never stopped by it. An HR transfer is unchanged.
+
+**Limits.** A name that differs from the directory's by more than the margin of error is taken for another unit (hamza, taa marbuta, tashkeel and spacing never count). The owner's own directory was not available.
+
+**Evidence.** `DirectorySignInIT` ACTING-1; `scenario/no-hr.mjs`, pressed through on the fictional environment.

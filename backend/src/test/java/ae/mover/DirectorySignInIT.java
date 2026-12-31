@@ -95,6 +95,7 @@ class DirectorySignInIT extends IntegrationTest {
         r.add("tmrkz.ldap.unit-id-attribute", () -> "departmentNumber");
         r.add("tmrkz.ldap.unit-name-attribute", () -> "ou");
         r.add("tmrkz.ldap.main-unit-id-attribute", () -> "businessCategory");
+        r.add("tmrkz.ldap.main-unit-name-attribute", () -> "physicalDeliveryOfficeName");
         r.add("tmrkz.ldap.rank-attribute", () -> "employeeType");
         r.add("tmrkz.ldap.position-attribute", () -> "title");
     }
@@ -553,6 +554,105 @@ class DirectorySignInIT extends IntegrationTest {
         assertThat(who.path("unitConfigured").asBoolean()).isFalse();
         assertThat(who.path("statedUnitId").asText()).isEqualTo("MO-NONE-" + sfx);
         assertThat(who.path("statedUnitName").asText()).isEqualTo("رئيسية غير مسجلة");
+    }
+
+    @Test
+    @DisplayName("ACTING-1 without HR (ADR-160): the directory's main unit and sub-unit are compared by name with the units made by hand, no number typed; added elsewhere is «بالإنابة» from the first sign-in; the request goes to the own unit, then the system administrator; a move keeps the acting permission")
+    void addedWithoutHr() throws Exception {
+        jdbc.sql("""
+                insert into role_def(code, name, permissions, scope, summary_only, sort_order, grantable_roles)
+                values ('UNIT_ACCESS_MANAGER', 'مدير صلاحيات الوحدة', array['MANAGE_ACCESS','REVIEW'], 'ORGANIZATION', false, 980, array['STATIONING_REQUESTER','POSTURE_VIEWER','FYI_RECEIVER'])
+                on conflict (code) do update set permissions = excluded.permissions, grantable_roles = excluded.grantable_roles""").update();
+        UUID top = org("ACTTOP", null);
+        // made on the screen: a name and a place, no number, nothing from HR
+        person("actAdmin", role("ACTALL", "ALL", "MANAGE_ACCESS", "CONFIGURE", "VIEW"), top);
+        Api admin = login("actAdmin");
+        UUID mainA = UUID.fromString(admin.post("/organizations", Map.of("name", "رئيسيّة أ", "parentId", top.toString(), "main", true)).body().path("id").asText());
+        UUID mainB = UUID.fromString(admin.post("/organizations", Map.of("name", "رئيسية ب", "parentId", top.toString(), "main", true)).body().path("id").asText());
+        UUID subA = UUID.fromString(admin.post("/organizations", Map.of("name", "فرع أ", "parentId", mainA.toString())).body().path("id").asText());
+        UUID subB = UUID.fromString(admin.post("/organizations", Map.of("name", "فرع أ", "parentId", mainB.toString())).body().path("id").asText());
+
+        assertThat(count("select count(*) from main_unit where organization_id = cast(:p as uuid)", mainA.toString())).isEqualTo(1);
+        // an ordinary unit of the main unit's name elsewhere, and another main unit inside it with a sub-unit of the same name: neither confuses it
+        admin.post("/organizations", Map.of("name", "رئيسية أ", "parentId", mainB.toString()));
+        UUID inner = UUID.fromString(admin.post("/organizations", Map.of("name", "رئيسية داخلها", "parentId", mainA.toString(), "main", true)).body().path("id").asText());
+        admin.post("/organizations", Map.of("name", "فرع أ", "parentId", inner.toString()));
+
+        // two people added by user number before they ever signed in: one to their own unit, one elsewhere
+        for (String n : List.of("own1", "act1")) {
+            employee(n, "x", "فرع أ", "NA-" + sfx);
+            LDAP.modify("dn: uid=" + uid(n) + "," + PEOPLE, "changetype: modify", "delete: departmentNumber", "-",
+                    "add: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية أ");
+        }
+        String own = admin.post("/access/unit-members", Map.of("organizationId", subA.toString(), "userId", uid("own1"))).body().path("personId").asText();
+        String act = admin.post("/access/unit-members", Map.of("organizationId", mainB.toString(), "userId", uid("act1"))).body().path("personId").asText();
+        assertThat(listed(admin, mainB, act).path("acting").asBoolean()).as("not said before it is known").isFalse();
+        UUID held = membership(UUID.fromString(act), role("ACTPOST", "ORGANIZATION", "VIEW_OPERATIONAL_POSTURE"), mainB, null);
+        Signed s1 = signIn(uid("own1"), PASSWORD_OK);
+        Signed s2 = signIn(uid("act1"), PASSWORD_OK);
+        assertThat(JSON.readTree(call(s1.cookie(), "GET", "/me", null).body()).path("id").asText()).as("the same account").isEqualTo(own);
+        assertThat(JSON.readTree(call(s2.cookie(), "GET", "/me", null).body()).path("id").asText()).isEqualTo(act);
+        assertThat(listed(admin, subA, own).path("acting").asBoolean()).isFalse();
+        assertThat(listed(admin, mainB, act).path("acting").asBoolean()).as("added away from their own unit").isTrue();
+        assertThat(listed(admin, mainB, act).path("rank").asText()).isEqualTo("نقيب");
+        assertThat(resolver.unitOf(UUID.fromString(own))).isEqualTo(subA);
+        assertThat(resolver.unitOf(UUID.fromString(act))).as("their own unit, not the one they act in").isEqualTo(subA);
+
+        // their main unit is theirs too, a sub-unit of the same name under another main unit is not
+        admin.post("/access/unit-members", Map.of("organizationId", mainA.toString(), "personId", own));
+        admin.post("/access/unit-members", Map.of("organizationId", subB.toString(), "personId", own));
+        assertThat(listed(admin, mainA, own).path("acting").asBoolean()).isFalse();
+        assertThat(listed(admin, subB, own).path("acting").asBoolean()).isTrue();
+        assertThat(resolver.unitOf(UUID.fromString(own))).isEqualTo(subA);
+
+        // a slip in the directory's writing is still their units, said to the reviewer, and ends nothing
+        UUID mainD = UUID.fromString(admin.post("/organizations", Map.of("name", "مديرية الخدمات العامة", "parentId", top.toString(), "main", true)).body().path("id").asText());
+        UUID subD = UUID.fromString(admin.post("/organizations", Map.of("name", "قسم الإمداد والتموين", "parentId", mainD.toString())).body().path("id").asText());
+        employee("near1", "x", "قسم الامداد والتمون", "ND-" + sfx);
+        LDAP.modify("dn: uid=" + uid("near1") + "," + PEOPLE, "changetype: modify", "delete: departmentNumber", "-",
+                "add: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: مديرية الخدامت العامة");
+        UUID near = UUID.fromString(JSON.readTree(call(signIn(uid("near1"), PASSWORD_OK).cookie(), "GET", "/me", null).body()).path("id").asText());
+        assertThat(resolver.unitOf(near)).isEqualTo(subD);
+        assertThat(resolver.nearNames(near)).isEqualTo("مديرية الخدامت العامة — قسم الامداد والتمون");
+        assertThat(resolver.nearNames(UUID.fromString(own))).isNull();
+        UUID nearHeld = membership(near, role("NEARPOST", "ORGANIZATION", "VIEW_OPERATIONAL_POSTURE"), subD, null);
+        LDAP.modify("dn: uid=" + uid("near1") + "," + PEOPLE, "changetype: modify", "replace: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية ب");
+        signIn(uid("near1"), PASSWORD_OK);
+        assertThat(jdbc.sql("select valid_to is null from membership where id = :m").param("m", nearHeld).query(Boolean.class).single()).isTrue();
+
+        // the sub-unit's name matches nothing: the main unit is theirs, and outside it is still acting
+        LDAP.modify("dn: uid=" + uid("act1") + "," + PEOPLE, "changetype: modify", "replace: ou", "ou: اسم غير مسجل");
+        signIn(uid("act1"), PASSWORD_OK);
+        assertThat(resolver.unitOf(UUID.fromString(act))).isEqualTo(mainA);
+        assertThat(listed(admin, mainB, act).path("acting").asBoolean()).isTrue();
+
+        admin.post("/access/unit-members", Map.of("organizationId", inner.toString(), "personId", act));
+        assertThat(listed(admin, inner, act).path("acting").asBoolean()).as("another main unit inside theirs is not theirs").isTrue();
+
+        // someone known before being added is said to be acting at once
+        employee("act2", "NB-" + sfx, "رئيسية ب", "NB-" + sfx);
+        LDAP.modify("dn: uid=" + uid("act2") + "," + PEOPLE, "changetype: modify", "add: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية ب");
+        String late = JSON.readTree(call(signIn(uid("act2"), PASSWORD_OK).cookie(), "GET", "/me", null).body()).path("id").asText();
+        admin.post("/access/unit-members", Map.of("organizationId", subA.toString(), "personId", late));
+        assertThat(listed(admin, subA, late).path("acting").asBoolean()).isTrue();
+
+        // their own unit changes: what they hold where they act stays, and a system administrator is not stopped
+        UUID mainC = UUID.fromString(admin.post("/organizations", Map.of("name", "رئيسية ج", "parentId", top.toString())).body().path("id").asText());
+        UUID left = membership(UUID.fromString(act), role("ACTOWN", "ORGANIZATION", "VIEW_OPERATIONAL_POSTURE"), mainA, null);
+        LDAP.modify("dn: uid=" + uid("act1") + "," + PEOPLE, "changetype: modify", "replace: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية ج");
+        signIn(uid("act1"), PASSWORD_OK);
+        assertThat(resolver.unitOf(UUID.fromString(act))).isEqualTo(mainC);
+        assertThat(jdbc.sql("select valid_to is null from membership where id = :m").param("m", held).query(Boolean.class).single()).as("held where they act").isTrue();
+        assertThat(jdbc.sql("select valid_to is not null from membership where id = :m").param("m", left).query(Boolean.class).single()).as("held for the unit they left").isTrue();
+        assertThat(listed(admin, mainB, act).path("acting").asBoolean()).isTrue();
+        // moved to the unit they were acting in: it is theirs now
+        LDAP.modify("dn: uid=" + uid("act1") + "," + PEOPLE, "changetype: modify", "replace: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية ب");
+        signIn(uid("act1"), PASSWORD_OK);
+        assertThat(listed(admin, mainB, act).path("acting").asBoolean()).isFalse();
+        // a main unit TMRKZ does not hold is not the one they were added to
+        LDAP.modify("dn: uid=" + uid("act1") + "," + PEOPLE, "changetype: modify", "replace: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية غير موجودة");
+        signIn(uid("act1"), PASSWORD_OK);
+        assertThat(listed(admin, mainB, act).path("acting").asBoolean()).isTrue();
     }
 
     private JsonNode listed(Api manager, UUID unit, String person) {

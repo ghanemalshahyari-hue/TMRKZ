@@ -26,7 +26,7 @@ const starting = (item: AccessInboxItem, code: string) => startReach(code, item.
 function Who({ card, name }: { card: AccessCard; name: string }) {
   const rows: [string, string | null][] = [
     ['الرقم العسكري', card.employeeNo], ['الرتبة', card.rank], ['الاسم', name], ['رقم الـــU', card.userId], ['المنصب', card.position],
-    ['الوحدة الرئيسية', card.mainUnit], ['الوحدة', card.unit], ['حالة الدوام', card.away],
+    ['الوحدة الرئيسية', card.mainUnit], ['الوحدة', card.unit], ['مطابقة تقريبية، الاسم في الدليل', card.nearNames ?? null], ['حالة الدوام', card.away],
   ];
   return (
     <dl className="ad-who" data-testid="access-person-card">

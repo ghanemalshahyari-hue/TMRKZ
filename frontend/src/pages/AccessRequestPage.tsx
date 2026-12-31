@@ -173,7 +173,7 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
       {mine && !mine.available && <div className="empty" data-testid="access-unavailable">لم يُفعَّل بعد مسار طلب الصلاحيات؛ راجع مدير النظام.</div>}
       {mine?.available && (
         <div className="card padding ar-form">
-          <p style={{ margin: 0 }}><b>وحدتك:</b> {mine.unit ?? (mine.identity?.unitConfigured === false ? UNIT_NOT_CONFIGURED + '؛ لا يُقدَّم طلب الصلاحية حتى تُهيأ.' : 'لا توجد لك وحدة في سجل الموارد البشرية؛ راجع مدير النظام.')}</p>
+          <p style={{ margin: 0 }}><b>وحدتك:</b> {mine.unit ?? (mine.identity?.unitConfigured === false ? UNIT_NOT_CONFIGURED + '؛ لا يُقدَّم طلب الصلاحية حتى تُهيأ.' : 'لم تُحدَّد وحدتك بعد؛ اطلب من مدير النظام إضافتك إلى وحدتك، ثم أرسل الطلب.')}</p>
           {open ? (
             <p className="muted" data-testid="access-open">لديك طلب قيد المراجعة. يمكنك تقديم طلب جديد بعد القرار فيه.</p>
           ) : offered.length === 0 ? (

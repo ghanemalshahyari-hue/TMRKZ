@@ -46,11 +46,11 @@
     {
       "path": "how-to/add-user.md",
       "resource": "tmrkz://okf/how-to/add-user",
-      "sha256": "ecb38b3b75fcb1bfdebb20e36053ce1c0003a602564eb8b9c81a6e36ef463c3d",
+      "sha256": "d982db34501166f09a91124569201f0f1b2f2f5351e197345aac6d8dfbfe69a9",
       "provenance": {
         "origin": "owner 2026-11-11",
         "review_state": "verified-current",
-        "freshness": "2026-12-29"
+        "freshness": "2026-12-30"
       }
     },
     {
@@ -366,11 +366,11 @@
     {
       "path": "how-to/units.md",
       "resource": "tmrkz://okf/how-to/units",
-      "sha256": "6f087de90f499a805b16394e6b1b41eeb386f89d2e00ab418de97263fee77366",
+      "sha256": "c5e828278c1c902f7bb944c215d299f9c1b2c61e0a9a9307b40fec218c4bfd43",
       "provenance": {
         "origin": "owner 2026-11-30",
         "review_state": "verified-current",
-        "freshness": "2026-12-17"
+        "freshness": "2026-12-30"
       }
     },
     {

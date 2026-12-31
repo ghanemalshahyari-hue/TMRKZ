@@ -152,7 +152,7 @@ public class AccessRequestService {
             return ApiException.validation("تم التحقق من هويتك، لكن وحدتك التنظيمية غير مهيأة في النظام؛ لا يُقدَّم طلب الصلاحية حتى تُهيأ."
                     + " راجع مسؤول الصلاحيات.", Map.of("reason", "UNIT_NOT_CONFIGURED"));
         }
-        return ApiException.validation("لا توجد لك وحدة في سجل الموارد البشرية؛ راجع مدير النظام.");
+        return ApiException.validation("لم تُحدَّد وحدتك بعد؛ اطلب من مدير النظام إضافتك إلى وحدتك، ثم أرسل الطلب.");
     }
 
     private String orgName(UUID id) {
@@ -839,6 +839,7 @@ public class AccessRequestService {
         m.put("userId", c.username());
         m.put("mainUnit", c.mainUnitName());
         m.put("unit", c.unitName());
+        m.put("nearNames", employment.nearNames(person));
         m.put("away", jdbc.sql("select coalesce(hr_unavailable, '') from person where id = :p").param("p", person).query(String.class).optional()
                 .filter(x -> !x.isEmpty()).orElse(null));
         return m;

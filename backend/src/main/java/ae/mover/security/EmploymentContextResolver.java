@@ -29,8 +29,9 @@ import ae.mover.common.Db;
  *       unit is ever created. A Unit ID TMRKZ does not hold leaves the person signed in with no unit and the page says
  *       «تم التحقق من هويتك، لكن وحدتك التنظيمية غير مهيأة في النظام» (an access request is refused until the unit exists).</li>
  * </ul>
- * A directory that states the main unit's number and only the NAME of the person's own unit (ADR-152, owner 30 Dec 2026) places the
- * person in the one active unit of that name inside that main unit; when no single unit there has the name, in the main unit itself,
+ * The main unit is known by HR's number for it, or by its NAME as the directory states it; the directory's two units, main and
+ * sub, are what is compared, and nobody types a number for that (ADR-160). A directory that states the main unit and only the
+ * NAME of the person's own unit (ADR-152, owner 30 Dec 2026) places the person in the one active unit of that name inside that main unit; when no single unit there has the name, in the main unit itself,
  * unless an earlier posting or a unit they were added to is known. A name is never looked for outside the main unit.
  * With either source, a person with no unit from it keeps the unit an access manager added them to («إضافة مستخدم», ADR-061);
  * with the directory and no Unit ID stated at all (attribute not configured), a posting kept from an earlier Oracle period
@@ -101,6 +102,141 @@ public class EmploymentContextResolver {
         List<UUID> ids = jdbc.sql("select id from organization where status = 'ACTIVE' and source_external_id = :x limit 2")
                 .param("x", unitId.trim()).query(UUID.class).list();
         return ids.size() == 1 ? ids.get(0) : null;
+    }
+
+    /** {@link #normalizeArabic} in the database: the same letters folded, the same marks dropped. */
+    private static final String NAME_KEY = "lower(btrim(regexp_replace(translate(%s, :from, :to), '\\s+', ' ', 'g')))";
+    private static final String FOLD_TO = "\u0627\u0627\u0627\u0627\u064A\u0647";
+    private static final String FOLD_FROM = "\u0623\u0625\u0622\u0671\u0649\u0629"
+            + "\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0670\u0640\u200C\u200D\u200E\u200F";
+
+    /** The active units of this name, wherever they are. */
+    private List<UUID> named(String name) {
+        if (normalizeArabic(name).isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select id from organization where status = 'ACTIVE' and " + NAME_KEY.formatted("name") + " = " + NAME_KEY.formatted(":x"))
+                .param("from", FOLD_FROM).param("to", FOLD_TO).param("x", name).query(UUID.class).list();
+    }
+
+    /**
+     * The main unit the directory states (ADR-160): by the number HR gave it, otherwise by its name among the units marked main
+     * (view {@code main_unit}: pulled with MAIN_UNIT_ID = ID, or marked here, as «تنقل»). Only when no main unit carries the name is
+     * a unit not yet marked taken. Of several: the one the others lie under, or the only one that holds the stated sub-unit;
+     * otherwise null, never a guess. A name no unit has as written is looked for among the marked ones within the margin of
+     * {@link NearName}, and taken when only one is that near.
+     */
+    public UUID mainUnit(String number, String name, String subName) {
+        UUID byNumber = unitById(number);
+        if (byNumber != null) {
+            return byNumber;
+        }
+        List<UUID> all = named(name);
+        List<UUID> marked = all.stream().filter(this::isMain).toList();
+        List<UUID> found = marked.isEmpty() ? all : marked;
+        if (found.isEmpty() && !normalizeArabic(name).isEmpty()) {
+            return onlyNear(jdbc.sql("select o.id, o.name from organization o join main_unit mu on mu.organization_id = o.id where o.status = 'ACTIVE'")
+                    .query().listOfRows(), name);
+        }
+        if (found.size() < 2) {
+            return found.isEmpty() ? null : found.get(0);
+        }
+        List<UUID> tops = found.stream().filter(u -> under(u).containsAll(found)).toList();
+        if (tops.isEmpty()) {
+            tops = found.stream().filter(u -> unitInMain(u, subName) != null).toList();
+        }
+        return tops.size() == 1 ? tops.get(0) : null;
+    }
+
+    private static UUID onlyNear(List<Map<String, Object>> units, String name) {
+        List<UUID> near = units.stream().filter(o -> NearName.near((String) o.get("name"), name)).map(o -> (UUID) o.get("id")).toList();
+        return near.size() == 1 ? near.get(0) : null;
+    }
+
+    /**
+     * The directory's own words for the person's units when one of them was matched within the margin of error, not as written; null
+     * otherwise. Shown to whoever reviews their request, and never a reason to end what they hold.
+     */
+    public String nearNames(UUID person) {
+        if (mode() == Source.ORACLE && hrRow(person) != null) {
+            return null;
+        }
+        return nearNames(profile(person));
+    }
+
+    private String nearNames(Map<String, Object> d) {
+        if (d == null || unitById(text(d, "unit_external_id")) != null) {
+            return null;
+        }
+        UUID main = mainUnit(d);
+        if (main == null) {
+            return null;
+        }
+        String mainName = unitById(text(d, "main_unit_external_id")) == null ? otherwise(main, text(d, "main_unit_name")) : null;
+        UUID own = unitInMain(main, text(d, "unit_name"));
+        String ownName = own == null ? null : otherwise(own, text(d, "unit_name"));
+        return mainName == null ? ownName : ownName == null ? mainName : mainName + " — " + ownName;
+    }
+
+    /** The stated name when the unit's is written otherwise. */
+    private String otherwise(UUID unit, String stated) {
+        return normalizeArabic(orgName(unit)).equals(normalizeArabic(stated)) ? null : stated;
+    }
+
+    private boolean isMain(UUID unit) {
+        return jdbc.sql("select exists (select 1 from main_unit where organization_id = :u)").param("u", unit).query(Boolean.class).single();
+    }
+
+    private UUID mainUnit(Map<String, Object> d) {
+        return mainUnit(text(d, "main_unit_external_id"), text(d, "main_unit_name"), text(d, "unit_name"));
+    }
+
+    /**
+     * Whether the person serves in this unit «بالإنابة» (ADR-160): HR's posting for a person HR knows; otherwise the two units the
+     * directory states are compared with this one. It is theirs when it is their sub-unit (or under it) or their main unit; when
+     * the sub-unit is not found here, anything inside the main unit is. Null when the directory states nothing to compare: nobody
+     * is said to be acting on a guess, and the unit they were added to is their unit.
+     */
+    public Boolean actingAt(UUID person, UUID org) {
+        Source mode = mode();
+        Map<String, Object> h = mode == Source.ORACLE ? hrRow(person) : null;
+        if (h == null) {
+            Map<String, Object> d = profile(person);
+            UUID main = mainUnit(d);
+            UUID own = unitById(text(d, "unit_external_id"));
+            if (own == null) {
+                own = unitInMain(main, text(d, "unit_name"));
+            }
+            if (own != null) {
+                return !org.equals(main) && !branch(own).contains(org);
+            }
+            if (main != null) {
+                return !branch(main).contains(org);
+            }
+            String mainName = text(d, "main_unit_name");
+            if (mainName != null) {
+                // their main unit is not held here (or several carry its name): the unit itself may still carry one of the two names
+                return !named(text(d, "unit_name")).contains(org) && named(mainName).stream().noneMatch(u -> branch(u).contains(org));
+            }
+        }
+        List<UUID> posted = jdbc.sql("select organization_id from affiliation where person_id = :p and valid_to is null")
+                .param("p", person).query(UUID.class).list();
+        return posted.isEmpty() ? null : !posted.contains(org);
+    }
+
+    /** «بالإنابة» on the units a person was added to, as their own unit is known now. A person HR knows is kept by the HR synchronisation. */
+    private void markActing(UUID person) {
+        if (mode() == Source.ORACLE && hrRow(person) != null) {
+            return;
+        }
+        for (UUID org : jdbc.sql("select organization_id from unit_member where person_id = :p and ended_at is null").param("p", person)
+                .query(UUID.class).list()) {
+            Boolean acting = actingAt(person, org);
+            if (acting != null) {
+                jdbc.sql("update unit_member set acting = :a where person_id = :p and organization_id = :o and ended_at is null and acting <> :a")
+                        .param("a", acting).param("p", person).param("o", org).update();
+            }
+        }
     }
 
     /** How a unit name matched: the ONE active unit (Arabic-normalized), or null, and how many names matched (0, 1, or 2+ ambiguous). */
@@ -203,12 +339,10 @@ public class EmploymentContextResolver {
             position = first(text(d, "position"), text(h, "position_title"));
             observed = d == null ? null : Db.toInstant(d.get("observed_at"));
             mainId = text(d, "main_unit_external_id");
-            if (mainId != null) {
-                UUID main = unitById(mainId);
-                mainName = main != null ? orgName(main) : text(d, "main_unit_name");
-            }
+            UUID main = mainUnit(d);
+            mainName = main != null ? orgName(main) : text(d, "main_unit_name");
         }
-        if (mainId == null && pl.org() != null) {
+        if (mainId == null && mainName == null && pl.org() != null) {
             // the nearest main unit above (MAIN_UNIT_ID = ID, ADR-064; or declared here, V73)
             Map<String, Object> main = jdbc.sql("""
                     with recursive up(id, parent_id, depth) as (
@@ -241,10 +375,12 @@ public class EmploymentContextResolver {
         Source mode = mode();
         // the directory in force (Mode A): the unit it placed the person in before this sign-in, to see a move (owner §23)
         Placement was = mode == Source.LDAP ? placement(person, Source.LDAP, profile(person), null) : null;
+        boolean near = was != null && nearNames(profile(person)) != null;
         record(person, id);
         if (mode == Source.ORACLE) {
             checkAgreement(person);
-        } else if (was != null && was.origin() == UnitOrigin.SOURCE && pr.employment()) {
+        } else if (was != null && was.origin() == UnitOrigin.SOURCE && pr.employment()
+                && !near && nearNames(profile(person)) == null) { // a name matched within the margin of error ends nothing
             Placement now = placement(person, Source.LDAP, profile(person), null);
             if (now.origin() == UnitOrigin.SOURCE && now.org() != null && !now.org().equals(was.org())
                     && (was.byId() && now.byId() || !sameLine(was.org(), now.org()))) {
@@ -252,6 +388,7 @@ public class EmploymentContextResolver {
                 place(person);
             }
         }
+        markActing(person); // after the move: what was their own unit is not «acting» while it is being left
     }
 
     /** What the directory stated at a sign-in, kept as it is; no seat or permission follows from it. */
@@ -295,10 +432,16 @@ public class EmploymentContextResolver {
                 .param("pos", pr.position()).param("now", Db.ts(clock.instant())).update();
         jdbc.sql("""
                 update person_directory_profile set unit_external_id = :unit, unit_name = :uname, main_unit_external_id = :main, main_unit_name = :mname
-                where person_id = :p and unit_external_id is null and unit_name is null and main_unit_external_id is null""")
+                where person_id = :p and unit_external_id is null and unit_name is null and main_unit_external_id is null and main_unit_name is null""")
                 .param("unit", pr.unitId()).param("uname", pr.unitName()).param("main", pr.mainUnitId()).param("mname", pr.mainUnitName())
                 .param("p", person).update();
+        // the same main unit by its number, recorded before the variable of its name was chosen: the name is completed, nothing moves
+        jdbc.sql("""
+                update person_directory_profile set main_unit_name = :mname
+                where person_id = :p and main_unit_name is null and main_unit_external_id = :main""")
+                .param("mname", pr.mainUnitName()).param("main", pr.mainUnitId()).param("p", person).update();
         place(person);
+        markActing(person);
     }
 
     /**
@@ -313,7 +456,10 @@ public class EmploymentContextResolver {
     /** The same for everyone who ever signed in: units and HR postings change between two sign-ins. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${tmrkz.people.place-ms:900000}", initialDelay = 45000)
     public void placeAll() {
-        jdbc.sql("select person_id from person_directory_profile").query(UUID.class).list().forEach(this::place);
+        jdbc.sql("select person_id from person_directory_profile").query(UUID.class).list().forEach(p -> {
+            place(p);
+            markActing(p);
+        });
     }
 
     /** Those who signed in and have no unit, placed again first: a unit made since then takes its people at once. */
@@ -377,20 +523,30 @@ public class EmploymentContextResolver {
                 select id from t""").param("u", unit).query(UUID.class).list());
     }
 
+    /** The unit and its sub-units at every level, without the other main units inside it and what is theirs. */
+    private static final String BRANCH = """
+            with recursive t(id) as (select cast(:u as uuid) union select o.id from organization o join t on o.parent_id = t.id
+              where not exists (select 1 from main_unit mu where mu.organization_id = o.id))
+            """;
+
+    private java.util.Set<UUID> branch(UUID unit) {
+        return new java.util.HashSet<>(jdbc.sql(BRANCH + "select id from t").param("u", unit).query(UUID.class).list());
+    }
+
     /**
-     * The one active unit of this name inside the main unit (Arabic-normalized), or null when none or several carry it.
+     * The one active unit of this name inside the main unit (Arabic-normalized), or null when none or several carry it. Another
+     * main unit inside it is the limit. When none has it as written, the only one within the margin of {@link NearName}.
      */
     public UUID unitInMain(UUID main, String name) {
         String norm = normalizeArabic(name);
         if (main == null || norm.isEmpty()) {
             return null;
         }
-        List<UUID> found = jdbc.sql("""
-                with recursive t(id) as (select cast(:u as uuid) union select o.id from organization o join t on o.parent_id = t.id)
+        List<Map<String, Object>> units = jdbc.sql(BRANCH + """
                 select o.id, o.name from organization o join t on t.id = o.id where o.status = 'ACTIVE' and o.name is not null""")
-                .param("u", main).query().listOfRows().stream().filter(o -> normalizeArabic((String) o.get("name")).equals(norm))
-                .map(o -> (UUID) o.get("id")).toList();
-        return found.size() == 1 ? found.get(0) : null;
+                .param("u", main).query().listOfRows();
+        List<UUID> found = units.stream().filter(o -> normalizeArabic((String) o.get("name")).equals(norm)).map(o -> (UUID) o.get("id")).toList();
+        return found.isEmpty() ? onlyNear(units, name) : found.size() == 1 ? found.get(0) : null;
     }
 
     /** The unit by the rule of the source in force (class comment). */
@@ -412,7 +568,8 @@ public class EmploymentContextResolver {
             return unit != null ? new Placement(unit, UnitOrigin.SOURCE, stated, statedName, true) : added(person, stated, statedName, false);
         }
         String main = text(directory, "main_unit_external_id");
-        UUID mainUnit = unitById(main);
+        String mainName = text(directory, "main_unit_name");
+        UUID mainUnit = directory == null ? null : mainUnit(directory);
         UUID own = unitInMain(mainUnit, statedName);
         if (own != null) {
             return new Placement(own, UnitOrigin.SOURCE, null, statedName, true, false);
@@ -421,19 +578,25 @@ public class EmploymentContextResolver {
         if (earlier != null) {
             return new Placement(earlier, UnitOrigin.EARLIER_HR, null, null, true);
         }
-        Placement added = added(person, null, null, true);
-        if (added.org() != null || main == null) {
+        // inside the main unit the directory states; a unit outside it is one they are acting in, not theirs (ADR-160)
+        Placement added = added(person, null, null, true, mainUnit);
+        if (added.org() != null || main == null && mainName == null) {
             return added;
         }
         return mainUnit != null ? new Placement(mainUnit, UnitOrigin.SOURCE, null, statedName, true, false)
-                : new Placement(null, UnitOrigin.NONE, main, first(text(directory, "main_unit_name"), statedName), false);
+                : new Placement(null, UnitOrigin.NONE, main, first(mainName, statedName), false);
     }
 
     private Placement added(UUID person, String stated, String statedName, boolean configured) {
+        return added(person, stated, statedName, configured, null);
+    }
+
+    private Placement added(UUID person, String stated, String statedName, boolean configured, UUID within) {
+        java.util.Set<UUID> inside = within == null ? null : branch(within);
         UUID unit = jdbc.sql("""
                 select u.organization_id from unit_member u join organization o on o.id = u.organization_id and o.status = 'ACTIVE'
-                where u.person_id = :p and u.ended_at is null order by u.added_at desc limit 1""")
-                .param("p", person).query(UUID.class).optional().orElse(null);
+                where u.person_id = :p and u.ended_at is null order by u.added_at desc""")
+                .param("p", person).query(UUID.class).list().stream().filter(o -> inside == null || inside.contains(o)).findFirst().orElse(null);
         return new Placement(unit, unit == null ? UnitOrigin.NONE : UnitOrigin.ADDED, stated, statedName, configured);
     }
 

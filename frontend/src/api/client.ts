@@ -403,7 +403,8 @@ export function isAbort(e: unknown): boolean {
 
 export type RoleName = { code: string; name: string };
 /** Who is asking, on the reviewer's card: only what the employment source states. */
-export type AccessCard = { rank: string | null; position: string | null; employeeNo: string | null; userId: string | null; mainUnit: string | null; unit: string | null; away: string | null };
+export type AccessCard = { rank: string | null; position: string | null; employeeNo: string | null; userId: string | null; mainUnit: string | null; unit: string | null; away: string | null;
+  /** the directory's names, when a unit was matched within the margin of error */ nearNames?: string | null };
 /** A permission request followed, not decided now (owner, 17 Dec 2026). */
 export type AccessFollowing = {
   requestId: string; number: string; person: string; card: AccessCard; unit: string; reason: string; submittedAt: string; requested: RoleName[];
@@ -964,7 +965,7 @@ export const api = {
   // admin: employee number
   setEmployeeNo: (personId: string, employeeNo: string) => call<{ id: string; employeeNo: string }>('PUT', `/people/${personId}/employee-no`, { body: { employeeNo } }),
   // admin: unit management
-  createUnit: (body: { code: string; name: string; parentId?: string }) => post<{ id: string; code: string; name: string }>('/organizations', body),
+  createUnit: (body: { code?: string; name: string; parentId?: string; main?: boolean }) => post<{ id: string; code: string; name: string }>('/organizations', body),
   updateUnit: (id: string, body: { name: string; parentId?: string | null }) => call<{ id: string; code: string; name: string }>('PUT', `/organizations/${id}`, { body }),
   retireUnit: (id: string, reason: string) => post<void>(`/organizations/${id}/retire`, { reason }),
   // admin: level management

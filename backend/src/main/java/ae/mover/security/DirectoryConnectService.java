@@ -83,8 +83,8 @@ public class DirectoryConnectService {
         String matchedBy;
         UUID unit = employment.unitById(u.profile().unitId());
         if (unit == null && u.profile().unitId() == null) {
-            // the main unit by its number, and in it the person's own unit by its name (ADR-152): what a sign-in derives too
-            UUID main = employment.unitById(u.profile().mainUnitId());
+            // the main unit by its number or its name, and in it the person's own unit by its name (ADR-152): what a sign-in derives too
+            UUID main = employment.mainUnit(u.profile().mainUnitId(), u.profile().mainUnitName(), u.profile().unitName());
             UUID own = employment.unitInMain(main, u.profile().unitName());
             unit = own != null ? own : main;
         }

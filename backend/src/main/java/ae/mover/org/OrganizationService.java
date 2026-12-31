@@ -640,7 +640,8 @@ public class OrganizationService {
 
     // ---- admin: unit management (create, update, retire) -----------------------------------------
 
-    public record CreateUnitInput(String code, String name, String parentId) {}
+    /** {@code main}: the unit is a main unit by itself, as «تحديد كوحدة رئيسية» (ADR-136, 160). */
+    public record CreateUnitInput(String code, String name, String parentId, Boolean main) {}
     public record UpdateUnitInput(String name, String parentId) {}
     public record RetireUnitInput(String reason) {}
 
@@ -649,7 +650,11 @@ public class OrganizationService {
         ctx.require(Permission.CONFIGURE);
         String code = in.code() == null ? null : in.code().trim();
         String name = in.name() == null ? null : in.name().trim();
-        if (code == null || code.isEmpty()) throw ApiException.validation("رمز الوحدة مطلوب.");
+        if (code == null || code.isEmpty()) {
+            // nobody types a number for a unit made here (ADR-160): the next free one, only to tell units apart
+            code = String.valueOf(jdbc.sql("select coalesce(max(code::bigint), 1000) + 1 from organization where code ~ '^[0-9]{1,15}$'")
+                    .query(Long.class).single());
+        }
         if (name == null || name.isEmpty()) throw ApiException.validation("اسم الوحدة مطلوب.");
         if (code.length() > 50) throw ApiException.validation("رمز الوحدة أطول من المسموح.");
         if (name.length() > 200) throw ApiException.validation("اسم الوحدة أطول من المسموح.");
@@ -669,6 +674,12 @@ public class OrganizationService {
                 .param("id", id).param("code", code).param("name", name).param("parent", parentId).update();
         audit.recordAs(ctx.actor(), "UNIT_CREATED", "ORGANIZATION", id.toString(), name,
                 Map.of("code", code, "parent", parentId == null ? "" : parentId.toString()), null);
+        if (Boolean.TRUE.equals(in.main())) {
+            String why = "حُددت وحدة رئيسية عند إنشائها";
+            jdbc.sql("insert into unit_main_local(organization_id, declared_by, reason) values (:id, :by, :why)")
+                    .param("id", id).param("by", ctx.personId()).param("why", why).update();
+            audit.recordAs(ctx.actor(), "MAIN_UNIT_DECLARED", "ORGANIZATION", id.toString(), name, Map.of(), why);
+        }
         return Map.of("id", id.toString(), "code", code, "name", name);
     }
 

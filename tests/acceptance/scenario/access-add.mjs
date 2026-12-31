@@ -49,7 +49,7 @@ await step('unit made and removed', async () => {
   const name = 'فرع تجربة ' + login.slice(-4); await T('unit-sub').click(); const f = T('unit-form').locator('input');
   await f.nth(0).fill('T-' + login.slice(-4)); await f.nth(1).fill(name); await shot('unit-form'); await p.locator('dialog[open] button.primary').click();
   await p.locator('.aw-title h2', { hasText: name }).waitFor(); ok(true, 'a sub-unit is made and opened');
-  await T('unit-edit').click(); await T('unit-form').locator('input').fill(name + ' معدلة'); await p.locator('dialog[open] button.primary').click();
+  await T('unit-edit').click(); await T('unit-form').locator('input').last().fill(name + ' معدلة'); await p.locator('dialog[open] button.primary').click();
   await p.locator('.aw-title h2', { hasText: 'معدلة' }).waitFor(); ok(true, 'renamed'); await p.waitForTimeout(800); await shot('unit-new');
   if (await T('unit-retire').count()) { await T('unit-retire').click(); await T('ask-reason').fill('تجربة انتهت'); await T('ask-ok').click(); await p.getByText('اختر وحدة للبدء').waitFor(); ok(true, 'stopped'); }
 });

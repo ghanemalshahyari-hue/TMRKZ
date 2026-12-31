@@ -2197,3 +2197,7 @@ The tab opened straight inside the new-site form, so a person had to press «ر�
 The owner's table showed people without number, rank or position although the variables were chosen. Causes and the fix are in ADR-159: «تحديث بيانات المستخدمين», also part of saving the choice. On the local copy (:8088, V89) and the fictional environment. The ten classes the change touches pass; the whole backend suite was not run.
 
 Limits: not on the VM yet; which of the causes applies to each person there is shown by the button's own answer.
+
+## The whole way without HR checked and corrected (30 Dec 2026; owner; ADR-160)
+
+The main unit and sub-unit the directory states are compared with the units here: the main unit by its pulled number (MAIN_UNIT_ID), otherwise by name, and the sub-unit by name inside it, with a 10% margin of error; no number is typed; «بالإنابة» comes from the directory, and a change of unit no longer ends what is held elsewhere. The way from adding to the final approval passes on the screens of the fictional environment (`scenario/no-hr.mjs`). The affected backend classes and the 587 frontend tests pass; the whole backend suite was not run. Not yet on the VM, and not tried with the owner's directory.

@@ -29,6 +29,11 @@ public class SeatRelease {
 
     public static final String REASON = "SEAT_UNIT_LEFT";
 
+    /** What a change of the directory's unit may end: not the system administrator's, nor what is held where the person is acting. */
+    private static final String KEPT = """
+             (m.role_code not in ('SYSTEM_ADMIN', 'DEVELOPER') and not exists (select 1 from unit_member um
+                where um.person_id = m.person_id and um.organization_id = m.organization_id and um.acting and um.ended_at is null))""";
+
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final ae.mover.access.AccessService access;
@@ -63,15 +68,23 @@ public class SeatRelease {
         }
         int released = release(person, oldOrg, newOrg, "LDAP", now);
         // the same safe rule as an HR transfer: a grant that follows the person's posting ends when they leave its unit's branch
-        // (never moved to the new unit); a grant marked as not following the posting stays
+        // (never moved to the new unit); a grant marked as not following the posting stays. It ends only what was held for the unit
+        // they left: a grant elsewhere or at a unit they serve «بالإنابة» was never theirs by that posting, and the system
+        // administrator is never stopped by a directory entry (ADR-160)
         int ended = jdbc.sql("""
                 with recursive up(id, parent_id) as (
                   select id, parent_id from organization where id = :org
-                  union all select o.id, o.parent_id from organization o join up on o.id = up.parent_id)
+                  union all select o.id, o.parent_id from organization o join up on o.id = up.parent_id),
+                above(id, parent_id) as (
+                  select id, parent_id from organization where id = :old
+                  union all select o.id, o.parent_id from organization o join above on o.id = above.parent_id),
+                below(id) as (select cast(:old as uuid) union select o.id from organization o join below on o.parent_id = below.id)
                 update membership m set valid_to = greatest(:now, m.valid_from + interval '1 second'), ended_reason = 'DIRECTORY_UNIT_CHANGED'
                 where m.person_id = :p and m.follows_affiliation and (m.valid_to is null or m.valid_to > :now)
-                  and m.organization_id not in (select id from up)""")
-                .param("p", person).param("now", Db.ts(now)).param("org", newOrg).update();
+                  and m.organization_id not in (select id from up)
+                  and m.organization_id in (select id from above union select id from below)
+                  and""" + KEPT)
+                .param("p", person).param("now", Db.ts(now)).param("org", newOrg).param("old", oldOrg).update();
         int realigned = realignment.getObject().realign(before, "DIRECTORY_UNIT_CHANGED", now);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("from", oldOrg.toString());
@@ -106,9 +119,9 @@ public class SeatRelease {
                   and exists (select 1 from role_def r where r.code = m.role_code and r.permissions && string_to_array(:seat, ',')::text[])
                   and m.organization_id in (select id from was)
                   and m.organization_id not in (select id from now_)
-                returning m.id, m.role_code, m.organization_id""")
+                  and (:source <> 'LDAP' or""" + KEPT + ") returning m.id, m.role_code, m.organization_id")
                 .param("old", oldOrg).param("new", newOrg).param("now", Db.ts(now)).param("reason", REASON)
-                .param("p", person).param("seat", seatPermissions).query().listOfRows();
+                .param("p", person).param("seat", seatPermissions).param("source", source).query().listOfRows();
         for (Map<String, Object> r : released) {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("membershipId", r.get("id").toString());
