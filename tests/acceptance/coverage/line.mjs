@@ -1,0 +1,5 @@
+// Several scenario scripts one after another, each given the request number the one before it ended with: node line.mjs "<env> CHAIN=S" "CHAIN=A" …
+import { spawnSync } from 'node:child_process'; import { appendFileSync, writeFileSync } from 'node:fs';
+const log = `docs/evidence/full-ui-20270101/runs/line-${process.env.LINE ?? 'x'}.log`; writeFileSync(log, ''); let num = '';
+for (const job of process.argv.slice(2)) { const env = { ...process.env, MOVER_URL: 'http://localhost:8096', COVER: 'line-' + (process.env.LINE ?? 'x'), NUM: num }; for (const e of job.split(' ')) { const [k, ...v] = e.split('='); env[k] = v.join('=').replaceAll('_', ' '); }
+  const r = spawnSync('node', ['tests/acceptance/scenario/cycle.mjs'], { env, encoding: 'utf8', timeout: 400000 }); appendFileSync(log, `## ${job} (${num})\n${r.stdout}${r.stderr}\n`); num = r.stdout.match(/NUM=(\S+)/g)?.pop()?.slice(4).replace('undefined', '') || num; console.log(process.env.LINE, job.slice(0, 40), num, r.stdout.trim().split('\n').pop()); }

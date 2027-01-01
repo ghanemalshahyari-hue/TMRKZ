@@ -26,22 +26,27 @@ export function moveRigid(ring: Ring, to: LatLng): Ring {
 
 /** Area-weighted centroid in longitude/latitude (accurate enough for administrative footprints). */
 export function centroid(ring: Ring): LatLng {
+  if (ring.length === 0) return { lat: 0, lng: 0 };
+  // measured from the ring's own first corner (ADR-170): with whole degrees, a site a few metres wide lost its middle to
+  // rounding, by up to kilometres for a site that is only a point, and the arrow and the distance started there
+  const o = ring[0];
   let a = 0;
   let x = 0;
   let y = 0;
   for (let i = 0; i < ring.length; i++) {
-    const p = ring[i];
-    const q = ring[(i + 1) % ring.length];
+    const p = { lat: ring[i].lat - o.lat, lng: ring[i].lng - o.lng };
+    const r = ring[(i + 1) % ring.length];
+    const q = { lat: r.lat - o.lat, lng: r.lng - o.lng };
     const f = p.lng * q.lat - q.lng * p.lat;
     a += f;
     x += (p.lng + q.lng) * f;
     y += (p.lat + q.lat) * f;
   }
-  if (Math.abs(a) < 1e-15) {
+  if (Math.abs(a) < 1e-18) {
     const n = ring.length || 1;
     return { lat: ring.reduce((s, p) => s + p.lat, 0) / n, lng: ring.reduce((s, p) => s + p.lng, 0) / n };
   }
-  return { lat: y / (3 * a), lng: x / (3 * a) };
+  return { lat: o.lat + y / (3 * a), lng: o.lng + x / (3 * a) };
 }
 
 /** Geodesic area of a ring in square metres (spherical excess approximation). */

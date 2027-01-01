@@ -4,11 +4,13 @@ import { useApp } from '../lib/app';
 import { fileToBase64, healthLabel } from '../lib/certificateFiles';
 import { fullTime } from '../lib/dates';
 import { StepUpNotice, takeResume } from './StepUpNotice';
+import { askReason } from './ask';
 
 const TARGET: Record<string, string> = {
   HTTPS: 'شهادة https للخادم',
   DIRECTORY: 'ثقة الدليل المؤسسي (LDAP)',
   OIDC: 'ثقة Keycloak المؤسسة',
+  ASSISTANT: 'ثقة خادم النموذج (المساعد الذكي)',
 };
 const STORE: Record<string, string> = {
   HTTPS: 'مجلد شهادة https',
@@ -16,6 +18,7 @@ const STORE: Record<string, string> = {
   CERTS: 'مجلد الشهادات certs/',
   DIRECTORY: 'ثقة الدليل المؤسسي — «إعدادات التكامل»',
   OIDC: 'ثقة Keycloak المؤسسة — «إعدادات التكامل»',
+  ASSISTANT: 'ثقة خادم النموذج — «إعدادات التكامل»',
 };
 const STATE: Record<string, string> = {
   CHECKED: 'فُحص — بانتظار التطبيق الصريح',
@@ -64,7 +67,7 @@ function CertRow({ c, file, action }: { c: CertificateInfo; file?: string; actio
 export function CertificateCenter() {
   const app = useApp();
   const [overview, setOverview] = useState<CertificateOverview | null>(null);
-  const [target, setTarget] = useState<'HTTPS' | 'DIRECTORY' | 'OIDC'>('DIRECTORY');
+  const [target, setTarget] = useState<'HTTPS' | 'DIRECTORY' | 'OIDC' | 'ASSISTANT'>('DIRECTORY');
   const [mode, setMode] = useState<'ADD' | 'REPLACE'>('ADD');
   const [hostname, setHostname] = useState('');
   const [password, setPassword] = useState('');
@@ -128,7 +131,7 @@ export function CertificateCenter() {
 
   const restore = async (given?: string) => {
     if (!session) return;
-    const why = given ?? window.prompt('سبب استعادة الشهادات السابقة؟');
+    const why = given ?? (await askReason('استعادة الشهادات السابقة', { ok: 'استعادة', min: 3 }));
     if (!why || why.trim().length < 3) return;
     try {
       setSession(await api.restoreCertificates(session.id, why.trim()));
@@ -154,7 +157,7 @@ export function CertificateCenter() {
   };
 
   const storeBlock = (s: CertificateStore) => {
-    const dbStore = s.id === 'DIRECTORY' || s.id === 'OIDC';
+    const dbStore = s.id === 'DIRECTORY' || s.id === 'OIDC' || s.id === 'ASSISTANT';
     return (
       <div key={s.id} className="card padding" data-testid="cert-store" data-store={s.id} style={{ marginTop: 10 }}>
         <div className="flex spread" style={{ flexWrap: 'wrap', gap: 6 }}>

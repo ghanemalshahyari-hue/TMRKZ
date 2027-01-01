@@ -1,0 +1,4 @@
+[{"name":"l-booking","file":"full-last.mjs","env":{"ONLY":"^booking$"}},
+{"name":"l-audit","file":"full-last.mjs","env":{"ONLY":"^(audit|requests-more)$"}},
+{"name":"l-keys","file":"full-last.mjs","env":{"ONLY":"^(keys|broken)$"}},
+{"name":"s-posture-map","file":"full-scenes.mjs","env":{"ONLY":"^posture-map$","WHO":"p12.view"}}]

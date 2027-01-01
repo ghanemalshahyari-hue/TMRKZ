@@ -321,6 +321,11 @@ class PostureViewerScopeIT extends IntegrationTest {
         assertThat(units).as("unitsTotal reflects reach size, not the whole table").isEqualTo(4L);
         assertThat(sites).as("sitesTotal counts only sites where reach units stand").isEqualTo(3L);
 
+        // «بلا تمركز» lists exactly the units it counts: the wing itself, never one of another wing (ADR-169)
+        assertThat(body.path("summary").path("noStationing").asLong()).isEqualTo(1L);
+        assertThat(login("pv07").get("/operational-posture/unplaced").body()).singleElement()
+                .satisfies(n -> assertThat(n.path("id").asText()).isEqualTo(wing1.toString()));
+
         // no outside-wing site sneaks into siteHubs
         Set<String> hubSiteIds = new LinkedHashSet<>();
         for (JsonNode h : body.path("siteHubs")) hubSiteIds.add(h.path("siteId").asText());

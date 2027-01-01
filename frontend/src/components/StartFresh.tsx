@@ -180,7 +180,7 @@ function UnitDeletion() {
                 <label className="check-label">
                   <input type="checkbox" checked={chosen.includes(u.id)} disabled={!u.branchDeletable} onChange={() => toggle(u.id)} data-unit={u.code} />
                   <span>
-                    <b>{u.name}</b> <span className="latin tiny muted">{u.code}</span>
+                    <b>{u.name}</b>
                     {u.source === 'HR' && <span className="pill">{u.status === 'RETIRED' ? 'موارد بشرية · موقوفة' : 'موارد بشرية'}</span>}
                     <small className="muted" style={{ display: 'block' }}>{pathOf(u, all)}</small>
                     {!u.branchDeletable && <small className="error-text" style={{ display: 'block', margin: 0 }}>{u.refusal ?? 'تحتها وحدة لا تُحذف.'}</small>}

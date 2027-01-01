@@ -18,6 +18,8 @@ try {
   sql(`update person_directory_profile set rank = 'رتبة تجريبية', position = 'منصب تجريبي' where ${row}`);
   const id = sql(`select id from restationing_request where requester_id = (select id from person where username = 'p05.req') and state = 'UNDER_REVIEW' order by created_at desc limit 1`);
   await p.goto(BASE + '/#restationing/' + id); await p.reload();
+  const bar = p.locator('.identity-name'); ok((await bar.innerText()).startsWith('رتبة تجريبية '), 'the name in the top bar begins with the rank', await bar.innerText());
+  ok(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth), 'and is not cut', await bar.innerText()); await p.locator('.tz-top').screenshot({ path: OUT + '7-bar.png' });
   await p.locator('.tz-avatar-btn').click();
   const menu = await p.locator('.tz-identity-pop').innerText();
   ok(/رتبة تجريبية/.test(menu) && /منصب تجريبي/.test(menu), 'his own menu', menu);

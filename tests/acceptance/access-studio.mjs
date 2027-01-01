@@ -3,7 +3,7 @@
 // Usage: sh ops/test-env/up.sh && node tests/acceptance/access-studio.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { consoleErrors, external, launch, newContext, signInManual, watch } from './lib/browser.mjs';
+import { consoleErrors, external, launch, newContext, signInManual, watch, answerAsk } from './lib/browser.mjs';
 
 const results = [];
 const evidence = new URL('../../docs/evidence/access/', import.meta.url);
@@ -44,7 +44,7 @@ try {
   const adminCtx = await newContext(browser);
   const admin = await adminCtx.newPage();
   watch(admin, 't.admin');
-  admin.on('dialog', (d) => d.accept('اختبار القبول للاستوديو'));
+  answerAsk(admin, 'اختبار القبول للاستوديو');
   await signInManual(admin, 't.admin');
 
   await step('STUDIO-01', 'Global manager sees the published version, the matrix and a working decision service', async () => {
@@ -101,7 +101,7 @@ try {
   const mgrCtx = await newContext(browser);
   const mgr = await mgrCtx.newPage();
   watch(mgr, 't.manager');
-  mgr.on('dialog', (d) => d.accept('انتهاء اختبار القبول'));
+  answerAsk(mgr, 'انتهاء اختبار القبول');
   await signInManual(mgr, 't.manager');
 
   await step('STUDIO-05', 'An organisation access manager sees the policy read-only', async () => {

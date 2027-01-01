@@ -69,10 +69,10 @@ class RequesterScopeIT extends IntegrationTest {
     /** The list of unit ids the signed-in person may submit a re-stationing for, read from {@code /request-hub} — the same
      *  source the UI picker reads. The hub caps at 300 units; every scenario here stays well under that. */
     private java.util.Set<String> reachedUnits(String username) {
-        Res r = login(username).get("/request-hub");
+        Res r = login(username).get("/restationing-requests/units");
         assertThat(r.status()).as("request-hub for " + username + ": " + r).isEqualTo(200);
         java.util.Set<String> ids = new java.util.LinkedHashSet<>();
-        for (JsonNode u : r.body().path("units")) {
+        for (JsonNode u : r.body()) {
             ids.add(u.path("id").asText());
         }
         return ids;

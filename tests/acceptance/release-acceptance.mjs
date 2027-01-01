@@ -103,12 +103,13 @@ ossl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout'
 ossl('x509', '-req', '-in', 'foreign.csr', '-CA', 'inter.crt', '-CAkey', 'inter.key', '-CAcreateserial', '-days', '365', '-out', 'foreign.crt', '-extfile', 'server.ext');
 ok(pfx.code === 0 && existsSync(join(PKI, 'server.pfx')), 'SETUP', 'a fictional root, issuing CA, server certificate and .pfx', pfx.out.slice(0, 120));
 
+const { answerAsk } = await import('./lib/browser.mjs');
 const { chromium } = await import(pathToFileURL(join(ROOT, 'tests/acceptance/node_modules/playwright-core/index.mjs')).href);
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const ctx = await browser.newContext({ locale: 'ar-AE', timezoneId: 'Asia/Dubai', viewport: { width: 1440, height: 1000 } });
 const page = await ctx.newPage();
 let promptAnswer = `استعادة اختبار ${stamp}`;
-page.on('dialog', (d) => d.accept(promptAnswer));
+answerAsk(page, () => promptAnswer);
 const shot = (name, p = page) => p.screenshot({ path: join(OUT, name), fullPage: false }).catch(() => {});
 const shotOf = (name, locator) => locator.screenshot({ path: join(OUT, name) }).catch(() => shot(name));
 

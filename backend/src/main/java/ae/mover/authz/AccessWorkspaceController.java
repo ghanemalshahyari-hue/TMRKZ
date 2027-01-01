@@ -23,8 +23,10 @@ public class AccessWorkspaceController {
 
     private final AccessService access;
     private final AccessWorkspaceService workspace;
+    private final AccessManagersService managers;
 
-    public AccessWorkspaceController(AccessService access, AccessWorkspaceService workspace) {
+    public AccessWorkspaceController(AccessService access, AccessWorkspaceService workspace, AccessManagersService managers) {
+        this.managers = managers;
         this.access = access;
         this.workspace = workspace;
     }
@@ -57,6 +59,18 @@ public class AccessWorkspaceController {
     @GetMapping("/units/{id}")
     public Map<String, Object> unit(Actor actor, @PathVariable UUID id) {
         return workspace.unit(access.context(actor), id);
+    }
+
+    /** Who manages access over the unit, those of the units above first, and what this manager may appoint (ADR-167). */
+    @GetMapping("/units/{id}/managers")
+    public Map<String, Object> managers(Actor actor, @PathVariable UUID id) {
+        return managers.of(access.context(actor), id);
+    }
+
+    /** The units an access manager may be appointed on: the person's own, those above it to the main unit, and the open unit. */
+    @GetMapping("/units/{id}/manager-places")
+    public List<Map<String, Object>> managerPlaces(Actor actor, @PathVariable UUID id, @RequestParam(required = false) UUID personId) {
+        return managers.places(access.context(actor), id, personId);
     }
 
     /** Gives a role to every member of the unit, or ends it. */

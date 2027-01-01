@@ -229,12 +229,27 @@ public class RequestViews {
                 .params(params).query(Long.class).single();
         params.put("limit", s);
         params.put("offset", p * s);
+        return new PageResult<>(items(ctx, where + " order by " + order + ", r.id limit :limit offset :offset", params), p, s, total);
+    }
+
+    /** These requests as the list shows them, without any that this person may not see (ADR-173). */
+    public List<RequestListItem> rows(AccessContext ctx, List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Object> params = new HashMap<>();
+        String where = access.requestPredicate(ctx, params) + " and t.kind <> 'ACCESS' and r.id = any(string_to_array(:ids, ',')::uuid[])";
+        params.put("ids", Db.ids(ids));
+        return items(ctx, where, params);
+    }
+
+    private List<RequestListItem> items(AccessContext ctx, String where, Map<String, Object> params) {
         List<Map<String, Object>> rows = jdbc.sql("""
                 select r.id, r.number, r.status, r.type_code, t.name as type_name, t.kind, r.draft->>'subject' as subject,
                        r.owner_org_id, o.name as owner_name, r.period_start, r.period_end, r.current_revision, r.updated_at,
                        r.created_by
                 from request r join request_type t on t.code = r.type_code join organization o on o.id = r.owner_org_id
-                where""" + " " + where + " order by " + order + ", r.id limit :limit offset :offset")
+                where""" + " " + where)
                 .params(params).query().listOfRows();
         List<UUID> ids = rows.stream().map(m -> (UUID) m.get("id")).toList();
         Map<UUID, RequestScope> scopes = access.scopes(ids);
@@ -255,7 +270,7 @@ public class RequestViews {
                     ((Number) m.get("current_revision")).intValue(), level.name(), iso(m.get("updated_at")),
                     ctx.personId().equals(m.get("created_by"))));
         }
-        return new PageResult<>(items, p, s, total);
+        return items;
     }
 
     private static String subject(Map<String, Object> m, boolean full) {

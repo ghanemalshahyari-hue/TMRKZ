@@ -72,8 +72,8 @@ class OccupiedGroundIT extends RestationingTestBase {
 
         String id = create("req", c);
         String all = String.join(" ", problems(id));
-        assertThat(all).contains("منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة").contains("منطقة الانتشار الرئيسية لمنطقة التمركز رقم SOTH-")
-                .as("an area is named by its kind and camp number, never by a unit").doesNotContain("OSEC");
+        assertThat(all).contains("منطقة الانتشار الرئيسية تتداخل مع أرض مشغولة").contains("منطقة الانتشار الرئيسية لمنطقة التمركز رقم ")
+                .as("an area is named by its kind and camp number, never by a unit").doesNotContain("OSEC", "SOTH");
         assertThat(all).as("a camp is held to camps only").doesNotContain("الموقع المقترح يتداخل");
     }
 

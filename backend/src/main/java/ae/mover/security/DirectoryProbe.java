@@ -63,12 +63,30 @@ public final class DirectoryProbe {
         } catch (IOException e) {
             return List.of(new Address(host, "UNREACHABLE", "لا يُعرف عنوان لاسم الخادم " + host + " (خدمة الأسماء DNS).", List.of(), false));
         }
-        int timeout = Math.min(p.connectTimeoutMs(), 8000);
+        return each(all, new Target(host, port, ldaps, ldaps ? "LDAPS" : "StartTLS", Path.of(p.caDir()), p.caCertificatesPem(), false,
+                Math.min(p.connectTimeoutMs(), 8000)));
+    }
+
+    /** The same for an https server (the model server, ADR-174), trusted by the runtime's authorities or by the ones given. */
+    static List<Address> https(String host, int port, Path caDir, String pem, int timeout) {
+        InetAddress[] all;
+        try {
+            all = InetAddress.getAllByName(host);
+        } catch (IOException e) {
+            return List.of(new Address(host, "UNREACHABLE", "لا يُعرف عنوان لاسم الخادم " + host + " (خدمة الأسماء DNS).", List.of(), false));
+        }
+        return each(all, new Target(host, port, true, "HTTPS", caDir, pem, true, timeout));
+    }
+
+    private record Target(String host, int port, boolean tlsAtOnce, String mode, Path caDir, String pem, boolean defaults, int timeout) {
+    }
+
+    private static List<Address> each(InetAddress[] all, Target t) {
         List<Address> out = new ArrayList<>();
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Address>> futures = new ArrayList<>();
             for (InetAddress a : Arrays.copyOf(all, Math.min(all.length, MAX_ADDRESSES))) {
-                futures.add(pool.submit(() -> one(p, a, host, port, ldaps, timeout)));
+                futures.add(pool.submit(() -> one(t, a)));
             }
             for (Future<Address> f : futures) {
                 out.add(f.get());
@@ -81,7 +99,11 @@ public final class DirectoryProbe {
         return out;
     }
 
-    private static Address one(LdapProperties p, InetAddress address, String host, int port, boolean ldaps, int timeout) {
+    private static Address one(Target t, InetAddress address) {
+        String host = t.host();
+        int port = t.port();
+        int timeout = t.timeout();
+        boolean ldaps = t.tlsAtOnce();
         String at = address.getHostAddress();
         Recorder recorder = new Recorder();
         try {
@@ -93,7 +115,7 @@ public final class DirectoryProbe {
         } catch (IOException | GeneralSecurityException e) {
             if (recorder.chain.isEmpty()) {
                 return new Address(at, "NO_TLS", "يرد الخادم لكنه لا يبدأ اتصالاً مؤمَّناً على المنفذ " + port + " بوضع "
-                        + (ldaps ? "LDAPS" : "StartTLS") + ": " + said(e), List.of(), false);
+                        + t.mode() + ": " + said(e), List.of(), false);
             }
         }
         List<X509Certificate> chain = recorder.chain;
@@ -105,11 +127,15 @@ public final class DirectoryProbe {
         X509TrustManager trust;
         SSLContext real;
         try {
-            Path caDir = Path.of(p.caDir());
-            real = Trust.only(caDir, p.caCertificatesPem());
-            TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-            tmf.init(Trust.store(caDir, p.caCertificatesPem()));
-            trust = (X509TrustManager) tmf.getTrustManagers()[0];
+            if (t.defaults()) {
+                real = Trust.withDefaults(t.caDir(), t.pem());
+                trust = Trust.managerWithDefaults(t.caDir(), t.pem());
+            } else {
+                real = Trust.only(t.caDir(), t.pem());
+                TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                tmf.init(Trust.store(t.caDir(), t.pem()));
+                trust = (X509TrustManager) tmf.getTrustManagers()[0];
+            }
         } catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
             return new Address(at, "OTHER", "تعذرت قراءة شهادات الثقة على الخادم: " + said(e), chain, name);
         }
@@ -122,7 +148,7 @@ public final class DirectoryProbe {
                 String health = CertificateInspector.health(c, now);
                 if ("EXPIRED".equals(health) || "NOT_YET_VALID".equals(health)) {
                     return new Address(at, "EXPIRED", "الشهادة " + cn(c) + ("EXPIRED".equals(health) ? " منتهية الصلاحية" : " لم تبدأ صلاحيتها بعد")
-                            + "؛ يجددها مسؤول الدليل على خادمه.", chain, name);
+                            + "؛ يجددها المسؤول عن الخادم.", chain, name);
                 }
             }
             if (!trusted(trust, chain)) {

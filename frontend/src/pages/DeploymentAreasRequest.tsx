@@ -188,7 +188,11 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
   }, [requestId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => editor.current?.destroy(), []);
 
-  const choices = useMemo(() => (isRS ? restationingChoices(units ?? []) : unitChoices(units ?? [])), [units, isRS]);
+  const choices = useMemo(() => {
+    // only the units stationed now (ADR-170); those above them serve to find the one that asks for several
+    const here = (units ?? []).filter((u) => !u.above);
+    return isRS ? restationingChoices(here) : unitChoices(here);
+  }, [units, isRS]);
   // a new request opens at its first step with nothing chosen (owner, 25 Nov 2026): only a unit or site the person opened it for
   // is preselected, and even then «التالي» moves on — the page never chooses the location or moves to the next step by itself
   const started = useRef(false);
@@ -214,6 +218,8 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
     // opened from a site (the Sites page): that site is the choice; its one eligible unit is chosen with it, nothing saved
     const atSite = preselectSite ? choices.filter((c) => c.eligible && c.unit.site?.id === preselectSite) : [];
     const pre = preselectUnit ? choices.find((c) => c.unit.id === preselectUnit && c.eligible) : atSite.length === 1 ? atSite[0] : undefined;
+    // opened for a unit that may not have this request now: said at once, with its reason
+    if (preselectUnit && !pre) setErr(choices.find((c) => c.unit.id === preselectUnit)?.note ?? 'الوحدة المطلوبة ليست متمركزة في موقع الآن: يُسجَّل تمركزها المبدئي من «تهيئة المواقع»، ثم يُقدَّم طلبها هنا.');
     const s = pre ? { step: 1, unitId: pre.unit.id } : startStep(choices);
     if (isRS) setPicked(s.unitId ? [s.unitId] : []);
     else setUnitId(s.unitId);
@@ -647,11 +653,13 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
    * A unit chosen. «طلب مناطق انتشار»: it and its camp are the choice (its areas start again when the unit changes).
    * «طلب إعادة تمركز»: it joins or leaves the units that move. «التالي» moves on, never the click.
    */
-  const selectUnit = (id: string) => {
+  const selectUnit = (id: string, fly = true) => {
     const c = choices.find((x) => x.unit.id === id);
     if (!c?.eligible) return;
     setErr('');
     setCampId(c.unit.site?.id ?? null);
+    // chosen by its name: the map goes to its own site too (ADR-170)
+    if (fly && c.unit.site) setFocusReq({ siteId: c.unit.site.id, key: Date.now() });
     if (isRS) {
       setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
       return;
@@ -681,7 +689,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
     const ok = n.units.filter((c) => c.eligible);
     if (isRS) {
       if (ok.length === 1 && picked.length === 0) setPicked([ok[0].unit.id]);
-    } else if (ok.length === 1) selectUnit(ok[0].unit.id);
+    } else if (ok.length === 1) selectUnit(ok[0].unit.id, false);
     else if (!ok.some((c) => c.unit.id === unitId)) {
       setUnitId(null);
       setAreas({ primary: null, alternative: null });
@@ -790,12 +798,18 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
   };
   const problemFor = (to: number) =>
     flowStepProblem(purpose, { units: scopeIds.length, requester: !!requester, site: newSite, primary: areas.primary ?? inForce.primary ?? null, alternative: areas.alternative ?? inForce.alternative ?? null, kind, start, end }, to) || occupiedProblem(to);
+  // what stopped «التالي» leaves the screen once it is done, and never stays beside «وُضعت المنطقة» (ADR-175)
+  const refused = useRef<{ to: number; text: string } | null>(null);
+  useEffect(() => {
+    const was = refused.current;
+    if (was && err === was.text && problemFor(was.to) !== err) { refused.current = null; setErr(''); }
+  });
   const goStep = (asked: number) => {
     // a step whose area is already in force is passed over, forward and back
     let to = asked;
     while (to > 1 && to < last && inForce[stages[to - 1] as AreaRole]) to += asked >= step ? 1 : -1;
     const p = problemFor(to);
-    if (p && to > step) return setErr(p);
+    if (p && to > step) { refused.current = { to, text: p }; return setErr(p); }
     setErr('');
     editor.current?.cancelDrawing();
     // leaving a step forward confirms what was changed there
@@ -853,7 +867,7 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
           ) : <span className="rs-twisty-gap" aria-hidden="true" />}
           <button type="button" className="da-campname" aria-pressed={chosen} data-camp-pick={n.site.code ?? id} onClick={() => pickCamp(id)}>
             <Icon name="tent" />
-            <span><b>{n.site.name}</b>{n.site.code && <small className="tz-code"> {n.site.code}</small>}
+            <span><b>{n.site.name}</b>
               <small>{depth > 0 ? 'موقع داخلي · ' : ''}{n.units.length === 0 ? 'لا وحدات لك فيه' : n.units.length === 1 ? 'وحدة واحدة' : n.units.length + ' وحدات'}</small></span>
             {chosen && <span className="da-chosen">المختار</span>}
           </button>
@@ -870,22 +884,14 @@ export function DeploymentAreasRequest({ onClose: closeNow, onDeleted, onOpenDra
   };
   const step1 = (
     <div className="sw-body" data-testid="areas-step-1">
-      {units === null ? <p className="sw-hint">جارٍ التحميل…</p> : tree.camps.length === 0 && tree.unstationed.length === 0 ? (
-        <p className="sw-hint">لا وحدات لك تقدم طلباتها.</p>
+      {units === null ? <p className="sw-hint">جارٍ التحميل…</p> : tree.camps.length === 0 ? (
+        <p className="sw-hint" data-testid="no-stationed">لا وحدة لك متمركزة في موقع الآن: يُسجَّل تمركزها المبدئي من «تهيئة المواقع»، ثم يُقدَّم طلبها هنا.</p>
       ) : (
         <>
           <p className="sw-hint">{isRS
             ? 'اختر الوحدة أو الوحدات التي تنتقل، من القائمة أو من الخريطة: يظهر موقعها الحالي تلقائياً.'
             : 'اختر الموقع من القائمة أو من الخريطة، ثم الوحدة المتمركزة فيه: يبدأ الطلب من هذا الموقع.'}</p>
-          {tree.camps.length === 0 && <p className="sw-hint">لا وحدة لك متمركزة في موقع بعد.</p>}
           <ul className="da-camps" data-testid="area-camps">{tree.camps.map((n) => campRow(n, 0))}</ul>
-          {tree.unstationed.length > 0 && (
-            <details className="da-unstationed" data-testid="area-unstationed">
-              <summary>وحدات بلا تمركز معتمد ({tree.unstationed.length})</summary>
-              <p className="micro tz-muted">{isRS ? 'يُسجَّل تمركزها المبدئي مع موقعها في «تحديد مواقع التمركز المبدئية»؛ لا تُنقل قبل ذلك.' : 'يُسجَّل تمركزها المبدئي مع موقعها في «تحديد مواقع التمركز المبدئية»، ثم تُطلب مناطق انتشارها هنا.'}</p>
-              <ul className="da-camps">{unitForest(tree.unstationed).map((u) => unitRow(u, false))}</ul>
-            </details>
-          )}
           {isRS && picked.length > 0 && (
             <p className={requester ? 'sw-done' : 'sw-err'} data-testid="restation-scope">
               {requester ? <>✓ {picked.length === 1 ? 'وحدة واحدة تنتقل' : picked.length + ' وحدات تنتقل'} · تقدّم الطلب «{requester.name}».</> : 'الوحدات المختارة ليست في فرع واحد: اختر وحدات تضمها وحدة واحدة.'}

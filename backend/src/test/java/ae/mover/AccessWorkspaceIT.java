@@ -252,7 +252,7 @@ class AccessWorkspaceIT extends IntegrationTest {
         assertThat(column(matrix, other).path("lock").isNull()).as("a role the manager may not give is locked").isFalse();
         assertThat(column(matrix, viewer).path("lock").isNull()).isTrue();
         JsonNode own = m.get("/access/workspace/units/" + orgA + "/matrix").body();
-        assertThat(row(own, mgr).path("lock").isNull()).as("one's own row").isFalse();
+        assertThat(row(own, mgr).path("lock").isNull()).as("one's own row: a unit's manager gives themselves what they may give (ADR-171)").isTrue();
         assertThat(login("admin").get("/access/workspace/units/" + orgA1 + "/matrix").body().path("columns").toString()).contains(other);
 
         Res off = m.put("/access/workspace/units/" + orgA1 + "/inherited", Map.of("roleCode", requester, "on", false, "reason", "انتهت الحاجة"));

@@ -65,8 +65,9 @@ public class TerrainClassifier {
                 select id, surface_model, slope_encoding, manifest ->> 'processingVersion' as processing
                   from terrain_dataset where code = :c and version = :v""")
                 .param("c", sc.datasetCode()).param("v", sc.datasetVersion()).query().listOfRows().stream().findFirst()
-                .orElseThrow(() -> ApiException.validation("مجموعة بيانات الأرض " + sc.datasetCode() + " / " + sc.datasetVersion()
-                        + " غير محمّلة؛ لا يمكن تحديد فئة الأرض."));
+                .orElseThrow(() -> ApiException.validation(sc.datasetCode() == null
+                        ? "لم تُختر بيانات الأرض في «سياسة التمركز»؛ لا يمكن تحديد فئة الأرض."
+                        : "مجموعة بيانات الأرض " + sc.datasetCode() + " / " + sc.datasetVersion() + " غير محمّلة؛ لا يمكن تحديد فئة الأرض."));
         if (!ENCODING.equals(ds.get("slope_encoding"))) {
             throw new IllegalStateException("unsupported slope encoding " + ds.get("slope_encoding"));
         }

@@ -243,7 +243,7 @@ public class SiteSetupService {
         audit.recordAs(ctx.actor(), AUDIT_ACTION, "SITE", siteId.toString(), site.name(), detail, reason);
         if (!e.units().isEmpty()) {
             // for information, as at an activation (ADR-042): who is now at this place, and their main unit
-            placeInfo.noticeStationed(e.units().stream().map(UnitCheck::organizationId).toList(), siteId, "تهيئة " + site.code());
+            placeInfo.noticeStationed(e.units().stream().map(UnitCheck::organizationId).toList(), siteId, "تهيئة الموقع");
         }
         return result(site, written, e.policy(), e.effective());
     }

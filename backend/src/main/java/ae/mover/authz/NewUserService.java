@@ -220,7 +220,7 @@ public class NewUserService {
             m.put("userOf", row.get("units"));
             m.put("roles", row.get("roles"));
             m.put("signedIn", row.get("signed"));
-            m.put("lock", grants.keys().same(ctx.personId(), id) ? "هذا حسابك؛ يغيّر صلاحياتك مدير آخر"
+            m.put("lock", grants.ownLocked(ctx, id) ? "هذا حسابك؛ يغيّر صلاحياتك مدير آخر"
                     : Boolean.TRUE.equals(row.get("access_disabled")) ? "حساب موقوف؛ يُعاد تفعيله من «بطاقة الحساب»" : null);
             people.add(m);
         }
@@ -289,10 +289,12 @@ public class NewUserService {
      * {@code roleCode}, or null for an account with no permission yet. Where: {@code organizationId} with the units below it unless
      * {@code includeDescendants} is false; a role over the whole system asks for no unit. {@code reason}: for an administrator.
      * {@code positionTitle}, {@code validFrom} and {@code validTo} are optional and belong to a role given in a unit (ADR-136: the
-     * units page adds people with this form too, and its dated memberships keep their title and dates).
+     * units page adds people with this form too, and its dated memberships keep their title and dates). {@code rights} and
+     * {@code gives}: what an access manager is appointed with (ADR-167); without them, what the job needs.
      */
     public record Input(String personId, String employeeNo, String userId, String displayName, String roleCode, UUID organizationId,
-                        Boolean includeDescendants, String reason, String positionTitle, String validFrom, String validTo) {
+                        Boolean includeDescendants, String reason, String positionTitle, String validFrom, String validTo,
+                        List<String> rights, List<String> gives) {
     }
 
     @Transactional
@@ -365,7 +367,8 @@ public class NewUserService {
                 null, in.validFrom(), in.validTo(),
                 whole ? null : new GrantAdminService.ScopeInput("CUSTOM", false, "AND",
                         List.of(new GrantAdminService.TargetInput(GrantTarget.ORGANIZATION, org.toString(), below, null))),
-                starts == null ? null : starts.stream().map(Enum::name).toList()));
+                starts == null ? null : in.rights() != null ? in.rights() : starts.stream().map(Enum::name).toList(),
+                starts == null ? null : in.gives()));
     }
 
     private record Verified(String displayName, String by) {

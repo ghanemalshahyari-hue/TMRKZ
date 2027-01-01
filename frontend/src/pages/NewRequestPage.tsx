@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type HubAction, type RequestHub } from '../api/client';
 import { Heading, Icon } from '../components/ui';
 import { useApp } from '../lib/app';
-import { INITIAL_IN_SETUP, PURPOSE_HINT, PURPOSE_TITLE, UNIT_STATE, isCreatablePurpose, isPurpose, newRequestHashFor } from '../lib/requestPurpose';
+import { PURPOSE_HINT, PURPOSE_TITLE, UNIT_STATE, isCreatablePurpose, isPurpose, newRequestHashFor } from '../lib/requestPurpose';
 
 const ACCESS = 'ACCESS_REQUEST';
 
@@ -25,7 +25,7 @@ export function NewRequestPage() {
   const ready = (a: string) => (hub?.units ?? []).filter((u) => u.actions.some((x) => x.action === a && x.allowed));
   const direct = (c: HubAction) => {
     const r = ready(c.action);
-    return hub && hub.unitsTotal <= hub.units.length && r.length === 1 && isPurpose(c.action) ? newRequestHashFor(c.action, r[0].id, r[0].site?.id) : null;
+    return hub && r.length === 1 && isPurpose(c.action) ? newRequestHashFor(c.action, r[0].id, r[0].site?.id) : null;
   };
   // the requests of the unit's work first, the person's own permission last
   const cards = [...(hub?.actions ?? [])].sort((a, b) => Number(a.action === ACCESS) - Number(b.action === ACCESS));
@@ -33,7 +33,9 @@ export function NewRequestPage() {
     if (c.action === ACCESS) location.hash = '#requestAccess';
     else document.getElementById('hub-units')?.scrollIntoView({ behavior: 'smooth' });
   };
-  const units = (hub?.units ?? []).filter((u) => !q.trim() || u.name.includes(q.trim()));
+  // only the units stationed somewhere now (ADR-170)
+  const here = (hub?.units ?? []).filter((u) => !u.above);
+  const units = here.filter((u) => !q.trim() || u.name.includes(q.trim()));
   return (
     <section data-testid="new-request">
       <Heading title="طلب جديد" description="اختر نوع الطلب. تظهر لك الأنواع التي تملك تقديمها، وسبب التعذر إن كان نوع منها غير متاح الآن." />
@@ -44,11 +46,7 @@ export function NewRequestPage() {
             <p className="micro muted">{hint(c.action)}</p>
             {c.allowed ? (
               c.action === 'SITE_REGISTRATION' ? (
-                <a className="button primary" href={newRequestHashFor('SITE_REGISTRATION', hub.units.find((u) => u.actions.some((a) => a.action === 'SITE_REGISTRATION' && a.allowed))?.id)}>بدء الطلب</a>
-              ) : c.action === 'RESTATIONING' && hub.unitsTotal > hub.units.length ? (
-                // the list below holds the first units only (e.g. a system administrator reaches every unit, ADR-073): the
-                // editor starts from the current site on the map and reaches them all
-                <a className="button primary" href={newRequestHashFor('RESTATIONING')}>بدء الطلب</a>
+                <a className="button primary" href={newRequestHashFor('SITE_REGISTRATION', c.unit ?? undefined)}>بدء الطلب</a>
               ) : direct(c) ? (
                 <a className="button primary" href={direct(c)!}>بدء الطلب</a>
               ) : (
@@ -60,10 +58,10 @@ export function NewRequestPage() {
           </article>
         ))}
       </div>
-      {!!hub?.units.length && (
+      {here.length > 0 && (
         <div className="card padding" id="hub-units" style={{ marginTop: 14 }}>
           <div className="flex spread">
-            <h3>الوحدات ضمن صلاحيتك</h3>
+            <h3>الوحدات المتمركزة ضمن صلاحيتك</h3>
             <label className="field inline-search"><span className="sr-only">بحث</span><input type="search" placeholder="بحث باسم الوحدة" aria-label="بحث في الوحدات" value={q} onChange={(e) => setQ(e.target.value)} /></label>
           </div>
           <table className="table" data-testid="hub-units">
@@ -71,7 +69,7 @@ export function NewRequestPage() {
             <tbody>
               {units.map((u) => (
                 <tr key={u.id} data-unit={u.id} data-state={u.state}>
-                  <td style={{ paddingInlineStart: 8 + u.depth * 14 }}>{u.name}</td>
+                  <td>{u.name}</td>
                   <td>{UNIT_STATE[u.state] ?? u.state}</td>
                   <td>{u.site?.name ?? '—'}</td>
                   <td>
@@ -82,17 +80,15 @@ export function NewRequestPage() {
                         ) : null,
                       )}
                       {u.actions.some((a) => a.openRequest) && <small className="muted">طلب مفتوح: {u.actions.find((a) => a.openRequest)?.openRequest}</small>}
-                      {u.state === 'NO_STATIONING' && <small className="muted" data-testid="hub-initial-in-setup">{INITIAL_IN_SETUP}</small>}
                     </span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {hub.unitsTotal > hub.units.length && <p className="micro muted">تُعرض {hub.units.length} وحدة من {hub.unitsTotal}: كل الوحدات المتمركزة وما فوقها، ثم الباقي بترتيب الهيكل.</p>}
         </div>
       )}
-      {hub && hub.actions.length === 1 && !hub.units.length && (
+      {hub && hub.actions.length === 1 && hub.actions[0].action === ACCESS && (
         <p className="micro muted" style={{ marginTop: 10 }}><Icon name="shield" /> لا تملك صلاحية إنشاء طلبات تمركز؛ يمكنك طلبها من «طلب صلاحية».</p>
       )}
     </section>

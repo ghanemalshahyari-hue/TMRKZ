@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { DirectoryRefreshResult, DirectoryTestResult, DirectoryInspectResult, DirectoryConnectResult, IntegrationStatus, IntegrationView, OidcTestResult , AssistantView, AssistantForm, AssistantTestResult } from '../api/types';
 import { useApp } from '../lib/app';
+import { askSure } from './ask';
 import { DirectoryDoctor } from './DirectoryDoctor';
 import { DirectoryVariables } from './DirectoryVariables';
 import { fullTime } from '../lib/dates';
@@ -22,6 +23,9 @@ import {
   type OidcForm,
   type SecurityMode,
 } from '../lib/integrationSettings';
+
+/** What was saved on this screen is never removed by one press (ADR-175): without the directory's settings nobody's data is read. */
+const sureClear = (what: string) => askSure('إزالة ' + what + ' المحفوظة', { text: 'يتوقف العمل بما حُفظ هنا فوراً، وتسري قيم ملف البيئة إن وُجدت. لا يُستعاد المحفوظ إلا بإدخاله من جديد.', ok: 'إزالة', danger: true });
 
 /**
  * «إعدادات التكامل» (owner, 20 Nov 2026; ADR-092), as MOVER's page: the enterprise directory of the manual sign-in and the
@@ -287,7 +291,7 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
           حفظ
         </button>
         {view?.saved && (
-          <button className="button" disabled={busy} onClick={() => act(async () => { const v = await api.clearIntegrationDirectory(); setView(v); setForm(inForce(v)); onChanged(); }, 'أُزيلت الإعدادات المحفوظة؛ تسري قيم ملف البيئة')}>
+          <button className="button" disabled={busy} data-testid="directory-clear" onClick={async () => (await sureClear('إعدادات الدليل')) && act(async () => { const v = await api.clearIntegrationDirectory(); setView(v); setForm(inForce(v)); onChanged(); }, 'أُزيلت الإعدادات المحفوظة؛ تسري قيم ملف البيئة')}>
             العودة إلى إعدادات ملف البيئة
           </button>
         )}
@@ -321,8 +325,8 @@ function DirectorySection({ live, onChanged }: { live: IntegrationStatus['direct
                     className="button primary"
                     data-testid="directory-connect"
                     disabled={busy || !testLogin.trim()}
-                    onClick={() => {
-                      if (!window.confirm('سيُنشأ سجل هذا المستخدم ويُربط ويُوضع في وحدته في قاعدة البيانات. متابعة؟')) return;
+                    onClick={async () => {
+                      if (!(await askSure('ربط هذا المستخدم بالتطبيق', { text: 'يُنشأ سجله ويُربط ويُوضع في وحدته في قاعدة البيانات.', ok: 'اربط بالتطبيق' }))) return;
                       act(async () => setConnected(await api.connectIntegrationDirectory(form, testLogin || undefined, testPassword || undefined)), undefined);
                     }}
                   >
@@ -505,7 +509,7 @@ function OidcSection({ live, onChanged }: { live: IntegrationStatus['oidc'] | nu
           حفظ
         </button>
         {view?.saved && (
-          <button className="button" disabled={busy} onClick={() => act(async () => { setView(await api.clearIntegrationOidc()); setForm(oidcFromSaved(null)); onChanged(); }, 'أُزيلت الإعدادات المحفوظة؛ تسري قيم ملف البيئة')}>
+          <button className="button" disabled={busy} onClick={async () => (await sureClear('إعدادات بوابة الدخول')) && act(async () => { setView(await api.clearIntegrationOidc()); setForm(oidcFromSaved(null)); onChanged(); }, 'أُزيلت الإعدادات المحفوظة؛ تسري قيم ملف البيئة')}>
             العودة إلى إعدادات ملف البيئة
           </button>
         )}
@@ -549,6 +553,8 @@ function AssistantSection({ onChanged }: { onChanged: () => void }) {
   const [keyStored, setKeyStored] = useState(false);
   const [busy, setBusy] = useState(false);
   const [test, setTest] = useState<AssistantTestResult | null>(null);
+  // back from confirming the identity: the certificate chosen before is applied now (DirectoryDoctor reads and clears it)
+  const [resumed, setResumed] = useState(() => !!sessionStorage.getItem('tmrkz-resume')?.startsWith('assistant-trust:'));
   const load = async () => {
     try {
       const v = await api.integrationAssistant();
@@ -572,7 +578,14 @@ function AssistantSection({ onChanged }: { onChanged: () => void }) {
     catch (e) { app.toast((e as Error).message); }
     finally { setBusy(false); }
   };
-  const problem = form.enabled && (!form.baseUrl.match(/^https?:\/\//) ? 'اكتب عنوان خادم النموذج (يبدأ بـ http:// أو https://).' : !form.model.trim() ? 'اكتب اسم النموذج.' : null);
+  // a test never reloads the form: what was typed and not saved yet stays
+  const retest = async () => {
+    setBusy(true);
+    try { setTest(await api.testIntegrationAssistant({ ...form, apiKey: form.apiKey?.length ? form.apiKey : undefined })); setResumed(false); onChanged(); }
+    catch (e) { app.toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const problem = form.enabled && !form.baseUrl.trim() ? 'اكتب عنوان خادم النموذج.' : null;
   return (
     <section className="card padding int-settings" data-testid="integration-assistant" style={{ gridColumn: '1 / -1' }}>
       <div className="flex spread">
@@ -586,10 +599,11 @@ function AssistantSection({ onChanged }: { onChanged: () => void }) {
         <span><b>تفعيل المساعد</b><small>بدونه تظهر شارة «غير مُفعَّل» في زر المساعد ولا يُسأل خادم النموذج</small></span>
         <input className="toggle" type="checkbox" checked={!!form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} aria-label="تفعيل المساعد" />
       </label>
+      <p className="micro muted" style={{ margin: '10px 0 0' }}>يكفي عنوان الخادم كما أُعطي لك. المفتاح إن طلبه الخادم، واسم النموذج إن كان عليه أكثر من واحد.</p>
       <div className="form-grid" style={{ marginTop: 10 }}>
         <label className="field"><span>عنوان خادم النموذج</span>
           <input dir="ltr" value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} placeholder="http://host.docker.internal:11434/v1" /></label>
-        <label className="field"><span>اسم النموذج</span>
+        <label className="field"><span>اسم النموذج (اختياري)</span>
           <input dir="ltr" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="qwen2.5:7b" /></label>
         <label className="field"><span>مفتاح API {keyStored ? '(محفوظ)' : ''}</span>
           <input type="password" dir="ltr" autoComplete="new-password" value={form.apiKey ?? ''} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} placeholder={keyStored ? '••••••••' : 'اختياري (لخوادم تحتاج توثيقاً)'} /></label>
@@ -603,14 +617,25 @@ function AssistantSection({ onChanged }: { onChanged: () => void }) {
       {problem && <div className="note red" style={{ marginTop: 10 }}>{problem}</div>}
       <div className="flex" style={{ gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
         <button className="button primary" disabled={busy || !!problem} onClick={() => act(() => api.saveIntegrationAssistant({ ...form, apiKey: form.apiKey?.length ? form.apiKey : undefined }), 'حُفظت إعدادات المساعد')}>حفظ</button>
-        <button className="button" disabled={busy || !form.baseUrl} onClick={() => act(async () => setTest(await api.testIntegrationAssistant({ ...form, apiKey: form.apiKey?.length ? form.apiKey : undefined })))}>اختبار الاتصال</button>
-        {view?.saved && <button className="button" disabled={busy} onClick={() => act(() => api.clearIntegrationAssistant(), 'أُزيلت الإعدادات المحفوظة؛ تعود قيم البيئة')}>إزالة المحفوظ</button>}
+        <button className="button" disabled={busy || !form.baseUrl} onClick={() => void retest()}>اختبار الاتصال</button>
+        {view?.saved && <button className="button" disabled={busy} onClick={async () => (await sureClear('إعدادات المساعد')) && act(() => api.clearIntegrationAssistant(), 'أُزيلت الإعدادات المحفوظة؛ تعود قيم البيئة')}>إزالة المحفوظ</button>}
       </div>
       {test && (
         <div className={'note ' + (test.ok ? '' : 'red')} data-testid="assistant-test-result" style={{ marginTop: 10 }}>
-          {test.ok ? `خادم النموذج يستجيب (${test.elapsedMs} م.ث)${test.knownModel === false ? ' — لكن النموذج المسمى غير موجود على الخادم' : ''}` : `${test.message}`}
+          {test.ok ? (
+            <>
+              خادم النموذج يستجيب ({test.elapsedMs} م.ث){test.model && <> — النموذج <bdi dir="ltr">{test.model}</bdi></>}
+              {test.knownModel === false && '. الاسم المكتوب ليس على الخادم، فاستُخدم هذا.'}
+            </>
+          ) : test.message}
+          {!!test.models?.length && (
+            <div className="flex" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+              {test.models.map((m) => <button type="button" key={m} className="button compact" dir="ltr" onClick={() => { setForm({ ...form, model: m }); setTest(null); }}>{m}</button>)}
+            </div>
+          )}
         </div>
       )}
+      {(resumed || test?.step === 'CERTIFICATE') && <DirectoryDoctor key={test?.url ?? ''} model={test?.url ?? form.baseUrl} onRepaired={() => void retest()} />}
       {view?.env && (
         <details style={{ marginTop: 10 }}>
           <summary className="muted">قيم ملف البيئة (.env)</summary>

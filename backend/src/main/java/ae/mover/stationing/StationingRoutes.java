@@ -61,7 +61,10 @@ public class StationingRoutes {
     private final OrgHierarchy hierarchy;
     private final ae.mover.access.Stations stations;
 
-    public StationingRoutes(JdbcClient jdbc, Json json, AuditService audit, OrgHierarchy hierarchy, ae.mover.access.Stations stations) {
+    private final SelfApprovals selfApprovals;
+
+    public StationingRoutes(JdbcClient jdbc, Json json, AuditService audit, OrgHierarchy hierarchy, ae.mover.access.Stations stations, SelfApprovals selfApprovals) {
+        this.selfApprovals = selfApprovals;
         this.stations = stations;
         this.jdbc = jdbc;
         this.json = json;
@@ -237,7 +240,10 @@ public class StationingRoutes {
             Set<UUID> ids = new HashSet<>();
             path.forEach(u -> ids.add(u.id()));
             boolean stopped = false;
+            Set<UUID> asker = me;
             for (RouteStage s : route) {
+                // where the unit's requesters may approve their own requests, he is counted at the stages named (ADR-171)
+                me = selfApprovals.allows(in.orgId(), s.kind().name(), s.finalStage()) ? Set.of() : asker;
                 Set<UUID> people;
                 String none;
                 Map<String, Object> m = new LinkedHashMap<>();

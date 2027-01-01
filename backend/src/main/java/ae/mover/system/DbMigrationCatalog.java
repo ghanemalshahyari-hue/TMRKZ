@@ -37,7 +37,8 @@ final class DbMigrationCatalog {
     /** Never read, never written: infrastructure of each installation, secrets and the engines' own state. */
     static final Set<String> EXCLUDED_TABLES = Set.of("flyway_schema_history", "user_session", "oidc_login", "login_throttle",
             "outbox_event", "stationing_outbox", "db_migration", "integration_setting", "sign_in_board", "idempotency_record",
-            "bootstrap_admin", "authz_change", "authz_sync_state", "authz_tuple", "spatial_ref_sys", "local_metadata");
+            "bootstrap_admin", "authz_change", "authz_sync_state", "authz_tuple", "spatial_ref_sys", "local_metadata",
+            "land_building", "land_road", "land_dataset", "land_shipped");
     static final List<String> EXCLUDED_PREFIXES = List.of("act_", "hr_");
     /** A column by this name is stripped from the comparison and the transfer. */
     static final Pattern SECRET_COLUMN = Pattern.compile(
@@ -84,6 +85,7 @@ final class DbMigrationCatalog {
                 case "integration_setting", "sign_in_board" -> "إعدادات هذه النسخة وأسرار التكامل";
                 case "outbox_event", "stationing_outbox", "idempotency_record" -> "صندوق صادر وحالة تشغيل";
                 case "authz_change", "authz_sync_state", "authz_tuple" -> "حالة مخزن الصلاحيات (OpenFGA)";
+                case "land_building", "land_road", "land_dataset", "land_shipped" -> "بيانات المباني والطرق تُرفع من ملفها في «إدارة الخرائط»";
                 case "db_migration" -> "سجل مركز الترحيل نفسه";
                 case "flyway_schema_history" -> "سجل إصدارات المخطط";
                 default -> "جدول تشغيلي خاص بكل نسخة";

@@ -95,6 +95,12 @@ final class Trust {
      * certificate may come from the organisation's CA (pasted) or from a public one.
      */
     static SSLContext withDefaults(Path caDir, String pem) throws IOException, GeneralSecurityException {
+        SSLContext ctx = SSLContext.getInstance("TLS");
+        ctx.init(null, new TrustManager[]{managerWithDefaults(caDir, pem)}, null);
+        return ctx;
+    }
+
+    static X509TrustManager managerWithDefaults(Path caDir, String pem) throws IOException, GeneralSecurityException {
         TrustManagerFactory defaults = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         defaults.init((KeyStore) null);
         KeyStore extra = store(caDir, pem);
@@ -113,9 +119,7 @@ final class Trust {
                 }
             }
         }
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, new TrustManager[]{new AnyOf(managers)}, null);
-        return ctx;
+        return new AnyOf(managers);
     }
 
     /** Accepts a chain that any one of the managers accepts. */

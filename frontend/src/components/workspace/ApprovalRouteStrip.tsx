@@ -55,7 +55,7 @@ export function ApprovalRouteStrip({ request, checks, open, setOpen, no }: { /**
               <b>{n.label}</b>
             )}
             {n.role && <small className="rs-stage-unit">{n.role}</small>}
-            {n.person && <small>{n.status === 'carried' ? 'حمله' : n.key === 'requester' ? '' : 'قرره'} {n.person}</small>}
+            {n.person && <small>{n.status === 'carried' ? 'اعتمده سابقاً' : n.key === 'requester' ? '' : 'قرره'} {n.person}</small>}
             {n.at && n.key !== 'requester' && <small className="tz-muted">{fullDate(n.at)}</small>}
             {n.note && <small className="tz-muted">{n.note}</small>}
           </li>

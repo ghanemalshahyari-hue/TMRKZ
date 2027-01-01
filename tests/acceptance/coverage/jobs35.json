@@ -1,0 +1,1 @@
+[{"name": "zz-shut2", "file": "full-geo.mjs", "env": {"ONLY": "^areas-end$", "SHUT": "1"}}, {"name": "zz-maps3", "file": "full-end.mjs", "env": {"ONLY": "^z-map$"}}]

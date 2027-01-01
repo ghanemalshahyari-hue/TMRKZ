@@ -23,7 +23,7 @@ export function SiteInfoCard({ site, current, onClose, sites = [], onSelect }: {
       <dl>
         <div>
           <dt>النوع</dt>
-          <dd>{site.kind || '—'} · {site.code}</dd>
+          <dd>{site.kind || '—'}</dd>
         </div>
         <div>
           <dt>الجهة المسؤولة</dt>

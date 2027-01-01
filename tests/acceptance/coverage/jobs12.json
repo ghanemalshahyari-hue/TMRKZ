@@ -1,0 +1,5 @@
+[{"name":"a-newuser","file":"full-acc.mjs","env":{"ONLY":"^acc-newuser$"}},
+{"name":"a-account","file":"full-acc.mjs","env":{"ONLY":"^acc-account$"}},
+{"name":"a-unit","file":"full-acc.mjs","env":{"ONLY":"^acc-unit$"}},
+{"name":"a-small","file":"full-acc.mjs","env":{"ONLY":"^acc-small$"}},
+{"name":"a-request","file":"full-acc.mjs","env":{"ONLY":"^acc-request$"}}]

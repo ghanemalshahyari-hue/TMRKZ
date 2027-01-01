@@ -32,7 +32,7 @@ export function WithoutUnit({ unit, revision, onAdded }: { unit: Unit | null; re
             <span>
               <b>{ranked({ name: p.displayName, rank: p.rank })}</b>
               <small>{[personFacts({ employeeNo: p.employeeNo, position: p.position }), p.username].filter(Boolean).join(' · ')}</small>
-              <small>{p.statedUnitId || p.statedUnitName ? 'وحدته كما وصلت: ' + [p.statedUnitName, p.statedUnitId].filter(Boolean).join(' · ') : 'لم تصل له وحدة.'}</small>
+              <small>{p.statedUnitId || p.statedUnitName ? 'وحدته كما وصلت: ' + [p.statedUnitName, p.statedMainUnit !== p.statedUnitName && p.statedMainUnit, p.statedUnitId].filter(Boolean).join(' · ') : 'لم تصل له وحدة.'}</small>
             </span>
             <button className="button compact" disabled={!unit || busy} onClick={() => add(p)}>{unit ? 'إضافة إلى «' + unit.name + '»' : 'اختر وحدة من الشجرة أولاً'}</button>
           </li>

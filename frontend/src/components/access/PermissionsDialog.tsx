@@ -64,8 +64,10 @@ export function PermissionsDialog({ personId, organizationId, onClose, onChanged
     personId: view.personId, displayName: view.displayName, employeeNo: view.employeeNo, userId: view.userId, unitName: null, userOf: null,
     roles: view.grants.map((g) => g.roleName).join('، ') || null, signedIn: true, lock: null,
   };
+  const home = organizationId ? app.orgs.find((o) => o.id === organizationId) : undefined;
   if (adding && asPerson)
-    return <AddUserDialog person={asPerson} unit={null} onClose={() => setAdding(false)} onAdded={(a) => (setAdding(false), done(addedText(a)))} />;
+    // opened from a unit: that unit is chosen already, and one press changes it
+    return <AddUserDialog person={asPerson} unit={home ? { id: home.id, name: home.name } : null} onClose={() => setAdding(false)} onAdded={(a) => (setAdding(false), done(addedText(a)))} />;
 
   return (
     <Dialog open onClose={onClose} className="large-dialog au-dialog">

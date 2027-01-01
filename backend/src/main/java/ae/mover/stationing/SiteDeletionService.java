@@ -28,13 +28,14 @@ import ae.mover.common.Db;
  * <p>What a decided request or a booking still refers to is never erased: an approved request's site, a request in
  * progress for a unit stationed there, deployment areas a request made, bookings on its resources, old relocation
  * requests, permissions scoped to it, a temporary stationing elsewhere that returns there. The deletion is then refused
- * with each reason, and nothing is written.
+ * with each reason, and nothing is written. A draft nobody sent stops nothing (owner, 31 Dec 2026; ADR-168): it stays with its
+ * writer, the administrator is told of it beforehand, and its checks read the unit's stationing as it is then.
  */
 @Service
 public class SiteDeletionService {
 
     public static final String DELETED = "SITE_DELETED";
-    private static final String OPEN = "'DRAFT', 'UNDER_REVIEW', 'RETURNED_FOR_CHANGES', 'PAUSED_HIERARCHY_CHANGED', 'APPROVED_NOT_ACTIVATED', 'TEMPORARY_SCHEDULED', 'ACTIVE_TEMPORARY'";
+    private static final String OPEN = "'UNDER_REVIEW', 'RETURNED_FOR_CHANGES', 'PAUSED_HIERARCHY_CHANGED', 'APPROVED_NOT_ACTIVATED', 'TEMPORARY_SCHEDULED', 'ACTIVE_TEMPORARY'";
 
     public record ReasonInput(String reason) {
     }
@@ -86,6 +87,7 @@ public class SiteDeletionService {
         m.put("inside", sites.stream().filter(s -> !id.equals(s.get("id"))).map(s -> Map.of("id", s.get("id").toString(), "code", s.get("code"), "name", s.get("name"))).toList());
         m.put("stationed", stationedNow(ids));
         m.put("blockers", blockers(ids));
+        m.put("drafts", requestsOfUnits(ids, "'DRAFT'"));
         m.put("canDelete", admin);
         m.put("canRequest", manager && !admin);
         m.put("pending", pending(id));
@@ -125,15 +127,7 @@ public class SiteDeletionService {
                  where a.site_id = any(string_to_array(:ids, ',')::uuid[]) and a.request_id is not null order by r.number""")
                 .param("ids", in).query(String.class).list()
                 .forEach(n -> out.add("مناطق انتشار هنا أُقرت بالطلب " + n + "."));
-        jdbc.sql("""
-                select distinct r.number from restationing_request r
-                 where r.state in (""" + OPEN + """
-                ) and (r.requesting_unit_id in (select organization_id from org_stationing where site_id = any(string_to_array(:ids, ',')::uuid[]))
-                       or exists (select 1 from jsonb_array_elements_text(coalesce(r.content->'scope', '[]'::jsonb)) u
-                                   where u.value in (select organization_id::text from org_stationing where site_id = any(string_to_array(:ids, ',')::uuid[]))))
-                 order by r.number""")
-                .param("ids", in).query(String.class).list()
-                .forEach(n -> out.add("الطلب " + n + " جارٍ لوحدة متمركزة هنا: يُنهى أو يُلغى أولاً."));
+        requestsOfUnits(ids, OPEN).forEach(n -> out.add("الطلب " + n + " جارٍ لوحدة متمركزة هنا: يُنهى أو يُلغى أولاً."));
         long bookings = jdbc.sql("""
                 select (select count(*) from reservation v join resource x on x.id = v.resource_id where x.site_id = any(string_to_array(:ids, ',')::uuid[]))
                      + (select count(*) from reservation_lock v join resource x on x.id = v.resource_id where x.site_id = any(string_to_array(:ids, ',')::uuid[]))
@@ -154,6 +148,18 @@ public class SiteDeletionService {
                 .param("ids", in).query(Long.class).single();
         if (returning > 0) out.add("تمركز مؤقت في موقع آخر يعود إلى هذا الموقع.");
         return out;
+    }
+
+    /** Requests in these states of a unit that is or was stationed at the sites, by number. */
+    private List<String> requestsOfUnits(List<UUID> ids, String states) {
+        return jdbc.sql("""
+                select distinct r.number from restationing_request r
+                 where r.state in (""" + states + """
+                ) and (r.requesting_unit_id in (select organization_id from org_stationing where site_id = any(string_to_array(:ids, ',')::uuid[]))
+                       or exists (select 1 from jsonb_array_elements_text(coalesce(r.content->'scope', '[]'::jsonb)) u
+                                   where u.value in (select organization_id::text from org_stationing where site_id = any(string_to_array(:ids, ',')::uuid[]))))
+                 order by r.number""")
+                .param("ids", Db.ids(ids)).query(String.class).list();
     }
 
     // ---- the erase -----------------------------------------------------------------------------------------------------
@@ -189,6 +195,7 @@ public class SiteDeletionService {
             outbox.enqueue(StationingEvent.Type.STATIONING_REMOVED, (UUID) s.get("organization_id"), (UUID) s.get("site_id"), now, now,
                     "site_deleted", "org_stationing:" + s.get("id"));
         }
+        List<String> drafts = requestsOfUnits(ids, "'DRAFT'");
         List<String> units = stationedNow(ids).stream().map(r -> (String) r.get("unit")).distinct().toList();
         int areas = jdbc.sql("""
                 delete from deployment_area where site_id = any(string_to_array(:ids, ',')::uuid[])
@@ -213,7 +220,7 @@ public class SiteDeletionService {
                 .param("rq", requestId).param("by", ctx.personId()).param("now", Db.ts(now)).param("why", reason).param("ids", in)
                 .query(UUID.class).list();
         for (UUID p : settled) {
-            notify(p, "حُذف الموقع", "حُذف «" + site.get("name") + "» (" + site.get("code") + ") ومواقعه الداخلية.");
+            notify(p, "حُذف الموقع", "حُذف «" + site.get("name") + "» ومواقعه الداخلية.");
         }
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("code", site.get("code"));
@@ -221,6 +228,7 @@ public class SiteDeletionService {
         detail.put("unitsStationedNowhere", units);
         detail.put("stationingRecords", records);
         detail.put("deploymentAreas", areas);
+        if (!drafts.isEmpty()) detail.put("draftsKept", drafts);
         if (requestId != null) detail.put("deletionRequestId", requestId.toString());
         audit.recordAs(ctx.actor(), DELETED, "SITE", id.toString(), (String) site.get("name"), detail, reason);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -249,7 +257,7 @@ public class SiteDeletionService {
                 .param("id", rq).param("s", id).param("c", site.get("code")).param("n", site.get("name")).param("by", ctx.personId())
                 .param("r", reason).param("now", Db.ts(clock.instant())).update();
         for (UUID admin : admins()) {
-            notify(admin, "طلب حذف موقع", "طُلب حذف «" + site.get("name") + "» (" + site.get("code") + "): " + reason);
+            notify(admin, "طلب حذف موقع", "طُلب حذف «" + site.get("name") + "»: " + reason);
         }
         audit.recordAs(ctx.actor(), "SITE_DELETION_REQUESTED", "SITE", id.toString(), (String) site.get("name"), Map.of("requestId", rq.toString()), reason);
         return pending(id);

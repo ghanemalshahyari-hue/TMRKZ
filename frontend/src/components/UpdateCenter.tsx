@@ -6,6 +6,7 @@ import { sha256File } from '../lib/sha256';
 import { buildRelease, rootOf, underRoot } from '../lib/releaseList';
 import { leftOut, wholeRelease, type LocalCopy } from '../lib/updateSelection';
 import { followingUpdate } from '../lib/serverAway';
+import { askReason } from './ask';
 
 const STATE: Record<string, string> = {
   RECEIVED: 'استُلم الإصدار',
@@ -177,7 +178,7 @@ export function UpdateCenter() {
   };
 
   const rollback = async (id: string) => {
-    const why = window.prompt('سبب الرجوع إلى الإصدار السابق؟');
+    const why = await askReason('الرجوع إلى الإصدار السابق', { ok: 'الرجوع', min: 3 });
     if (!why || !why.trim()) return;
     try {
       setSession(await api.rollbackUpdate(id, why.trim()));

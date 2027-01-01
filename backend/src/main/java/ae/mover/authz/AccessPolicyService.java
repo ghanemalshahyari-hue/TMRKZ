@@ -137,9 +137,11 @@ public class AccessPolicyService {
     }
 
     /** The published projection (role_def) as role specifications. */
+    /** The roles in force. An action retired since (ADR-095) is left out: it grants nothing, and kept it would stop every publication (ADR-175). */
     private List<RoleSpec> liveRoles() {
         return jdbc.sql("select * from role_def order by sort_order, code")
-                .query((rs, n) -> new RoleSpec(rs.getString("code"), rs.getString("name"), Db.strings(rs, "permissions"),
+                .query((rs, n) -> new RoleSpec(rs.getString("code"), rs.getString("name"),
+                        Db.strings(rs, "permissions").stream().filter(p -> Permission.parse(p).isPresent()).toList(),
                         rs.getString("scope"), rs.getBoolean("summary_only"), rs.getBoolean("system"),
                         Db.strings(rs, "grantable_roles"), rs.getInt("sort_order"))).list();
     }

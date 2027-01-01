@@ -42,6 +42,15 @@ public class CertificateController {
         return certificates.probeDirectory(access.context(actor));
     }
 
+    public record AssistantProbeInput(String baseUrl) {
+    }
+
+    /** The same for the model server of «المساعد الذكي»: no key and no question sent, nothing changed. */
+    @PostMapping("/assistant/probe")
+    public Map<String, Object> probeAssistant(Actor actor, @RequestBody(required = false) AssistantProbeInput in) {
+        return certificates.probeAssistant(access.context(actor), in == null ? null : in.baseUrl());
+    }
+
     @GetMapping("/sessions/{id}")
     public Map<String, Object> view(Actor actor, @PathVariable String id) {
         return certificates.view(access.context(actor), id);

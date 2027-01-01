@@ -2223,3 +2223,41 @@ Limits: complete only from the update after the one that installs it; the percen
 ## No second sign-in in «مركز التحديث» (31 Dec 2026; owner; ADR-166)
 
 Approving or rolling back an update no longer asks the administrator to confirm their identity. Certificates, a directory's issuer, approvals and signatures still ask.
+
+## The rank before the name in the top bar (31 Dec 2026; owner)
+
+The top bar, the home page and the signature window show the signed-in person's rank before the name, as the menu under it already did. An account without a rank in the directory shows the name only.
+
+## The access manager as in the movement programme (31 Dec 2026; owner; ADR-167)
+
+«تعيين مسؤول إدارة الوصول والصلاحيات» is one window of three steps, and who manages access over a unit is a table above «صلاحيات المستخدمين», no longer a column. What each may give is chosen on appointing. «تفويض إدارة الصلاحيات» now works by itself. Migration V92. Delivered on the local copy (:8088), not on the VM. Tried on the fictional environment.
+
+## Deleting a site while a draft exists (31 Dec 2026; owner; ADR-168)
+
+The system administrator deletes a site even when a unit there has an unsent draft; the draft stays with its writer. A sent request still open, and the other reasons of ADR-086, still stop it. On the local copy (:8088), not on the VM.
+
+## Arabic names instead of codes (31 Dec 2026; owner; ADR-169)
+
+Units and sites are shown by their Arabic name on every screen; codes are still searchable. The chosen rows of «الموقف العملياتي» are readable in both themes, and «بلا تمركز» now lists its units (it was empty). Technical names of outside systems remain in the administrator's settings. On the local copy (:8088), not on the VM.
+
+## New requests, own approval, and the requests table (31 Dec 2026; owner; ADR-170, ADR-171, ADR-172)
+
+A new request offers only the units stationed now, the map goes to the camp chosen, and the arrow starts from the middle of the drawing. The system administrator may name units whose requesters approve stages of their own requests, never the final one (V93). A unit's access manager may give themselves what they may give others. «متابعة الطلبات» is a table, «فتح» shows a request whole with its map, and a requester cancels at once. On the local copy (:8088), not on the VM. Tried on the fictional environment. The whole backend suite was not run; the older browser scripts named in ADR-172 were not adapted.
+
+## Request number and search among 100,000 requests (31 Dec 2026; owner; ADR-173)
+
+A stationing request is numbered `TMRKZ-2026-0300102-022` (year, unit number, the unit's serial in the year) and found by any part of it. «متابعة الطلبات» is searched, counted and paged on the server: every request, not the newest 500 (V94). Tried with 100,000 requests: 0.3 to 0.7 s for each search, under a second for an approver with 2,000 waiting. Many people at once were not measured. On the local copy (:8088), not on the VM.
+
+## Certificate of the model server (31 Dec 2026; owner; ADR-174)
+
+Delivered: the assistant, file reading and «اختبار الاتصال» trust the authorities already trusted for the directory and Keycloak, and those installed with the https certificate; otherwise the server's certificate is shown and trusted from the same card (V95). `AssistantTrustIT` 3/3, `scenario/assistant-trust.mjs` passes. Not tried with the owner's server.
+
+## Full test of every screen (1 Jan 2027; owner; ADR-175)
+
+Ten fictional people with complete directory data were given permissions by unit and by level, signed in, sent and decided requests; then every control of every screen was pressed on the fictional environment: 1,297 of 1,442, and the other 145 are on no screen a person can open. 45 defects were corrected (list in ADR-175). Not tried against the owner's directory or a certificate service. Saved in Git on 1 Jan 2027; not yet on the VM.
+
+The whole backend suite (640 tests) then found one more: with a directory of more than twenty thousand units the requests table took 37 to 70 seconds. Two causes, both corrected: the database expected millions of units for a word of the search and read them one by one for every request (`RequestBoardService`), and the second decision (OpenFGA) was asked for each unit under a person alone; it is now asked for fifty units in a call, with the same rules and the same refusal when it does not answer (`FgaClient.checkAll`, `Authorization.forOrganizations`), and for a list of requests only about units that have one. Measured with 20,000 units and 100,000 requests: at most 1.5 seconds per search; 6.4 seconds for an approver with 2,000 requests waiting. `RequestBoardIT.hundredThousand` now carries the 20,000 units; `AuthorizationIT.manyUnitsTogether` compares the answers together and one by one. `StationingNextIT` failed once in the whole suite, on land another test class had taken, and passes when rerun. `OperationalPostureScaleIT` still fails its count of table scans, as before this work.
+
+## Any model server (1 Jan 2027; owner; ADR-176)
+
+Delivered: the address in any form, the model's name optional, the key in the usual ways, refused options left out, and a test that asks the model itself. Tried from the screen with two real models on this computer; not with the owner's server. Saved in Git on 1 Jan 2027; not yet on the VM.

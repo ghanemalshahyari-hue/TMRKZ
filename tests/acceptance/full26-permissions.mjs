@@ -53,7 +53,7 @@ try {
   await shot(admin, '07-site-setup-admin.png');
 
   // U14: «مدير صلاحيات الوحدة» over the unit and its sub-units, rights to look up, review, grant and add users
-  if (!(await admin.locator(`tr[data-person="${pid(14)}"] button[data-cell="UNIT_ACCESS_MANAGER"].primary`).count())) {
+  if (!(await admin.locator(`tr[data-manager="${pid(14)}"]`).count())) {
     await grantAccessManager(admin, pid(14), 'UNIT_ACCESS_MANAGER', ['LOOKUP', 'REVIEW', 'GRANT', 'ANNEXED'], {
       before: (p) => shot(p, '00-access-manager-rights.png'),
     });

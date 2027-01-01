@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import ae.mover.access.AccessContext;
 import ae.mover.access.AccessService;
+import ae.mover.access.Permission;
 import ae.mover.access.ViewLevel;
 import ae.mover.authz.Authorization;
 import ae.mover.authz.AuthzModel;
@@ -279,10 +280,53 @@ class AuthorizationIT extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("Many units in one question: the same answers as one by one; a missing tuple refuses them all; an unreachable store refuses")
+    void manyUnitsTogether() throws Exception {
+        UUID p = grantee("many", orgA, custom("AND", target("ORGANIZATION", orgA, true), target("ORGANIZATION", orgB, false)));
+        AccessContext plain = access.load(new Actor(p, null, null, null), Instant.now());
+        Set<UUID> all = new HashSet<>(Set.of(root, orgA, orgA1, orgB, orgB1, orgC));
+        for (int i = 0; i < 120; i++) {
+            all.add(UUID.randomUUID());
+        }
+        assertThat(plain.withConfirmer(authorization).canFor(Permission.VIEW, all)).containsExactlyInAnyOrder(orgA, orgA1, orgB);
+        // OpenFGA asked directly, without the grants' own evaluation before it: together exactly as one by one
+        AccessContext together = plain.withConfirmer(authorization);
+        authorization.forOrganizations(together, Permission.VIEW, all);
+        for (UUID o : all) {
+            assertThat(together.known("org:VIEW:" + o)).isTrue();
+            assertThat(authorization.forOrganization(together, Permission.VIEW, o)).as(o.toString()).isEqualTo(Set.of(orgA, orgA1, orgB).contains(o));
+        }
+        for (UUID o : List.of(root, orgA, orgA1, orgB, orgB1, orgC)) {
+            assertThat(authorization.forOrganization(plain.withConfirmer(authorization), Permission.VIEW, o)).as(o.toString())
+                    .isEqualTo(authorization.forOrganization(together, Permission.VIEW, o));
+        }
+
+        var field = AuthzSync.class.getDeclaredField("ready");
+        field.setAccessible(true);
+        Object current = field.get(sync);
+        field.set(sync, new AuthzSync.Ready("01JAAAAAAAAAAAAAAAAAAAAAAA", sync.ready().modelId()));
+        try {
+            assertThatThrownBy(() -> plain.withConfirmer(authorization).canFor(Permission.VIEW, all)).isInstanceOf(ApiException.class);
+        } finally {
+            field.set(sync, current);
+        }
+
+        String holder = jdbc.sql("select object from authz_tuple where person_id = :p and relation = 'holder'").param("p", p).query(String.class).single();
+        AuthzSync.Ready ready = sync.ready();
+        fga.write(ready.storeId(), ready.modelId(), List.of(), List.of(new FgaClient.Tuple(holder, "holder", "user:" + p, null)));
+        assertThat(plain.withConfirmer(authorization).canFor(Permission.VIEW, all)).as("the database still allows").isEmpty();
+        assertThat(login("admin").post("/access/rebuild", Map.of()).status()).isEqualTo(200);
+        assertThat(plain.withConfirmer(authorization).canFor(Permission.VIEW, all)).containsExactlyInAnyOrder(orgA, orgA1, orgB);
+    }
+
+    @Test
     @DisplayName("Studio: draft, impact, publish with pinned model, refusal for non-global managers, recorded rollback")
     void policyVersions() {
         String exporter = role("EXPORTER", "ORGANIZATION", "VIEW", "EXPORT");
         String dummy = role("DUMMY", "ORGANIZATION", "VIEW");
+        // a role still holding an action retired since is published without it, and stops nothing (ADR-175)
+        String old = role("RETIRED", "ORGANIZATION", "VIEW");
+        jdbc.sql("update role_def set permissions = permissions || '{RETIRED_ACTION}' where code = :c").param("c", old).update();
         person("exp", exporter, orgA);
         Api admin = login("admin");
         assertThat(login("exp").post("/exports", Map.of("kind", "REQUESTS_CSV")).status()).isEqualTo(200);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RequestListItem, RestationingListItem } from '../api/types';
-import { NO_SEARCH, applySearch, figures, firstTab, fold, fromFacility, fromStationing, inTab, ordered, pendingSearch, quickRange, unitReach, unitsWithRequests } from './requestsBoard';
+import { NO_SEARCH, ask, fold, fromFacility, fromStationing, numberPieces, pendingSearch, quickRange, stateWords, unitsWithRequests } from './requestsBoard';
 
 const rs = (o: Partial<RestationingListItem>): RestationingListItem => ({
   id: 'a', number: 'RS-2026-0001', state: 'UNDER_REVIEW', kind: 'PERMANENT', purpose: 'RESTATIONING', requestingUnit: { id: 'u2', name: 'وحدة الإمداد', code: 'U2' } as never,
@@ -48,45 +48,40 @@ describe('requests board', () => {
     expect(fromFacility(fac({ status: 'DRAFT', createdByMe: true }), new Set(), MAY)).toMatchObject({ tab: 'draft', action: 'edit' });
   });
 
-  it('folds Arabic and finds every word in any order', () => {
+  it('folds Arabic', () => {
     expect(fold('  إعادةُ  الـتمركز ١٢ ')).toBe('اعاده التمركز 12');
-    const items = [fromStationing(rs({})), fromFacility(fac({}), new Set(), MAY)];
-    const ids = (q: string) => applySearch(items, { ...NO_SEARCH, q }, UNITS).map((i) => i.id);
-    expect(ids('الامداد اعاده')).toEqual(['a']);
-    expect(ids('٠٠٠١')).toEqual(['a']);
-    expect(ids('قاعه')).toEqual(['f']);
-    expect(ids('الامداد قاعه')).toEqual([]);
   });
 
-  it('searches by type, unit with those under it, and whole Dubai days', () => {
-    const items = [fromStationing(rs({ updatedAt: '2026-12-10T21:00:00Z' })), fromFacility(fac({}), new Set(), MAY)];
-    const ids = (s: object) => applySearch(items, { ...NO_SEARCH, ...s }, UNITS).map((i) => i.id);
-    expect(ids({ type: 'FACILITY' })).toEqual(['f']);
-    expect(ids({ units: ['u2'] })).toEqual(['a', 'f']);
-    expect(ids({ units: ['u2'], sub: false })).toEqual(['a']);
-    expect(ids({ to: '2026-12-10' })).toEqual([]);
-    expect(ids({ from: '2026-12-11', to: '2026-12-11' })).toEqual(['a', 'f']);
-    expect([...unitReach(['u1'], true, UNITS)].sort()).toEqual(['u1', 'u2', 'u3', 'u9']);
+  it('asks the server for every state with the chosen words, and for the parts of a number', () => {
+    const a = ask({ ...NO_SEARCH, state: 'مرفوض', year: ' 2026 ', unitNo: '300102', seq: '22', units: ['u1', 'u2'] }, 'mine');
+    expect(a).toMatchObject({ mine: true, states: 's:REJECTED', year: '2026', unitNo: '300102', seq: '22', units: 'u1,u2', sub: true });
+    expect(ask(NO_SEARCH, 'all')).toMatchObject({ mine: false, states: undefined, units: undefined, sub: undefined });
+    expect(stateWords([{ source: 's', state: 'REJECTED' }, { source: 's', state: 'UNDER_REVIEW' }, { source: 'f', state: 'SUBMITTED' }])).toEqual(['قيد الاعتماد', 'قيد المراجعة', 'مرفوض']);
+  });
+
+  it('shows a number in two pieces, an older one whole', () => {
+    expect(numberPieces('TMRKZ-2026-0300102-022')).toEqual(['TMRKZ-2026-', '0300102-022']);
+    expect(numberPieces('ت-2026/0014')).toEqual(['', 'ت-2026/0014']);
   });
 
   it('lists only units with requests, under their ancestors', () => {
-    const u = unitsWithRequests([fromStationing(rs({})), fromFacility(fac({}), new Set(), MAY)], UNITS);
-    expect(u.map((x) => [x.id, x.count]).sort()).toEqual([['u1', 0], ['u2', 1], ['u3', 1]]);
+    const u = unitsWithRequests([{ id: 'u2', count: 1 }, { id: 'u3', count: 4 }, { id: 'gone', count: 2 }], UNITS);
+    expect(u.map((x) => [x.id, x.count]).sort()).toEqual([['u1', 0], ['u2', 1], ['u3', 4]]);
   });
 
   it('knows what is not applied yet, and the quick ranges', () => {
     expect(pendingSearch({ ...NO_SEARCH, q: 'ا' }, NO_SEARCH)).toBe(true);
+    expect(pendingSearch({ ...NO_SEARCH, seq: '7' }, NO_SEARCH)).toBe(true);
     expect(pendingSearch({ ...NO_SEARCH, q: '  ' }, NO_SEARCH)).toBe(false);
     expect(pendingSearch({ ...NO_SEARCH, sub: false }, NO_SEARCH)).toBe(false);
     expect(quickRange('week', '2026-12-27')).toEqual(['2026-12-21', '2026-12-27']);
     expect(quickRange('month', '2026-02-10')).toEqual(['2026-02-01', '2026-02-28']);
   });
 
-  it('opens on what needs the person, the longest waiting first', () => {
-    const items = [fromStationing(rs({ id: 'new', since: '2026-12-20T00:00:00Z' })), fromStationing(rs({ id: 'old', since: '2026-12-01T00:00:00Z', currentStageKind: 'FINAL' }))];
-    expect(firstTab(items)).toBe('running');
-    expect(firstTab([...items, fromStationing(rs({ myTurn: true }))])).toBe('needs');
-    expect(ordered(inTab(items, 'running'), 'running').map((i) => i.id)).toEqual(['old', 'new']);
-    expect(figures(items).find((f) => f.key === 'final')!.n).toBe(1);
+
+  it('offers the cancelling the server allows, in the way of the state', () => {
+    expect(fromStationing(rs({})).cancel).toBeNull();
+    expect(fromStationing(rs({ cancellable: true })).cancel).toBe('request');
+    expect(fromStationing(rs({ cancellable: true, state: 'TEMPORARY_SCHEDULED' })).cancel).toBe('start');
   });
 });

@@ -99,7 +99,7 @@ public class IntegrationSettingsService {
     }
 
     /**
-     * «المساعد الذكي» (ADR-056, owner 20 Nov 2026): the OpenAI-compatible server the assistant asks, replacing the
+     * «المساعد الذكي» (ADR-056, owner 20 Nov 2026): the model server the assistant asks (any kind, ADR-176), replacing the
      * {@code TMRKZ_AI_*} environment values without a restart. {@code apiKey} is write-only (null keeps the stored one);
      * the saved {@code enabled} wins over the environment. {@code readFiles}: whether «قراءة الملفات» may send files to this server (on unless switched off, ADR-147).
      */
@@ -120,10 +120,15 @@ public class IntegrationSettingsService {
     private record DirectoryCa(String caCertificatesPem) {
     }
 
+    /** The issuing certificates trusted for the model server alone (ADR-174), kept apart from its section: both survive the other's removal. */
+    private record AssistantCa(String caCertificatesPem) {
+    }
+
     private record Stored<T>(T form, String secret, UUID updatedBy, java.time.Instant updatedAt, String secretError) {
     }
 
-    private record Effective(long version, LdapProperties ldap, OidcProperties oidc, String oidcLabel, SSLContext ssl, HttpClient http) {
+    private record Effective(long version, LdapProperties ldap, OidcProperties oidc, String oidcLabel, SSLContext ssl, HttpClient http,
+                             HttpClient modelHttp) {
     }
 
     private final JdbcClient jdbc;
@@ -136,9 +141,14 @@ public class IntegrationSettingsService {
     private final AssistantEnv envAssistant;
     private final AtomicLong version = new AtomicLong(1);
     private volatile Effective effective;
+    private final Path inventory;
+    private volatile String installed = "";
+    private volatile java.nio.file.attribute.FileTime installedAt;
 
     public IntegrationSettingsService(JdbcClient jdbc, Json json, Clock clock, AuditService audit, HrSettingsCipher cipher,
-                                      LdapProperties envLdap, OidcProperties envOidc, AssistantEnv envAssistant) {
+                                      LdapProperties envLdap, OidcProperties envOidc, AssistantEnv envAssistant,
+                                      @Value("${tmrkz.update.dir:/update}") String updateDir) {
+        this.inventory = Path.of(updateDir).resolve("certificate-inventory.json");
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
@@ -206,6 +216,65 @@ public class IntegrationSettingsService {
         return current().ssl();
     }
 
+    /**
+     * The HTTP client of the model server (ADR-174). An organisation's own authority signs its model server as it signs its directory
+     * and its Keycloak: what is trusted for those is trusted here too, with what was trusted for the model server alone. The chain
+     * and the host name are always checked.
+     */
+    public HttpClient modelHttp() {
+        installedAuthorities();
+        return current().modelHttp();
+    }
+
+    /**
+     * The authorities that came with the certificates installed on this machine (the https certificate's own chain, the certs/
+     * folder), as the maintenance worker lists them. Only issuing certificates: a server's own is not an authority. Read again
+     * when the list changes; a change renews the clients.
+     */
+    private String installedAuthorities() {
+        java.nio.file.attribute.FileTime at;
+        try {
+            at = java.nio.file.Files.getLastModifiedTime(inventory);
+        } catch (java.io.IOException e) {
+            return installed; // no worker, or the list is being replaced: what was read last stays
+        }
+        if (at.equals(installedAt)) {
+            return installed;
+        }
+        synchronized (this) {
+            try {
+                java.util.TreeSet<String> found = new java.util.TreeSet<>();
+                com.fasterxml.jackson.databind.JsonNode list = json.read(java.nio.file.Files.readString(inventory), com.fasterxml.jackson.databind.JsonNode.class);
+                for (com.fasterxml.jackson.databind.JsonNode store : list.path("stores")) {
+                    for (com.fasterxml.jackson.databind.JsonNode file : store.path("files")) {
+                        String pem = file.path("pem").asText("");
+                        if (!pem.contains("BEGIN CERTIFICATE")) {
+                            continue;
+                        }
+                        try {
+                            for (java.security.cert.X509Certificate c : Trust.parse(pem)) {
+                                if (c.getBasicConstraints() >= 0) {
+                                    found.add(CertificateInspector.pem(c));
+                                }
+                            }
+                        } catch (IllegalArgumentException e) {
+                            log.debug("a listed certificate file could not be read: {}", e.getMessage());
+                        }
+                    }
+                }
+                String now = String.join("\n", found);
+                installedAt = at;
+                if (!now.equals(installed)) {
+                    installed = now;
+                    version.incrementAndGet();
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                log.debug("the list of installed certificates could not be read: {}", e.getMessage());
+            }
+        }
+        return installed;
+    }
+
     /** Changes with every save: a cache keyed on it is renewed. */
     public long version() {
         return version.get();
@@ -267,7 +336,18 @@ public class IntegrationSettingsService {
         }
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(oidc.httpTimeoutMs()))
                 .followRedirects(HttpClient.Redirect.NEVER).sslContext(ssl).build();
-        return new Effective(v, ldap, oidc, label, ssl, http);
+        SSLContext modelSsl = ssl;
+        try {
+            String own = both(assistantCa(), installed);
+            if (text(own) != null) {
+                modelSsl = Trust.withDefaults(Path.of(envLdap.caDir()), both(both(directoryPem, pem), own));
+            }
+        } catch (Exception e) {
+            log.warn("The certificates trusted for the model server could not be used: {}", e.getMessage());
+        }
+        HttpClient modelHttp = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER)
+                .sslContext(modelSsl).build();
+        return new Effective(v, ldap, oidc, label, ssl, http, modelHttp);
     }
 
     /**
@@ -299,6 +379,25 @@ public class IntegrationSettingsService {
     private String environmentCa() {
         Stored<DirectoryCa> c = stored("DIRECTORY_CA", DirectoryCa.class);
         return c == null ? null : c.form().caCertificatesPem();
+    }
+
+    private String assistantCa() {
+        Stored<AssistantCa> c = stored("ASSISTANT_CA", AssistantCa.class);
+        return c == null ? null : c.form().caCertificatesPem();
+    }
+
+    /** The certificates the model server is checked against, with {@code own} in the place of those trusted for it alone. */
+    private String modelPem(String own) {
+        Stored<Oidc> o = stored("OIDC", Oidc.class);
+        boolean oidcOn = o != null && Boolean.TRUE.equals(o.form().enabled());
+        return both(both(ldap().caCertificatesPem(), oidcOn ? o.form().caCertificatesPem() : null), both(own, installedAuthorities()));
+    }
+
+    /** What a protected connection to {@code baseUrl} meets, address by address (ADR-174); {@code own} null = what is trusted now. */
+    java.util.List<DirectoryProbe.Address> probeModel(String baseUrl, String own) {
+        URI u = URI.create(baseUrl.trim());
+        return DirectoryProbe.https(u.getHost(), u.getPort() > 0 ? u.getPort() : 443, Path.of(envLdap.caDir()),
+                modelPem(own == null ? assistantCa() : own), 6000);
     }
 
     private <T> Stored<T> stored(String kind, Class<T> type) {
@@ -756,7 +855,7 @@ public class IntegrationSettingsService {
 
     /** Whether CA certificates can be kept for the service: its saved section, or the directory of the environment (ADR-144). */
     boolean holdsTrust(String kind) {
-        return sectionSaved(kind) || "DIRECTORY".equals(kind) && envLdap.configured();
+        return sectionSaved(kind) || "DIRECTORY".equals(kind) && envLdap.configured() || "ASSISTANT".equals(kind);
     }
 
     /** The CA certificates the saved section holds now (PEM; null or blank when none). */
@@ -770,6 +869,7 @@ public class IntegrationSettingsService {
                 Stored<Oidc> o = stored("OIDC", Oidc.class);
                 yield o == null ? null : o.form().caCertificatesPem();
             }
+            case "ASSISTANT" -> assistantCa();
             default -> null;
         };
     }
@@ -804,6 +904,7 @@ public class IntegrationSettingsService {
                 Stored<Oidc> o = stored("OIDC", Oidc.class);
                 yield o == null ? null : o.form().serverUrl();
             }
+            case "ASSISTANT" -> assistant().baseUrl();
             default -> null;
         };
     }
@@ -837,6 +938,7 @@ public class IntegrationSettingsService {
                 }
                 write("OIDC", o.form().withoutSecret().withCa(pem), o.secret(), by);
             }
+            case "ASSISTANT" -> write("ASSISTANT_CA", new AssistantCa(text(pem)), null, by);
             default -> throw ApiException.validation("قسم غير معروف: " + kind);
         }
     }
@@ -1016,11 +1118,9 @@ public class IntegrationSettingsService {
         String model = text(in.model());
         Integer timeout = in.timeoutSeconds() == null ? 60 : Math.max(5, Math.min(300, in.timeoutSeconds()));
         if (Boolean.TRUE.equals(enabled)) {
-            if (baseUrl == null || !(baseUrl.startsWith("http://") || baseUrl.startsWith("https://"))) {
-                throw ApiException.validation("اكتب عنوان خادم النموذج الذي يبدأ بـ http:// أو https:// .");
-            }
-            if (model == null) {
-                throw ApiException.validation("اكتب اسم النموذج.");
+            // the address in any form, the model's name or none: how the server is spoken to is found out (ADR-176)
+            if (baseUrl == null || ae.mover.assistant.ModelServer.host(baseUrl) == null) {
+                throw ApiException.validation("اكتب عنوان خادم النموذج.");
             }
         }
         String stored = storedAssistantKey();

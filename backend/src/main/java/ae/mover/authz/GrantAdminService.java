@@ -53,9 +53,17 @@ public class GrantAdminService {
     public record ScopeInput(String mode, Boolean all, String combine, List<TargetInput> targets) {
     }
 
-    /** {@code rights}: for a role that manages access, the separate rights of the grant (ADR-059); null: every right. */
+    /**
+     * {@code rights}: for a role that manages access, the separate rights of the grant (ADR-059); null: every right. {@code gives}:
+     * the roles its holder may give (ADR-167); null: all the policy lets that role give, or the delegating manager's own list.
+     */
     public record GrantInput(String personId, String organizationId, String roleCode, String positionTitle,
-                             String siteScopeId, String validFrom, String validTo, ScopeInput scope, List<String> rights) {
+                             String siteScopeId, String validFrom, String validTo, ScopeInput scope, List<String> rights, List<String> gives) {
+
+        public GrantInput(String personId, String organizationId, String roleCode, String positionTitle,
+                          String siteScopeId, String validFrom, String validTo, ScopeInput scope, List<String> rights) {
+            this(personId, organizationId, roleCode, positionTitle, siteScopeId, validFrom, validTo, scope, rights, null);
+        }
 
         public GrantInput(String personId, String organizationId, String roleCode, String positionTitle,
                           String siteScopeId, String validFrom, String validTo, ScopeInput scope) {
@@ -69,7 +77,7 @@ public class GrantAdminService {
     public record GrantView(String id, Map<String, String> person, Map<String, String> role, Ref organization,
                             String positionTitle, String scopeMode, boolean all, String combine, List<TargetView> targets,
                             String scopeText, String validFrom, String validTo, boolean active, Ref grantedBy,
-                            String endedReason, List<String> rights, boolean delegated) {
+                            String endedReason, List<String> rights, boolean delegated, List<String> gives) {
     }
 
     private final JdbcClient jdbc;
@@ -127,8 +135,8 @@ public class GrantAdminService {
         }
         UUID person = uuid(in.personId(), "الشخص");
         UUID home = uuid(in.organizationId(), "الجهة");
-        requireGrantee(ctx, person);
-        Map<String, Object> role = jdbc.sql("select code, name, permissions, scope from role_def where code = :c")
+        requireGrantee(ctx, person, in.roleCode());
+        Map<String, Object> role = jdbc.sql("select code, name, permissions, scope, system from role_def where code = :c")
                 .param("c", in.roleCode()).query().listOfRows().stream().findFirst()
                 .orElseThrow(() -> ApiException.validation("الدور غير موجود في السياسة المنشورة."));
         Set<Permission> perms = permissions(role.get("permissions"));
@@ -205,18 +213,34 @@ public class GrantAdminService {
                 roleScope, false, home, null, siteScope, null, mode, "AND".equals(combine), all, from, to, targets);
         boolean manages = perms.contains(Permission.MANAGE_ACCESS);
         Set<Right> rights = manages ? AccessRights.parse(in.rights()) : null;
-        UUID sponsor = authority(ctx, proposed, rights);
+        List<String> gives = manages ? checkedGives(in, rights) : null;
+        if (manages && !Boolean.TRUE.equals(role.get("system"))) {
+            if (rights != null && rights.isEmpty()) {
+                throw ApiException.validation("اختر صلاحية إدارية واحدة على الأقل.");
+            }
+            if (jdbc.sql("""
+                    select count(*) from membership where person_id = :p and organization_id = :o and role_code = :r
+                      and ended_reason is null and (valid_to is null or valid_to > :now)""").param("p", person).param("o", home).param("r", in.roleCode())
+                    .param("now", Db.ts(clock.instant())).query(Integer.class).single() > 0) {
+                throw ApiException.validation("هذا الشخص معيَّن بهذه الصلاحيات على هذه الوحدة بالفعل — عدّل تعيينه الحالي.");
+            }
+        }
+        UUID sponsor = authority(ctx, proposed, rights, null, gives);
+        if (gives == null && sponsor != null) {
+            gives = givesOf(sponsor); // nobody hands on more than they hold
+        }
         UUID id = UUID.randomUUID();
         try {
             jdbc.sql("""
                     insert into membership(id, person_id, organization_id, role_code, position_title, site_scope_id, valid_from, valid_to,
-                                           scope_mode, scope_combine, scope_all, granted_by, access_rights, sponsor_id)
-                    values (:id, :p, :o, :r, :t, :s, :f, :to, :m, :c, :a, :by, string_to_array(:rights, ',')::text[], :sponsor)""")
+                                           scope_mode, scope_combine, scope_all, granted_by, access_rights, sponsor_id, grantable_roles)
+                    values (:id, :p, :o, :r, :t, :s, :f, :to, :m, :c, :a, :by, string_to_array(:rights, ',')::text[], :sponsor,
+                            string_to_array(:gives, ',')::text[])""")
                     .param("id", id).param("p", person).param("o", home).param("r", in.roleCode()).param("t", in.positionTitle())
                     .param("s", siteScope).param("f", Db.ts(from)).param("to", Db.ts(to)).param("m", mode).param("c", combine)
                     .param("a", all).param("by", ctx.personId())
                     .param("rights", rights == null ? null : String.join(",", rights.stream().map(Enum::name).toList()))
-                    .param("sponsor", sponsor).update();
+                    .param("sponsor", sponsor).param("gives", gives == null ? null : String.join(",", gives)).update();
             for (GrantTarget t : targets) {
                 jdbc.sql("""
                         insert into membership_scope_target(membership_id, kind, target_id, include_descendants, levels)
@@ -237,6 +261,9 @@ public class GrantAdminService {
         if (rights != null) {
             detail.put("rights", rights.stream().map(Enum::name).toList());
         }
+        if (gives != null) {
+            detail.put("gives", gives);
+        }
         if (sponsor != null) {
             detail.put("delegatedFrom", sponsor.toString());
         }
@@ -247,6 +274,49 @@ public class GrantAdminService {
             finalCompanion(ctx, id, person, home, targets, all, from, to);
         }
         return Map.of("id", id.toString(), "scopeText", describe(proposed));
+    }
+
+    /** The roles an access manager may be let give: what the policy lists for their role, without final approval or managing access. */
+    List<String> givable(String managerRole) {
+        return jdbc.sql("""
+                select g.code from role_def m join role_def g on g.code = any(m.grantable_roles)
+                 where m.code = :c and not g.system and cardinality(g.permissions) > 0 and not 'MANAGE_ACCESS' = any(g.permissions)
+                 order by g.sort_order, g.name""").param("c", managerRole).query(String.class).list().stream()
+                .filter(c -> !FINAL_ROLES.contains(c)).toList();
+    }
+
+    private List<String> checkedGives(GrantInput in, Set<Right> rights) {
+        if (in.gives() == null) {
+            return null;
+        }
+        List<String> chosen = in.gives().stream().distinct().toList();
+        if (chosen.isEmpty()) {
+            if (rights != null && !rights.contains(Right.GRANT)) {
+                return null;
+            }
+            throw ApiException.validation("اختر صلاحية واحدة على الأقل يستطيع إعطاءها.");
+        }
+        if (!givable(in.roleCode()).containsAll(chosen)) {
+            throw ApiException.validation("إحدى الصلاحيات المختارة لا تسمح السياسة المنشورة لمدير صلاحيات الوحدة بإعطائها.");
+        }
+        return chosen;
+    }
+
+    /** The list a grant was made with (ADR-167), or null when it gives all the policy allows. */
+    List<String> givesOf(UUID membership) {
+        return jdbc.sql("select array_to_string(grantable_roles, ',') from membership where id = :id and grantable_roles is not null")
+                .param("id", membership).query(String.class).optional().map(s -> List.of(s.split(","))).orElse(null);
+    }
+
+    /**
+     * Whether this grant lets its holder appoint another access manager (ADR-167, as the movement programme): the policy lists the
+     * role for it, or «تفويض إدارة الصلاحيات» was ticked on this very grant — then only its own role. A grant that merely has
+     * every right because none were written on it does not.
+     */
+    boolean mayAppoint(Grant g, String managerRole, List<String> policy) {
+        return policy.contains(managerRole) || g.membershipId() != null && g.roleCode().equals(managerRole)
+                && jdbc.sql("select count(*) from membership where id = :id and 'DELEGATE' = any(access_rights)")
+                        .param("id", g.membershipId()).query(Integer.class).single() > 0;
     }
 
     /**
@@ -278,6 +348,28 @@ public class GrantAdminService {
                 Map.of("organizationId", home.toString(), "role", "ACCESS_FINAL_APPROVER", "companionOf", sponsor.toString()), null);
     }
 
+    static final String OWN_BY_ANOTHER = "لا يجوز منح دور لنفسك؛ يمنحه لك مدير صلاحيات آخر.";
+
+    /**
+     * Why this person may not give or take {@code role} for himself, or null (owner, 31 Dec 2026; ADR-171, as «تنقل»): the access
+     * manager of a unit gives himself and his colleagues exactly what he was allowed to give, in his own units, and needs nobody
+     * else. The general administrators still do not change their own, and nobody changes his own appointment as a manager.
+     */
+    String selfRefusal(AccessContext ctx, UUID person, String role) {
+        // only the account they are signed in with: another record of the same human is somebody else's to change
+        if (ctx.canEverywhere(Permission.MANAGE_ACCESS) || !ctx.personId().equals(person)) {
+            return OWN_BY_ANOTHER;
+        }
+        boolean manages = jdbc.sql("select 'MANAGE_ACCESS' = any(permissions) from role_def where code = :c").param("c", role)
+                .query(Boolean.class).optional().orElse(true);
+        return manages ? "هذا تعيينك مديراً للصلاحيات؛ يغيّره من عيّنك أو مدير النظام." : null;
+    }
+
+    /** Whether everything of this person is locked to the reader as their own: a unit's access manager works on themselves too (ADR-171). */
+    boolean ownLocked(AccessContext ctx, UUID person) {
+        return keys.same(ctx.personId(), person) && (ctx.canEverywhere(Permission.MANAGE_ACCESS) || !ctx.personId().equals(person));
+    }
+
     /**
      * Separation of duties (owner decision of 2 Nov 2026; audit P0-2): nobody grants a role to themselves, and the
      * time-boxed identity created by ops/bootstrap-admin.sh never receives a grant beyond its own 72-hour one — the
@@ -286,9 +378,18 @@ public class GrantAdminService {
      * authority by someone whose authority covers that person (a global manager, or a grant on a shared site).
      */
     void requireGrantee(AccessContext ctx, UUID person) {
+        requireGrantee(ctx, person, null);
+    }
+
+    /** With {@code role} named, a unit's access manager may be the grantee too (ADR-171); see {@link #selfRefusal}. */
+    void requireGrantee(AccessContext ctx, UUID person, String role) {
         // another record of the same human (a duplicate HR record, a linked sign-in) is oneself too
         if (keys.same(ctx.personId(), person)) {
-            throw ApiException.forbidden("لا يجوز منح دور لنفسك؛ يمنحه لك مدير صلاحيات آخر.");
+            String no = role == null ? OWN_BY_ANOTHER : selfRefusal(ctx, person, role);
+            if (no != null) {
+                throw ApiException.forbidden(no);
+            }
+            return; // what he may give, and where, is checked with the grant itself
         }
         boolean bootstrap = jdbc.sql("select coalesce(bootstrap, false) from person where id = :p").param("p", person)
                 .query(Boolean.class).optional().orElse(false);
@@ -340,6 +441,11 @@ public class GrantAdminService {
     }
 
     UUID authority(AccessContext ctx, RawGrant proposed, Set<Right> rights, Right instead) {
+        return authority(ctx, proposed, rights, instead, null);
+    }
+
+    /** {@code gives}: the list a new access manager is to have (ADR-167); it stays inside the delegating grant's own. */
+    private UUID authority(AccessContext ctx, RawGrant proposed, Set<Right> rights, Right instead, List<String> gives) {
         if (ctx.canEverywhere(Permission.MANAGE_ACCESS)) {
             return null;
         }
@@ -368,8 +474,18 @@ public class GrantAdminService {
         Map<UUID, Set<UUID>> trees = new HashMap<>();
         Map<UUID, UUID> responsible = new HashMap<>();
         boolean rightMissing = false;
+        boolean notListed = false;
         for (Grant g : ctx.grants()) {
-            if (!g.has(Permission.MANAGE_ACCESS) || !grantable.getOrDefault(g.roleCode(), List.of()).contains(proposed.roleCode())) {
+            if (!g.has(Permission.MANAGE_ACCESS)) {
+                continue;
+            }
+            List<String> policy = grantable.getOrDefault(g.roleCode(), List.of());
+            if (delegating ? !mayAppoint(g, proposed.roleCode(), policy) : !policy.contains(proposed.roleCode())) {
+                continue;
+            }
+            List<String> own = g.membershipId() == null ? null : givesOf(g.membershipId());
+            if (own != null && (delegating ? gives != null && !own.containsAll(gives) : !manages && !own.contains(proposed.roleCode()))) {
+                notListed = true;
                 continue;
             }
             Set<Right> held = rightsOf.of(g, known);
@@ -403,6 +519,10 @@ public class GrantAdminService {
             throw ApiException.forbidden(delegating
                     ? "التفويض لا يتجاوز ما فُوِّض لك: يلزم حق «تفويض إدارة الصلاحيات»، والحقوق نفسها أو أقل، وحتى نهاية منحتك."
                     : "لا تملك حق «" + needed.label + "» على هذه المنحة؛ يمنحه لك من فوّضك أو مدير الصلاحيات العام.");
+        }
+        if (notListed) {
+            throw ApiException.forbidden(delegating ? "التفويض لا يتجاوز ما فُوِّض لك: لا يعطي من تعيّنه صلاحية لا تستطيع أنت إعطاءها."
+                    : "هذه الصلاحية ليست ضمن الصلاحيات التي يمكنك إعطاؤها؛ يعطيها من عيّنك أو مدير الصلاحيات العام.");
         }
         throw ApiException.forbidden("لا يمكنك منح هذا الدور أو هذا النطاق: يتجاوز ما تملك إدارته من الصلاحيات.");
     }
@@ -533,18 +653,34 @@ public class GrantAdminService {
         if (orgId != null && !ctx.canFor(Permission.MANAGE_ACCESS, orgId)) {
             throw ApiException.notFound();
         }
-        List<Map<String, Object>> rows = jdbc.sql("""
-                select m.*, array_to_string(m.access_rights, ',') as rights_text, p.display_name, p.employee_no, r.name as role_name, r.permissions, r.scope as role_scope, r.summary_only,
+        return views(jdbc.sql(VIEW + """
+                where (cast(:org as uuid) is null or m.organization_id = :org)
+                  and (cast(:person as uuid) is null or m.person_id = :person)
+                  and (:ended or m.valid_to is null or m.valid_to > now())
+                order by active desc, r.sort_order, p.display_name limit 500""")
+                .param("org", orgId).param("person", personId).param("ended", includeEnded).query().listOfRows(), null);
+    }
+
+    /**
+     * Every access manager whose grant covers the unit at the start of {@code path} (nearest unit first), the farthest above it
+     * first (ADR-167): for the table over the unit's permissions. The caller has checked that the reader manages that unit.
+     */
+    List<GrantView> managersCovering(List<UUID> path) {
+        return views(jdbc.sql(VIEW + """
+                where 'MANAGE_ACCESS' = any(r.permissions) and not r.system and p.status = 'ACTIVE' and (m.valid_to is null or m.valid_to > now())
+                order by p.display_name""").query().listOfRows(), path);
+    }
+
+    private static final String VIEW = """
+                select m.*, array_to_string(m.access_rights, ',') as rights_text, array_to_string(m.grantable_roles, ',') as gives_text, p.display_name, p.employee_no, r.name as role_name, r.permissions, r.scope as role_scope, r.summary_only,
                        o.name as org_name, s.name as site_name, g.display_name as granted_by_name,
                        (m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())) as active
                 from membership m join person p on p.id = m.person_id join role_def r on r.code = m.role_code
                 join organization o on o.id = m.organization_id left join site s on s.id = m.site_scope_id
                 left join person g on g.id = m.granted_by
-                where (cast(:org as uuid) is null or m.organization_id = :org)
-                  and (cast(:person as uuid) is null or m.person_id = :person)
-                  and (:ended or m.valid_to is null or m.valid_to > now())
-                order by active desc, r.sort_order, p.display_name limit 500""")
-                .param("org", orgId).param("person", personId).param("ended", includeEnded).query().listOfRows();
+                """;
+
+    private List<GrantView> views(List<Map<String, Object>> rows, List<UUID> covering) {
         Map<UUID, List<GrantTarget>> targets = source.targets(rows.stream().map(r -> (UUID) r.get("id")).toList());
         List<RawGrant> raws = new ArrayList<>();
         for (Map<String, Object> r : rows) {
@@ -558,7 +694,14 @@ public class GrantAdminService {
         }
         Names names = names(raws);
         List<GrantView> out = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++) {
+        List<Integer> order = new ArrayList<>(java.util.stream.IntStream.range(0, rows.size()).boxed().toList());
+        if (covering != null) {
+            Map<Integer, int[]> near = new HashMap<>();
+            order.forEach(i -> near.put(i, raws.get(i).nearness(covering)));
+            order.removeIf(i -> near.get(i) == null);
+            order.sort(java.util.Comparator.comparingInt((Integer i) -> -near.get(i)[0]));
+        }
+        for (int i : order) {
             Map<String, Object> r = rows.get(i);
             RawGrant g = raws.get(i);
             List<TargetView> tv = g.targets().stream()
@@ -573,7 +716,8 @@ public class GrantAdminService {
                     (Boolean) r.get("active"), Ref.of((UUID) r.get("granted_by"), (String) r.get("granted_by_name")),
                     (String) r.get("ended_reason"),
                     r.get("rights_text") == null ? null : ((String) r.get("rights_text")).isEmpty() ? List.of() : List.of(((String) r.get("rights_text")).split(",")),
-                    r.get("sponsor_id") != null));
+                    r.get("sponsor_id") != null,
+                    r.get("gives_text") == null ? null : List.of(((String) r.get("gives_text")).split(","))));
         }
         return out;
     }
@@ -1006,17 +1150,42 @@ public class GrantAdminService {
         // step ends (the new grant makes its own when it keeps FINALIZE)
         String kept = jdbc.sql("select array_to_string(access_rights, ',') from membership where id = :n").param("n", next).query(String.class).optional().orElse(null);
         Set<Right> now = kept == null ? AccessRights.ALL : kept.isEmpty() ? java.util.EnumSet.noneOf(Right.class) : AccessRights.parse(List.of(kept.split(",")));
+        List<String> list = givesOf(next);
+        Instant until = in.validTo() == null || in.validTo().isBlank() ? null : Times.parse(in.validTo(), "validTo");
         for (Map<String, Object> child : jdbc.sql("""
-                select id, role_code, array_to_string(access_rights, ',') as r from membership
+                select id, role_code, valid_to, array_to_string(access_rights, ',') as r from membership
                 where sponsor_id = :o and (valid_to is null or valid_to > now())""").param("o", oldId).query().listOfRows()) {
             String r = (String) child.get("r");
             Set<Right> theirs = r == null ? AccessRights.ALL : r.isEmpty() ? java.util.EnumSet.noneOf(Right.class) : AccessRights.parse(List.of(r.split(",")));
-            boolean keep = !"ACCESS_FINAL_APPROVER".equals(child.get("role_code")) && now.containsAll(theirs);
+            List<String> gives = givesOf((UUID) child.get("id"));
+            Instant ends = Db.toInstant(child.get("valid_to"));
+            boolean keep = !"ACCESS_FINAL_APPROVER".equals(child.get("role_code")) && now.containsAll(theirs)
+                    && (list == null || gives != null && list.containsAll(gives)) && (until == null || ends != null && !ends.isAfter(until))
+                    && within(next, (UUID) child.get("id"));
             jdbc.sql(keep ? "update membership set sponsor_id = :n where id = :c"
                             : "update membership set valid_to = greatest(valid_from + interval '1 millisecond', now()), ended_reason = 'تغيّرت المنحة التي بُنيت عليها' where id = :c")
                     .param("n", next).param("c", child.get("id")).update();
         }
         return made;
+    }
+
+    /** Every unit the one grant names lies among those of the other; what is not limited to units is left as it was. */
+    private boolean within(UUID outer, UUID inner) {
+        Map<UUID, List<GrantTarget>> t = source.targets(List.of(outer, inner));
+        List<GrantTarget> wide = t.getOrDefault(outer, List.of());
+        List<GrantTarget> narrow = t.getOrDefault(inner, List.of());
+        if (wide.isEmpty() || narrow.isEmpty() || java.util.stream.Stream.concat(wide.stream(), narrow.stream()).anyMatch(x -> !GrantTarget.ORGANIZATION.equals(x.kind()))) {
+            return true;
+        }
+        return units(wide).containsAll(units(narrow));
+    }
+
+    private Set<UUID> units(List<GrantTarget> targets) {
+        Set<UUID> out = new HashSet<>();
+        for (GrantTarget t : targets) {
+            out.addAll(t.limited() ? t.reached() : t.includeDescendants() ? access.orgSubtree(t.id()) : Set.of(t.id()));
+        }
+        return out;
     }
 
     public record RouteInput(String name, String from, String to, List<Integer> days, Boolean active, List<String> targets) {

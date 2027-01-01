@@ -202,8 +202,9 @@ export function RestationingEditor({ requestId, purpose: purposeProp = null, pre
   // the units this person may request for (the server's own list): the requesting unit is derived from them
   const [units, setUnits] = useState<RestationingUnit[]>([]);
   useEffect(() => {
-    api.restationingUnits().then(setUnits).catch(() => setUnits([]));
-  }, []);
+    // the units that move are chosen in a re-stationing alone; a site's request needs none of them (ADR-170)
+    if (plain) api.restationingUnits().then(setUnits).catch(() => setUnits([]));
+  }, [plain]);
 
   // an existing draft reopens at its first open step, with its current site and moving units
   useEffect(() => {

@@ -175,7 +175,7 @@ public class RequestService {
         draft = merge(ctx, draft, in, type, target);
         FormService.PublishedForm form = forms.latestPublished(type.code());
         UUID id = UUID.randomUUID();
-        String number = RequestNumbers.draft(jdbc, RequestNumbers.Series.FACILITY);
+        String number = RequestNumbers.draft(jdbc, false);
         Instant now = clock.instant();
         jdbc.sql("""
                 insert into request(id, number, type_code, status, origin, owner_org_id, created_by, created_at, updated_at,

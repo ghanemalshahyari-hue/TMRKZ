@@ -1,0 +1,1 @@
+[{"name": "m-pos-ask", "file": "full-geo.mjs", "env": {"ONLY": "^pos-ask$"}}, {"name": "m-chooser", "file": "full-geo.mjs", "env": {"ONLY": "^chooser$"}}, {"name": "m-pos", "file": "full-geo.mjs", "env": {"ONLY": "^pos$"}}]

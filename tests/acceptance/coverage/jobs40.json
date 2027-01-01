@@ -1,0 +1,1 @@
+[{"name": "rg-table", "file": "requests-table.mjs", "env": {}}, {"name": "rg-parts", "file": "parts.mjs", "env": {}}, {"name": "rg-access", "file": "../access-studio.mjs", "env": {}}, {"name": "rg-links", "file": "full-end.mjs", "env": {"ONLY": "^links$"}}, {"name": "rg-buttons", "file": "full-buttons.mjs", "env": {}}]

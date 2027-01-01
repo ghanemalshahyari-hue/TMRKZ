@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, api, newIdempotencyKey } from '../api/client';
 import type { ApprovalDocument, DecisionKind, MyTask, ReasonCode, RequestDetail, SigningJob } from '../api/types';
+import { ranked } from '../lib/people';
 import { useApp } from '../lib/app';
 import { REASON_CODES, SIGNATURE_DISCLAIMER } from '../lib/labels';
 import { Dialog, DialogHead } from './ui';
@@ -239,7 +240,7 @@ export function DecisionDialog({ target, onClose, onDone }: { target: DecisionTa
             )}
             <div className="signature-preview">
               <span className="eyebrow">التوقيع / {pki ? 'بالشهادة وختم الجهة' : 'توثيق داخلي'}</span>
-              <span className="signature-name">{app.me.displayName}</span>
+              <span className="signature-name">{ranked({ name: app.me.displayName, rank: app.me.who?.rank })}</span>
               <br />
               <small>
                 {pki

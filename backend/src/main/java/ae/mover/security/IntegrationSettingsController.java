@@ -282,7 +282,7 @@ public class IntegrationSettingsController {
     private IntegrationSettingsService.Assistant merge(IntegrationSettingsService.Assistant in) {
         String key = in.apiKey();
         if (key == null) {
-            key = settings.storedAssistantKey();
+            key = settings.assistant().apiKey(); // the one in force, the environment's included
         }
         return new IntegrationSettingsService.Assistant(in.enabled(), in.baseUrl(), in.model(), key,
                 in.timeoutSeconds() == null ? 60 : in.timeoutSeconds());

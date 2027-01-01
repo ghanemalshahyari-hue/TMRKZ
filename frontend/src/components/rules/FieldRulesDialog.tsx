@@ -103,7 +103,7 @@ export function FieldRulesDialog({
 
   return (
     <Dialog open onClose={onClose} className="large-dialog">
-      <DialogHead eyebrow="قواعد الحقول" title={'قواعد الحقل «' + field.label + '»'} small={'المعرف ' + field.id + ' — ثابت بين الإصدارات'} onClose={onClose} />
+      <DialogHead eyebrow="قواعد الحقول" title={'قواعد الحقل «' + field.label + '»'} onClose={onClose} />
       <div className="dialog-content rules-layout">
       <Splits id="field-rules" main={0} />
         <div>

@@ -180,7 +180,7 @@ export function SiteTree({
           ) : (
             <button className="tree-label" onClick={() => onSelect(s.id)}>
               <b>
-                <span className="latin">{s.code}</span> {s.name}
+                {s.name}
               </b>
               <small>
                 {s.parentId ? 'منطقة/موقع فرعي' : 'موقع رئيسي'} · {s.hasBoundary ? 'حدود مسجلة' : 'حدود غير مسجلة'}
@@ -222,7 +222,7 @@ export function SiteTree({
                 }}
               >
                 <b>
-                  <span className="latin">{s.code}</span> {s.name}
+                  {s.name}
                 </b>
                 <PathLine path={s.path} />
               </button>

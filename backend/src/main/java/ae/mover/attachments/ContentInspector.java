@@ -31,7 +31,7 @@ public class ContentInspector {
         }
         String head = new String(bytes, 0, Math.min(bytes.length, 1 << 20), StandardCharsets.ISO_8859_1);
         if (head.contains(EICAR)) {
-            return new Inspection(type, false, "فشل الفحص: تم رصد توقيع اختبار برمجيات خبيثة (EICAR).");
+            return new Inspection(type, false, "فشل الفحص: تم رصد توقيع اختبار برمجيات خبيثة.");
         }
         if (type.equals("application/pdf") && (head.contains("/JavaScript") || head.contains("/Launch"))) {
             return new Inspection(type, false, "فشل الفحص: ملف PDF يحتوي محتوى نشطاً (JavaScript/Launch).");

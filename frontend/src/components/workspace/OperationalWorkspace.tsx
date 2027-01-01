@@ -36,7 +36,8 @@ function remembered(key: string | undefined, fallback: Panels): Panels {
 export function OperationalWorkspace({ context, centre, rail, contextLabel = 'التفاصيل', railLabel = 'الطلبات والإجراءات', sheetKey, listRail = false, create = false, swapSides = false, panels }: {
   context: ReactNode;
   centre: ReactNode;
-  rail: ReactNode;
+  /** Left out: only the details and the map (an open request, ADR-172). */
+  rail?: ReactNode;
   contextLabel?: string;
   railLabel?: string;
   /** Changing it (another request, the editor) closes an open bottom sheet. */
@@ -84,7 +85,7 @@ export function OperationalWorkspace({ context, centre, rail, contextLabel = 'ا
       </div>
     );
   };
-  const cls = 'tz-console' + (listRail ? ' list-rail' : '') + (create ? ' create' : '') + (swapped ? ' swapped' : '')
+  const cls = 'tz-console' + (listRail ? ' list-rail' : '') + (create ? ' create' : '') + (rail === undefined ? ' no-rail' : '') + (swapped ? ' swapped' : '')
     + (panels ? ' chrome rail-' + arr.rail + ' ctx-' + arr.context : contextOpen || create ? '' : ' context-closed') + (sheet ? ' sheet-' + sheet : '');
   return (
     <div className={cls}>
@@ -104,20 +105,20 @@ export function OperationalWorkspace({ context, centre, rail, contextLabel = 'ا
         )}
         {centre}
       </div>
-      <div className="tz-col tz-col-rail" data-sheet={sheet === 'rail' ? 'open' : undefined}>
+      {rail !== undefined && <div className="tz-col tz-col-rail" data-sheet={sheet === 'rail' ? 'open' : undefined}>
         <button className="tz-sheet-close" aria-label="إغلاق" onClick={() => setSheet(null)}>
           <Icon name="close" />
         </button>
         {bar('rail', railLabel)}
         {rail}
-      </div>
-      <Splits id={splitId} main={-2} held={panels ? { '-1': arr.context !== 'normal', '1': arr.rail !== 'normal' } : undefined}
+      </div>}
+      <Splits id={rail === undefined ? splitId + '-open' : splitId} main={rail === undefined ? -1 : -2} held={panels ? { '-1': arr.context !== 'normal', '1': arr.rail !== 'normal' } : undefined}
         onTake={(side) => setArr((a) => ({ ...a, [side < 0 ? 'context' : 'rail']: 'normal' }))}
         onFold={panels ? (side) => setArr((a) => ({ ...a, [side < 0 ? 'context' : 'rail']: 'min' })) : undefined} />
       <nav className="tz-sheet-tabs" aria-label="لوحات مساحة العمل">
-        <button className={sheet === 'rail' ? 'active' : ''} aria-pressed={sheet === 'rail'} onClick={() => setSheet(sheet === 'rail' ? null : 'rail')}>
+        {rail !== undefined && <button className={sheet === 'rail' ? 'active' : ''} aria-pressed={sheet === 'rail'} onClick={() => setSheet(sheet === 'rail' ? null : 'rail')}>
           <Icon name="file" /> {railLabel}
-        </button>
+        </button>}
         <button className={sheet === null ? 'active' : ''} aria-pressed={sheet === null} onClick={() => setSheet(null)}>
           <Icon name="map" /> الخريطة
         </button>

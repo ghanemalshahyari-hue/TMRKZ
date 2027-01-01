@@ -554,6 +554,15 @@ class DirectorySignInIT extends IntegrationTest {
         assertThat(who.path("unitConfigured").asBoolean()).isFalse();
         assertThat(who.path("statedUnitId").asText()).isEqualTo("MO-NONE-" + sfx);
         assertThat(who.path("statedUnitName").asText()).isEqualTo("رئيسية غير مسجلة");
+        // both names stated, neither held here: each is said as the directory states it (ADR-175)
+        LDAP.modify("dn: uid=" + uid("munknown") + "," + PEOPLE, "changetype: modify", "replace: ou", "ou: فرعية غير مسجلة", "-",
+                "replace: physicalDeliveryOfficeName", "physicalDeliveryOfficeName: رئيسية غير مسجلة");
+        s = signIn(uid("munknown"), PASSWORD_OK);
+        who = JSON.readTree(call(s.cookie(), "GET", "/access-requests/mine", null).body()).path("identity");
+        assertThat(who.path("unitConfigured").asBoolean()).isFalse();
+        assertThat(who.path("statedUnitName").asText()).isEqualTo("فرعية غير مسجلة");
+        assertThat(who.path("mainUnit").asText()).isEqualTo("رئيسية غير مسجلة");
+        assertThat(JSON.readTree(call(s.cookie(), "GET", "/me", null).body()).path("who").path("unit").asText()).isEqualTo("فرعية غير مسجلة");
     }
 
     @Test
@@ -896,6 +905,10 @@ class DirectorySignInIT extends IntegrationTest {
             assertThat(JSON.readTree(r.body()).path("code").asText()).as(path).isEqualTo("NO_EFFECTIVE_ACCESS");
         }
         assertThat(call(s.cookie(), "POST", "/sites", Map.of("name", "موقع")).statusCode()).isEqualTo(403);
+        // their own notifications can be read and removed (ADR-175)
+        assertThat(call(s.cookie(), "POST", "/notifications/read-all", Map.of()).statusCode()).isEqualTo(204);
+        assertThat(call(s.cookie(), "POST", "/notifications/read-link", Map.of("link", "#requestAccess")).statusCode()).isEqualTo(204);
+        assertThat(call(s.cookie(), "DELETE", "/notifications", null).statusCode()).isEqualTo(204);
         // only who they are, the access-request page and signing out
         assertThat(call(s.cookie(), "GET", "/access-requests/mine", null).statusCode()).isEqualTo(200);
         assertThat(call(s.cookie(), "GET", "/me", null).statusCode()).isEqualTo(200);

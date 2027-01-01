@@ -12,6 +12,7 @@
   --canvas: #f9f7ed;
   --nav: #4b2a12;
   --accent: #8b5a2b;
+  --on-accent: #ffffff;
   --soft: #f2ebda;
   --green: #4b6b47;
   --orange: #8a5f12;
@@ -56,6 +57,7 @@
   --canvas: #0e1319;
   --nav: #1d252f;
   --accent: #c29a5b;
+  --on-accent: #141a21;
   --soft: #262f3b;
   --green: #62c590;
   --orange: #e3ae45;

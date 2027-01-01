@@ -178,7 +178,7 @@ export function OrgPage() {
         </aside>
         <div className="stack">
           <section className="card org-summary">
-            <span className="eyebrow" dir="rtl">الوحدة{detail?.org.code ? <> · <bdi>{detail.org.code}</bdi></> : null}</span>
+            <span className="eyebrow" dir="rtl">الوحدة</span>
             <div className="org-identity">
               <OrgSymbol orgId={current} size={44} withText />
               <h2>{name}</h2>
@@ -267,7 +267,8 @@ export function OrgPage() {
                             إنهاء
                           </button>
                         )}
-                        {m.active && m.person.id === app.me.id && (
+                        {/* rights of administration are never delegated (the server refuses them): no button that can only be refused */}
+                        {m.active && m.person.id === app.me.id && m.role.delegable !== 'false' && (
                           <button
                             className="button compact"
                             style={{ marginInlineStart: 6 }}

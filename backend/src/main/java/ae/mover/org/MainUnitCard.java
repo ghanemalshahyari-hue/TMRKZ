@@ -207,10 +207,10 @@ public class MainUnitCard {
         String points = hr == null ? null : hr.mainNumber();
         boolean self = number != null && number.equals(points);
         if (self && !hr.active()) {
-            return new String[] {"WARN", "كانت وحدة رئيسية، ولم تعد نشطة في الموارد البشرية", "رقمها " + number + " يساوي MAIN_UNIT_ID، وهي مغلقة."};
+            return new String[] {"WARN", "كانت وحدة رئيسية، ولم تعد نشطة في الموارد البشرية", "رقمها " + number + " يساوي رقم الوحدة الرئيسية، وهي مغلقة."};
         }
         if (self && unit.main()) {
-            return new String[] {"MAIN", "هذه وحدة رئيسية — المعرّف صحيح", "رقمها " + number + " يساوي MAIN_UNIT_ID في الموارد البشرية."};
+            return new String[] {"MAIN", "هذه وحدة رئيسية — المعرّف صحيح", "رقمها " + number + " يساوي رقم الوحدة الرئيسية في الموارد البشرية."};
         }
         String directory = jdbc.sql("select coalesce(d.main_name, '') || coalesce('، رقمها ' || d.main_number, '') from unit_main_directory d"
                 + " join main_unit mu on mu.organization_id = d.organization_id and mu.said_by = 'DIRECTORY' where d.organization_id = :id")
@@ -220,7 +220,7 @@ public class MainUnitCard {
         }
         if (self || unit.main()) {
             // rows stored before the rule last changed: the next synchronisation settles them
-            return new String[] {"WARN", "تُحدَّث مع المزامنة القادمة", "رقمها " + number + "، وMAIN_UNIT_ID عندها " + or(points) + "."};
+            return new String[] {"WARN", "تُحدَّث مع المزامنة القادمة", "رقمها " + number + "، ورقم الوحدة الرئيسية عندها " + or(points) + "."};
         }
         if (main != null) {
             String name = "«" + main.name() + "»";
@@ -228,16 +228,16 @@ public class MainUnitCard {
                 return sub(name, "وحدة محلية بلا رقم في الموارد البشرية؛ تتبع " + name + " في الهيكل.");
             }
             if (points == null) {
-                return sub(name, "رقمها " + number + "، ولا MAIN_UNIT_ID لها في الموارد البشرية؛ تتبع " + name + " في الهيكل.");
+                return sub(name, "رقمها " + number + "، ولا رقم وحدة رئيسية لها في الموارد البشرية؛ تتبع " + name + " في الهيكل.");
             }
             if (points.equals(main.externalId())) {
-                return sub(name, "رقمها " + number + "، وMAIN_UNIT_ID عندها " + points + " وهو رقم " + name + ".");
+                return sub(name, "رقمها " + number + "، ورقم الوحدة الرئيسية عندها " + points + " وهو رقم " + name + ".");
             }
             String end = mainByNumber(points);
             return Objects.equals(end, main.externalId())
-                    ? sub(name, "رقمها " + number + "، وMAIN_UNIT_ID عندها " + points + " ويصل إلى " + name + " (" + end + ").")
+                    ? sub(name, "رقمها " + number + "، ورقم الوحدة الرئيسية عندها " + points + " ويصل إلى " + name + " (" + end + ").")
                     : new String[] {"WARN", "الهيكل يضعها تحت " + name + "، والموارد البشرية تشير إلى غيرها",
-                            "رقمها " + number + "، وMAIN_UNIT_ID عندها " + points + "، ورقم " + name + " هو " + main.externalId() + "."};
+                            "رقمها " + number + "، ورقم الوحدة الرئيسية عندها " + points + "، ورقم " + name + " هو " + main.externalId() + "."};
         }
         if (synced == null) {
             return new String[] {"WARN", "لا تُعرف لها وحدة رئيسية", "تُعرف تلقائياً من الموارد البشرية، أو من بيانات الدخول عند دخول أحد منسوبيها."};

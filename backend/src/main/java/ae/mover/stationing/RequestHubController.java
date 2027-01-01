@@ -30,12 +30,15 @@ public class RequestHubController {
     private final AccessService access;
     private final RequestHubService hub;
     private final OperationalPostureReadModel posture;
+    private final RequestBoardService board;
     private final Clock clock;
 
-    public RequestHubController(AccessService access, RequestHubService hub, OperationalPostureReadModel posture, Clock clock) {
+    public RequestHubController(AccessService access, RequestHubService hub, OperationalPostureReadModel posture,
+                                RequestBoardService board, Clock clock) {
         this.access = access;
         this.hub = hub;
         this.posture = posture;
+        this.board = board;
         this.clock = clock;
     }
 
@@ -47,6 +50,32 @@ public class RequestHubController {
     @GetMapping("/request-hub/units/{id}")
     public Map<String, Object> unit(Actor actor, @PathVariable UUID id) {
         return hub.unit(access.context(actor), id, clock.instant());
+    }
+
+    /** «متابعة الطلبات»: one page of what this person may see, with the counts over everything found (ADR-173). */
+    @GetMapping("/request-board")
+    public Map<String, Object> board(Actor actor, @RequestParam(required = false) String chip,
+                                     @RequestParam(required = false, defaultValue = "false") boolean mine,
+                                     @RequestParam(required = false, defaultValue = "false") boolean facilities,
+                                     @RequestParam(required = false) String q, @RequestParam(required = false) String year,
+                                     @RequestParam(required = false) String unitNo, @RequestParam(required = false) String seq,
+                                     @RequestParam(required = false) String type, @RequestParam(required = false) List<String> states,
+                                     @RequestParam(required = false) List<UUID> units, @RequestParam(required = false, defaultValue = "true") boolean sub,
+                                     @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+                                     @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return board.page(access.context(actor), new RequestBoardService.Query(chip, mine, facilities, q, year, unitNo, seq, type, states, units, sub, from, to, page, size));
+    }
+
+    /** What the search offers to choose from: the types, states and units of the requests this person may see. */
+    @GetMapping("/request-board/choices")
+    public Map<String, Object> boardChoices(Actor actor, @RequestParam(required = false, defaultValue = "false") boolean facilities) {
+        return board.choices(access.context(actor), facilities);
+    }
+
+    /** One request as a row of the table, whatever page it is on. */
+    @GetMapping("/request-board/{id}")
+    public List<Map<String, Object>> boardRow(Actor actor, @PathVariable UUID id, @RequestParam(required = false, defaultValue = "false") boolean facility) {
+        return board.one(access.context(actor), id, facility);
     }
 
     @GetMapping("/request-hub/overview")
@@ -110,6 +139,12 @@ public class RequestHubController {
                 ? hub.posture(ctx, clock.instant())            // legacy per-unit shape (phased out by PosturePage migration)
                 : hub.postureOverview(ctx, clock.instant());   // Site-Hub summary (brief §C default)
         return ResponseEntity.ok().eTag(etag).cacheControl(cache).body(body);
+    }
+
+    /** The units with no place now, read when «بلا تمركز» is opened (ADR-169): the overview carries only their number. */
+    @GetMapping("/operational-posture/unplaced")
+    public List<Map<String, Object>> postureUnplaced(Actor actor) {
+        return hub.postureUnplaced(access.context(actor), clock.instant());
     }
 
     /**

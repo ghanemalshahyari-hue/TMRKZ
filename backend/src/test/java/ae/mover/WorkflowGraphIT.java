@@ -1124,6 +1124,13 @@ class WorkflowGraphIT extends IntegrationTest {
         JsonNode item = inboxItem(box, id);
         assertThat(item.path("final").asBoolean()).isFalse();
         assertThat(mgr.get("/tasks").body().toString()).as("not among other requests").doesNotContain(id.toString());
+        // returned and sent again: the step waits once more, and no longer says it was returned (ADR-175)
+        assertThat(mgr.post("/access-requests/" + id + "/decision", Map.of("taskId", item.path("taskId").asText(), "decision", "RETURN", "note", "وضّح السبب")).status()).isEqualTo(200);
+        assertThat(me.get("/access-requests/mine").body().toString()).contains("أعادها للتعديل");
+        Res again = me.post("/access-requests/" + id + "/resubmit", Map.of("roles", List.of("REQUESTER", "FYI_RECEIVER"), "reason", "أحتاجها لعملي في الوحدة يومياً"));
+        assertThat(again.status()).as(String.valueOf(again.body())).isEqualTo(200);
+        item = inboxItem(mgr.get("/access-requests/inbox").body(), id);
+        assertThat(item.path("trail").path("steps").toString()).contains("بانتظار: نقيب شخص mgrSec").doesNotContain("أعادها للتعديل");
         Res advised = mgr.post("/access-requests/" + id + "/decision", Map.of("taskId", item.path("taskId").asText(), "decision", "APPROVE", "roles", List.of("REQUESTER")));
         assertThat(advised.status()).as(String.valueOf(advised.body())).isEqualTo(200);
         assertThat(jdbc.sql("select count(*) from membership where person_id = :p").param("p", asker).query(Long.class).single()).as("advice grants nothing").isZero();

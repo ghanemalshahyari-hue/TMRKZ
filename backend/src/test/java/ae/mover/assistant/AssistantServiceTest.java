@@ -58,9 +58,10 @@ class AssistantServiceTest {
 
     private AssistantService build(boolean enabled, String url, String model, String key) {
         ae.mover.security.IntegrationSettingsService integration = org.mockito.Mockito.mock(ae.mover.security.IntegrationSettingsService.class);
+        org.mockito.Mockito.when(integration.modelHttp()).thenReturn(java.net.http.HttpClient.newHttpClient());
         ae.mover.security.IntegrationSettingsService.Assistant cfg = new ae.mover.security.IntegrationSettingsService.Assistant(enabled, url, model, key, 10);
         org.mockito.Mockito.when(integration.assistant()).thenReturn(cfg);
-        return new AssistantService(new KnowledgeService(), null, integration);
+        return new AssistantService(new KnowledgeService(), null, integration, new ModelServer(integration));
     }
 
     @Test
@@ -99,9 +100,10 @@ class AssistantServiceTest {
     void alwaysTheModelFromTheGuide() {
         assertThat(AssistantService.SYSTEM).doesNotContain("لم أجد إجابة موثقة").contains("دليل تمركز");
         ae.mover.security.IntegrationSettingsService integration = org.mockito.Mockito.mock(ae.mover.security.IntegrationSettingsService.class);
+        org.mockito.Mockito.when(integration.modelHttp()).thenReturn(java.net.http.HttpClient.newHttpClient());
         org.mockito.Mockito.when(integration.assistant()).thenReturn(new ae.mover.security.IntegrationSettingsService.Assistant(true,
                 "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", "qwen2.5:7b", "", 10));
-        AssistantService s = new AssistantService(new KnowledgeService(), org.mockito.Mockito.mock(ae.mover.audit.AuditService.class), integration);
+        AssistantService s = new AssistantService(new KnowledgeService(), org.mockito.Mockito.mock(ae.mover.audit.AuditService.class), integration, new ModelServer(integration));
         ae.mover.access.AccessContext ctx = org.mockito.Mockito.mock(ae.mover.access.AccessContext.class);
         AssistantService.Answer a = s.ask(ctx, "مرحبا", "home", d -> true);
         assertThat(a.mode()).as("the model answered").isEqualTo("MODEL");

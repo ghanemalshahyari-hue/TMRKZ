@@ -32,6 +32,16 @@ export async function launch() {
 /** A fresh browser profile (one person). External requests are blocked and recorded. */
 export async function newContext(browser, opts = {}) {
   const ctx = await browser.newContext({ locale: 'ar-AE', timezoneId: 'Asia/Dubai', viewport: { width: 1440, height: 900 }, ...opts });
+  // UNZOOM=1: browsers before 128 report places without the page's 90 % scale, so a scripted click misses; draw at 100 % in a window 1/0.9 larger
+  if (process.env.UNZOOM)
+    await ctx.addInitScript(() => {
+      const put = () => {
+        const s = document.createElement('style');
+        s.textContent = 'html{zoom:1!important}:root{--page-zoom:1!important}';
+        document.documentElement.append(s);
+      };
+      document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', put) : put();
+    });
   await ctx.route('**/*', (route) => {
     const u = new URL(route.request().url());
     if (!['localhost', '127.0.0.1'].includes(u.hostname) && !u.protocol.startsWith('data') && !u.protocol.startsWith('blob')) {
@@ -40,6 +50,7 @@ export async function newContext(browser, opts = {}) {
     }
     return route.continue();
   });
+  if (process.env.COVER) await (await import('./cover.mjs')).cover(ctx, new URL(BASE).origin);
   return ctx;
 }
 
@@ -161,4 +172,19 @@ export function zip(files) {
   end.writeUInt32LE(cd.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, cd, end]);
+}
+
+/** Answers the application's own question window («السبب», ADR-133) whenever it opens, as page.on('dialog') did for the browser's. */
+export function answerAsk(page, text) {
+  const t = setInterval(async () => {
+    try {
+      const f = page.locator('[data-testid=ask]');
+      if (!(await f.count())) return;
+      const i = f.locator('[data-testid=ask-reason]');
+      if (await i.count()) await i.fill(typeof text === 'function' ? text() : text, { timeout: 1000 });
+      await f.locator('button[type=submit]').click({ timeout: 1000 });
+    } catch { /* closed meanwhile */ }
+  }, 300);
+  t.unref();
+  page.on('close', () => clearInterval(t));
 }

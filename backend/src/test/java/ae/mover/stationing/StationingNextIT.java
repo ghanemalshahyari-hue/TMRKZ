@@ -157,7 +157,8 @@ class StationingNextIT extends RestationingTestBase {
     @Test
     @DisplayName("ADR-078: initial stationing is site setup only — no request, no card; once set up, the unit's deployment request takes the whole configured route, each stage only to its holder; FYI opens one request and grants nothing")
     void initialStationingIsSiteSetup() {
-        JsonNode u = hubUnit("rq", fresh);
+        assertThat(login("rq").get("/request-hub").body().toString()).as("ADR-170: a unit stationed nowhere is not offered").doesNotContain(fresh.toString());
+        JsonNode u = login("rq").get("/request-hub/units/" + fresh).body();
         assertThat(u.path("state").asText()).isEqualTo("NO_STATIONING");
         assertThat(allowed(u, "INITIAL_STATIONING")).as("no initial-stationing request any more").isFalse();
         assertThat(u.path("actions").toString()).doesNotContain("INITIAL_STATIONING");
@@ -477,7 +478,8 @@ class StationingNextIT extends RestationingTestBase {
         assertThat(s2.body().path("route").get(0).path("final").asBoolean()).isTrue();
         assertThat(keys(login("rq").get("/restationing-requests/" + sentBefore).body().path("route"))).contains("O:operations", "F:final");
         String other = create("rq", permanent(List.of(team)));
-        assertThat(keys(login("rq").post("/restationing-requests/" + other + "/submit", Map.of()).body().path("route"))).as("another type").contains("O:operations", "F:final");
+        Res sentOther = login("rq").post("/restationing-requests/" + other + "/submit", Map.of());
+        assertThat(keys(sentOther.body().path("route"))).as("another type: " + sentOther).contains("O:operations", "F:final");
 
         // a later version leaves a sent request on the one it started with, even when it is returned and sent again
         Map<String, Object> onlyTop = Map.of("routing", Map.of("startAt", "SELF", "levels", List.of(level(8, false, "القسم", false), level(7, false, "الإدارة", false), level(6, true, "اعتماد الأعلى", true))),

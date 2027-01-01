@@ -33,7 +33,7 @@ try {
   ok(!/password|pwd/i.test(await text(T('directory-variables'))), 'no password, not even its hash, is listed');
   ok(/الرتبة/.test(await text(T('directory-pick-state'))), 'what is not saved yet is named');
   await p.screenshot({ path: OUT + '2-picked.png' });
-  await T('directory-pick-save').click(); await p.getByText('حُفظت إعدادات الدليل المؤسسي').first().waitFor();
+  await T('directory-pick-save').click(); await p.getByText('حُفظ الاختيار').first().waitFor();
   ok(/المستخدم حالياً/.test(await text(T('directory-pick-state'))), 'saved, and in force', await text(T('directory-pick-state')));
   const q = await (await newContext(b)).newPage(); await signInManual(q, 'p13.other'); ok(true, 'the user still signs in'); await q.context().close();
   // a wrong login field: the entry is shown all the same, and said to be out of a sign-in's reach

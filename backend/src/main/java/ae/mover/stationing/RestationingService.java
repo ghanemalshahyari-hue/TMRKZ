@@ -204,9 +204,13 @@ public class RestationingService {
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.beans.factory.ObjectProvider<LandParts> land;
 
+    /** The units whose requesters may approve stages of their own requests (ADR-171). */
+    private final SelfApprovals selfApprovals;
+
     public RestationingService(JdbcClient jdbc, Json json, AuditService audit, StationingPolicyStore policies, RestationingChecks checks,
                                OrgHierarchy hierarchy, StationingOutbox outbox, PersonKeys keys, TransactionTemplate tx, PlaceInfo placeInfo,
-                               StationingRoutes routes, ae.mover.access.Stations stations) {
+                               StationingRoutes routes, ae.mover.access.Stations stations, SelfApprovals selfApprovals) {
+        this.selfApprovals = selfApprovals;
         this.stations = stations;
         this.routes = routes;
         this.placeInfo = placeInfo;
@@ -240,7 +244,7 @@ public class RestationingService {
         RestationingContent c = in.content().toContent();
         return tx.execute(s -> {
             refuseDuplicate(purpose, c.scope(), null);
-            String number = RequestNumbers.draft(jdbc, RequestNumbers.Series.STATIONING);
+            String number = RequestNumbers.draft(jdbc, true);
             UUID id = UUID.randomUUID();
             jdbc.sql("""
                     insert into restationing_request(id, number, requester_id, requesting_unit_id, state, kind, start_at, end_at, reason,
@@ -277,7 +281,7 @@ public class RestationingService {
                 return UUID.fromString(made.get("id").toString());
             }
             refuseDuplicate(r.purpose(), r.content().scope(), null);
-            String number = RequestNumbers.draft(jdbc, RequestNumbers.Series.STATIONING);
+            String number = RequestNumbers.draft(jdbc, true);
             UUID copy = UUID.randomUUID();
             jdbc.sql("""
                     insert into restationing_request(id, number, requester_id, requesting_unit_id, state, kind, start_at, end_at, reason,
@@ -627,7 +631,7 @@ public class RestationingService {
             }
             // the official number is given on the first sending that passes the checks (ADR-141)
             if (first && RequestNumbers.isDraft(number)) {
-                number = RequestNumbers.official(jdbc, RequestNumbers.Series.STATIONING, now);
+                number = RequestNumbers.stationing(jdbc, r.unit(), now);
                 jdbc.sql("update restationing_request set number = :n where id = :id").param("n", number).param("id", id).update();
             }
             List<RouteStage> fresh = res.route();
@@ -676,7 +680,7 @@ public class RestationingService {
                 if (was == null && "HIERARCHY".equals(st.kind()) && (st.mark() == null || SKIPPED.equals(st.mark()))) {
                     var at = stations.byPermission(Permission.parse(st.permission()).orElse(Permission.APPROVE_HIERARCHY), st.unit());
                     // covered from above only by the requester, who never decides his own request: nobody covers it (ADR-132)
-                    boolean nobody = at.empty() || (at.via() == ae.mover.access.Stations.Via.INHERITED && asker.containsAll(at.appointed()));
+                    boolean nobody = at.empty() || (!selfApprovals.allows(r.unit(), st.kind(), st.finalStage()) && at.via() == ae.mover.access.Stations.Via.INHERITED && asker.containsAll(at.appointed()));
                     x = st.withMark(nobody ? SKIPPED : null);
                     if (nobody && !passedBefore.contains(st.key())) {
                         skippedNow.add(x);
@@ -846,7 +850,7 @@ public class RestationingService {
      * The people who decided the stages before {@code stageKey} are told (owner, 29 Nov 2026): when the request is returned for
      * changes from a later stage, and what changed when it comes back — it is not theirs to decide again (ADR-118).
      */
-    private void tellDeciders(UUID requestId, List<StageRow> route, Object stageKey, String kind, String title, String body, Instant now) {
+    void tellDeciders(UUID requestId, List<StageRow> route, Object stageKey, String kind, String title, String body, Instant now) {
         Set<UUID> people = new java.util.LinkedHashSet<>();
         for (StageRow st : route) {
             if (st.key().equals(stageKey)) {
@@ -937,6 +941,11 @@ public class RestationingService {
                             stage.label() + (why == null ? "" : ": " + why.trim()) + " — يمكنك طلبها وحدها بطلب جديد.", now);
                 }
             }
+            if (intersects(humans(ctx.personId()), requesters(r))) {
+                // «يُكتب باسمه»: he approved his own request because the unit allows it (ADR-171)
+                detail.put("ownRequest", true);
+            }
+            clearWaiting(id, now);
             switch (decision) {
                 case "APPROVE" -> {
                     jdbc.sql("""
@@ -991,17 +1000,22 @@ public class RestationingService {
     private Grant requireDecider(AccessContext ctx, Req r, StageRow stage, List<StageRow> route) {
         Set<UUID> actor = humans(ctx.personId());
         Set<UUID> requester = requesters(r);
-        if (intersects(actor, requester)) {
+        boolean own = intersects(actor, requester);
+        // nobody approves his own request, except where the administrator named the unit (ADR-171)
+        if (own && !selfApprovals.allows(r.unit(), stage.kind(), stage.finalStage())) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, "مقدم الطلب لا يقرر مراحل طلبه.", Map.of());
         }
         if (intersects(actor, humans(stage.directedBy()))) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES, SeparationOfDuties.DIRECTOR_REFUSAL, Map.of());
         }
-        if (intersects(actor, deciders(stage, route))) {
+        if (!own && intersects(actor, deciders(stage, route))) {
             throw new ApiException(ErrorCode.SEPARATION_OF_DUTIES,
                     "قرر هذا الشخص مرحلة أخرى في الطلب نفسه؛ يقرر «" + stage.label() + "» إنسان آخر.", Map.of());
         }
         Set<UUID> excluded = barred(r, stage, route);
+        // his own request is approved with a right he holds himself, and nobody approves it on his behalf
+        Set<UUID> notFrom = new HashSet<>(excluded);
+        notFrom.addAll(requester);
         Map<UUID, UUID> delegators = delegators(ctx);
         // a stage of an old request routed to an action removed since (an undecided distance-exception stage, ADR-078) has nobody
         Permission p = Permission.parse(stage.permission()).orElseThrow(() -> ApiException.forbidden(
@@ -1011,7 +1025,7 @@ public class RestationingService {
         Set<UUID> nearest = NEAREST_SCOPE.contains(stage.kind()) ? stations.nearestGrants(p, stage.scope(r.unit()), excluded) : null;
         Optional<Grant> g = ctx.grants().stream()
                 .filter(x -> x.has(p) && seat(x, stage, r, station, ctx.personId()) && (nearest == null || nearest.contains(x.grantId())))
-                .filter(x -> x.delegationId() == null || !excluded.contains(delegators.get(x.delegationId())))
+                .filter(x -> x.delegationId() == null || !own && !notFrom.contains(delegators.get(x.delegationId())))
                 .findFirst();
         if (g.isEmpty() || !ctx.canFor(p, stage.scope(r.unit()))) {
             throw ApiException.forbidden("ليس صاحب قرار المرحلة الحالية («" + stage.label() + "»).");
@@ -1031,8 +1045,14 @@ public class RestationingService {
 
     /** Everyone separation of duties keeps from this stage: the requester, other stages' deciders, and whoever directed it. */
     private Set<UUID> barred(Req r, StageRow stage, List<StageRow> route) {
-        Set<UUID> out = new HashSet<>(requesters(r));
-        out.addAll(deciders(stage, route));
+        Set<UUID> asked = requesters(r);
+        Set<UUID> out = new HashSet<>(deciders(stage, route));
+        if (selfApprovals.allows(r.unit(), stage.kind(), stage.finalStage())) {
+            // there the requester signs each stage whose right he holds, one after the other (ADR-171)
+            out.removeAll(asked);
+        } else {
+            out.addAll(asked);
+        }
         out.addAll(humans(stage.directedBy()));
         return out;
     }
@@ -1207,9 +1227,44 @@ public class RestationingService {
         return next.via() == ae.mover.access.Stations.Via.INHERITED && st.from().equals(next.from());
     }
 
+    /**
+     * Whoever can decide the stage the request waits at now is told, as in «تنقل» (owner, 31 Dec 2026; ADR-172): before, the request
+     * only appeared in their list. The notice of the stage before is no longer waiting for anybody.
+     */
+    private void tellWaiting(UUID id, List<StageRow> route, Instant now) {
+        clearWaiting(id, now);
+        Req r = load(id).orElseThrow();
+        StageRow stage = route.stream().filter(x -> !x.marked()).findFirst().orElseThrow();
+        String unit = String.valueOf(ref(r.unit()).get("name"));
+        for (UUID person : stepStatus(r, stage, route).people()) {
+            jdbc.sql("""
+                    insert into notification(id, person_id, kind, title, body, created_at, link)
+                    values (:id, :p, 'RESTATIONING_WAITING', :t, :b, :now, :l)""")
+                    .param("id", UUID.randomUUID()).param("p", person).param("t", "طلب بانتظار اعتمادك: " + r.number())
+                    .param("b", requestName(r) + " لوحدة «" + unit + "» عندك الآن في «" + stageLabel(stage) + "».")
+                    .param("now", Db.ts(now)).param("l", "#restationing/" + id).update();
+        }
+    }
+
+    /** A notice that a request waits for a decision is done with once it is decided, returned or cancelled. */
+    void clearWaiting(UUID id, Instant now) {
+        jdbc.sql("update notification set read_at = :now where link = :l and kind = 'RESTATIONING_WAITING' and read_at is null")
+                .param("now", Db.ts(now)).param("l", "#restationing/" + id).update();
+    }
+
+    private static String requestName(Req r) {
+        return switch (r.purpose() == null ? RestationingChecks.RESTATIONING : r.purpose()) {
+            case RestationingChecks.DEPLOYMENT_AREAS -> "طلب مناطق انتشار";
+            case RestationingChecks.INITIAL_STATIONING -> "طلب تمركز مبدئي";
+            case RestationingChecks.SITE_REGISTRATION -> "طلب اعتماد موقع";
+            default -> "طلب إعادة تمركز";
+        };
+    }
+
     private void settle(AccessContext ctx, UUID id, String number, int routeNo, Instant now) {
         List<StageRow> route = stages(id, routeNo);
         if (route.stream().anyMatch(x -> !x.marked())) {
+            tellWaiting(id, route, now);
             return;
         }
         UUID last = route.stream().filter(x -> "APPROVED".equals(x.mark())).reduce((a, b) -> b).map(StageRow::decidedBy).orElse(null);
@@ -1537,13 +1592,7 @@ public class RestationingService {
 
     /** An information copy in words: which request, for which unit, that it was finally approved, and that it asks nothing. */
     private String fyiText(Req r) {
-        String kind = switch (r.purpose() == null ? RestationingChecks.RESTATIONING : r.purpose()) {
-            case RestationingChecks.DEPLOYMENT_AREAS -> "طلب مناطق انتشار";
-            case RestationingChecks.INITIAL_STATIONING -> "طلب تمركز مبدئي";
-            case RestationingChecks.SITE_REGISTRATION -> "طلب اعتماد موقع";
-            default -> "طلب إعادة تمركز";
-        };
-        return kind + " لـ «" + ref(r.unit()).get("name") + "» اعتُمد نهائياً وفُعّل — للاطلاع فقط، لا يُطلب منك قرار.";
+        return requestName(r) + " لـ «" + ref(r.unit()).get("name") + "» اعتُمد نهائياً وفُعّل — للاطلاع فقط، لا يُطلب منك قرار.";
     }
 
     static final Set<String> APPROVED_STATES = Set.of("APPROVED_NOT_ACTIVATED", "ACTIVATED_PERMANENT", "TEMPORARY_SCHEDULED",
@@ -1987,6 +2036,11 @@ public class RestationingService {
 
     /** The units a right reaches through the actor's grants, each confirmed like every other check. */
     public Set<UUID> reach(AccessContext ctx, Permission permission) {
+        return reach(ctx, permission, null);
+    }
+
+    /** {@link #reach}, asked only about {@code among} when it is given: a list of requests needs no unit without a request. */
+    Set<UUID> reach(AccessContext ctx, Permission permission, Set<UUID> among) {
         if (ctx.canEverywhere(permission)) {
             // a grant over everything, confirmed once, reaches every unit: no per-unit confirmation over the whole tree
             // (a system administrator's «طلب إعادة التمركز», ADR-073)
@@ -2005,8 +2059,10 @@ public class RestationingService {
                 ids.add(g.orgId());
             }
         }
-        ids.removeIf(u -> !ctx.canFor(permission, u));
-        return ids;
+        if (among != null) {
+            ids.retainAll(among);
+        }
+        return ctx.canFor(permission, ids);
     }
 
     /** Units as a depth-ordered tree. */
@@ -2034,15 +2090,137 @@ public class RestationingService {
                 }).list();
     }
 
+    /**
+     * The open requests and the newest of the finished ones, 500 in all, for the home page and the reports; «متابعة الطلبات» reads
+     * every request, a page at a time ({@link RequestBoardService}).
+     */
     public List<Map<String, Object>> list(AccessContext ctx, String state) {
+        return rows(ctx, jdbc.sql("""
+                select id from restationing_request where (cast(:st as text) is null or state = cast(:st as text))
+                 order by state in ('REJECTED', 'CANCELLED_BEFORE_ACTIVATION', 'ACTIVATED_PERMANENT', 'TEMPORARY_RETURNED',
+                                    'TEMPORARY_CANCELLED_BEFORE_START', 'TEMPORARY_WINDOW_EXPIRED_WITHOUT_START', 'EXTENSION_ACTIVATED',
+                                    'LAPSED_NOT_ACTIVATED'), created_at desc limit 500""")
+                .param("st", state == null || state.isBlank() ? null : state).query(UUID.class).list(), waitingFor(ctx).keySet());
+    }
+
+    /** Something that waits for this person: since when, and at which kind of stage — REQUESTER when it is theirs to correct, PAUSED to confirm. */
+    record Waiting(Instant since, String kind) {
+    }
+
+    /** One request under review at the stage it waits at; {@code involved}: whoever asked for it, decided or directed a stage of it. */
+    private record Open(UUID id, String kind, String permission, UUID unit, UUID at, Set<UUID> involved, Instant since) {
+    }
+
+    /** What a place's approval means to this person: decided by one of their own grants, by somebody nearer, or to be looked at. */
+    private record Seat(boolean mine, boolean never, List<Set<UUID>> nearer) {
+    }
+
+    /**
+     * What waits for this person's decision, or for their correction (ADR-173). The answer is {@link #requireDecider}'s for each
+     * request. Who sits at a place is worked out once for the place, and a request this person has no part in follows it; every
+     * other one is asked of requireDecider itself.
+     */
+    Map<UUID, Waiting> waitingFor(AccessContext ctx) {
+        Map<UUID, Waiting> out = new java.util.HashMap<>();
+        jdbc.sql("""
+                select id, updated_at, state, returned->>'at' as back from restationing_request
+                 where requester_id = :me and state in ('RETURNED_FOR_CHANGES', 'PAUSED_HIERARCHY_CHANGED')""").param("me", ctx.personId())
+                .query((rs, n) -> out.put(Db.uuid(rs, "id"), "PAUSED_HIERARCHY_CHANGED".equals(rs.getString("state")) ? new Waiting(Db.instant(rs, "updated_at"), "PAUSED")
+                        : new Waiting(rs.getString("back") == null ? Db.instant(rs, "updated_at") : Instant.parse(rs.getString("back")), "REQUESTER"))).list();
+        if (ctx.grants().isEmpty()) {
+            return out;
+        }
+        List<Open> open = jdbc.sql("""
+                select q.id, st.kind, st.permission, st.unit_id, coalesce(st.directed_to, st.unit_id, q.requesting_unit_id) as at,
+                       concat_ws(',', q.requester_id, v.people, d.people) as involved, coalesce(greatest(v.at, d.at), q.updated_at) as since
+                  from restationing_request q
+                  join lateral (select * from restationing_stage s where s.request_id = q.id and s.route_no = q.route_no and s.mark is null order by s.position limit 1) st on true
+                  left join lateral (select string_agg(distinct submitted_by::text, ',') as people, max(submitted_at) as at from restationing_revision where request_id = q.id) v on true
+                  left join lateral (select string_agg(concat_ws(',', s.decided_by, s.directed_by), ',') filter (where s.decided_by is not null or s.directed_by is not null) as people,
+                                            max(s.decided_at) filter (where s.mark <> 'SKIPPED') as at
+                                       from restationing_stage s where s.request_id = q.id and s.route_no = q.route_no) d on true
+                 where q.state = 'UNDER_REVIEW'""")
+                .query((rs, n) -> new Open(Db.uuid(rs, "id"), rs.getString("kind"), rs.getString("permission"), Db.uuid(rs, "unit_id"), Db.uuid(rs, "at"),
+                        java.util.Arrays.stream(rs.getString("involved").split(",")).filter(x -> !x.isBlank()).map(UUID::fromString).collect(java.util.stream.Collectors.toSet()),
+                        Db.instant(rs, "since"))).list();
+        Set<UUID> me = humans(ctx.personId());
+        Map<String, Seat> seats = new java.util.HashMap<>();
+        for (Open o : open) {
+            Permission p = Permission.parse(o.permission()).orElse(null);
+            if (p == null || !ctx.has(p)) {
+                continue;
+            }
+            Seat seat = seats.computeIfAbsent(p + ":" + o.kind() + ":" + o.unit() + ":" + o.at(), k -> seatOf(ctx, p, o));
+            // somebody nearer who has no part in this request decides it
+            if (seat.never() || seat.nearer().stream().anyMatch(h -> !intersects(h, o.involved()))) {
+                continue;
+            }
+            boolean mine = seat.mine() && !intersects(me, o.involved());
+            if (!mine) {
+                Req r = load(o.id()).orElseThrow();
+                List<StageRow> route = stages(r.id(), r.routeNo());
+                mine = route.stream().filter(x -> !x.marked()).findFirst().filter(x -> mayDecide(ctx, r, x, route)).isPresent();
+            }
+            if (mine) {
+                out.put(o.id(), new Waiting(o.since(), o.kind()));
+            }
+        }
+        return out;
+    }
+
+    private Seat seatOf(AccessContext ctx, Permission p, Open o) {
+        Seat ask = new Seat(false, false, List.of());
+        if (!ctx.canFor(p, o.at())) {
+            return new Seat(false, true, List.of());
+        }
+        List<Grant> held = ctx.grants().stream().filter(g -> g.has(p)).toList();
+        if (NEAREST_SCOPE.contains(o.kind())) {
+            if (o.unit() != null) {
+                return ask;
+            }
+            Set<UUID> nearest = stations.nearestGrants(p, o.at(), Set.of());
+            List<Grant> here = held.stream().filter(g -> nearest.contains(g.grantId())).toList();
+            if (!here.isEmpty()) {
+                return new Seat(here.stream().anyMatch(g -> g.delegationId() == null && g.actsFor(o.at())), false, List.of());
+            }
+            return new Seat(false, false, List.copyOf(keys.samePeople(stations.nearestPeople(p, o.at())).values()));
+        }
+        if (o.unit() == null) {
+            return ask;
+        }
+        ae.mover.access.Stations.Station station = stations.byPermission(p, o.at());
+        if (!station.people().contains(ctx.personId())) {
+            return new Seat(false, true, List.of());
+        }
+        StageRow at = new StageRow(null, 0, 0, null, o.kind(), o.at(), o.permission(), null, List.of(), Set.of(), false, null, null, null, null, null, null, null, null, null);
+        return new Seat(held.stream().anyMatch(g -> g.delegationId() == null && seat(g, at, null, station, ctx.personId())), false, List.of());
+    }
+
+    /** How many requests this person's unit was told of «للعلم» ({@link #fyiReader}). */
+    long fyiCount(AccessContext ctx) {
+        return jdbc.sql("""
+                select count(distinct q.id) from restationing_fyi f join restationing_request q on q.id = f.request_id
+                 where f.ended_at is null and q.state not in ('CANCELLED_BEFORE_ACTIVATION', 'LAPSED_NOT_ACTIVATED')
+                   and f.organization_id in (select a.organization_id from affiliation a where a.person_id = :p and a.valid_to is null
+                       union select um.organization_id from unit_member um where um.person_id = :p and um.ended_at is null)""")
+                .param("p", ctx.personId()).query(Long.class).single();
+    }
+
+    /**
+     * These requests as the lists show them, in this order, without any that this person may not see. {@code waiting}: those that
+     * wait for them, from {@link #waitingFor}.
+     */
+    List<Map<String, Object>> rows(AccessContext ctx, List<UUID> ids, Set<UUID> waiting) {
+        Map<String, List<String>> places = new java.util.HashMap<>(); // who decides at a place is worked out once for all its requests
         List<Map<String, Object>> out = new ArrayList<>();
         Map<UUID, Map<String, Object>> requesters = new java.util.HashMap<>(); // one reading per person, however many requests are theirs
-        Set<UUID> withRefusedPart = new HashSet<>(jdbc.sql("select id from restationing_request where state <> 'REJECTED' and part_reviews::text like '%\"REJECTED\"%'")
-                .query(UUID.class).list());
-        for (UUID id : jdbc.sql("select id from restationing_request where (cast(:st as text) is null or state = cast(:st as text)) order by created_at desc limit 500")
-                .param("st", state == null || state.isBlank() ? null : state).query(UUID.class).list()) {
-            Req r = load(id).orElseThrow();
-            if (!visible(ctx, r)) {
+        Map<UUID, String> mains = new java.util.HashMap<>();
+        Set<UUID> withRefusedPart = new HashSet<>(jdbc.sql("""
+                select id from restationing_request where id = any(string_to_array(:ids, ',')::uuid[]) and state <> 'REJECTED'
+                   and part_reviews::text like '%"REJECTED"%'""").param("ids", Db.ids(ids)).query(UUID.class).list());
+        for (UUID id : ids) {
+            Req r = load(id).orElse(null);
+            if (r == null || !visible(ctx, r)) {
                 continue;
             }
             Map<String, Object> m = new LinkedHashMap<>();
@@ -2052,6 +2230,11 @@ public class RestationingService {
             m.put("kind", r.extension() ? "EXTENSION" : r.content().kind());
             m.put("purpose", r.purpose());
             m.put("requestingUnit", ref(r.unit()));
+            m.put("mainUnit", mains.computeIfAbsent(r.unit(), u -> hierarchy.path(u).stream().filter(OrgUnit::main).map(OrgUnit::name).findFirst().orElse("")));
+            m.put("from", fromSites(r));
+            m.put("to", r.content().siteInfo() != null ? r.content().siteInfo().name() : r.content().existingSite() == null ? null
+                    : jdbc.sql("select name from site where id = :id").param("id", r.content().existingSite()).query(String.class).optional().orElse(null));
+            m.put("cancellable", RestationingLifecycle.cancellable(r.state()) && ctx.canFor(createPermission(r.purpose()), r.unit()));
             m.put("requester", requesters.computeIfAbsent(r.requester(), this::person));
             m.put("units", r.content().scope().size());
             m.put("createdAt", r.createdAt().toString());
@@ -2075,9 +2258,9 @@ public class RestationingService {
                     m.put("currentStage", stageLabel(x));
                     m.put("currentStageKind", x.kind());
                     m.put("currentStageUnit", x.at() == null ? null : ref(x.at()).get("name"));
-                    m.put("waitingAt", x.at() != null ? List.of(ref(x.at()).get("name")) : Permission.parse(x.permission())
-                            .map(p -> List.copyOf(stations.nearestPlaces(p, r.unit()).values())).orElse(List.of()));
-                    m.put("myTurn", mayDecide(ctx, r, x, route));
+                    m.put("waitingAt", x.at() != null ? List.of(ref(x.at()).get("name")) : places.computeIfAbsent(x.permission() + r.unit(), k ->
+                            Permission.parse(x.permission()).map(p -> List.copyOf(stations.nearestPlaces(p, r.unit()).values())).orElse(List.of())));
+                    m.put("myTurn", waiting.contains(r.id()));
                     List<StageRow> counted = route.stream().filter(y -> !SKIPPED.equals(y.mark())).toList();
                     m.put("stageNo", counted.indexOf(x) + 1);
                     m.put("stageCount", counted.size());
@@ -2102,6 +2285,18 @@ public class RestationingService {
             out.add(m);
         }
         return out;
+    }
+
+    /** Where the units of the request stood when it was made, in names, for the list's «من». */
+    private List<String> fromSites(Req r) {
+        if (RestationingChecks.SITE_REGISTRATION.equals(r.purpose())) {
+            return List.of();
+        }
+        List<UUID> sites = ("RESTATIONING".equals(r.purpose()) && r.activatedAt() != null
+                ? checks.sitesBefore(r.content().scope(), r.activatedAt(), r.id()) : checks.currentSites(r.content().scope(), Instant.now()))
+                .values().stream().filter(java.util.Objects::nonNull).distinct().toList();
+        return sites.isEmpty() ? List.of() : jdbc.sql("select name from site where id = any(string_to_array(:ids, ',')::uuid[]) order by name")
+                .param("ids", Db.ids(sites)).query(String.class).list();
     }
 
     /** Since when the current stage waits: the last sending, or the last decision after it. */
@@ -2192,7 +2387,12 @@ public class RestationingService {
                    and action in ('RESTATIONING_STAGE_APPROVED', 'RESTATIONING_RETURNED', 'RESTATIONING_REJECTED') order by occurred_at, id""")
                 .param("id", id.toString()).query((rs, n) -> rs.getString("stage") == null ? null
                         : decidedAtUnit.put(rs.getString("stage"), rs.getString("actor_org"))).list();
-        m.put("route", route.stream().map(x -> stageView(x, current, r.unit(), decidedAtUnit)).toList());
+        Set<UUID> asked = requesters(r);
+        m.put("route", route.stream().map(x -> {
+            Map<String, Object> s = stageView(x, current, r.unit(), decidedAtUnit);
+            s.put("ownRequest", x.decidedBy() != null && !SKIPPED.equals(x.mark()) && intersects(humans(x.decidedBy()), asked));
+            return s;
+        }).toList());
         // «الاعتماد الجزئي» (ADR-090): each part, what the current stage decided on it, and the latest decision of any stage
         m.put("parts", partReviews.view(r.id(), r.purpose(), r.content(), current == null ? null : current.key()));
         m.put("partsRefused", "REJECTED".equals(r.state()) ? List.of() : partReviews.refused(r.id(), r.purpose(), r.content()));
@@ -2434,7 +2634,7 @@ public class RestationingService {
      * The requester is told when his request is returned for changes, rejected or approved (owner, 29 Nov 2026: «where can he
      * know that something is waiting for his response?»): a notification on his bell, opening the request.
      */
-    private void tellRequester(UUID requestId, String kind, String title, String body, Instant now) {
+    void tellRequester(UUID requestId, String kind, String title, String body, Instant now) {
         jdbc.sql("""
                 insert into notification(id, person_id, kind, title, body, created_at, link)
                 select :id, requester_id, :k, :t, :b, :now, :l from restationing_request where id = :r""")
@@ -2531,7 +2731,7 @@ public class RestationingService {
     }
 
     @SuppressWarnings("unchecked")
-    private List<StageRow> stages(UUID id, int routeNo) {
+    List<StageRow> stages(UUID id, int routeNo) {
         return jdbc.sql("""
                 select id, route_no, position, stage_key, kind, unit_id, permission, label, satisfies::text as sat,
                        array_to_string(depends_on, ',') as deps, final_stage, independent_of, mark, decided_by, via_delegation, decided_at,

@@ -30,7 +30,7 @@ import ae.mover.security.IdentityService;
  * «تعديل الصلاحيات» (owner, 17 Dec 2026; ADR-136): what one person holds now, and changing one of their permissions — another role,
  * another unit, another end, or taking it back — from the units page and from «مديرو النظام». One step: the old grant ends and the new
  * one starts in the same transaction, by the rules that give and end grants everywhere ({@link GrantAdminService},
- * {@link AdministratorService}); nobody changes their own, the lasting grants of a platform account stay, and the last effective
+ * {@link AdministratorService}); a general administrator does not change their own, the lasting grants of a platform account stay, and the last effective
  * system administrator is kept.
  */
 @Service
@@ -89,7 +89,8 @@ public class PersonRolesService {
         m.put("displayName", p.get("display_name"));
         m.put("employeeNo", number.startsWith(UnitMemberService.LOCAL_USER_PREFIX) ? null : number);
         m.put("userId", p.get("username"));
-        m.put("self", grants.keys().same(ctx.personId(), person));
+        // a unit's access manager changes his own permissions as his colleagues' (ADR-171); a general administrator does not
+        m.put("self", grants.ownLocked(ctx, person));
         m.put("platform", number.startsWith(IdentityService.PLATFORM_PREFIX));
         m.put("grants", out);
         return m;
@@ -107,7 +108,10 @@ public class PersonRolesService {
     /** Why this grant may not be changed or taken back here, or null when it may. The same answer is given on saving. */
     private String lock(AccessContext ctx, UUID person, String number, String code, boolean tied) {
         if (grants.keys().same(ctx.personId(), person)) {
-            return "هذا حسابك؛ يغيّر صلاحياتك مدير آخر.";
+            String no = grants.selfRefusal(ctx, person, code);
+            if (no != null) {
+                return GrantAdminService.OWN_BY_ANOTHER.equals(no) ? "هذا حسابك؛ يغيّر صلاحياتك مدير آخر." : no;
+            }
         }
         if (number.startsWith(IdentityService.PLATFORM_PREFIX)
                 && IdentityService.lastingRoles(number.substring(IdentityService.PLATFORM_PREFIX.length()).toLowerCase(Locale.ROOT)).contains(code)) {
@@ -231,7 +235,7 @@ public class PersonRolesService {
                 wasFrom.isAfter(now) ? wasFrom.toString() : null, to == null ? null : to.toString(),
                 whole ? null : samePlace ? scopeOf(id, was) : new GrantAdminService.ScopeInput("CUSTOM", false, "AND",
                         List.of(new GrantAdminService.TargetInput(GrantTarget.ORGANIZATION, org.toString(), !Boolean.FALSE.equals(in.includeDescendants()), null))),
-                rights);
+                rights, role.code().equals(wasCode) ? grants.givesOf(id) : null);
         AccessWorkspaceService.Role before = role(wasCode);
         if (!wasAdmin && before != null && before.permissions().contains(Permission.MANAGE_ACCESS) == manages) {
             grants.replace(ctx, id, next, reason); // what was delegated from an access manager's grant follows the new one

@@ -237,7 +237,7 @@ function Reading({ id }: { id: string }) {
                     <span className="fr-where" dir="ltr">{x.points.length === 0 ? '—' : x.points.length === 1 ? x.points[0].lat != null && !x.points[0].problem ? fmtLatLon(x.points[0].lat, x.points[0].lng!, 5) : x.points[0].raw : <span dir="rtl">{x.points.length} نقاط</span>}
                       {x.shape === 'CIRCLE' && x.radius && <small dir="rtl">دائرة {Math.round(x.radius)} م</small>}</span>
                     <span className={'fr-state ' + (x.state === 'SAVED' ? 'saved' : x.state === 'EXCLUDED' ? 'out' : x.problems.length ? 'needs' : x.doubts.length || x.sameName ? 'look' : 'ready')}>
-                      {x.state === 'SAVED' ? 'محفوظ ' + (x.siteCode ?? '') : x.state === 'EXCLUDED' ? 'مستبعد' : x.problems.length ? 'يحتاج إكمالاً' : x.doubts.length || x.sameName ? 'جاهز، راجعه' : 'جاهز'}</span>
+                      {x.state === 'SAVED' ? 'محفوظ' : x.state === 'EXCLUDED' ? 'مستبعد' : x.problems.length ? 'يحتاج إكمالاً' : x.doubts.length || x.sameName ? 'جاهز، راجعه' : 'جاهز'}</span>
                   </button>
                   {x.state !== 'SAVED' && <button type="button" className="sw-link" disabled={busy} onClick={() => void edit(x.ref, { excluded: x.state === 'OPEN' })}>{x.state === 'OPEN' ? 'استبعد' : 'أعده'}</button>}
                 </div>

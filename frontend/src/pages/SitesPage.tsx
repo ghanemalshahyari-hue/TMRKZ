@@ -11,6 +11,7 @@ import { useRegisteredSites } from '../components/workspace/useRegisteredSites';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
 import { formatArea } from '../lib/footprint';
+import { RESERVATION_STATUS } from '../lib/labels';
 import { newRequestFromSiteHash } from '../lib/restationingRoute';
 import { rememberReturn } from '../lib/returnContext';
 import { partsOf, siteArea } from '../lib/siteGeometry';
@@ -91,7 +92,6 @@ export function SitesPage() {
             <button key={s.siteId} className={'rs-item tz-site-item' + (s.siteId === selected ? ' active' : '')} aria-current={s.siteId === selected} onClick={() => select(s.siteId)}>
               <span className="rs-item-head">
                 <b>{s.name}</b>
-                <small className="tz-code">{s.code}</small>
               </span>
               <span>
                 {s.kind || '—'} · {s.boundary ? 'حدود مسجلة' : 'علامة'}
@@ -217,10 +217,6 @@ function SiteDetailsPanel({ site, sites, stationedAt, stationedShown, hidden }: 
           {error && <p className="rs-error">{error}</p>}
           <dl className="rs-facts">
             <div>
-              <dt>الرمز</dt>
-              <dd>{site.code}</dd>
-            </div>
-            <div>
               <dt>النوع</dt>
               <dd>{site.kind || '—'}</dd>
             </div>
@@ -320,7 +316,7 @@ function SiteDetailsPanel({ site, sites, stationedAt, stationedShown, hidden }: 
                 <b>{o.resourceName}</b>
                 <small>
                   {o.org?.name ?? '—'} · {fullDate(o.period.start)}
-                  {o.period.end ? ` ← ${fullDate(o.period.end)}` : ' · دائم'} · {o.status}
+                  {o.period.end ? ` ← ${fullDate(o.period.end)}` : ' · دائم'} · {RESERVATION_STATUS[o.status]?.[0] ?? o.status}
                 </small>
               </li>
             ))}

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { askReason, askSure } from '../ask';
 import {
   ApiError,
   api,
   type BatchPreview,
   type GrantBody,
+  type AccessManager,
   type NewUserAdded,
+  type UnitManagers,
   type WorkspaceColumn,
   type WorkspaceHistoryRow,
   type WorkspaceHit,
@@ -19,15 +22,14 @@ import type { GrantView, RoleDef } from '../../api/types';
 import { useApp } from '../../lib/app';
 import { dubaiISO, fullDate, todayDubai } from '../../lib/dates';
 import { Dialog, DialogHead, Icon } from '../ui';
-import { AccessAdminDialog, AccountCardDialog, AvailabilityChips, PermitsTab, useRightsCatalogue } from './AccessAdmin';
+import { AccountCardDialog, AvailabilityChips, PermitsTab, useRightsCatalogue } from './AccessAdmin';
 import { AddToUnitDialog } from './AddToUnitDialog';
-import { AddUserDialog } from './AddUserDialog';
+import { ManagerDialog, ManagersTable } from './AccessManagers';
 import { WithoutUnit } from './WithoutUnit';
 import { PermissionsDialog } from './PermissionsDialog';
 import { UnitFormDialog } from './UnitFormDialog';
 import { takeAddUser } from './addUserLink';
 import { DeleteUnitDialog } from '../StartFresh';
-import { rightsText } from './adminText';
 import { addedText, shownName } from './newUser';
 import { cellText, existingUnits } from './assign';
 import { bulk, cellKey, changes, counts, lockOf, ticked, toggle, type Pending } from './stage';
@@ -67,7 +69,9 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   const [pending, setPending] = useState<Pending>({});
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [adding, setAdding] = useState<'USER' | 'MANAGER' | null>(null);
+  const [adding, setAdding] = useState<'USER' | null>(null);
+  const [managers, setManagers] = useState<UnitManagers | null>(null);
+  const [appointing, setAppointing] = useState<{ edit: AccessManager | null } | null>(null);
   const [unitForm, setUnitForm] = useState<{ unit: Unit | null; parentId: string } | null>(null);
   const [deleting, setDeleting] = useState<Unit | null>(null);
   const [viewing, setViewing] = useState<WorkspacePerson | null>(null);
@@ -94,6 +98,13 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
   useEffect(() => {
     if (!unit) return setFile(null);
     api.workspaceUnit(unit.id).then(setFile).catch(() => setFile(null));
+  }, [unit?.id, app.revision, reloadKey]);
+  useEffect(() => {
+    setManagers(null);
+    if (!unit) return;
+    let alive = true;
+    api.unitManagers(unit.id).then((m) => alive && setManagers(m)).catch(() => undefined);
+    return () => { alive = false; };
   }, [unit?.id, app.revision, reloadKey]);
   useEffect(() => {
     if (!unit) return setMatrix(null);
@@ -216,8 +227,8 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
                   disabled={file?.id === unit.id && !file.myRights.includes('ANNEXED')}>
                   <Icon name="user-plus" /> إضافة مستخدم
                 </button>
-                <button className="button compact aw-add-user" data-testid="add-manager" onClick={() => setAdding('MANAGER')}
-                  disabled={file?.id === unit.id && !file.myRights.includes('ANNEXED')}>
+                <button className="button compact aw-add-user" data-testid="add-manager" onClick={() => setAppointing({ edit: null })} disabled={!managers?.offer}
+                  title={managers && !managers.offer ? 'يحتاج حق «تفويض إدارة الصلاحيات»؛ يمنحه لك مدير الصلاحيات العام.' : undefined}>
                   <Icon name="shield" /> تعيين مسؤول إدارة الوصول والصلاحيات
                 </button>
                 <AttachButton key={unit.id} unit={unit} view={attached} />
@@ -241,11 +252,13 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
                 </label>
                 <select aria-label="تصفية حسب الصلاحية" value={roleFilter} onChange={(e) => (setRoleFilter(e.target.value), setPage(0))}>
                   <option value="">كل الصلاحيات</option>
-                  {matrix?.columns.map((c) => (
+                  {matrix?.columns.filter((c) => c.mode !== 'ADMIN').map((c) => (
                     <option key={c.code} value={c.code}>{c.name}</option>
                   ))}
                 </select>
               </div>
+              {managers && <ManagersTable view={managers} total={catalogue.length || 10} onEdit={(m) => setAppointing({ edit: m })} onChanged={() => (reload(), app.bump())} />}
+              {!!managers?.managers.length && <h3 className="am-users"><Icon name="units" /> صلاحيات المستخدمين</h3>}
               {error && <div className="error-text" role="alert">{error}</div>}
               {matrix && tab === 'manage' && (
                 <Manage
@@ -253,7 +266,6 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
                   unitMain={file?.id === unit.id && file.main}
                   matrix={matrix}
                   roles={roles}
-                  catalogue={catalogue}
                   filtered={!!q || !!roleFilter}
                   onView={setViewing}
                   onAccount={(p) => setAccount(p.id)}
@@ -293,8 +305,16 @@ export function AccessWorkspace({ onStudio }: { onStudio: () => void }) {
       </section>
 
       {adding === 'USER' && unit && <AddToUnitDialog unit={unit} onClose={() => setAdding(null)} onAdded={(a) => landed(a, unit)} />}
-      {adding === 'MANAGER' && unit && (
-        <AddUserDialog unit={unit} role="UNIT_ACCESS_MANAGER" title="تعيين مسؤول إدارة الوصول والصلاحيات" onClose={() => setAdding(null)} onAdded={landed} />
+      {appointing && unit && managers?.offer && (
+        <ManagerDialog unit={unit} offer={managers.offer} edit={appointing.edit} onClose={() => setAppointing(null)}
+          onSaved={(at, name) => {
+            setAppointing(null);
+            app.toast((appointing.edit ? 'حُفظ تعديل ' : 'عُيّن ') + name + ' مسؤولاً عن «' + at.name + '» ✓');
+            // appointed on a unit elsewhere: that unit opens, so the new line is seen
+            if (!appointing.edit && at.id !== unit.id) void choose(at, { tab: 'manage' });
+            reload();
+            app.bump();
+          }} />
       )}
       {unitForm && (
         <UnitFormDialog unit={unitForm.unit} parentId={unitForm.parentId} onClose={() => setUnitForm(null)}
@@ -488,7 +508,6 @@ function Manage({
   setPending,
   fresh,
   onSaved,
-  catalogue,
   onAccount,
   onView,
   filtered,
@@ -499,7 +518,6 @@ function Manage({
   unitMain?: boolean;
   matrix: WorkspaceMatrix;
   roles: RoleDef[];
-  catalogue: import('../../api/client').AccessRightDef[];
   onAccount: (p: WorkspacePerson) => void;
   pending: Pending;
   setPending: (p: Pending) => void;
@@ -513,11 +531,11 @@ function Manage({
   const [saved, setSaved] = useState<{ reference: string; affected: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ person: WorkspacePerson; column: WorkspaceColumn; grant?: GrantView } | null>(null);
-  const [admin, setAdmin] = useState<{ person: WorkspacePerson; column: WorkspaceColumn; grant?: GrantView } | null>(null);
   const [wholeOk, setWholeOk] = useState(false);
   // the departments of «معتمد التوفر» share one column of chips, as TNQL's
   const avail = matrix.columns.filter((col) => col.mode === 'AVAIL');
-  const shown = matrix.columns.filter((col) => col.mode !== 'AVAIL');
+  // who manages access is in the table above, not a column here (ADR-167)
+  const shown = matrix.columns.filter((col) => col.mode !== 'AVAIL' && col.mode !== 'ADMIN');
   const tableRef = useRef<HTMLDivElement | null>(null);
   const c = counts(pending);
   const checkable = matrix.columns.filter((col) => col.mode === 'CHECK' && !col.lock);
@@ -645,7 +663,7 @@ function Manage({
         </div>
       ) : matrix.columns.some((x) => x.mode === 'CHECK') && (
         <div className="aw-bar">
-          <span>لا تعدل معلّقاً — أشّر مربعات الصلاحيات ثم اضغط «حفظ التعديلات» أسفل الجدول.</span>
+          <span>{c.total > 0 ? changes(c.total) + ' لم تُحفظ بعد. اضغط «حفظ التعديلات».' : 'أشّر مربعات الصلاحيات، ثم اضغط «حفظ التعديلات» هنا.'}</span>
           {c.total > 0 && (
             <>
               <button className="button compact primary" disabled={busy} onClick={save}>حفظ التعديلات</button>
@@ -748,21 +766,6 @@ function Manage({
                     </>
                   );
                   const tint = cell?.inherited ? ' inh' : '';
-                  if (col.mode === 'ADMIN') {
-                    const grant = p.grants.find((g) => g.role.code === col.code && g.active);
-                    return (
-                      <td key={col.code} className={'aw-cell' + tint} title={grant?.scopeText}>
-                        {why && !grant ? (
-                          <button className="aw-lock" aria-label={'مقفلة: ' + why} onClick={() => app.toast('🔒 ' + why)}><Icon name="lock" /></button>
-                        ) : (
-                          <button className={'button compact aw-assign' + (grant ? ' primary' : '')} data-cell={col.code} onClick={() => setAdmin({ person: p, column: col, grant })}>
-                            {grant ? rightsText(grant.rights, catalogue.length || 10) + (grant.delegated ? ' · مفوَّضة' : '') : 'تعيين'}
-                          </button>
-                        )}
-                        {marks}
-                      </td>
-                    );
-                  }
                   if (col.mode === 'ASSIGN') {
                     const grant = p.grants.find((g) => g.role.code === col.code && g.active);
                     const label = cellText(grant);
@@ -839,9 +842,6 @@ function Manage({
         <button className="button primary" disabled={!c.total || busy} onClick={save} data-testid="aw-save">حفظ التعديلات</button>
       </div>}
 
-      {admin && (
-        <AccessAdminDialog unit={unit} person={admin.person} column={admin.column} grant={admin.grant} catalogue={catalogue} onClose={() => setAdmin(null)} onSaved={onSaved} />
-      )}
       {editing && (
         <UnitsDialog
           roleName={editing.column.name}
@@ -1017,7 +1017,7 @@ const HELP: Record<string, { allows: string; who: string; covers: string; exclud
 };
 
 function ColumnHelp({ code, name }: { code: string; name: string }) {
-  // drawn above the page at the button's place: inside the table the pinned columns and the scroll box would cover it
+  // drawn on the page itself at the button's place: inside the table the pinned columns and the scroll box would cover it
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const h = HELP[code];
   const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1035,13 +1035,17 @@ function ColumnHelp({ code, name }: { code: string; name: string }) {
       window.removeEventListener('resize', close);
     };
   }, [at]);
+  /** Where the window ends under it, it stands higher: its «إغلاق» is always reachable. */
+  const fit = (el: HTMLSpanElement | null) => {
+    if (el) el.style.top = Math.max(8, Math.min(at!.top, window.innerHeight - el.offsetHeight - 8)) + 'px';
+  };
   const open = !!at;
   const setOpen = (v: boolean) => !v && setAt(null);
   return (
     <span className="aw-help">
       <button type="button" className="aw-help-btn" aria-label={'شرح ' + name} aria-expanded={open} onClick={toggle}>?</button>
-      {at && (
-        <span className="aw-help-pop" role="dialog" aria-label={'شرح ' + name} style={{ top: at.top, left: at.left }}>
+      {at && createPortal(
+        <span ref={fit} className="aw-help-pop" role="dialog" aria-label={'شرح ' + name} style={{ top: at.top, left: at.left }}>
           <b>{name}</b>
           <span><i>ما تتيحه:</i> {h.allows}</span>
           <span><i>لمن:</i> {h.who}</span>
@@ -1049,7 +1053,8 @@ function ColumnHelp({ code, name }: { code: string; name: string }) {
           <span><i>ما لا تشمله:</i> {h.excludes}</span>
           <span className="aw-help-warn">{h.sensitive}</span>
           <button type="button" className="button compact" onClick={() => setOpen(false)}>إغلاق</button>
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

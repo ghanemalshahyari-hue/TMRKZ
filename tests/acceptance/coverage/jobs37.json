@@ -1,0 +1,1 @@
+[{"name": "zz-z-facility", "file": "full-end.mjs", "env": {"ONLY": "^z-facility$"}}, {"name": "zz-z-shut", "file": "full-end.mjs", "env": {"ONLY": "^z-shut$"}}]

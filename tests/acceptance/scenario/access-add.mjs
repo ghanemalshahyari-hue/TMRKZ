@@ -41,15 +41,15 @@ await step('invalid', async () => {
   ok(await T('add-user-error').isVisible(), 'a User ID that cannot be one is refused with words'); await p.keyboard.press('Escape');
 });
 await step('manager', async () => {
-  await T('add-manager').click(); await T('add-user-search').fill(login); await p.locator('.au-search button').click(); await T('add-user-hit').first().click(); await p.waitForTimeout(500);
-  await shot('manager'); await T('add-user-save').click(); await T('add-user-dialog').waitFor({ state: 'detached' }); await p.waitForTimeout(1500); await shot('manager-saved');
-  ok(/حق|كامل|كل/.test(await p.locator('tr.um-fresh button.primary[data-cell=UNIT_ACCESS_MANAGER]').innerText()), 'the manager holds the role on the unit');
+  await T('add-manager').click(); await T('manager-search').fill(login); await T('manager-hit').first().click(); await T('manager-places').waitFor(); await p.waitForTimeout(700);
+  await shot('manager'); await T('manager-save').click(); await T('manager-dialog').waitFor({ state: 'detached' }); await p.waitForTimeout(1500); await shot('manager-saved');
+  ok((await T('managers').locator('tr', { hasText: login }).count()) === 1, 'the manager is in the table above the users');
 });
 await step('unit made and removed', async () => {
   const name = 'فرع تجربة ' + login.slice(-4); await T('unit-sub').click(); const f = T('unit-form').locator('input');
-  await f.nth(0).fill('T-' + login.slice(-4)); await f.nth(1).fill(name); await shot('unit-form'); await p.locator('dialog[open] button.primary').click();
+  await f.nth(0).fill(name); await shot('unit-form'); await p.locator('dialog[open] button.primary').click();
   await p.locator('.aw-title h2', { hasText: name }).waitFor(); ok(true, 'a sub-unit is made and opened');
-  await T('unit-edit').click(); await T('unit-form').locator('input').last().fill(name + ' معدلة'); await p.locator('dialog[open] button.primary').click();
+  await T('unit-edit').click(); await T('unit-form').locator('input:not([type=checkbox])').last().fill(name + ' معدلة'); await p.locator('dialog[open] button.primary').click();
   await p.locator('.aw-title h2', { hasText: 'معدلة' }).waitFor(); ok(true, 'renamed'); await p.waitForTimeout(800); await shot('unit-new');
   if (await T('unit-retire').count()) { await T('unit-retire').click(); await T('ask-reason').fill('تجربة انتهت'); await T('ask-ok').click(); await p.getByText('اختر وحدة للبدء').waitFor(); ok(true, 'stopped'); }
 });

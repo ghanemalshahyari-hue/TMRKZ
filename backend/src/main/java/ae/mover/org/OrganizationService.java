@@ -391,7 +391,8 @@ public class OrganizationService {
         List<Member> members = !roster ? List.of() : jdbc.sql("""
                 select m.id, p.id as person_id, p.display_name, p.employee_no, r.code as role_code, r.name as role_name,
                        m.position_title, s.id as site_id, s.name as site_name, sr.organization_id as site_org, m.valid_from, m.valid_to,
-                       (m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())) as active
+                       (m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())) as active,
+                       not (r.permissions && array['MANAGE_ACCESS','CONFIGURE','VIEW_SOURCE_IDENTIFIERS']) as delegable
                 from membership m join person p on p.id = m.person_id join role_def r on r.code = m.role_code
                 left join site s on s.id = m.site_scope_id
                 left join site_responsibility sr on sr.site_id = s.id and sr.valid_to is null
@@ -403,7 +404,8 @@ public class OrganizationService {
                     return new Member(rs.getString("id"),
                             Map.of("id", rs.getString("person_id"), "displayName", rs.getString("display_name"),
                                     "employeeNo", rs.getString("employee_no")),
-                            Map.of("code", rs.getString("role_code"), "name", rs.getString("role_name")),
+                            Map.of("code", rs.getString("role_code"), "name", rs.getString("role_name"),
+                                    "delegable", String.valueOf(rs.getBoolean("delegable"))),
                             rs.getString("position_title"), siteVisible ? Ref.of(site, rs.getString("site_name")) : null,
                             Db.iso(rs, "valid_from"), Db.iso(rs, "valid_to"), rs.getBoolean("active"));
                 }).list();

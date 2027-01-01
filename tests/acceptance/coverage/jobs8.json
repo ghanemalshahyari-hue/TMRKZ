@@ -1,0 +1,4 @@
+[{"name":"h-posture","file":"full-hunt.mjs","env":{"ONLY":"^posture$"}},
+{"name":"h-posture-phone","file":"full-hunt.mjs","env":{"ONLY":"^posture-phone$"}},
+{"name":"s-posture-map","file":"full-scenes.mjs","env":{"ONLY":"^posture-map$"}},
+{"name":"s-home-map","file":"full-scenes.mjs","env":{"ONLY":"^home-map$"}}]

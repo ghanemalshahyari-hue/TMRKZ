@@ -68,7 +68,7 @@ if (!ONLY || ONLY === 'distance') {
   await step('the distance while placing a site', p, async () => {
     await p.locator('[data-nav=RESTATIONING]').first().click(); await p.waitForTimeout(3500); await p.locator('.sw-steps li').first().locator('button').click(); await p.waitForTimeout(800); await p.locator('[data-camp-pick]').first().click(); await p.waitForTimeout(800); await T(p, 'areas-next').click(); await p.waitForTimeout(1500);
     const NEAR = [56.00925, 24.80325], place = async (x, y) => { await frame(p, [NEAR, [x, y]]); await T(p, 'place-site').click(); const q = await at(p, x, y); await p.mouse.click(q.x, q.y); await p.waitForTimeout(1500); };
-    await place(56.0265, 24.8033); const t = await T(p, 'near-site').innerText(); console.log('        ' + t); await shot(p, '11-warn'); ok(await T(p, 'near-site').getAttribute('data-level') === 'WARN' && /SITE-07/.test(t), 'inside the warning distance: named by number, with the metres', t);
+    await place(56.0265, 24.8033); const t = await T(p, 'near-site').innerText(); console.log('        ' + t); await shot(p, '11-warn'); ok(await T(p, 'near-site').getAttribute('data-level') === 'WARN' && /رقم 07/.test(t), 'inside the warning distance: named by number, with the metres', t);
     await place(56.0152, 24.8033); const t2 = await T(p, 'near-site').innerText(); console.log('        ' + t2); await shot(p, '12-block'); ok(await T(p, 'near-site').getAttribute('data-level') === 'BLOCK', 'nearer than the limit is marked', t2);
 ok(await T(p, 'areas-next').isDisabled() && /أقرب من مسافة الأمان \(/.test(await p.locator('main').innerText()), 'the next step is held, with the reason');
   });

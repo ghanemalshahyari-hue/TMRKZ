@@ -195,8 +195,8 @@ export function TerrainPanel({ role, roles, onRole, insight, rule, move, connect
           )}
           {insight.error && <p className="rs-bad">{insight.error}</p>}
           <p className="tz-terrain-src">
-            {a ? `التصنيف من تحليل الانحدار المعتمد على الخادم (${a.datasetCode} ${a.datasetVersion}، ${a.surfaceModel})${a.policyVersion != null ? ` — سياسة التمركز النسخة ${a.policyVersion}` : ''}. ` : ''}
-            {demAvailable ? 'الارتفاعات من نموذج الارتفاع ثلاثي الأبعاد (Copernicus GLO-30) للعرض فقط ولا تدخل في أي قاعدة.' : 'نموذج الارتفاع غير مثبت في حزمة الخرائط: لا ارتفاعات.'}
+            {a ? `التصنيف من تحليل الانحدار المعتمد على الخادم (إصدار البيانات ${a.datasetVersion})${a.policyVersion != null ? ` — سياسة التمركز النسخة ${a.policyVersion}` : ''}. ` : ''}
+            {demAvailable ? 'الارتفاعات من نموذج الارتفاع ثلاثي الأبعاد للعرض فقط ولا تدخل في أي قاعدة.' : 'نموذج الارتفاع غير مثبت في حزمة الخرائط: لا ارتفاعات.'}
           </p>
 
           {rule && (

@@ -661,8 +661,13 @@ public class EmploymentContextResolver {
         if (added.org() != null || main == null && mainName == null) {
             return added;
         }
-        return mainUnit != null ? new Placement(mainUnit, UnitOrigin.SOURCE, null, statedName, true, false)
-                : new Placement(null, UnitOrigin.NONE, main, first(mainName, statedName), false);
+        if (mainUnit != null) {
+            return new Placement(mainUnit, UnitOrigin.SOURCE, null, statedName, true, false);
+        }
+        // neither unit is held here: the person's own unit is said as the directory states it, its main unit beside it (ADR-175);
+        // the number is the main unit's, so it goes only with the main unit's name
+        boolean both = statedName != null && mainName != null;
+        return new Placement(null, UnitOrigin.NONE, both ? null : main, first(statedName, mainName), false);
     }
 
     private Placement added(UUID person, String stated, String statedName, boolean configured) {

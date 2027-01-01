@@ -1,10 +1,6 @@
 package ae.mover.assistant;
 
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,9 +15,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import ae.mover.access.AccessContext;
 import ae.mover.audit.AuditService;
 import ae.mover.common.ApiException;
@@ -30,7 +23,7 @@ import ae.mover.security.IntegrationSettingsService;
 
 /**
  * «المساعد الذكي» (ADR-056, owner 20 Nov 2026): never a preprogrammed answer. The only answer the screen ever receives is
- * the one an OpenAI-compatible model produces from the OKF documents the person may see. If the model is off, unreachable
+ * the one the configured model produces from the OKF documents the person may see. If the model is off, unreachable
  * or busy, the service returns no answer — only the sources — and the UI says the assistant is not available. The model
  * settings (enabled, server, model name, API key, timeout) live in «إعدادات التكامل → المساعد الذكي»; the environment is
  * the fallback.
@@ -40,8 +33,6 @@ public class AssistantService {
 
     private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
     static final int MAX_QUESTION = 500;
-    private static final int MAX_REQUEST = 64 * 1024;
-    private static final int MAX_RESPONSE = 256 * 1024;
     // ADR-130 (owner, 30 Nov 2026: «it should only respond from OKF only»): no sentence is fixed in advance — the model writes
     // every reply from the attached «دليل تمركز» documents, including the one that says the guide does not cover a question.
     static final String SYSTEM = """
@@ -58,13 +49,13 @@ public class AssistantService {
     private final KnowledgeService knowledge;
     private final AuditService audit;
     private final IntegrationSettingsService integration;
-    private final ObjectMapper json = new ObjectMapper();
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final ModelServer server;
     private final Semaphore slots = new Semaphore(4);
     private volatile Instant checkedAt = Instant.EPOCH;
     private volatile boolean reachable;
 
-    public AssistantService(KnowledgeService knowledge, AuditService audit, IntegrationSettingsService integration) {
+    public AssistantService(KnowledgeService knowledge, AuditService audit, IntegrationSettingsService integration, ModelServer server) {
+        this.server = server;
         this.knowledge = knowledge;
         this.audit = audit;
         this.integration = integration;
@@ -75,14 +66,13 @@ public class AssistantService {
     }
 
     private boolean enabled(IntegrationSettingsService.Assistant c) {
-        return Boolean.TRUE.equals(c.enabled()) && c.baseUrl() != null && c.model() != null;
+        return Boolean.TRUE.equals(c.enabled()) && c.baseUrl() != null && !c.baseUrl().isBlank();
     }
 
-    private String baseUrl(IntegrationSettingsService.Assistant c) {
-        String u = c.baseUrl();
-        if (u == null) return null;
-        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
-        return u;
+    /** The name the server gives the model once it has answered; until then the one in the settings, if any. */
+    private String model(IntegrationSettingsService.Assistant c) {
+        ModelServer.Used u = server.used(c);
+        return u != null && u.model() != null ? u.model() : c.model();
     }
 
     private Duration timeout(IntegrationSettingsService.Assistant c) {
@@ -96,22 +86,14 @@ public class AssistantService {
         boolean enabled = enabled(c);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("enabled", enabled);
-        m.put("model", enabled ? c.model() : null);
+        m.put("model", enabled ? model(c) : null);
         if (enabled && Duration.between(checkedAt, Instant.now()).toSeconds() > 60) {
             checkedAt = Instant.now();
             try {
-                HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl(c) + "/models"))
-                        .timeout(Duration.ofSeconds(5)).GET();
-                if (c.apiKey() != null && !c.apiKey().isBlank()) {
-                    b.header("Authorization", "Bearer " + c.apiKey());
-                }
-                HttpResponse<Void> r = http.send(b.build(), HttpResponse.BodyHandlers.discarding());
-                reachable = r.statusCode() == 200;
-            } catch (IOException | InterruptedException | IllegalArgumentException e) {
+                reachable = server.alive(c, Duration.ofSeconds(5));
+            } catch (InterruptedException e) {
                 reachable = false;
-                if (e instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
+                Thread.currentThread().interrupt();
             }
         }
         m.put("reachable", enabled && reachable);
@@ -163,7 +145,7 @@ public class AssistantService {
             out = new Answer("OFF", null, hits, null, "BUSY");
         } else {
             try {
-                out = new Answer("MODEL", complete(q, hits, c, history), hits, c.model(), null);
+                out = new Answer("MODEL", complete(q, hits, c, history), hits, model(c), null);
             } catch (IOException | RuntimeException e) {
                 log.warn("assistant model call failed: {}", e.toString());
                 out = new Answer("OFF", null, hits, null, "UNREACHABLE");
@@ -201,6 +183,19 @@ public class AssistantService {
 
     String complete(String question, List<KnowledgeService.Hit> hits, IntegrationSettingsService.Assistant c, List<PriorTurn> history)
             throws IOException, InterruptedException {
+        try {
+            return say(question, hits, c, history);
+        } catch (ModelServer.Refused e) {
+            if (e.why != ModelServer.Why.TOO_LONG || hits.isEmpty()) {
+                throw e;
+            }
+            // a model with a small memory: the closest document alone
+            return say(question, hits.subList(0, 1), c, List.of());
+        }
+    }
+
+    private String say(String question, List<KnowledgeService.Hit> hits, IntegrationSettingsService.Assistant c, List<PriorTurn> history)
+            throws IOException, InterruptedException {
         StringBuilder docs = new StringBuilder();
         int n = 0;
         for (KnowledgeService.Hit h : hits) {
@@ -220,35 +215,6 @@ public class AssistantService {
             if (t.answer() != null && !t.answer().isBlank()) messages.add(Map.of("role", "assistant", "content", t.answer()));
         }
         messages.add(Map.of("role", "user", "content", user));
-        Map<String, Object> req = new LinkedHashMap<>();
-        req.put("model", c.model());
-        req.put("temperature", 0.1);
-        req.put("stream", false);
-        req.put("messages", messages);
-        byte[] body = json.writeValueAsBytes(req);
-        if (body.length > MAX_REQUEST) {
-            throw new IOException("request too large");
-        }
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl(c) + "/chat/completions"))
-                .timeout(timeout(c)).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body));
-        if (c.apiKey() != null && !c.apiKey().isBlank()) {
-            b.header("Authorization", "Bearer " + c.apiKey());
-        }
-        HttpResponse<byte[]> resp = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-        if (resp.statusCode() != 200) {
-            throw new IOException("model server answered " + resp.statusCode());
-        }
-        if (resp.body().length > MAX_RESPONSE) {
-            throw new IOException("response too large");
-        }
-        JsonNode root = json.readTree(resp.body());
-        String answer = root.path("choices").path(0).path("message").path("content").asText("").trim();
-        // strip the model's own reasoning tags (<think>, </think>) before anything else, then refuse an empty answer
-        answer = answer.replaceAll("(?s)<think>.*?</think>", "").trim();
-        if (answer.isEmpty()) {
-            throw new IOException("empty answer");
-        }
-        return answer;
+        return server.ask(c, messages, false, 0.1, timeout(c));
     }
 }

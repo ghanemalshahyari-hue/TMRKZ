@@ -222,13 +222,20 @@ function GlobalSearch() {
   const app = useApp();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
-  const [requests, setRequests] = useState<RestationingListItem[] | null>(null);
+  const [requests, setRequests] = useState<RestationingListItem[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const canRequests = !restriction('restationing', app.can, app.summaryOnly);
   useEffect(() => {
-    if (!open || requests || !canRequests) return;
-    api.restationingRequests().then(setRequests).catch(() => setRequests([]));
-  }, [open, requests, canRequests]);
+    // asked of the server as it is typed: any request of any year, by any part of its number (ADR-173)
+    if (!open || !canRequests || q.trim().length < 2) return setRequests([]);
+    let live = true;
+    const wait = setTimeout(() => {
+      Promise.all((['all', 'cancelled'] as const).map((chip) => api.requestBoard({ q: q.trim(), chip, size: 5 })))
+        .then((l) => live && setRequests(l.flatMap((p) => p.items).flatMap((i) => (i.source === 'stationing' ? [i.request] : [])).slice(0, 5)))
+        .catch(() => live && setRequests([]));
+    }, 250);
+    return () => (void (live = false), clearTimeout(wait));
+  }, [open, q, canRequests]);
   useEffect(() => {
     const close = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
     document.addEventListener('mousedown', close);
@@ -249,10 +256,9 @@ function GlobalSearch() {
     if (t.length < 2) return [];
     const has = (...s: (string | undefined)[]) => s.some((x) => x?.toLowerCase().includes(t));
     return [
-      ...(requests ?? []).filter((r) => has(r.number, r.requestingUnit.name)).slice(0, 5)
-        .map((r) => ({ kind: 'request' as const, id: r.id, title: r.number, sub: r.requestingUnit.name })),
-      ...app.orgs.filter((o) => has(o.name, o.code)).slice(0, 5).map((o) => ({ kind: 'unit' as const, id: o.id, title: o.name, sub: o.code })),
-      ...app.sites.filter((s) => has(s.name, s.code)).slice(0, 5).map((s) => ({ kind: 'site' as const, id: s.id, title: s.name, sub: s.code })),
+      ...requests.map((r) => ({ kind: 'request' as const, id: r.id, title: r.number, sub: r.requestingUnit.name })),
+      ...app.orgs.filter((o) => has(o.name, o.code)).slice(0, 5).map((o) => ({ kind: 'unit' as const, id: o.id, title: o.name, sub: app.orgs.find((x) => x.id === o.parentId)?.name ?? '' })),
+      ...app.sites.filter((s) => has(s.name, s.code)).slice(0, 5).map((s) => ({ kind: 'site' as const, id: s.id, title: s.name, sub: s.kind ?? '' })),
     ];
   }, [q, requests, app.orgs, app.sites]);
   const go = (h: Hit) => {
@@ -284,7 +290,7 @@ function GlobalSearch() {
             <button key={h.kind + h.id} role="option" className="tz-hit" onClick={() => go(h)}>
               <span className="tz-hit-kind">{KIND[h.kind]}</span>
               <b>{h.title}</b>
-              <small>{h.sub}</small>
+              {h.sub && <small>{h.sub}</small>}
             </button>
           ))}
         </div>
@@ -388,10 +394,10 @@ function IdentityMenu({ me, onLogout }: { me: Me; onLogout: () => void }) {
   }, []);
   return (
     <div className="tz-identity" ref={box}>
-      <button className="tz-avatar-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={me.displayName}>
+      <button className="tz-avatar-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={ranked({ name: me.displayName, rank: me.who?.rank })}>
         <span className="avatar" id="roleAvatar">{me.initials}</span>
         <span className="tz-identity-text">
-          <b className="identity-name">{me.displayName}</b>
+          <b className="identity-name">{ranked({ name: me.displayName, rank: me.who?.rank })}</b>
           <small>{me.primaryRole?.name ?? 'المستخدم'}</small>
         </span>
       </button>
@@ -403,7 +409,7 @@ function IdentityMenu({ me, onLogout }: { me: Me; onLogout: () => void }) {
           {me.primaryOrg && <small>{me.primaryOrg.name}</small>}
           <small className="tz-muted">المنطقة الزمنية: {me.timezone}</small>
           {!restriction('docs', app.can, app.summaryOnly) && (
-            <a role="menuitem" className="tz-menu-item" href="#docs">
+            <a role="menuitem" className="tz-menu-item" href="#docs" onClick={() => setOpen(false)}>
               <Icon name="download" />
               <span>التوثيق والتشغيل</span>
             </a>

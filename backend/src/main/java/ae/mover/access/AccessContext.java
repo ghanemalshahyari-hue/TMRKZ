@@ -29,6 +29,10 @@ public final class AccessContext {
 
         boolean forOrganization(AccessContext ctx, Permission p, UUID orgId);
 
+        /** Asks for many units together what {@link #forOrganization} asks for one, and remembers each answer. */
+        default void forOrganizations(AccessContext ctx, Permission p, Set<UUID> orgIds) {
+        }
+
         boolean everywhere(AccessContext ctx, Permission p);
 
         /** Refuses reading a request at this level unless OpenFGA agrees. */
@@ -81,6 +85,11 @@ public final class AccessContext {
             confirmed.put(key, known);
         }
         return known;
+    }
+
+    /** True when this second decision was already taken in this context. */
+    public boolean known(String key) {
+        return confirmed.containsKey(key);
     }
 
     public Actor actor() {
@@ -296,5 +305,16 @@ public final class AccessContext {
             return false;
         }
         return confirmer == null || confirmer.forOrganization(this, p, orgId);
+    }
+
+    /** Those of these units {@link #canFor} allows; the second decider is asked for them together, not one by one. */
+    public Set<UUID> canFor(Permission p, java.util.Collection<UUID> orgIds) {
+        Set<UUID> held = new java.util.HashSet<>(orgIds);
+        held.removeIf(o -> o == null || grants.stream().noneMatch(g -> g.has(p) && g.actsFor(o)));
+        if (confirmer != null && held.size() > 1) {
+            confirmer.forOrganizations(this, p, Set.copyOf(held));
+        }
+        held.removeIf(o -> !canFor(p, o));
+        return held;
     }
 }

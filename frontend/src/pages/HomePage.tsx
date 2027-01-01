@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
+import { ranked } from '../lib/people';
 import { homeEmpty } from '../lib/homeEmpty';
 import { api, type HomeCard, type OverviewItem } from '../api/client';
 import type { Notification, Permission, RequestHealthSummary, RestationingListItem, RestationingState, Site, StationingRecord, TaskItem } from '../api/types';
@@ -270,7 +271,7 @@ export function HomePage() {
   if (waiting.activate.length) attention.push({ count: waiting.activate.length, label: waiting.activate.length === 1 ? 'طلب معتمد ينتظر التفعيل' : 'طلبات معتمدة تنتظر التفعيل', href: to(waiting.activate, canRs ? '#restationing?filter=all' : undefined) });
   if (waiting.fyi.length) attention.push({ count: waiting.fyi.length, label: waiting.fyi.length === 1 ? 'طلب وصلك للعلم' : 'طلبات وصلتك للعلم', href: canRs ? to(waiting.fyi, '#restationing?filter=all') : '#requestAccess' });
   if ((role.isFinal || role.isOperations || role.isReviewer || role.isConfig) && oldReview > 0)
-    attention.push({ count: oldReview, label: (oldReview === 1 ? 'طلب' : 'طلبات') + ' قيد الاعتماد منذ أكثر من 24 ساعة', ids: [...oldReviewSites] });
+    attention.push({ count: oldReview, label: (oldReview === 1 ? 'طلب' : 'طلبات') + ' قيد الاعتماد منذ أكثر من 24 ساعة', ids: [...oldReviewSites], href: '#restationing?filter=all' });
   if ((role.isOperations || role.isConfig) && nearReturnStations.length > 0)
     attention.push({ count: nearReturnStations.length, label: 'مواقع بتمركز مؤقت يقترب موعد انتهائها', ids: nearReturnStations.map((c) => c.siteId) });
 
@@ -373,7 +374,7 @@ export function HomePage() {
               aria-expanded={mapTool === 'filters'} data-testid="home-map-filters" onClick={() => setMapTool((t) => (t === 'filters' ? null : 'filters'))}><Icon name="filter" /></button>
             <select className="tz-mapselect" aria-label="عرض حسب" value={mapFilter.view} data-testid="home-map-view"
               onChange={(e) => setMapFilter((f) => ({ ...f, view: e.target.value as HomeMapView }))}>
-              {(Object.keys(VIEW_LABEL) as HomeMapView[]).map((v) => <option key={v} value={v}>{VIEW_LABEL[v]}</option>)}
+              {(Object.keys(VIEW_LABEL) as HomeMapView[]).filter((v) => seesStationed || v === 'sites').map((v) => <option key={v} value={v}>{VIEW_LABEL[v]}</option>)}
             </select>
             {mapTool === 'layers' && (
               <div className="tz-dash-pop" role="group" aria-label="خلفية الخريطة" data-testid="home-map-layers-pop">
@@ -385,7 +386,7 @@ export function HomePage() {
             {mapTool === 'filters' && (
               <div className="tz-dash-pop" role="group" aria-label="الفلاتر" data-testid="home-map-filters-pop">
                 <b>المواقع المعروضة</b>
-                {SITE_KINDS.map((k) => (
+                {seesStationed && SITE_KINDS.map((k) => (
                   <label key={k} className="check-label"><input type="checkbox" checked={mapFilter.kinds.has(k)} onChange={() => toggleKind(k)} /> {KIND_LABEL[k]}</label>
                 ))}
                 <label className="check-label"><input type="checkbox" checked={mapFilter.attentionOnly}
@@ -464,7 +465,7 @@ function DashHeader({ app, role }: { app: ReturnType<typeof useApp>; role: strin
         <BrandMark size={60} />
         <div>
           <h1>منصة إدارة التمركز والمواقع والاعتمادات</h1>
-          <p>{app.me.displayName} · <b data-testid="dashboard-role">{role}</b>{app.me.primaryOrg ? ' · ' + app.me.primaryOrg.name : ''}</p>
+          <p>{ranked({ name: app.me.displayName, rank: app.me.who?.rank })} · <b data-testid="dashboard-role">{role}</b>{app.me.primaryOrg ? ' · ' + app.me.primaryOrg.name : ''}</p>
         </div>
       </div>
     </header>
@@ -502,7 +503,9 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
     const stations = current.filter((c) => c.siteId === s.id);
     const temp = stations.filter((c) => c.kind === 'TEMPORARY');
     const permanent = stations.length - temp.length;
-    const siteRequests: RestationingListItem[] = [];
+    // the requests in review of the units that stand on this site now — never the count of every site (1 Jan 2027)
+    const here = new Set(stations.map((c) => c.orgId));
+    const inReview = requests.filter((r) => REVIEW.includes(r.state) && here.has(r.requestingUnit.id)).length;
     return (
       <>
         <h3 className="tz-dash-side-head"><Icon name="pin" /> تفاصيل الموقع <button className="tz-link" type="button" onClick={onClear}>✕</button></h3>
@@ -510,8 +513,8 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
           <div className="tz-site-cover" aria-hidden><Icon name="building" /></div>
           <div className="tz-site-head">
             <b>{s.name}</b>
-            <small className="muted">{s.responsibleOrg?.name ?? '—'}{s.code ? ' · ' + s.code : ''}</small>
-            <span className={'pill ' + (stations.length > 0 ? 'green' : '')}>{stations.length > 0 ? 'متمركز حالياً' : 'بدون تمركز'}</span>
+            <small className="muted">{s.responsibleOrg?.name ?? '—'}</small>
+            {seesStationed && <span className={'pill ' + (stations.length > 0 ? 'green' : '')}>{stations.length > 0 ? 'متمركز حالياً' : 'بدون تمركز'}</span>}
           </div>
           {/* Owner, 21 Nov 2026: every chip on the site card is a map action — عدد المواقع zooms to this site, الوحدات
              المتمركزة filters the map to the sites that currently host units (permanent ∪ temporary), and طلبات قيد الاعتماد
@@ -520,7 +523,8 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
             <button type="button" className="tz-site-chip" data-testid="site-chip-sites" onClick={() => onShowOnMap(s.id)} title="تركيز الخريطة على هذا الموقع">
               <b>1</b><small>عدد المواقع</small>
             </button>
-            {(() => {
+            {/* who may not see the stationed units reads no count of them: a zero would be untrue (owner, 16 Dec 2026) */}
+            {seesStationed && (() => {
               const stationedSiteIds = [...new Set([...permanentSiteIds, ...temporarySiteIds])];
               return (
                 <button type="button" className={'tz-site-chip' + (filterActive(stationedSiteIds) ? ' is-active' : '')} data-testid="site-chip-units" onClick={() => onFilter(stationedSiteIds)} disabled={stationedSiteIds.length === 0} title="تصفية الخريطة على المواقع المتمركزة">
@@ -528,14 +532,14 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
                 </button>
               );
             })()}
-            <button type="button" className={'tz-site-chip' + (filterActive(reviewSiteIds) ? ' is-active' : '')} data-testid="site-chip-review" onClick={() => onFilter(reviewSiteIds)} disabled={reviewSiteIds.length === 0} title={reviewSiteIds.length > 0 ? 'تصفية الخريطة على مواقع الطلبات قيد الاعتماد' : 'لا توجد طلبات قيد الاعتماد'}>
-              <b>{ar(siteRequests.filter((r) => REVIEW.includes(r.state)).length)}</b><small>طلبات قيد الاعتماد</small>
-            </button>
+            {seesStationed && <button type="button" className={'tz-site-chip' + (filterActive(reviewSiteIds) ? ' is-active' : '')} data-testid="site-chip-review" onClick={() => onFilter(reviewSiteIds)} disabled={reviewSiteIds.length === 0} title={reviewSiteIds.length > 0 ? 'تصفية الخريطة على مواقع الطلبات قيد الاعتماد' : 'لا توجد طلبات قيد الاعتماد'}>
+              <b>{ar(inReview)}</b><small>طلبات قيد الاعتماد</small>
+            </button>}
           </div>
           {/* Owner, 21 Nov 2026: the per-site «ملخص الحالة» rows are now filter buttons too — a click narrows the map to the
              sites behind that status (not just this site), the same way as the no-selection summary. The current site stays
              highlighted while the filter is on so the person keeps their bearings. */}
-          <section><h4>ملخص الحالة</h4>
+          {seesStationed && <section><h4>ملخص الحالة</h4>
             <ul className="tz-site-rows">
               <li>
                 <button type="button" className={'tz-summary-row' + (filterActive(permanentSiteIds) ? ' is-active' : '')} data-testid="site-summary-permanent" onClick={() => onFilter(permanentSiteIds)} disabled={permanentSiteIds.length === 0} title="تصفية الخريطة على مواقع التمركز الدائم">
@@ -551,7 +555,7 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
                 {reviewSiteIds.length > 0 ? (
                   <button type="button" className={'tz-summary-row' + (filterActive(reviewSiteIds) ? ' is-active' : '')} data-testid="site-summary-review" onClick={() => onFilter(reviewSiteIds)} title="تصفية الخريطة على مواقع الطلبات قيد الاعتماد (علامتها خط منقّط)">
                     <span><i className="tz-dotted-dot" aria-hidden="true" /> طلبات إعادة تمركز نشطة</span>
-                    <span className="pill">{ar(siteRequests.filter((r) => REVIEW.includes(r.state)).length || reviewSiteIds.length)}</span>
+                    <span className="pill">{ar(inReview)}</span>
                   </button>
                 ) : (
                   <span className="tz-summary-row is-plain"><span>طلبات إعادة تمركز نشطة</span><span className="pill">لا توجد</span></span>
@@ -559,7 +563,7 @@ function ContextualPanel({ selection, siteById, requests, current, stationedUnit
               </li>
               {activeHighlight.length > 0 && <li><button type="button" className="tz-summary-clear" onClick={onClear}>إلغاء التصفية على الخريطة</button></li>}
             </ul>
-          </section>
+          </section>}
           <section><h4>إجراءات سريعة</h4>
             <div className="tz-site-actions">
               <button type="button" className="button primary" data-testid="site-show-on-map" onClick={() => onShowOnMap(s.id)}>عرض الموقع على الخريطة</button>

@@ -119,8 +119,6 @@ export function ResourceSettings({ site, onClose }: { site: SiteDetail; onClose:
                 <tr key={r.id}>
                   <td style={{ paddingInlineStart: 12 + depth(r) * 18 }}>
                     {r.name}
-                    <br />
-                    <span className="latin tiny muted">{r.code}</span>
                   </td>
                   <td>
                     <span className={'pill ' + (r.policy === 'EXCLUSIVE' ? '' : 'green')}>{r.policy === 'EXCLUSIVE' ? 'حصري' : 'مشترك'}</span>

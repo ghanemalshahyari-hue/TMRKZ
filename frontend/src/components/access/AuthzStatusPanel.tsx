@@ -4,8 +4,9 @@ import type { AuthzStatus } from '../../api/types';
 import { useApp } from '../../lib/app';
 import { fullTime } from '../../lib/dates';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
+import { askSure } from '../ask';
 
-/** State of the decision service (OpenFGA) and of the grant synchronisation, with a rebuild for global managers. */
+/** State of the decision service and of the grant synchronisation, with a rebuild for global managers. */
 export function AuthzStatusPanel({ global }: { global: boolean }) {
   const app = useApp();
   const [status, setStatus] = useState<AuthzStatus | null>(null);
@@ -22,7 +23,7 @@ export function AuthzStatusPanel({ global }: { global: boolean }) {
   useEffect(() => startVisibilityPoll({ load, intervalMs: 10_000 }), [app.revision]);
 
   const rebuild = async () => {
-    if (!confirm('تُبنى بيانات الصلاحيات من قاعدة البيانات في مخزن جديد ثم يُنتقل إليه. تستمر القرارات على المخزن الحالي حتى الانتقال. متابعة؟')) return;
+    if (!(await askSure('إعادة بناء بيانات الصلاحيات', { text: 'تُبنى من قاعدة البيانات في مخزن جديد ثم يُنتقل إليه. تستمر القرارات على المخزن الحالي حتى الانتقال.', ok: 'إعادة البناء' }))) return;
     setBusy(true);
     try {
       const s = await api.authzRebuild();
@@ -41,7 +42,7 @@ export function AuthzStatusPanel({ global }: { global: boolean }) {
   return (
     <section className="card padding">
       <div className="column-heading flex spread" style={{ padding: 0 }}>
-        <h3>خدمة قرارات الصلاحيات (OpenFGA)</h3>
+        <h3>خدمة قرارات الصلاحيات</h3>
         <span className={'pill ' + (ok ? 'green' : 'red')}>
           <i className="dot" />
           {!status.configured ? 'غير مهيأة — تُرفض الإجراءات الحساسة' : !status.reachable ? 'غير متاحة — تُرفض الإجراءات الحساسة' : ok ? 'تعمل' : 'تعمل مع خطأ مزامنة'}

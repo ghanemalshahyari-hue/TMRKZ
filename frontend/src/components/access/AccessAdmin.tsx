@@ -6,20 +6,16 @@ import {
   type AccessRightDef,
   type AccountCard,
   type DutyPermit,
-  type GrantBody,
   type ProvidingDepartment,
   type WorkspaceColumn,
   type WorkspaceMatrix,
   type WorkspacePerson,
   type WorkspaceUnit,
 } from '../../api/client';
-import type { GrantView } from '../../api/types';
 import { useApp } from '../../lib/app';
 import { dubaiISO, fullDate, todayDubai } from '../../lib/dates';
 import { Dialog, DialogHead, Icon } from '../ui';
-import { AVAILABILITY_LABEL, PERMIT_STATE, accountAction, availabilityState, canActivate, defaultRights, departmentName, rightsText } from './adminText';
-import { existingUnits } from './assign';
-import { UnitsDialog, type UnitChoice } from './UnitsDialog';
+import { AVAILABILITY_LABEL, PERMIT_STATE, accountAction, availabilityState, canActivate, departmentName, rightsText } from './adminText';
 
 type Unit = { id: string; name: string };
 
@@ -30,160 +26,6 @@ export function useRightsCatalogue(): AccessRightDef[] {
     api.rightsCatalogue().then(setList).catch(() => setList([]));
   }, []);
   return list;
-}
-
-// ---- «مسؤول إدارة الوصول والصلاحيات» ------------------------------------------------------------------------------
-
-/**
- * A grant of a role that manages access, as TNQL's access administration (ADR-059): this unit only or with its subordinate
- * units, the separate rights it carries, and an optional end. A manager who is not global delegates: never wider than
- * their own grant, never past its end; only the issuer or a global manager edits or withdraws it. The server checks it all.
- */
-export function AccessAdminDialog({
-  unit,
-  person,
-  column,
-  grant,
-  catalogue,
-  onClose,
-  onSaved,
-}: {
-  unit: Unit;
-  person: WorkspacePerson;
-  column: WorkspaceColumn;
-  grant?: GrantView;
-  catalogue: AccessRightDef[];
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const app = useApp();
-  // The initial scope comes from the existing grant through the same helper the ASSIGN cells use; a new grant starts
-  // on the current unit with «هذه الوحدة وما دونها» (BRANCH), matching the prior default.
-  const initial: UnitChoice[] = grant
-    ? existingUnits(grant)
-    : [{ id: unit.id, name: unit.name, mode: 'BRANCH', levels: [] }];
-  const [units, setUnits] = useState<UnitChoice[]>(initial);
-  const [picker, setPicker] = useState(false);
-  const [rights, setRights] = useState<string[]>(() => (grant ? grant.rights ?? catalogue.map((r) => r.key) : defaultRights(catalogue)));
-  const [until, setUntil] = useState(grant?.validTo ? grant.validTo.slice(0, 10) : '');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!grant && rights.length === 0 && catalogue.length) setRights(defaultRights(catalogue));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogue]);
-  const flip = (key: string) => setRights((r) => (r.includes(key) ? r.filter((x) => x !== key) : [...r, key]));
-  const save = async () => {
-    if (!units.length) {
-      app.toast('اختر وحدة واحدة على الأقل.');
-      return;
-    }
-    setBusy(true);
-    const body: GrantBody = {
-      personId: person.id,
-      organizationId: unit.id,
-      roleCode: column.code,
-      validFrom: dubaiISO(todayDubai()),
-      validTo: until ? dubaiISO(until) : null,
-      scope: {
-        mode: 'CUSTOM',
-        all: false,
-        targets: units.map((u) => ({
-          kind: 'ORGANIZATION',
-          id: u.id,
-          includeDescendants: u.mode !== 'ONE',
-          levels: u.mode === 'LEVELS' ? u.levels : undefined,
-        })),
-      },
-      rights,
-    };
-    try {
-      if (grant) await api.replaceGrant(grant.id, body, 'تعديل حقوق مسؤول الصلاحيات');
-      else await api.createGrant(body);
-      app.toast('حُفظ «' + column.name + '» لـ ' + person.displayName);
-      onSaved();
-      onClose();
-    } catch (e) {
-      app.toast((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const withdraw = async () => {
-    if (!grant) return;
-    const reason = await askReason('سحب «' + column.name + '»', { text: 'من ' + person.displayName + '. ما فُوِّض منه يُسحب معه.', ok: 'سحب' });
-    if (!reason) return;
-    try {
-      await api.endMembership(grant.id, reason);
-      app.toast('سُحبت المنحة');
-      onSaved();
-      onClose();
-    } catch (e) {
-      app.toast((e as Error).message);
-    }
-  };
-  return (
-    <Dialog open onClose={onClose} className="small-dialog">
-      <DialogHead eyebrow={column.name} title={person.displayName} small={'مسؤول إدارة الوصول والصلاحيات في «' + unit.name + '»'} onClose={onClose} />
-      <div className="dialog-content aa-form" data-testid="access-admin-dialog">
-        <fieldset className="aa-scope">
-          <legend>النطاق</legend>
-          {units.length === 0 ? (
-            <p className="aw-muted">لم تُحدد أي وحدة بعد.</p>
-          ) : (
-            <ul className="scope-targets" aria-label="الوحدات المحددة">
-              {units.map((u) => (
-                <li key={u.id}>
-                  <b>{u.name}</b>
-                  {' — '}
-                  <span>
-                    {u.mode === 'ONE' ? 'هذه الوحدة فقط' : u.mode === 'BRANCH' ? 'هذه الوحدة وما دونها' : 'مستويات محددة'}
-                  </span>
-                  {u.mode === 'LEVELS' && u.levels.length > 0 && <small> ({u.levels.join('، ')})</small>}
-                </li>
-              ))}
-            </ul>
-          )}
-          <button type="button" className="button compact" onClick={() => setPicker(true)} data-testid="aa-pick-units">
-            <Icon name="tree" /> اختر الوحدات والمستويات
-          </button>
-        </fieldset>
-        <fieldset className="aa-rights">
-          <legend>الحقوق ({rightsText(rights, catalogue.length)})</legend>
-          {catalogue.map((r) => (
-            <label key={r.key}>
-              <input type="checkbox" checked={rights.includes(r.key)} onChange={() => flip(r.key)} data-right={r.key} /> {r.label}
-            </label>
-          ))}
-        </fieldset>
-        <label className="field">
-          <span>حتى (اختياري)</span>
-          <input type="date" value={until} min={todayDubai()} onChange={(e) => setUntil(e.target.value)} aria-label="نهاية المنحة" />
-        </label>
-        <p className="aw-muted">التفويض لا يتجاوز منحتك: الحقوق نفسها أو أقل، وحتى نهايتها. «اعتماد نهائي لطلبات الصلاحيات» يمنح أيضاً الخطوة الأخيرة لطلبات الصلاحية في النطاق نفسه.</p>
-      </div>
-      <div className="dialog-actions">
-        <button className="button primary" disabled={busy} onClick={save} data-testid="aa-save">حفظ</button>
-        {grant && <button className="button danger" onClick={withdraw}>سحب المنحة</button>}
-        <button className="button" onClick={onClose}>إلغاء</button>
-      </div>
-      {picker && (
-        <UnitsDialog
-          roleName={column.name}
-          home={unit}
-          person={person.displayName}
-          finalApprover={false}
-          everything={false}
-          value={units}
-          requireUnit
-          onSave={(next) => {
-            setUnits(next);
-            setPicker(false);
-          }}
-          onClose={() => setPicker(false)}
-        />
-      )}
-    </Dialog>
-  );
 }
 
 // ---- «معتمد التوفر» chips --------------------------------------------------------------------------------------------
@@ -415,13 +257,13 @@ export function AccountCardDialog({ personId, catalogue, onClose, onChanged }: {
       <DialogHead eyebrow="بطاقة الحساب" title={card.displayName} small={card.employeeNo + (card.username ? ' · ' + card.username : '')} onClose={onClose} />
       <div className="dialog-content ac-card" data-testid="account-card">
         <div className="ac-flags">
-          <span className={'aa-state ' + (card.accessDisabled ? 'ended' : 'active')}>{card.accessDisabled ? 'موقوف' : 'حساب نشط'}</span>
+          <span className={'aa-state ' + (card.accessDisabled ? 'ended' : 'active')}>{card.canReinstate ? 'محذوف' : card.accessDisabled ? 'موقوف' : 'حساب نشط'}</span>
           <span className="aa-state">{card.source === 'HR' ? 'من الموارد البشرية' : 'حساب محلي'}</span>
           {card.hrUnavailable && <span className="aa-state issued">غائب حسب الموارد البشرية: {card.hrUnavailable}</span>}
           <span className="aa-state">{card.linked ? 'سجّل الدخول من قبل' : 'لم يسجّل الدخول بعد'}</span>
           {card.system && <span className="aa-state">حساب نظام</span>}
         </div>
-        {card.accessDisabledReason && <p className="aw-muted">سبب الإيقاف: {card.accessDisabledReason}</p>}
+        {card.accessDisabledReason && <p className="aw-muted">{card.canReinstate ? 'سبب الحذف' : 'سبب الإيقاف'}: {card.accessDisabledReason}</p>}
         {personFacts({ position: card.position, mainUnit: card.mainUnit, unit: card.unit }) || card.rank ? <><h4>بياناته</h4><p data-testid="account-facts">{[card.rank, personFacts({ position: card.position, mainUnit: card.mainUnit, unit: card.unit })].filter(Boolean).join(' · ')}</p></> : null}
         <h4>الوحدات</h4>
         <p>{card.units.map((u) => u.name + (u.how === 'HR' ? '' : u.how === 'ACTING' ? ' (بالإنابة)' : ' (مضاف)')).join('، ') || '—'}</p>
@@ -476,13 +318,13 @@ export function AccountCardDialog({ personId, catalogue, onClose, onChanged }: {
         <h4>سجل الحساب</h4>
         <ul className="ac-list ac-history">
           {card.history.map((h, i) => (
-            <li key={i}><span className="latin">{fullDate(h.at)}</span> · {accountAction(h.action)}{h.by ? ' · ' + h.by : ''}{h.reason ? ' — ' + h.reason : ''}</li>
+            <li key={i}><span className="latin">{fullDate(h.at)}</span> · {accountAction(h.action, h.label)}{h.by ? ' · ' + h.by : ''}{h.reason ? ' — ' + h.reason : ''}</li>
           ))}
           {card.history.length === 0 && <li className="aw-muted">لا أحداث.</li>}
         </ul>
       </div>
       <div className="dialog-actions">
-        {card.canEdit && (
+        {card.canEdit && !card.canReinstate && (
           <button className={'button ' + (card.accessDisabled ? 'primary' : '')} onClick={toggle} data-testid="ac-toggle">
             {card.accessDisabled ? 'تفعيل الحساب' : 'إيقاف الحساب'}
           </button>

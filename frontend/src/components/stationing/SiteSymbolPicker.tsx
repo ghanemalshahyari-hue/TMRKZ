@@ -102,12 +102,14 @@ function SymbolDialog({ value, userId, canCustom, onClose, onPick }: { value: st
     for (const h of hits) c[h.symbol.category] = (c[h.symbol.category] ?? 0) + 1;
     return c;
   }, [hits]);
+  // the words are looked for everywhere when the category chosen before holds none of them (1 Jan 2027)
+  const within = searching && cat && !counts[cat] ? null : cat;
   const popular = useMemo(() => {
     const own = Object.entries(memory.mem.uses).sort((a, b) => b[1] - a[1]).map(([k]) => k);
     return [...new Set([...own, ...POPULAR])].map((k) => byKey.get(k)).filter(Boolean).slice(0, 12) as SiteSymbol[];
   }, [memory.mem.uses, byKey]);
   const list: { symbol: SiteSymbol; via: string | null }[] = searching
-    ? hits.filter((h) => !cat || h.symbol.category === cat)
+    ? hits.filter((h) => !within || h.symbol.category === within)
     : tab === 'popular' ? popular.map((symbol) => ({ symbol, via: null }))
       : tab === 'fav' ? memory.mem.fav.map((k) => byKey.get(k)).filter(Boolean).map((symbol) => ({ symbol: symbol!, via: null }))
         : tab === 'recent' ? memory.mem.recent.map((k) => byKey.get(k)).filter(Boolean).map((symbol) => ({ symbol: symbol!, via: null }))
@@ -142,10 +144,10 @@ function SymbolDialog({ value, userId, canCustom, onClose, onPick }: { value: st
           {(searching || tab === 'all') && (
             <nav className="sym-cats" aria-label="التصنيفات">
               <b className="sym-cats-title">التصنيفات</b>
-              <button type="button" className={'sym-cat' + (!cat ? ' on' : '')} onClick={() => setCat(null)}>الكل <small>{searching ? hits.length : SITE_SYMBOLS.length}</small></button>
+              <button type="button" className={'sym-cat' + (!within ? ' on' : '')} onClick={() => setCat(null)}>الكل <small>{searching ? hits.length : SITE_SYMBOLS.length}</small></button>
               {SYMBOL_CATEGORIES.map((c) => {
                 const n = searching ? counts[c.key] ?? 0 : SITE_SYMBOLS.filter((s) => s.category === c.key).length;
-                return <button key={c.key} type="button" className={'sym-cat' + (cat === c.key ? ' on' : '')} data-cat={c.key} disabled={!n} onClick={() => setCat(c.key)}>{c.label} <small>{n}</small></button>;
+                return <button key={c.key} type="button" className={'sym-cat' + (within === c.key ? ' on' : '')} data-cat={c.key} disabled={!n} onClick={() => setCat(c.key)}>{c.label} <small>{n}</small></button>;
               })}
             </nav>
           )}

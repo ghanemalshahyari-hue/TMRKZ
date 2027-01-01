@@ -65,7 +65,7 @@ import ae.mover.common.Json;
 public class CertificateService {
 
     private static final Logger log = LoggerFactory.getLogger(CertificateService.class);
-    static final Set<String> TARGETS = Set.of("HTTPS", "DIRECTORY", "OIDC");
+    static final Set<String> TARGETS = Set.of("HTTPS", "DIRECTORY", "OIDC", "ASSISTANT");
     private static final Pattern SESSION = Pattern.compile("[0-9]{8}T[0-9]{6}-[0-9a-f]{8}");
     private static final Set<String> WORKER_FINAL = Set.of("APPLIED", "APPLIED_INACTIVE", "FAILED_ROLLED_BACK", "RESTORED", "REJECTED", "ERROR");
     private static final Set<String> FINAL = Set.of("APPLIED", "APPLIED_INACTIVE", "FAILED_ROLLED_BACK", "RESTORED", "REJECTED", "ERROR",
@@ -204,7 +204,7 @@ public class CertificateService {
                 stores.add(view);
             }
         }
-        for (String kind : List.of("DIRECTORY", "OIDC")) {
+        for (String kind : List.of("DIRECTORY", "OIDC", "ASSISTANT")) {
             Map<String, Object> st = new LinkedHashMap<>();
             st.put("id", kind);
             st.put("saved", settings.holdsTrust(kind));
@@ -267,15 +267,40 @@ public class CertificateService {
             out.put("addresses", List.of());
             return out;
         }
+        return told(out, DirectoryProbe.run(p), java.net.URI.create(p.url()).getHost(), "الدليل");
+    }
+
+    /**
+     * The same for the model server of «المساعد الذكي» (ADR-174), at the address in the form (or the one in force): no key and no
+     * question is sent. Trusting the certificate offered is the ordinary check and explicit application, target ASSISTANT.
+     */
+    public Map<String, Object> probeAssistant(AccessContext ctx, String baseUrl) {
+        require(ctx);
+        String url = baseUrl == null || baseUrl.isBlank() ? settings.assistant().baseUrl() : baseUrl;
+        url = ae.mover.assistant.ModelServer.withScheme(url);
+        java.net.URI u;
+        try {
+            u = java.net.URI.create(url == null ? "" : url);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.validation("عنوان خادم النموذج غير صحيح.");
+        }
+        if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null) {
+            throw ApiException.validation("تُفحص الشهادة لعنوان يبدأ بـ https:// .");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("configured", true);
+        return told(out, settings.probeModel(url, null), u.getHost(), "خادم النموذج");
+    }
+
+    private Map<String, Object> told(Map<String, Object> out, List<DirectoryProbe.Address> found, String server, String who) {
         Instant now = clock.instant();
-        List<DirectoryProbe.Address> found = DirectoryProbe.run(p);
         long good = found.stream().filter(DirectoryProbe.Address::ok).count();
         long down = found.stream().filter(a -> "UNREACHABLE".equals(a.reason())).count();
         boolean ok = good > 0 && good + down == found.size(); // an address that does not answer is told, not a refusal
         out.put("ok", ok);
-        out.put("server", java.net.URI.create(p.url()).getHost());
-        out.put("message", ok ? "الاتصال المؤمَّن بالدليل سليم" + (down > 0 ? "؛ لا يرد من عناوينه " + down + "." : good > 1 ? " مع خوادمه كلها (" + good + ")." : ".")
-                : good > 0 ? "بعض خوادم الدليل مقبول وبعضها مرفوض (" + good + " من " + found.size() + ")؛ لذلك ينجح الاتصال مرة ويفشل مرة."
+        out.put("server", server);
+        out.put("message", ok ? "الاتصال المؤمَّن بـ" + who + " سليم" + (down > 0 ? "؛ لا يرد من عناوينه " + down + "." : good > 1 ? " مع خوادمه كلها (" + good + ")." : ".")
+                : good > 0 ? "بعض عناوين " + who + " مقبول وبعضها مرفوض (" + good + " من " + found.size() + ")؛ لذلك ينجح الاتصال مرة ويفشل مرة."
                 : found.stream().filter(a -> !"UNREACHABLE".equals(a.reason())).findFirst().or(() -> found.stream().findFirst())
                         .map(DirectoryProbe.Address::message).orElse("لم يُجرَّب أي عنوان."));
         out.put("addresses", found.stream().map(a -> DirectoryProbe.view(a, now)).toList());
@@ -295,7 +320,7 @@ public class CertificateService {
         require(ctx);
         String target = in == null || in.target() == null ? "" : in.target().trim().toUpperCase(Locale.ROOT);
         if (!TARGETS.contains(target)) {
-            throw ApiException.validation("اختر الخدمة: شهادة https للخادم، أو ثقة الدليل المؤسسي، أو ثقة Keycloak.");
+            throw ApiException.validation("اختر الخدمة: شهادة https للخادم، أو ثقة الدليل المؤسسي، أو ثقة Keycloak، أو ثقة خادم النموذج.");
         }
         String mode = in.mode() == null ? "ADD" : in.mode().trim().toUpperCase(Locale.ROOT);
         if (!Set.of("ADD", "REPLACE").contains(mode)) {
@@ -440,7 +465,7 @@ public class CertificateService {
 
     private Staged trust(String kind, String mode, CertificateInspector.Parsed parsed, List<Map<String, Object>> checks, Map<String, Object> plan,
                          Instant now) {
-        String label = "DIRECTORY".equals(kind) ? "الدليل المؤسسي" : "Keycloak المؤسسة";
+        String label = "DIRECTORY".equals(kind) ? "الدليل المؤسسي" : "ASSISTANT".equals(kind) ? "خادم النموذج" : "Keycloak المؤسسة";
         if (parsed.key() != null) {
             add(checks, "PRIVATE_KEY", "FAIL", "في الملفات مفتاح خاص؛ ثقة " + label + " تحتاج شهادات الجهات المصدرة وحدها، ولا يُحفظ المفتاح.");
         }
@@ -523,6 +548,15 @@ public class CertificateService {
             LdapProperties p = settings.savedDirectoryWith(pem);
             DirectoryAuthenticator.TestResult r = directory.test(p, null, null);
             return new Probe(r.ok(), r.message());
+        }
+        if ("ASSISTANT".equals(kind)) {
+            String url = ae.mover.assistant.ModelServer.withScheme(settings.assistant().baseUrl());
+            if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+                return new Probe(false, "عنوان خادم النموذج المحفوظ لا يبدأ بـ https:// .");
+            }
+            List<DirectoryProbe.Address> all = settings.probeModel(url, pem == null ? "" : pem);
+            DirectoryProbe.Address said = all.stream().filter(a -> !a.ok()).findFirst().orElse(all.get(0));
+            return new Probe(said.ok(), said.message());
         }
         OidcProperties.Provider p = settings.savedOidcProvider();
         OidcClient.Probe r = oidc.probe(p, settings.sslFor(pem), 6000);

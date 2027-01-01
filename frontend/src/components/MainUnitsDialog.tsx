@@ -67,7 +67,7 @@ export function MainUnitsDialog({ onClose, onOpen }: { onClose: () => void; onOp
           {result?.found.map((u) => (
             <li key={u.id} data-testid="main-units-row" data-main={u.main}>
               <span>
-                <b>{u.name}</b> <span className="latin tiny muted">{u.number ?? u.code}</span>
+                <b>{u.name}</b>{u.number && !/[A-Za-z]/.test(u.number) && <span className="tiny muted"> {u.number}</span>}
                 {u.path && <small>{u.path}</small>}
                 <small className={u.main ? 'mu-yes' : undefined}>{u.main ? '✓ ' : ''}{said(u)}{!u.active && ' · متوقفة'}</small>
               </span>

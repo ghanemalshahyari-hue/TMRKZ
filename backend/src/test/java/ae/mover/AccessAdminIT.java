@@ -194,6 +194,9 @@ class AccessAdminIT extends IntegrationTest {
         assertThat(card.path("canEditProfile").asBoolean()).as("an HR record is edited in HR").isFalse();
         assertThat(m.put("/access/workspace/people/" + hrA1 + "/active", Map.of("active", false, "reason", "انتقال مؤقت")).status()).isEqualTo(200);
         assertThat(login("hra1").get("/me").body().path("grants").toString()).as("switched off: nothing held").doesNotContain(viewer);
+        assertThat(login("hra1").get("/access-requests/mine").body().path("stopped").asBoolean()).isTrue();
+        assertThat(login("hra1").post("/access-requests", Map.of("roles", List.of(viewer), "reason", "عمل")).body().toString())
+                .as("a stopped account asks for nothing (ADR-175)").contains("ACCOUNT_STOPPED");
         assertThat(m.put("/access/workspace/people/" + hrA1 + "/active", Map.of("active", true)).status()).isEqualTo(200);
         assertThat(login("hra1").get("/me").body().path("grants").toString()).contains(viewer);
         assertThat(m.put("/access/workspace/people/" + hrA1 + "/profile", Map.of("displayName", "اسم آخر")).status()).isEqualTo(403);
@@ -210,6 +213,8 @@ class AccessAdminIT extends IntegrationTest {
         Res retired = login("admin").post("/access/workspace/people/" + local + "/retire", Map.of("reason", "انتهى العمل"));
         assertThat(retired.status()).isEqualTo(200);
         assertThat(retired.body().path("accessDisabled").asBoolean()).isTrue();
+        assertThat(login("admin").get("/access/workspace/people/" + local).body().path("history").findValuesAsText("label"))
+                .as("the account's record is read in Arabic, never as a code (ADR-175)").isNotEmpty().allMatch(l -> !l.matches(".*[A-Z]{3,}.*"));
         assertThat(jdbc.sql("select count(*) from unit_member where person_id = :p and ended_at is null").param("p", local).query(Long.class).single()).isZero();
     }
 
@@ -259,5 +264,102 @@ class AccessAdminIT extends IntegrationTest {
         assertThat(st.via()).as("not inherited from the unit above while its own approver is only away").isEqualTo(Stations.Via.EXPLICIT);
         jdbc.sql("update person set hr_unavailable = null where id = :p").param("p", hrA1).update();
         assertThat(stations.of(approver, orgA1).people()).contains(hrA1);
+    }
+
+    @Test
+    @DisplayName("AA-9: as «تنقل»: a unit's access manager gives themselves what they may give, nothing else, nowhere else; never their own appointment")
+    void managerGivesThemselves() {
+        String uam = "UNIT_ACCESS_MANAGER";
+        String before = jdbc.sql("select array_to_string(grantable_roles, ',') from role_def where code = :c").param("c", uam).query(String.class).optional().orElse(null);
+        jdbc.sql("""
+                insert into role_def(code, name, permissions, scope, summary_only, system, sort_order, grantable_roles)
+                values (:c, 'مدير صلاحيات الوحدة', '{MANAGE_ACCESS,REVIEW}', 'ORGANIZATION', false, false, 106, string_to_array(:g, ','))
+                on conflict (code) do update set grantable_roles = excluded.grantable_roles""")
+                .param("c", uam).param("g", viewer + "," + approver).update();
+        try {
+            Map<String, Object> g = grant(hrA, orgA, uam, List.of("LOOKUP", "GRANT", "DELEGATE"), null);
+            g.put("gives", List.of(viewer));
+            assertThat(login("admin").post("/memberships", g).status()).isEqualTo(200);
+            Api a = login("hra");
+            Res own = a.post("/memberships", grant(hrA, orgA, viewer, null, null));
+            assertThat(own.status()).as(own.toString()).isEqualTo(200);
+            assertThat(a.post("/memberships", grant(hrA, orgA, approver, null, null)).status()).as("not given to them to give").isEqualTo(403);
+            assertThat(a.post("/memberships", grant(hrA, orgB, viewer, null, null)).status()).as("outside their units").isGreaterThanOrEqualTo(400);
+            assertThat(a.post("/memberships", grant(hrA, orgA1, uam, List.of("GRANT"), null)).status()).as("no appointment of oneself").isEqualTo(403);
+        } finally {
+            if (before != null) {
+                jdbc.sql("update role_def set grantable_roles = string_to_array(:g, ',') where code = :c").param("g", before).param("c", uam).update();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("AA-8: as «تنقل»: what a manager may give is chosen on appointing and enforced; one appointment a unit; delegation by the ticked right only, never wider")
+    void managersAsTanaqul() {
+        String uam = "UNIT_ACCESS_MANAGER";
+        String before = jdbc.sql("select array_to_string(grantable_roles, ',') from role_def where code = :c").param("c", uam).query(String.class).optional().orElse(null);
+        jdbc.sql("""
+                insert into role_def(code, name, permissions, scope, summary_only, system, sort_order, grantable_roles)
+                values (:c, 'مدير صلاحيات الوحدة', '{MANAGE_ACCESS,REVIEW}', 'ORGANIZATION', false, false, 106, string_to_array(:g, ','))
+                on conflict (code) do update set grantable_roles = excluded.grantable_roles""")
+                .param("c", uam).param("g", viewer + "," + approver).update();
+        try {
+            Api admin = login("admin");
+            List<String> rights = List.of("LOOKUP", "GRANT", "DELEGATE");
+            Map<String, Object> g = grant(hrA, orgA, uam, List.of(), null);
+            assertThat(admin.post("/memberships", g).status()).as("no right at all").isEqualTo(400);
+            g.put("rights", rights);
+            g.put("gives", List.of());
+            assertThat(admin.post("/memberships", g).status()).as("gives nothing").isEqualTo(400);
+            g.put("gives", List.of(mgrRole));
+            assertThat(admin.post("/memberships", g).status()).as("outside the published policy").isEqualTo(400);
+            g.put("gives", List.of(viewer));
+            assertThat(admin.post("/memberships", g).status()).isEqualTo(200);
+            Res twice = admin.post("/memberships", g);
+            assertThat(twice.status()).isEqualTo(400);
+            assertThat(String.valueOf(twice.body())).contains("بالفعل");
+
+            Api a = login("hra");
+            assertThat(a.post("/memberships", grant(hrA1, orgA1, viewer, null, null)).status()).as("on the list").isEqualTo(200);
+            Res unlisted = a.post("/memberships", grant(hrA1, orgA1, approver, null, null));
+            assertThat(unlisted.status()).as("the policy allows it, the appointment does not").isEqualTo(403);
+            assertThat(String.valueOf(unlisted.body())).contains("ليست ضمن");
+
+            JsonNode seen = a.get("/access/workspace/units/" + orgA1 + "/managers").body();
+            assertThat(seen.path("offer").path("gives")).hasSize(1);
+            assertThat(seen.path("offer").path("rights")).hasSize(3);
+            assertThat(seen.path("managers").findValuesAsText("personId")).as("who is above the unit is shown, the reader too").contains(hrA.toString());
+            for (JsonNode r : seen.path("managers")) {
+                assertThat(r.path("canEdit").asBoolean()).as("nobody they appointed is there yet").isFalse();
+            }
+            Map<String, Object> d = grant(hrA1, orgA1, uam, List.of("GRANT"), null);
+            d.put("gives", List.of(approver));
+            assertThat(a.post("/memberships", d).status()).as("a list wider than their own").isEqualTo(403);
+            d.remove("gives");
+            assertThat(a.post("/memberships", d).status()).as("the ticked right is enough").isEqualTo(200);
+            UUID child = membershipOf(hrA1, uam);
+            assertThat(jdbc.sql("select array_to_string(grantable_roles, ',') from membership where id = :id").param("id", child).query(String.class).single())
+                    .as("the delegating manager's list is carried").isEqualTo(viewer);
+            JsonNode after = a.get("/access/workspace/units/" + orgA1 + "/managers").body().path("managers");
+            assertThat(after.get(after.size() - 1).path("personId").asText()).as("the farthest above first").isEqualTo(hrA1.toString());
+            assertThat(after.get(after.size() - 1).path("canEdit").asBoolean()).isTrue();
+            assertThat(login("hra1").get("/access/workspace/units/" + orgA1 + "/managers").body().path("offer").isNull()).as("no right to appoint").isTrue();
+            assertThat(login("hra1").get("/access/workspace/units/" + orgB + "/managers").status()).isEqualTo(404);
+
+            JsonNode places = admin.get("/access/workspace/units/" + orgA + "/manager-places?personId=" + hrA2).body();
+            assertThat(places.findValuesAsText("kind")).contains("OWN", "ABOVE").doesNotContain("OPEN");
+            assertThat(admin.get("/access/workspace/units/" + orgB + "/manager-places?personId=" + hrA2).body().findValuesAsText("kind")).contains("OWN", "OPEN");
+            assertThat(a.get("/access/workspace/units/" + orgA1 + "/manager-places?personId=" + hrA2).body().findValuesAsText("id"))
+                    .as("inside the reach only").containsExactly(orgA.toString(), orgA1.toString());
+
+            // moved to a unit that no longer holds the child's: the child ends with the change
+            Map<String, Object> moved = grant(hrA, orgB, uam, rights, null);
+            assertThat(admin.post("/access/grants/" + membershipOf(hrA, uam) + "/replace", Map.of("grant", moved, "reason", "نقل")).status()).isEqualTo(200);
+            assertThat(membershipOf(hrA1, uam)).isNull();
+        } finally {
+            if (before != null) {
+                jdbc.sql("update role_def set grantable_roles = string_to_array(:g, ',') where code = :c").param("g", before).param("c", uam).update();
+            }
+        }
     }
 }

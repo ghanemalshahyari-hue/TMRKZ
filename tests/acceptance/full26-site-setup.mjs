@@ -143,7 +143,7 @@ try {
   await button(p, '2D').click();
   await p.waitForTimeout(1500);
   await p.getByTestId('setup-save').click();
-  const code = (await p.getByTestId('made-code').innerText({ timeout: 30000 })).trim();
+  const code = await p.getByTestId('made-site').getAttribute('data-code', { timeout: 30000 });
   result.code = code;
   result.units = await p.getByTestId('made-units').innerText().catch(() => '');
   ok(/^S-\d{4,}$/.test(code), 'SETUP-UI-07', 'حُفظ في حفظة واحدة، برمز تلقائي', code + ' · ' + result.units);

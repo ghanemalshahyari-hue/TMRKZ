@@ -1,0 +1,3 @@
+[{"name":"b-parts","file":"parts.mjs"},{"name":"b-files","file":"file-reading.mjs"},{"name":"b-trial","file":"policy-trial.mjs"},
+{"name":"b-setupnew","file":"full-scenes.mjs","env":{"ONLY":"^setup-new$"}},{"name":"b-setupagain","file":"full-scenes.mjs","env":{"ONLY":"^setup-again$"}},{"name":"b-deleteask","file":"full-scenes.mjs","env":{"ONLY":"^delete-ask$"}},
+{"name":"b-homemap","file":"full-scenes.mjs","env":{"ONLY":"^home-map$"}}]

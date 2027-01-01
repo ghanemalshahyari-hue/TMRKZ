@@ -248,7 +248,7 @@ export function RequestDocument({
                 <span className="document-boundaries">
                   نسخ الحدود في المستند:{' '}
                   {sig.boundaryVersions
-                    .map((b) => b.siteCode + ' — ' + (b.type === 'Polygon' || b.type === 'MultiPolygon' ? 'الإصدار ' + b.version : 'غير مسجلة'))
+                    .map((b) => (app.sites.find((s) => s.code === b.siteCode)?.name ?? 'موقع') + ' — ' + (b.type === 'Polygon' || b.type === 'MultiPolygon' ? 'الإصدار ' + b.version : 'غير مسجلة'))
                     .join('، ')}
                 </span>
               </>

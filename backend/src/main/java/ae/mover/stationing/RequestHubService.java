@@ -34,6 +34,8 @@ public class RequestHubService {
     /** A unit stationed nowhere: its initial stationing is recorded with its site in «تهيئة المواقع» (ADR-076, ADR-078). */
     static final String NOT_STATIONED = "لا تمركز حالي للوحدة؛ يُسجَّل تمركزها الأولي من «تهيئة المواقع».";
 
+    static final String NO_STATIONED_UNIT = "لا وحدة ضمن صلاحيتك متمركزة في موقع الآن؛ يُسجَّل تمركزها المبدئي من «تهيئة المواقع».";
+
     private final JdbcClient jdbc;
     private final Json json;
     private final RestationingChecks checks;
@@ -41,9 +43,10 @@ public class RequestHubService {
     private final StationingRegister register;
     private final AccessRequestService access;
     private final OperationalPostureReadModel posture;
+    private final RequestBoardService board;
 
     public RequestHubService(JdbcClient jdbc, Json json, RestationingChecks checks, RestationingService requests, StationingRegister register,
-                             AccessRequestService access, OperationalPostureReadModel posture) {
+                             AccessRequestService access, OperationalPostureReadModel posture, RequestBoardService board) {
         this.jdbc = jdbc;
         this.json = json;
         this.checks = checks;
@@ -51,6 +54,7 @@ public class RequestHubService {
         this.register = register;
         this.access = access;
         this.posture = posture;
+        this.board = board;
     }
 
     // ---- eligibility -------------------------------------------------------------------------------------------
@@ -94,55 +98,48 @@ public class RequestHubService {
         return out;
     }
 
-    /** How many units the hub describes one by one (the per-unit state and actions are bulk-read for these only). */
-    static final int HUB_UNITS = 300;
-
     /**
-     * The units the hub lists (ADR-103). Before, the first {@value #HUB_UNITS} of the reach in tree order — so with a large
-     * reach (the VM's 23,674 units) a stationed unit further down, the only kind a deployment-area or re-stationing request is
-     * made for, was never offered. Now every unit holding a stationing now and the units above it in the list come first,
-     * then the others in tree order while room remains; the tree order of the result is kept.
+     * The units the hub lists (ADR-170): those stationed somewhere now that this person may ask for, never the whole
+     * organisation; and, marked {@code above}, the units over them that are the person's too, which the screens do not list but
+     * use to find the one unit that asks for several. Read from the register outwards, so the size of the organisation costs
+     * nothing.
      */
-    private List<Map<String, Object>> offered(List<Map<String, Object>> all, Instant now) {
-        if (all.size() <= HUB_UNITS) {
-            return all;
-        }
-        Map<String, String> parent = new HashMap<>();
-        for (Map<String, Object> u : all) {
-            parent.put(u.get("id").toString(), u.get("parentId") == null ? null : u.get("parentId").toString());
-        }
-        Set<UUID> ids = new java.util.LinkedHashSet<>();
-        parent.keySet().forEach(id -> ids.add(UUID.fromString(id)));
-        Set<String> keep = new HashSet<>();
-        posture.unitState(ids, now).forEach((id, row) -> {
-            for (String at = row.stationingId() == null ? null : id.toString(); at != null && parent.containsKey(at) && keep.add(at); ) {
-                at = parent.get(at);
-            }
-        });
-        int room = Math.max(0, HUB_UNITS - keep.size());
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> u : all) {
-            if (keep.contains(u.get("id").toString())) {
-                out.add(u);
-            } else if (room > 0) {
-                out.add(u);
-                room--;
-            }
-        }
+    private List<Map<String, Object>> stationedUnits(AccessContext ctx, Instant now) {
+        Map<UUID, Boolean> found = new LinkedHashMap<>();
+        jdbc.sql("""
+                with recursive here as (
+                  select distinct s.organization_id as id from org_stationing s
+                   where s.valid_from <= :now and (s.valid_to is null or s.valid_to > :now) and s.start_held_at is null),
+                up(id, parent_id, path) as (
+                  select o.id, o.parent_id, array[o.id] from organization o join here h on h.id = o.id
+                  union all
+                  select o.id, o.parent_id, up.path || o.id from organization o join up on o.id = up.parent_id where not o.id = any(up.path))
+                select distinct o.id, exists (select 1 from here h where h.id = o.id) as stationed
+                  from up join organization o on o.id = up.id where o.status = 'ACTIVE'""")
+                .param("now", Db.ts(now)).query((rs, n) -> found.put(Db.uuid(rs, "id"), rs.getBoolean("stationed"))).list();
+        Set<UUID> mine = new HashSet<>();
+        CREATE.forEach(p -> mine.addAll(ctx.canFor(p, found.keySet())));
+        found.keySet().retainAll(mine);
+        List<Map<String, Object>> out = requests.unitTree(found.keySet());
+        out.forEach(u -> u.put("above", !found.get(UUID.fromString(u.get("id").toString()))));
         return out;
     }
 
-    /** «طلب جديد»: the cards this person has, and for each unit in reach where it stands and what may be asked. */
+    /** The unit a «طلب اعتماد موقع» is made for: where the person's own right was given, or the head of the organisation. */
+    private UUID registeringUnit(AccessContext ctx) {
+        return ctx.grants().stream().filter(g -> g.has(Permission.REQUEST_SITE_REGISTRATION) && g.orgId() != null
+                        && ctx.canFor(Permission.REQUEST_SITE_REGISTRATION, g.orgId())).map(ae.mover.access.Grant::orgId).findFirst()
+                .or(() -> jdbc.sql("select id from organization where parent_id is null and status = 'ACTIVE' order by name").query(UUID.class).list()
+                        .stream().filter(u -> ctx.canFor(Permission.REQUEST_SITE_REGISTRATION, u)).findFirst()).orElse(null);
+    }
+
+    /** «طلب جديد»: the cards this person has, and for each stationed unit of theirs what may be asked. */
     public Map<String, Object> hub(AccessContext ctx, Instant now) {
-        Set<UUID> reach = new HashSet<>();
-        CREATE.forEach(p -> reach.addAll(requests.reach(ctx, p)));
-        // ADR-103: a retired unit is never asked for; it took a place in the list before
-        List<Map<String, Object>> all = requests.unitTree(requests.active(reach));
-        List<Map<String, Object>> capped = offered(all, now);
+        List<Map<String, Object>> listed = stationedUnits(ctx, now);
         // Bulk the per-unit state, site reference and open-DEPLOYMENT_AREAS request in three fixed queries, instead
         // of running up to five statements per unit inside the loop (ADR-094).
         java.util.LinkedHashSet<UUID> unitIds = new java.util.LinkedHashSet<>();
-        for (Map<String, Object> u : capped) {
+        for (Map<String, Object> u : listed) {
             unitIds.add(UUID.fromString(u.get("id").toString()));
         }
         Map<UUID, OperationalPostureReadModel.UnitRow> state = posture.unitState(unitIds, now);
@@ -158,8 +155,8 @@ public class RequestHubService {
                         List.of(RestationingChecks.DEPLOYMENT_AREAS));
         // the areas in force of each unit: a unit holding one area asks for the other alone (owner, 29 Nov 2026)
         Map<UUID, List<Map<String, Object>>> areasInForce = checks.activeAreasOf(unitIds);
-        List<Map<String, Object>> units = new ArrayList<>(capped.size());
-        for (Map<String, Object> u : capped) {
+        List<Map<String, Object>> units = new ArrayList<>(listed.size());
+        for (Map<String, Object> u : listed) {
             UUID id = UUID.fromString(u.get("id").toString());
             OperationalPostureReadModel.UnitRow row = state.get(id);
             OperationalPostureReadModel.UnitOpenRequest open = openDeploy.get(id);
@@ -174,41 +171,31 @@ public class RequestHubService {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("units", units);
-        out.put("unitsTotal", all.size());
-        out.put("unitsShown", units.size());
+        out.put("unitsTotal", units.stream().filter(u -> !Boolean.TRUE.equals(u.get("above"))).count());
         List<Map<String, Object>> cards = new ArrayList<>();
         Map<String, Object> mine = access.mine(ctx);
         boolean accessOpen = ((List<?>) mine.get("requests")).stream().anyMatch(r -> Set.of("SUBMITTED", "RETURNED").contains(String.valueOf(((Map<?, ?>) r).get("status"))));
         boolean accessReady = Boolean.TRUE.equals(mine.get("available"));
         cards.add(action("ACCESS_REQUEST", accessReady && !accessOpen,
                 !accessReady ? "لم يُفعَّل بعد مسار طلب الصلاحيات؛ راجع مدير النظام." : "لديك طلب صلاحية مفتوح.", null));
-        for (String kind : List.of("SITE_REGISTRATION", "DEPLOYMENT_AREAS", "RESTATIONING")) {
-            List<Map<String, Object>> offered = units.stream().flatMap(u -> ((List<?>) u.get("actions")).stream()).map(x -> (Map<String, Object>) cast(x))
-                    .filter(x -> kind.equals(x.get("action"))).toList();
-            if (offered.isEmpty()) {
-                continue; // the person does not hold this right: no card at all
+        // a right the person does not hold has no card at all
+        if (ctx.has(Permission.REQUEST_SITE_REGISTRATION)) {
+            UUID asks = registeringUnit(ctx);
+            Map<String, Object> card = action("SITE_REGISTRATION", asks != null, "لا وحدة نشطة ضمن صلاحيتك.", null);
+            card.put("unit", asks == null ? null : asks.toString());
+            cards.add(card);
+        }
+        if (ctx.has(Permission.CREATE_RESTATIONING)) {
+            for (String kind : List.of("DEPLOYMENT_AREAS", "RESTATIONING")) {
+                List<Map<String, Object>> offered = units.stream().filter(u -> !Boolean.TRUE.equals(u.get("above")))
+                        .flatMap(u -> ((List<?>) u.get("actions")).stream()).map(x -> (Map<String, Object>) cast(x))
+                        .filter(x -> kind.equals(x.get("action"))).toList();
+                boolean allowed = offered.stream().anyMatch(x -> Boolean.TRUE.equals(x.get("allowed")));
+                cards.add(action(kind, allowed, offered.isEmpty() ? NO_STATIONED_UNIT : String.valueOf(offered.get(0).get("reason")), null));
             }
-            boolean allowed = offered.stream().anyMatch(x -> Boolean.TRUE.equals(x.get("allowed")));
-            if (!allowed && "RESTATIONING".equals(kind) && all.size() > units.size()) {
-                // the list holds the first units only; a re-stationing may be asked for any stationed unit in reach (a system
-                // administrator reaches every unit, ADR-073)
-                allowed = anyStationed(requests.reach(ctx, Permission.CREATE_RESTATIONING), now);
-            }
-            cards.add(action(kind, allowed, String.valueOf(offered.get(0).get("reason")), null));
         }
         out.put("actions", cards);
         return out;
-    }
-
-    /** Whether any of these units has a stationing in effect now (the same record the home counts read). */
-    private boolean anyStationed(Set<UUID> units, Instant now) {
-        if (units.isEmpty()) {
-            return false;
-        }
-        return jdbc.sql("""
-                select exists (select 1 from org_stationing s where s.organization_id = any(string_to_array(:ids, ',')::uuid[])
-                   and s.valid_from <= :now and (s.valid_to is null or s.valid_to > :now) and s.start_held_at is null)""")
-                .param("ids", Db.ids(List.copyOf(units))).param("now", Db.ts(now)).query(Boolean.class).single();
     }
 
     @SuppressWarnings("unchecked")
@@ -314,6 +301,14 @@ public class RequestHubService {
         return posture.overview(ctx, now, requests.reach(ctx, Permission.VIEW_OPERATIONAL_POSTURE));
     }
 
+    /** The units in this person's reach with no place now (ADR-169). */
+    public List<Map<String, Object>> postureUnplaced(AccessContext ctx, Instant now) {
+        if (!ctx.has(Permission.VIEW_OPERATIONAL_POSTURE)) {
+            throw ApiException.forbidden("يحتاج صلاحية «متابعة الموقف العملياتي».");
+        }
+        return posture.unplaced(requests.reach(ctx, Permission.VIEW_OPERATIONAL_POSTURE), now);
+    }
+
     /** One site's units + compact statuses + visible pending summaries (ADR-094 Gate 2 §D). */
     public Map<String, Object> postureSite(AccessContext ctx, UUID siteId, Instant now) {
         return posture.siteDetail(ctx, siteId, now, requests.reach(ctx, Permission.VIEW_OPERATIONAL_POSTURE), requests);
@@ -386,30 +381,32 @@ public class RequestHubService {
 
     /** The cards of the home page: counted only over what this person's rights reach, and absent for what they cannot act on. */
     public List<Map<String, Object>> homeCards(AccessContext ctx, Instant now) {
-        List<Map<String, Object>> items = overview(ctx, "ALL");
+        // counted over every request that waits, not over a list of the newest (ADR-173)
+        List<String> waits = requests.waitingFor(ctx).values().stream().map(RestationingService.Waiting::kind).toList();
         List<Map<String, Object>> out = new ArrayList<>();
         if (ctx.has(Permission.REVIEW)) {
-            card(out, "ACCESS_REVIEW", "بانتظار توصية صلاحية", items.stream().filter(i -> "ACCESS".equals(i.get("type")) && Boolean.TRUE.equals(i.get("myTurn")) && !Boolean.TRUE.equals(i.get("accessFinal"))).count(), "#accessInbox");
-            card(out, "ACCESS_FINAL", "بانتظار اعتمادي للصلاحيات", items.stream().filter(i -> Boolean.TRUE.equals(i.get("accessFinal"))).count(), "#accessInbox");
+            List<Map<String, Object>> asked = access.inbox(ctx);
+            long last = asked.stream().filter(i -> Boolean.TRUE.equals(i.get("final"))).count();
+            card(out, "ACCESS_REVIEW", "بانتظار توصية صلاحية", asked.size() - last, "#accessInbox");
+            card(out, "ACCESS_FINAL", "بانتظار اعتمادي للصلاحيات", last, "#accessInbox");
         }
         // a request returned to its requester is his to correct, not to approve (owner, 29 Nov 2026): a card of its own
-        long turn = items.stream().filter(i -> !"ACCESS".equals(i.get("type")) && !"REQUESTER".equals(i.get("currentStageKind"))
-                && Boolean.TRUE.equals(i.get("myTurn"))).count();
+        long turn = waits.stream().filter(k -> !"REQUESTER".equals(k) && !"PAUSED".equals(k)).count();
         // «معتمد طلبات الصلاحية» approves permission requests only: no card of these requests for him (owner, 28 Dec 2026)
         if (turn > 0 || ctx.has(Permission.APPROVE_HIERARCHY)) {
             card(out, "MY_TURN", "بانتظار اعتمادي", turn, "#allRequests");
         }
-        long returned = items.stream().filter(i -> "REQUESTER".equals(i.get("currentStageKind")) && Boolean.TRUE.equals(i.get("myTurn"))).count();
+        long returned = waits.stream().filter("REQUESTER"::equals).count();
         if (returned > 0) {
             card(out, "RETURNED_TO_ME", "أُعيدت إليّ للتعديل", returned, "#allRequests");
         }
         if (ctx.has(Permission.DECIDE_UNIT_OPERATIONS)) {
-            card(out, "UNIT_OPERATIONS", "بانتظار اعتماد عمليات الوحدة", items.stream().filter(i -> "UNIT_OPERATIONS".equals(i.get("currentStageKind")) && Boolean.TRUE.equals(i.get("myTurn"))).count(), "#allRequests");
+            card(out, "UNIT_OPERATIONS", "بانتظار اعتماد عمليات الوحدة", waits.stream().filter("UNIT_OPERATIONS"::equals).count(), "#allRequests");
         }
         if (ctx.has(Permission.FINAL_APPROVE_STATIONING)) {
-            card(out, "FINAL", "بانتظار الاعتماد النهائي", items.stream().filter(i -> "FINAL".equals(i.get("currentStageKind")) && Boolean.TRUE.equals(i.get("myTurn"))).count(), "#allRequests");
+            card(out, "FINAL", "بانتظار الاعتماد النهائي", waits.stream().filter("FINAL"::equals).count(), "#allRequests");
         }
-        long fyi = items.stream().filter(i -> Boolean.TRUE.equals(i.get("fyi"))).count();
+        long fyi = requests.fyiCount(ctx);
         if (fyi > 0) {
             card(out, "FYI", "طلبات للعلم", fyi, "#allRequests");
         }
@@ -432,7 +429,7 @@ public class RequestHubService {
             card(out, "NO_STATIONING", "وحدات بلا تمركز معتمد", ((Number) c.get("none")).longValue(), "#newRequest");
             card(out, "NO_DEPLOYMENT", "وحدات بلا مناطق انتشار", ((Number) c.get("noareas")).longValue(), "#newRequest");
         }
-        long moving = items.stream().filter(i -> RestationingChecks.RESTATIONING.equals(i.get("type")) && Set.of("UNDER_REVIEW", "APPROVED_NOT_ACTIVATED").contains(String.valueOf(i.get("state")))).count();
+        long moving = board.count(ctx, RestationingChecks.RESTATIONING, List.of("UNDER_REVIEW", "APPROVED_NOT_ACTIVATED"));
         if (moving > 0 || ctx.has(Permission.CREATE_RESTATIONING)) {
             card(out, "RESTATIONING", "طلبات إعادة تمركز جارية", moving, "#allRequests");
         }

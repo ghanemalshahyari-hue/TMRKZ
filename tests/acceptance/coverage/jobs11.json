@@ -1,0 +1,2 @@
+[{"name":"l-keys3","file":"full-last.mjs","env":{"ONLY":"^(keys|broken)$"}},
+{"name":"l-newv2","file":"full-last.mjs","env":{"ONLY":"^newversion$"}}]

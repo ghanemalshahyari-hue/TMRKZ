@@ -75,6 +75,46 @@ public class Authorization implements AccessContext.Confirmer {
         });
     }
 
+    /** The same question and the same rules as {@link #forOrganization}, for many units in batches (a unit with thousands under it). */
+    @Override
+    public void forOrganizations(AccessContext ctx, Permission p, Set<UUID> orgIds) {
+        List<String> ask = new ArrayList<>(orgIds.stream().filter(o -> !ctx.known("org:" + p + ":" + o)).map(o -> "organization:" + o).toList());
+        if (ask.isEmpty()) {
+            return;
+        }
+        fresh(ctx);
+        Map<String, Object> c = base(ctx);
+        c.put("org_level", true);
+        Set<String> allowed = checkAll(ctx, p, ask, c);
+        List<String> refused = ask.stream().filter(o -> !allowed.contains(o)).toList();
+        if (!refused.isEmpty()) {
+            // a shared change may have landed after the freshness check: apply and ask once more, as for one unit
+            try {
+                sync.run(false);
+            } catch (RuntimeException e) {
+                throw unavailable();
+            }
+            Set<String> second = checkAll(ctx, p, refused, c);
+            allowed.addAll(second);
+            if (second.size() < refused.size()) {
+                log.warn("OpenFGA refused {} for {} units of {} although the grants allow it", AuthzModel.rel(p), refused.size() - second.size(), ctx.personId());
+            }
+        }
+        for (String o : ask) {
+            ctx.remember("org:" + p + ":" + o.substring("organization:".length()), () -> allowed.contains(o));
+        }
+    }
+
+    private Set<String> checkAll(AccessContext ctx, Permission p, List<String> objects, Map<String, Object> context) {
+        try {
+            AuthzSync.Ready r = sync.ready();
+            return fga.checkAll(r.storeId(), r.modelId(), "user:" + ctx.personId(), AuthzModel.rel(p), objects, Authorization::systemOf, context);
+        } catch (FgaClient.FgaException e) {
+            log.warn("OpenFGA batch check failed: {}", e.getMessage());
+            throw unavailable();
+        }
+    }
+
     /** Explicit ALL scope for the action. */
     @Override
     public boolean everywhere(AccessContext ctx, Permission p) {

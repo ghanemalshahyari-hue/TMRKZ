@@ -65,7 +65,7 @@ public class IntegrationService {
                         "الإشعارات داخل النظام فقط. لا يُرسل أي إشعار خارجي ولا يُدّعى تسليمه.", null),
                 signingConnector(),
                 new Connector("MALWARE_SCAN", "فحص المرفقات", "BUILT_IN",
-                        "فحص مدمج للنوع الفعلي والتوقيعات المعروفة (EICAR، الماكرو، محتوى PDF النشط). ماسح خارجي غير مربوط.", null));
+                        "فحص مدمج للنوع الفعلي والتوقيعات المعروفة (الماكرو، محتوى PDF النشط). ماسح خارجي غير مربوط.", null));
     }
 
     /**
@@ -80,7 +80,7 @@ public class IntegrationService {
         }
         long published = jdbc.sql("select count(*) from signing_job where status = 'PUBLISHED'").query(Long.class).single();
         return new Connector("SIGNATURE_PKI", "التوقيع الرقمي بشهادة وختم الجهة", published > 0 ? "CONNECTED" : "CONFIGURED",
-                "المزود " + signing.name() + " · شهادات جذر موثوقة: " + signing.trustAnchors().size() + " · قوائم إلغاء: "
+                "مجلد ملفات الشهادات مهيأ · شهادات جذر موثوقة: " + signing.trustAnchors().size() + " · قوائم إلغاء: "
                         + signing.revocationLists().size() + " · مستندات منشورة بتوقيع وختم: " + published + ".", null);
     }
 

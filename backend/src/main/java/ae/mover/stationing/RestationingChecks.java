@@ -518,7 +518,13 @@ public class RestationingChecks {
 
     /** How occupied ground is named to anyone placing a site or an area: its number only, never a unit (owner, 29 Nov 2026). */
     public static String occupiedLabel(String siteCode) {
-        return "منطقة التمركز رقم " + siteCode;
+        return campNamed("منطقة التمركز", siteCode);
+    }
+
+    /** An older code with Latin letters is shown by its digits only: no English on the screens (ADR-169). */
+    private static String campNamed(String word, String siteCode) {
+        String n = siteCode.matches(".*[A-Za-z].*") ? siteCode.replaceAll("\\D+", " ").trim().replace(' ', '-') : siteCode;
+        return n.isEmpty() ? word : word + " رقم " + n;
     }
 
     /**
@@ -548,7 +554,7 @@ public class RestationingChecks {
 
     /** How another unit's deployment area is named: by its kind and the number of its camp, never a unit. */
     public static String occupiedAreaLabel(String siteCode, String role) {
-        return ("ALTERNATIVE".equals(role) ? "منطقة الانتشار الفرعية" : "منطقة الانتشار الرئيسية") + " لمنطقة التمركز رقم " + siteCode;
+        return ("ALTERNATIVE".equals(role) ? "منطقة الانتشار الفرعية" : "منطقة الانتشار الرئيسية") + campNamed(" لمنطقة التمركز", siteCode);
     }
 
     /**

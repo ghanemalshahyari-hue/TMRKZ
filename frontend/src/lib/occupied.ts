@@ -52,10 +52,15 @@ export function occupiedSites(current: StationingRecord[], sites: RefSite[], mov
 }
 
 /** How occupied ground is named on the map and in the warnings: its number only, never a unit (owner, 29 Nov 2026). */
-export const occupiedLabel = (number: string) => 'منطقة التمركز رقم ' + number;
+/** An older code with Latin letters is shown by its digits only: no English on the screens (ADR-169). */
+const campNamed = (word: string, number: string) => {
+  const n = /[A-Za-z]/.test(number) ? number.replace(/\D+/g, ' ').trim().replace(/ /g, '-') : number;
+  return n ? word + ' رقم ' + n : word;
+};
+export const occupiedLabel = (number: string) => campNamed('منطقة التمركز', number);
 /** Another unit's deployment area, by its kind and the number of its camp (as the server names it). */
 export const occupiedAreaLabel = (number: string, role?: string | null) =>
-  (role === 'ALTERNATIVE' ? 'منطقة الانتشار الفرعية' : 'منطقة الانتشار الرئيسية') + ' لمنطقة التمركز رقم ' + number;
+  (role === 'ALTERNATIVE' ? 'منطقة الانتشار الفرعية' : 'منطقة الانتشار الرئيسية') + campNamed(' لمنطقة التمركز', number);
 
 /** Ground held by a sent request: what it is and the request's number, never the unit (as the server names it). */
 export const reservedLabel = (number: string, role?: string | null, pending?: string | null) =>

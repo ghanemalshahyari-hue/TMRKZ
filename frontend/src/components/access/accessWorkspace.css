@@ -197,12 +197,6 @@ body:has(.aw-divider.dragging) { user-select: none; cursor: col-resize; }
 }
 
 /* ADR-059: access manager rights, availability chips, duty permits, the account card */
-.aa-form { display: grid; gap: 12px; }
-.aa-form fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: grid; gap: 6px; margin: 0; }
-.aa-form legend { font-size: 12px; font-weight: 700; padding: 0 4px; }
-.aa-form label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.aa-rights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.aa-rights legend { grid-column: 1 / -1; }
 .aa-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .aa-chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font: inherit; font-size: 11px; cursor: pointer; background: transparent; color: var(--muted); white-space: nowrap; }
 .aa-chip.active { background: color-mix(in srgb, var(--green) 14%, transparent); border-color: color-mix(in srgb, var(--green) 50%, transparent); color: var(--ink); }

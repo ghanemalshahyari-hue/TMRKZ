@@ -94,6 +94,11 @@ public class Stations {
      */
     static final java.util.Set<String> PLATFORM_ROLES = java.util.Set.of("DEVELOPER", "SYSTEM_ADMIN");
 
+    /** Every grant that decides with this right, wherever it is held (who benefits from «اعتماد مقدّم الطلب لطلبه», ADR-171). */
+    public List<RawGrant> held(Permission p) {
+        return heldBy(p);
+    }
+
     private List<RawGrant> heldBy(Permission p) {
         List<RawGrant> held = new ArrayList<>();
         for (String code : jdbc.sql("select code from role_def where :p = any(permissions) and not (code = any(:platform))")

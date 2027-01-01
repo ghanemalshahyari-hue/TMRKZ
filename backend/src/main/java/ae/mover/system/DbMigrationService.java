@@ -566,14 +566,20 @@ public class DbMigrationService {
         }
         Map<String, List<Column>> columns = new HashMap<>();
         Map<String, Map<String, String>> defaults = new HashMap<>();
+        Map<String, Column> numbered = new HashMap<>();
         try (PreparedStatement ps = c.prepareStatement("""
                 select table_name, column_name, udt_name, column_default, is_generated, is_identity, identity_generation
                 from information_schema.columns where table_schema = ? order by table_name, ordinal_position""")) {
             ps.setString(1, schema);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    // a generated column (site.marker) or an always-identity column is computed by the database: never carried
-                    if ("ALWAYS".equals(rs.getString(5)) || ("YES".equals(rs.getString(6)) && "ALWAYS".equals(rs.getString(7)))) {
+                    // a generated column (site.marker) or an always-identity column is computed by the database: never carried,
+                    // except the identity that is the table's own key (file_reading_message): without it no row can be compared
+                    if ("ALWAYS".equals(rs.getString(5))) {
+                        continue;
+                    }
+                    if ("YES".equals(rs.getString(6)) && "ALWAYS".equals(rs.getString(7))) {
+                        numbered.put(rs.getString(1), new Column(rs.getString(2), rs.getString(3)));
                         continue;
                     }
                     columns.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(new Column(rs.getString(2), rs.getString(3)));
@@ -604,7 +610,11 @@ public class DbMigrationService {
                 String col = e.getValue().get(0);
                 primaryKeys.put(e.getKey(), col);
                 String d = defaults.getOrDefault(e.getKey(), Map.of()).get(col);
-                if (d != null && d.startsWith("nextval(")) {
+                Column key = numbered.get(e.getKey());
+                if (key != null && key.name().equals(col)) {
+                    columns.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).add(0, key);
+                }
+                if ((d != null && d.startsWith("nextval(")) || (key != null && key.name().equals(col))) {
                     serial.add(e.getKey());
                 }
             }
@@ -701,7 +711,7 @@ public class DbMigrationService {
                 update.append(updateColumns++ > 0 ? ", " : "").append(q(cols.get(i).name())).append(" = cast(? as ").append(q(cols.get(i).udt())).append(")");
             }
         }
-        insert.append(") values (").append(values).append(") on conflict (").append(q(t.pk())).append(") do nothing");
+        insert.append(") overriding system value values (").append(values).append(") on conflict (").append(q(t.pk())).append(") do nothing");
         update.append(" where ").append(q(t.pk())).append(" = ").append(keyCast);
         int[] selfRef = t.selfRefColumns().stream().mapToInt(c -> indexOf(cols, c)).toArray();
 

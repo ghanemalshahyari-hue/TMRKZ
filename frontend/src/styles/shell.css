@@ -512,7 +512,7 @@ a.tz-tile:hover { border-color: rgba(43, 196, 168, 0.6); }
   .tz-reqtitle { font-size: 12.5px; }
   .tz-maptools-end .tz-tool span { display: none; }
   .tz-context-toggle { display: none !important; }
-  .tz-legend { max-width: 210px; font-size: 11px; }
+  .tz-legend { max-width: 210px; font-size: 11px; bottom: 84px; } /* clear of «المباني والطرق» and the help button (ADR-175) */
   .tz-step { flex-basis: 96px; }
   .tz-col-context, .tz-col-rail { position: fixed; left: 0; right: 0; bottom: 58px; z-index: 1400; max-height: 72vh; padding: 34px 8px 8px; border-radius: 18px 18px 0 0; background: #0d2334; border-top: 1px solid var(--tz-line-2); box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.45); transform: translateY(110%); transition: transform 0.2s ease; overflow: auto; }
   .tz-col-context[data-sheet='open'], .tz-col-rail[data-sheet='open'] { transform: none; }
@@ -632,6 +632,8 @@ a.tz-tile:hover { border-color: rgba(43, 196, 168, 0.6); }
 /* ---- new request (map first, owner review of 5 Nov 2026): the map dominates at every width ---------------------- */
 .tz-console.create { grid-template-columns: minmax(240px, clamp(280px, 15vw, 400px)) minmax(0, 1fr) minmax(240px, clamp(300px, 17vw, 440px)); }
 .tz-console.create .tz-context-toggle { display: none; }
+/* the steps of a request scroll by themselves, under their fixed «التالي»: what came after the map tools could not be reached (ADR-175) */
+.tz-console.create .tz-col-rail { overflow: hidden auto; scrollbar-width: thin; }
 @media (max-width: 1400px) {
   /* the steps (third column) keep room for their strip and tools; the context gives way */
   .tz-console.create { grid-template-columns: minmax(190px, 220px) minmax(0, 1fr) minmax(265px, 290px); gap: 10px; }

@@ -222,7 +222,7 @@ try {
   await p04.getByLabel('سبب تسجيل الموقع').fill('تهيئة أولى لموقع جديد');
   await p04.locator('[data-testid="save-site"], [data-testid="setup-save"]').click();
   // no code is typed (ADR-048): the server gives the next S-number, shown on the finish card
-  const NEW1 = (await p04.getByTestId('made-code').innerText({ timeout: 15000 })).trim();
+  const NEW1 = await p04.getByTestId('made-site').getAttribute('data-code', { timeout: 15000 });
   ok(/^S-\d{4,}$/.test(NEW1), 'SITE-01b', 'رمز الموقع يُعطى تلقائياً', NEW1);
   await p04.locator(`[data-site="${NEW1}"]`).waitFor({ timeout: 15000 });
   ok(true, 'SITE-01', 'موقع يُرسم على الخريطة ويُسجل بسبب');
@@ -262,7 +262,7 @@ try {
   ok((await p04.getByTestId('site-summary').innerText()).includes('2 أجزاء'), 'SITE-14', 'المراجعة قبل الحفظ تذكر الجزأين');
   await p04.getByLabel('سبب تسجيل الموقع').fill('تهيئة موقع من جزأين');
   await p04.locator('[data-testid="save-site"], [data-testid="setup-save"]').click();
-  const NEW2 = (await p04.getByTestId('made-code').innerText({ timeout: 15000 })).trim();
+  const NEW2 = await p04.getByTestId('made-site').getAttribute('data-code', { timeout: 15000 });
   await p04.locator(`[data-site="${NEW2}"]`).waitFor({ timeout: 15000 });
   ok(sql(`select GeometryType(g.geom) from site_geometry_version g join site s on s.id = g.site_id where s.code = '${NEW2}'`) === 'MULTIPOLYGON', 'SITE-13', 'يُسجل موقعاً واحداً متعدد الأجزاء');
   await p04.locator(`[data-site="${NEW1}"]`).click();

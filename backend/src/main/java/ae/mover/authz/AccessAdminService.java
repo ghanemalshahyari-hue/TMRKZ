@@ -286,8 +286,8 @@ public class AccessAdminService {
                 select m.id, r.code, r.name, r.system, o.name as org_name, m.valid_to, m.sponsor_id is not null as delegated,
                        array_to_string(m.access_rights, ',') as rights
                 from membership m join role_def r on r.code = m.role_code join organization o on o.id = m.organization_id
-                where m.person_id = :p and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now()) order by r.sort_order, r.name""")
-                .param("p", person).query().listOfRows().stream().map(r -> {
+                where m.person_id = :p and m.valid_from <= :now and (m.valid_to is null or m.valid_to > :now) order by r.sort_order, r.name""")
+                .param("now", Db.ts(clock.instant())).param("p", person).query().listOfRows().stream().map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", r.get("id").toString());
                     m.put("role", Map.of("code", r.get("code"), "name", r.get("name")));
@@ -307,6 +307,7 @@ public class AccessAdminService {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("at", Db.toInstant(rs.getTimestamp("occurred_at")).toString());
                     m.put("action", rs.getString("action"));
+                    m.put("label", ae.mover.audit.AuditService.label(rs.getString("action")));
                     m.put("by", rs.getString("actor_name"));
                     m.put("reason", rs.getString("reason"));
                     return m;
@@ -331,6 +332,10 @@ public class AccessAdminService {
             throw ApiException.forbidden("لا يمكنك تعديل هذا الحساب.");
         }
         boolean active = in != null && Boolean.TRUE.equals(in.active());
+        Map<String, Object> row = personRow(person);
+        if (active && "LOCAL".equals(row.get("source")) && !"ACTIVE".equals(row.get("status"))) {
+            throw ApiException.validation("هذا الحساب محذوف؛ يعود من «إعادة الحساب».");
+        }
         String reason = in == null || in.reason() == null ? "" : in.reason().trim();
         if (!active && reason.length() < 3) {
             throw ApiException.validation("اذكر سبب إيقاف الحساب.");

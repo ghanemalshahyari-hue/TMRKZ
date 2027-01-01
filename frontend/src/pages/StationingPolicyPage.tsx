@@ -10,6 +10,7 @@ import type { Separation,
 import { NumberField } from '../components/NumberField';
 import { RoutingLadder } from '../components/RoutingLadder';
 import { PolicyTrial } from '../components/PolicyTrial';
+import { SelfApprovalCard } from '../components/SelfApprovalCard';
 import { namesNoLevel, withoutAbsent } from '../lib/stationingRoute';
 import { TerrainExtraField, type ExtraUnit } from '../components/TerrainExtraField';
 import { Heading } from '../components/ui';
@@ -332,7 +333,7 @@ export function StationingPolicyPage() {
               <option value="|">— اختر —</option>
               {datasets.map((d) => (
                 <option key={d.id} value={d.code + '|' + d.version}>
-                  {d.code} {d.version} (نموذج سطح {d.surfaceModel})
+                  بيانات ميل الأرض، الإصدار {d.version}
                 </option>
               ))}
             </select>
@@ -410,6 +411,8 @@ export function StationingPolicyPage() {
           <h3>مسار الاعتماد (من الوحدة الطالبة صعوداً في الهيكل التنظيمي)</h3>
           <RoutingLadder routing={values.routing} levels={levels} stages={values.approvalStages} suggested={suggested} onChange={setRouting} />
         </section>
+
+        <SelfApprovalCard />
 
         <PolicyTrial routing={values.routing} stages={values.approvalStages} />
 

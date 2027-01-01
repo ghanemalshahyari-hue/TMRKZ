@@ -159,7 +159,7 @@ export type OrgNode = {
 export type Member = {
   membershipId: string;
   person: { id: string; displayName: string; employeeNo: string };
-  role: { code: string; name: string };
+  role: { code: string; name: string; delegable?: string };
   positionTitle: string | null;
   site: Ref | null;
   validFrom: string;
@@ -1144,7 +1144,9 @@ export type AssistantView = {
   error?: string;
 };
 export type AssistantForm = { enabled: boolean; baseUrl: string; model: string; apiKey?: string; timeoutSeconds: number; readFiles?: boolean };
-export type AssistantTestResult = { ok: boolean; step: string; message: string; status?: number; url: string; elapsedMs: number; knownModel?: boolean };
+export type AssistantTestResult = { ok: boolean; step: string; message: string; status?: number; url: string; elapsedMs: number; knownModel?: boolean;
+  /** the name the server gives the model that answered; the names it has when the one typed is not there (ADR-176) */
+  model?: string | null; models?: string[] };
 
 export type HrTestResult = { ok: boolean; databaseVersion?: string; unitColumns?: number; personColumns?: number; failure?: string; message?: string; elapsedMs: number };
 
@@ -1233,6 +1235,8 @@ export type GrantView = {
   endedReason: string | null;
   rights?: string[] | null;
   delegated?: boolean;
+  /** the roles an access manager may give (ADR-167); null or absent: all the policy allows */
+  gives?: string[] | null;
 };
 export type GrantScopeInput = {
   mode: 'ROLE' | 'CUSTOM';
@@ -1337,6 +1341,8 @@ export type RestationingStage = {
   final: boolean;
   /** SKIPPED: a hierarchy level with no approver, own or inherited, passed and recorded (ADR-062) — never an approval. */
   mark: 'APPROVED' | 'CARRIED' | 'SKIPPED' | null;
+  /** Decided by the requester, in a unit where that is allowed (ADR-171). */
+  ownRequest?: boolean;
   skipReason?: string;
   current: boolean;
   decidedBy: (Ref & PersonFacts) | null;
@@ -1370,6 +1376,12 @@ export type RestationingListItem = {
   since?: string;
   createdAt?: string;
   waitingAt?: string[];
+  /** The table's columns (ADR-172): the main unit, where the units stood, and the site asked for when it has a name. */
+  mainUnit?: string;
+  from?: string[];
+  to?: string | null;
+  /** This person may cancel it now, at once. */
+  cancellable?: boolean;
   stageNo?: number;
   stageCount?: number;
   /** A cancellation or an early return waits for this person's decision. */
@@ -1383,6 +1395,11 @@ export type RestationingListItem = {
   /** A deployment area beyond the policy's range (within its exception margin): flagged on every stage, the final approver decides it (ADR-078). */
   exceedsPolicy?: boolean;
 };
+/** One page of «متابعة الطلبات» as the server found, counted and ordered it (ADR-173). */
+export type RequestBoardRow = { source: 'stationing'; request: RestationingListItem } | { source: 'facility'; request: RequestListItem; toDecide: boolean };
+export type RequestBoardCounts = Record<'all' | 'needs' | 'running' | 'approved' | 'rejected' | 'cancelled' | 'drafts', number>;
+export type RequestBoardPage = { items: RequestBoardRow[]; page: number; size: number; total: number; counts: RequestBoardCounts };
+export type RequestBoardChoices = { types: string[]; states: { source: 's' | 'f'; state: string }[]; units: { id: string; count: number }[] };
 /** One deployment leg beyond the policy's range as last submitted (ADR-078): the final approver decides it with the request. */
 export type RestationingExcess = { leg: string; label: string; distanceM: number; allowedMaxM: number; excessM: number; reason: string | null };
 export type RestationingRevision = {

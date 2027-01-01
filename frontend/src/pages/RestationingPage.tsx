@@ -12,7 +12,7 @@ import type { RestationingUnit } from '../api/types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { askReason } from '../components/ask';
 import { api } from '../api/client';
-import type { RequestListItem, RestationingChecks, RestationingListItem, RestationingRequest } from '../api/types';
+import type { RestationingChecks, RestationingRequest } from '../api/types';
 import { Icon } from '../components/ui';
 import type { BasemapMode } from '../components/map/maplibre/offlineStyle';
 import { ApprovalRouteStrip } from '../components/workspace/ApprovalRouteStrip';
@@ -20,17 +20,16 @@ import { ApproverEditDialog } from '../components/workspace/ApproverEditDialog';
 import { DeploymentCheckCard } from '../components/workspace/DeploymentCheckCard';
 import { MapFrame, MapLegend } from '../components/workspace/MapFrame';
 import { OperationalWorkspace } from '../components/workspace/OperationalWorkspace';
-import { EmptyCentre } from '../components/workspace/EmptyCentre';
 import { FacilityDetails, useFacility } from '../components/workspace/FacilityDetails';
 import { RequestMap } from '../components/workspace/RequestMap';
 import { RequestDocument } from '../components/RequestDocument';
 import { Dialog, DialogHead } from '../components/ui';
-import { BoardFigures, No, RequestsRail, useBoard } from '../components/workspace/RequestsRail';
+import { No, RequestsTable, useBoard } from '../components/workspace/RequestsRail';
 import { RS_STATE, StatePill } from '../components/workspace/StatePill';
 import { useApp } from '../lib/app';
 import { since } from '../lib/ago';
 import { fullDate, fullTime } from '../lib/dates';
-import { ACTION_LABEL, fromFacility, fromStationing, type BoardItem } from '../lib/requestsBoard';
+import { fromRow, type BoardItem } from '../lib/requestsBoard';
 import { formatArea } from '../lib/footprint';
 import { LandInside } from '../components/map/LandInside';
 import { restriction } from '../lib/navigation';
@@ -90,63 +89,27 @@ const newFromHash = (): { id: null; unit: string | null; site: string | null; pu
   return r.kind === 'new' ? { id: null, unit: r.unit, site: r.site, purpose: isCreatablePurpose(r.purpose) ? r.purpose : null } : null;
 };
 
-/** On a phone the list is the page: a request is opened, never previewed beside it. */
-const narrow = () => window.matchMedia('(max-width: 760px)').matches;
-
 /**
- * «متابعة الطلبات» (owner, 28 Dec 2026; ADR-139): the requests gathered in one list — stationing, facilities and bookings — in
- * four tabs with a precise search; the chosen one on the map with its details beside it, numbered; one button for what this
- * person does with it. Units and the operational posture have their own screens. The request editors open in the same shell.
+ * «متابعة الطلبات» as «تنقل»'s (owner, 31 Dec 2026; ADR-172): one table of the requests — stationing, facilities and bookings —
+ * and «فتح» opens a request whole: its details, its map and its route, without the list. The request editors open in the same shell.
  * Every action and check is the server's; nothing here grants or decides anything.
  */
 export function RestationingPage() {
   const app = useApp();
-  const [items, setItems] = useState<RestationingListItem[] | null>(null);
   const [selected, setSelected] = useState<string | null>(idFromHash);
   const [editing, setEditing] = useState<{ id: string | null; unit?: string | null; site?: string | null; purpose?: Purpose | null; part?: string | null } | null>(newFromHash);
   const [again, setAgain] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
-  // the request shown beside the list before it is opened: the one pressed, or the first of the tab
-  const [preview, setPreview] = useState<string | null>(null);
-  const [facilities, setFacilities] = useState<{ items: RequestListItem[]; total: number; toDecide: Set<string> } | null>(null);
+  // a facility or booking request opened from the table
+  const [facility, setFacility] = useState<string | null>(null);
   const [shownDoc, setShownDoc] = useState<BoardItem | null>(null);
-  const [wide, setWide] = useState(() => !narrow());
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
-  useEffect(() => {
-    api
-      .restationingRequests()
-      .then((l) => {
-        setItems(l);
-        setError(null);
-      })
-      .catch((e: Error) => setError(e.message));
-  }, [tick, app.revision]);
-
-  // the facility and booking requests are gathered here too, for whoever may read them; their own page keeps the older ones
+  // the facility and booking requests stand in the same table, for whoever may read them
   const readsFacilities = !restriction('requests', app.can, app.summaryOnly);
-  const decidesFacilities = app.can('REVIEW');
-  useEffect(() => {
-    if (!readsFacilities) return setFacilities({ items: [], total: 0, toDecide: new Set() });
-    Promise.all([api.requests({ size: 100, sort: 'updated', dir: 'desc' }), decidesFacilities ? api.tasks().catch(() => []) : Promise.resolve([])])
-      .then(([p, tasks]) => setFacilities({ items: p.items, total: p.total, toDecide: new Set(tasks.map((t) => t.requestId)) }))
-      // the stationing requests are still shown when these cannot be read
-      .catch((e: Error) => (setFacilities({ items: [], total: 0, toDecide: new Set() }), setError(e.message)));
-  }, [tick, app.revision, readsFacilities, decidesFacilities]);
-  useEffect(() => {
-    const m = window.matchMedia('(max-width: 760px)');
-    const on = () => setWide(!m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  const mayEdit = app.can('EDIT');
-  const mayCreate = app.can('CREATE');
-  const gathered = useMemo(() => (!items || !facilities ? null
-    : [...items.map(fromStationing), ...facilities.items.map((r) => fromFacility(r, facilities.toDecide, { edit: mayEdit, create: mayCreate }))]),
-  [items, facilities, mayEdit, mayCreate]);
-  const board = useBoard(gathered);
+  const revision = tick + app.revision;
+  const board = useBoard(readsFacilities, revision, { edit: app.can('EDIT'), create: app.can('CREATE') });
 
   // the address carries the open request: a link, the search or the back button opens it here
   useEffect(() => {
@@ -175,20 +138,26 @@ export function RestationingPage() {
       if (newFromHash()) setAgain((n) => n + 1);
       // «متابعة الطلبات» pressed while a request opened from the list is on the screen: back to the list
       else if (!idFromHash()) {
+        setFacility(null);
         setSelected(null);
         setEditing(null);
         reload();
       }
     };
+    // back from an open facility request: its address is the list's own
+    const onPop = () => setFacility(null);
+    window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', onHash);
     document.addEventListener('click', onSame);
     return () => {
+      window.removeEventListener('popstate', onPop);
       window.removeEventListener('hashchange', onHash);
       document.removeEventListener('click', onSame);
     };
   }, [reload]);
   const select = (id: string) => {
     setSelected(id);
+    setFacility(null);
     setEditing(null);
     setHistoryOpen(false);
     // opened from the list: the browser's back button returns to it
@@ -197,12 +166,11 @@ export function RestationingPage() {
   };
   const toList = () => {
     setSelected(null);
+    setFacility(null);
     history.replaceState(null, '', '#restationing');
   };
   /** A deleted request leaves the list at once: nothing asks the server for it again. */
-  const gone = (id: string | null) => {
-    setItems((l) => l?.filter((x) => x.id !== id) ?? null);
-    setPreview(null);
+  const gone = () => {
     setEditing(null);
     toList();
     reload();
@@ -265,7 +233,7 @@ export function RestationingPage() {
   if (editing && editing.id) {
     return (
       <StationingShell mode="view-or-edit" onExit={() => void mayLeave().then((ok) => ok && closeEditor())}>
-        <OpenSavedRequest key={editing.id} id={editing.id} part={editing.part ?? null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={closeEditor} onDeleted={() => (app.toast('حُذفت المسودة'), gone(editing.id!))} />
+        <OpenSavedRequest key={editing.id} id={editing.id} part={editing.part ?? null} historyOpen={historyOpen} setHistoryOpen={setHistoryOpen} onClose={closeEditor} onDeleted={() => (app.toast('حُذفت المسودة'), gone())} />
       </StationingShell>
     );
   }
@@ -295,15 +263,12 @@ export function RestationingPage() {
     <BoardWorkspace
       board={board}
       opened={selected}
-      preview={wide ? preview : null}
-      previewFirst={wide}
-      error={error}
-      revision={tick + app.revision}
+      facility={facility}
+      revision={revision}
       accessHref={!restriction('accessInbox', app.can, app.summaryOnly) ? '#accessInbox' : !restriction('requestAccess', app.can, app.summaryOnly) ? '#requestAccess' : null}
-      moreFacilities={facilities && facilities.total > facilities.items.length ? facilities.total : null}
       historyOpen={historyOpen}
       setHistoryOpen={setHistoryOpen}
-      onPreview={(i) => (wide ? setPreview(i.key) : i.source === 'stationing' ? select(i.id) : setShownDoc(i))}
+      onOpenFacility={(i) => (history.pushState(null, '', '#restationing'), setFacility(i.id))}
       onOpen={select}
       onBack={toList}
       onEdit={(id, part) => (setSelected(id), setEditing({ id, part: part ?? null }))}
@@ -313,7 +278,7 @@ export function RestationingPage() {
         else setShownDoc(i);
       }}
       onChanged={reload}
-      onDeleted={() => gone(selected)}
+      onDeleted={() => gone()}
       shownDoc={shownDoc}
       closeDocument={() => setShownDoc(null)}
     />
@@ -430,20 +395,31 @@ function useStationingRequest(id: string | null, revision: number, onChanged: ()
 const requestTitle = (r: RestationingRequest) =>
   `${isPurpose(r.purpose) && r.purpose !== 'RESTATIONING' ? PURPOSE_TITLE[r.purpose] : r.requestKind === 'EXTENSION' ? 'تمديد' : r.content.kind === 'TEMPORARY' ? 'إعادة تمركز مؤقتة' : 'إعادة تمركز دائمة'} — ${r.requestingUnit.name}`;
 
-/** The list, the chosen request on the map, and its details: the same three places before and after opening a request. */
-function BoardWorkspace({ board, opened, preview, previewFirst, error, revision, accessHref, moreFacilities, historyOpen, setHistoryOpen, onPreview, onOpen, onBack, onEdit, onFacility, onChanged, onDeleted, shownDoc, closeDocument }: {
+/** The open request as its row says it — with whom it is and since when — whatever page of the table it is on. */
+function useBoardRow(id: string | null, facility: boolean, revision: number): BoardItem | null {
+  const app = useApp();
+  const [row, setRow] = useState<BoardItem | null>(null);
+  const edit = app.can('EDIT');
+  const create = app.can('CREATE');
+  useEffect(() => {
+    let live = true;
+    if (id) api.requestBoardRow(id, facility).then((l) => live && setRow(l[0] ? fromRow(l[0], { edit, create }) : null)).catch(() => live && setRow(null));
+    return () => void (live = false);
+  }, [id, facility, revision, edit, create]);
+  return row?.id === id ? row : null;
+}
+
+/** The table of requests, or the one opened from it: its details, its map and its route. */
+function BoardWorkspace({ board, opened, facility, revision, accessHref, historyOpen, setHistoryOpen, onOpen, onOpenFacility, onBack, onEdit, onFacility, onChanged, onDeleted, shownDoc, closeDocument }: {
   board: ReturnType<typeof useBoard>;
   opened: string | null;
-  preview: string | null;
-  previewFirst: boolean;
-  error: string | null;
+  facility: string | null;
   revision: number;
   accessHref: string | null;
-  moreFacilities: number | null;
   historyOpen: boolean;
   setHistoryOpen: (o: boolean) => void;
-  onPreview: (i: BoardItem) => void;
   onOpen: (id: string) => void;
+  onOpenFacility: (i: BoardItem) => void;
   onBack: () => void;
   onEdit: (id: string, part?: string) => void;
   onFacility: (i: BoardItem) => void;
@@ -455,16 +431,28 @@ function BoardWorkspace({ board, opened, preview, previewFirst, error, revision,
   const app = useApp();
   const [mode, setMode] = useState<BasemapMode>('street');
   const [refit, setRefit] = useState(0);
-  const item = opened ? board.items?.find((i) => i.key === 's:' + opened) ?? null
-    : board.shown.find((i) => i.key === preview) ?? (previewFirst ? board.shown[0] ?? null : null);
-  const stationingId = opened ?? (item?.source === 'stationing' ? item.id : null);
-  const facilityId = !opened && item?.source === 'facility' ? item.id : null;
+  const stationingId = opened;
+  const facilityId = opened ? null : facility;
+  const item = useBoardRow(opened ?? facilityId, !opened, revision);
   const q = useStationingRequest(stationingId, revision, onChanged);
   const f = useFacility(facilityId, revision);
   const doc = useFacility(shownDoc?.id ?? null, revision);
   const { r, checks } = q;
 
   const act = (i: BoardItem) => (i.source === 'facility' ? onFacility(i) : i.action === 'edit' ? onEdit(i.id) : onOpen(i.id));
+  // «إلغاء» (ADR-172): at once, with a reason, by whoever may make this request; no approval
+  const cancel = async (i: BoardItem) => {
+    const why = await askReason('إلغاء الطلب ' + i.number, { text: 'يُلغى الطلب فوراً، ولا يحتاج اعتماداً.', ok: 'إلغاء الطلب' });
+    if (!why) return;
+    try {
+      await (i.cancel === 'start' ? api.askStartCancellation(i.id, why) : api.askRestationingCancellation(i.id, why));
+      app.toast('أُلغي الطلب ' + i.number);
+      app.recount();
+    } catch (e) {
+      app.toast((e as Error).message);
+    }
+    onChanged();
+  };
   // «تعديل وإعادة الإرسال»: a new draft with the same content, opened at once in the editor; the rejected one stays as it is
   const resend = async (id: string) => {
     try {
@@ -479,19 +467,17 @@ function BoardWorkspace({ board, opened, preview, previewFirst, error, revision,
   };
 
   const wait = (text: string) => <aside className="tz-context"><div className="tz-context-body"><div className="tz-card tz-muted">{text}</div></div></aside>;
-  const context = !item && !opened ? wait(board.items ? 'اختر طلباً من القائمة لتظهر تفاصيله هنا.' : 'جارٍ التحميل…')
-    : facilityId && item ? <FacilityDetails item={item} detail={f.detail} error={f.error} onAct={() => onFacility(item)} onResend={() => app.openWizard({ origin: 'LIST', copyFrom: item.id })} />
+  const context = facilityId && item ? <FacilityDetails item={item} detail={f.detail} error={f.error} onAct={() => onFacility(item)} onResend={() => app.openWizard({ origin: 'LIST', copyFrom: item.id })} />
     : !r ? wait(q.failed ?? 'جارٍ تحميل الطلب…')
     : (
       <aside className="tz-context" aria-label="تفاصيل الطلب">
         <div className="tz-context-body rb-panel">
-          <RequestPanel key={r.id} r={r} item={item} opened={!!opened} checks={checks} busy={q.busy} act={q.act} reason={q.reason} setReason={q.setReason}
-            onAct={() => item && act(item)} onEdit={(part) => onEdit(r.id, part)} onResend={() => resend(r.id)} onOpen={(x) => (onOpen(x), onChanged())} onDeleted={onDeleted} onEdited={q.edited} />
+          <RequestPanel key={r.id} r={r} item={item} checks={checks} busy={q.busy} act={q.act} reason={q.reason} setReason={q.setReason}
+            onEdit={(part) => onEdit(r.id, part)} onResend={() => resend(r.id)} onOpen={(x) => (onOpen(x), onChanged())} onDeleted={onDeleted} onEdited={q.edited} />
         </div>
       </aside>
     );
-  const centre = !item && !opened ? <EmptyCentre title={board.items ? 'لا يوجد طلب لعرضه' : 'جارٍ تحميل الطلبات…'} hint="يظهر هنا موقع الطلب ومناطقه على الخريطة." />
-    : facilityId && item ? (
+  const centre = facilityId && item ? (
       <MapFrame title={<><No n={3} /><b className="tz-reqno">{item.number}</b><span className="tz-reqtitle">{item.typeLabel} — {item.unit.name}</span></>} mode={mode} setMode={setMode} onFit={() => setRefit((k) => k + 1)}>
         <RequestMap key={facilityId + ':' + f.sites.length} request={f.onMap} checks={null} mode={mode} fitKey={refit} whole />
       </MapFrame>
@@ -509,21 +495,14 @@ function BoardWorkspace({ board, opened, preview, previewFirst, error, revision,
         <RequestMap request={r} checks={checks} mode={mode} fitKey={refit} whole />
       </MapFrame>
     );
+  const one = !!(opened || facilityId);
+  const scope = app.can('VIEW') ? app.me?.primaryOrg?.name ?? null : null;
   return (
-    <StationingShell mode={null} onExit={opened ? onBack : null} exitLabel="رجوع إلى الطلبات">
-      <div className={'rb-page' + (opened ? ' is-open' : '')} data-testid={opened ? 'request-open' : 'requests-page'}>
-        <OperationalWorkspace
-          listRail
-          swapSides
-          railLabel="الطلبات"
-          contextLabel="التفاصيل"
-          sheetKey={opened ?? ''}
-          rail={<RequestsRail board={board} chosen={opened ? 's:' + opened : item?.key ?? null} error={error} accessHref={accessHref} moreFacilities={moreFacilities}
-            onSelect={(i) => (opened ? (i.source === 'stationing' ? onOpen(i.id) : (onBack(), onPreview(i))) : onPreview(i))} onAct={act} />}
-          context={context}
-          centre={centre}
-        />
-        {!opened && <BoardFigures board={board} />}
+    <StationingShell mode={null} onExit={one ? onBack : null} exitLabel="رجوع إلى الطلبات">
+      <div className={'rb-page' + (one ? ' is-open' : '')} data-testid={one ? 'request-open' : 'requests-page'}>
+        {one ? <OperationalWorkspace contextLabel="التفاصيل" sheetKey={opened ?? facilityId ?? ''} context={context} centre={centre} />
+          : <RequestsTable board={board} accessHref={accessHref} scope={scope}
+              onOpen={(i) => (i.source === 'facility' ? onOpenFacility(i) : onOpen(i.id))} onAct={act} onCancel={(i) => void cancel(i)} />}
       </div>
       <Dialog open={!!shownDoc} onClose={closeDocument} className="detail-dialog">
         {shownDoc && (
@@ -540,17 +519,14 @@ function BoardWorkspace({ board, opened, preview, previewFirst, error, revision,
 }
 
 /** The request's details in the context panel: summary and facts, the server's actions, the checks and the lifecycle. */
-function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, onAct, onEdit, onResend, onOpen, onEdited, onDeleted }: {
+function RequestPanel({ r, item, checks, busy, act, reason, setReason, onEdit, onResend, onOpen, onEdited, onDeleted }: {
   r: RestationingRequest;
   item: BoardItem | null;
-  /** False while the request is only shown beside the list: its details, and the one button that opens it. */
-  opened: boolean;
   checks: RestationingChecks | null;
   busy: boolean;
   act: (what: () => Promise<RestationingRequest>, done: string) => void;
   reason: string;
   setReason: (s: string) => void;
-  onAct: () => void;
   onEdit: (part?: string) => void;
   onResend: () => void;
   onOpen: (id: string) => void;
@@ -647,7 +623,7 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           </div>
           <div>
             <dt>{r.purpose === 'INITIAL_STATIONING' || r.purpose === 'SITE_REGISTRATION' ? 'الموقع المطلوب' : r.purpose === 'DEPLOYMENT_AREAS' ? 'ما يتغير' : 'موقع إعادة التمركز'}</dt>
-            <dd data-testid="proposed-site">{r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? `${c.siteInfo?.name ?? '—'} (${c.siteInfo?.code ?? ''})` : r.purpose === 'DEPLOYMENT_AREAS' ? areasAsked(c) : proposedSite(r)}</dd>
+            <dd data-testid="proposed-site">{r.purpose === 'INITIAL_STATIONING' ? r.targetSite?.name ?? '—' : r.purpose === 'SITE_REGISTRATION' ? c.siteInfo?.name ?? '—' : r.purpose === 'DEPLOYMENT_AREAS' ? areasAsked(c) : proposedSite(r)}</dd>
           </div>
           <div>
             <dt>{c.kind === 'TEMPORARY' ? 'المدة' : 'النفاذ'}</dt>
@@ -673,15 +649,6 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
       </section>
 
 
-      {!opened && (
-        <section className="tz-card rs-actions" aria-label="المطلوب منك">
-          <h3 className="rb-h"><No n={2} /> المطلوب منك</h3>
-          {item?.tab !== 'needs' && item?.action === 'open' && !r.can.resend && <p className="tz-muted">{NOTHING_TO_DO}</p>}
-          {item && <button type="button" className={'button' + (item.action === 'open' ? '' : ' primary')} onClick={onAct} data-testid="preview-act">{ACTION_LABEL[item.action]}</button>}
-          {r.can.resend && <button type="button" className="button primary" disabled={busy} onClick={onResend} data-testid="resend-request">تعديل وإعادة الإرسال</button>}
-        </section>
-      )}
-      {opened && (
       <section className="tz-card rs-actions" aria-label="المطلوب منك">
         <h3 className="rb-h"><No n={2} /> المطلوب منك</h3>
         {r.can.resend && (
@@ -777,15 +744,14 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           <span className="tz-muted" data-testid="nothing-to-do">{hasLifecycle(r) ? 'الإجراء المتاح لك في «دورة حياة الطلب» أسفل الصفحة.' : NOTHING_TO_DO}</span>
         )}
       </section>
-      )}
 
-      {opened && r.can.fyi && !r.fyi?.doneAt && <FyiDistribution r={r} busy={busy} act={act} />}
+      {r.can.fyi && !r.fyi?.doneAt && <FyiDistribution r={r} busy={busy} act={act} />}
       {r.readOnlyFyi && (
         <section className="tz-card rs-banner" data-testid="fyi-read-only">
           <b>للعلم:</b> وصلك هذا الطلب للاطلاع فقط. لا يمنحك صلاحية على غيره.
         </section>
       )}
-      {opened && r.fyi?.doneAt && (
+      {r.fyi?.doneAt && (
         <section className="tz-card" data-testid="fyi-done">
           <h4>توزيع للعلم</h4>
           <p className="micro">{r.fyi.units.length ? r.fyi.units.join('، ') : 'لا وحدات'} · {r.fyi.doneBy} · {fullDate(r.fyi.doneAt)}</p>
@@ -794,10 +760,10 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           ))}
         </section>
       )}
-      {opened && <DeploymentCheckCard request={r} checks={checks} />}
-      {opened && <Lifecycle r={r} busy={busy} act={act} onOpen={onOpen} />}
+      <DeploymentCheckCard request={r} checks={checks} />
+      <Lifecycle r={r} busy={busy} act={act} onOpen={onOpen} />
       {/* «ختم عمليات الوحدة» and «ختم الاعتماد النهائي», as TNQL's (ADR-055) — at the end: the decision comes first (owner, 29 Nov 2026) */}
-      {opened && <ApprovalStamps
+      <ApprovalStamps
         requestId={r.id}
         state={r.state}
         title={isPurpose(r.purpose) ? PURPOSE_TITLE[r.purpose] : PURPOSE_TITLE.RESTATIONING}
@@ -809,7 +775,7 @@ function RequestPanel({ r, item, opened, checks, busy, act, reason, setReason, o
           ['مقدم الطلب', [ranked(r.requester), r.requester.position].filter(Boolean).join(' — ')],
           ['السبب', c.reason],
         ]}
-      />}
+      />
     </>
   );
 }
@@ -820,8 +786,8 @@ const hasLifecycle = (r: RestationingRequest) =>
   !!(r.can.askCancellation || r.can.askStartCancellation || r.can.askEarlyReturn || r.can.askExtension || r.can.decideAction);
 
 /**
- * The lifecycle of a request (ADR-034, ADR-078): whoever holds the request's right for the requesting unit asks for a
- * cancellation, a cancellation before the start, an early return or an extension; the unit's final approver (nearest scope)
+ * The lifecycle of a request (ADR-034, ADR-078): whoever holds the request's right for the requesting unit cancels it at once,
+ * before it takes effect (ADR-172), or asks for an early return or an extension; the unit's final approver (nearest scope)
  * decides a pending action, never the one who asked; an approved extension is activated with «تفعيل التمركز». The history of
  * actions and extensions follows. Every button follows the server's `can`; the server refuses anything else.
  */
@@ -842,7 +808,7 @@ function Lifecycle({ r, busy, act, onOpen }: { r: RestationingRequest; busy: boo
           </button>
         </p>
       )}
-      {r.effectiveEnd && r.requestKind === 'TEMPORARY' && <p className="muted">النهاية الفعالة: {fullDate(r.effectiveEnd)}</p>}
+      {r.effectiveEnd && r.requestKind === 'TEMPORARY' && !/CANCELLED|REJECTED|LAPSED|WITHOUT_START/.test(r.state) && <p className="muted">النهاية الفعالة: {fullDate(r.effectiveEnd)}</p>}
       {pending && (
         <div className="rs-banner orange">
           <b>{ACTION_KIND[pending.kind]}</b> — طلبه {pending.requestedBy} · {fullDate(pending.requestedAt)} · السبب: {pending.reason}
@@ -851,8 +817,9 @@ function Lifecycle({ r, busy, act, onOpen }: { r: RestationingRequest; busy: boo
         </div>
       )}
       {(asks || r.can.decideAction) && (
-        <textarea className="rs-reason" placeholder="السبب (مطلوب للطلب وللرفض)" value={why} onChange={(e) => setWhy(e.target.value)} />
+        <textarea className="rs-reason" placeholder="السبب (مطلوب)" value={why} onChange={(e) => setWhy(e.target.value)} />
       )}
+      {(r.can.askCancellation || r.can.askStartCancellation) && <p className="micro tz-muted">يُلغى الطلب فوراً بعد كتابة السبب، ولا يحتاج اعتماداً.</p>}
       <div className="rs-tools">
         {r.can.decideAction && (
           <>
@@ -865,13 +832,13 @@ function Lifecycle({ r, busy, act, onOpen }: { r: RestationingRequest; busy: boo
           </>
         )}
         {r.can.askCancellation && (
-          <button className="button" disabled={busy} onClick={() => act(() => api.askRestationingCancellation(r.id, why), 'طُلب الإلغاء قبل التفعيل')}>
-            طلب إلغاء قبل التفعيل
+          <button className="button" disabled={busy} onClick={() => act(() => api.askRestationingCancellation(r.id, why), 'أُلغي الطلب')} data-testid="cancel-request">
+            إلغاء الطلب
           </button>
         )}
         {r.can.askStartCancellation && (
-          <button className="button" disabled={busy} onClick={() => act(() => api.askStartCancellation(r.id, why), 'طُلب إلغاء التمركز المؤقت قبل بدئه')}>
-            طلب إلغاء قبل بدء النفاذ
+          <button className="button" disabled={busy} onClick={() => act(() => api.askStartCancellation(r.id, why), 'أُلغي التمركز المؤقت قبل بدئه')} data-testid="cancel-request">
+            إلغاء الطلب
           </button>
         )}
         {r.can.askEarlyReturn && (
@@ -906,8 +873,10 @@ function Lifecycle({ r, busy, act, onOpen }: { r: RestationingRequest; busy: boo
           <ul className="rs-revisions">
             {r.actions.map((a) => (
               <li key={a.id}>
-                <b>{ACTION_KIND[a.kind]}</b> · {ACTION_STATE[a.state]} — طلبه {a.requestedBy} ({fullDate(a.requestedAt)}): {a.reason}
-                {a.decidedBy && <> · قرره {a.decidedBy} ({fullDate(a.decidedAt ?? '')}){a.decisionReason ? ': ' + a.decisionReason : ''}</>}
+                {a.decidedBy && a.decidedBy === a.requestedBy
+                  ? <><b>أُلغي الطلب</b> — ألغاه {a.requestedBy} ({fullDate(a.requestedAt)}): {a.reason}</>
+                  : <><b>{ACTION_KIND[a.kind]}</b> · {ACTION_STATE[a.state]} — طلبه {a.requestedBy} ({fullDate(a.requestedAt)}): {a.reason}</>}
+                {a.decidedBy && a.decidedBy !== a.requestedBy && <> · قرره {a.decidedBy} ({fullDate(a.decidedAt ?? '')}){a.decisionReason ? ': ' + a.decisionReason : ''}</>}
                 {a.closeReason && <> · {a.closeReason}</>}
               </li>
             ))}

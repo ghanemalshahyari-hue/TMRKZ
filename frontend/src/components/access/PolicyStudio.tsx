@@ -6,6 +6,8 @@ import { fullTime } from '../../lib/dates';
 import { PERMISSIONS, PERMISSION_NAMES, SCOPES, permissionName } from '../../lib/labels';
 import { EMPTY_ROLE, isEmptyRole } from '../../lib/rolePicker';
 import { Dialog, DialogHead, Icon } from '../ui';
+import { counted } from '../../lib/ago';
+import { askReason } from '../ask';
 
 const STATUS_NAMES: Record<AccessPolicyVersion['status'], [string, string]> = {
   DRAFT: ['مسودة', 'orange'],
@@ -118,14 +120,14 @@ export function PolicyStudio({ global }: { global: boolean }) {
   };
 
   const discard = async () => {
-    const reason = prompt('سبب تجاهل المسودة:');
+    const reason = await askReason('تجاهل المسودة', { text: 'تبقى السياسة المنشورة كما هي.', ok: 'تجاهل المسودة' });
     if (!reason) return;
     await run(() => api.policyDiscard(reason), 'تم تجاهل المسودة؛ السياسة المنشورة دون تغيير');
     await load();
   };
 
   const restore = async (v: AccessPolicyVersion) => {
-    const reason = prompt('سبب الرجوع إلى الإصدار ' + v.version + ' (يُنشر كإصدار جديد مسجل):');
+    const reason = await askReason('الرجوع إلى الإصدار ' + v.version, { text: 'يُنشر محتواه إصداراً جديداً، ويبقى الإصدار الحالي في السجل.', ok: 'الرجوع إلى هذا الإصدار' });
     if (!reason) return;
     const out = await run(() => api.policyRestore(v.id, reason), 'نُشر إصدار جديد مطابق للإصدار ' + v.version);
     if (out) {
@@ -399,14 +401,14 @@ export function PolicyStudio({ global }: { global: boolean }) {
                 .map((r) => (
                   <li key={r.code}>
                     <Icon name="check" />
-                    {r.name}: {CHANGE_NAMES[r.change]} — يمس {r.persons} شخصاً
+                    {r.name}: {CHANGE_NAMES[r.change]} — يمس {counted(r.persons, 'شخصاً واحداً', 'شخصين', 'أشخاص', 'شخصاً')}
                   </li>
                 ))}
               {impact.problems
                 .filter((p) => p.level === 'ERROR')
                 .map((p, i) => (
                   <li key={i} className="bad">
-                    {p.role}: {p.message}
+                    {roleNamed(impact, p.role)}: {p.message}
                   </li>
                 ))}
             </ul>
@@ -429,6 +431,9 @@ export function PolicyStudio({ global }: { global: boolean }) {
   );
 }
 
+/** A role by its name; a code says nothing to the person reading (ADR-169, ADR-175). */
+const roleNamed = (impact: PolicyImpact, code: string) => impact.roles.find((r) => r.code === code)?.name ?? code;
+
 function ImpactPanel({ impact }: { impact: PolicyImpact }) {
   const rows = impact.roles.filter((r) => r.change !== 'UNCHANGED');
   return (
@@ -443,7 +448,7 @@ function ImpactPanel({ impact }: { impact: PolicyImpact }) {
         <ul className="test-list" style={{ padding: '0 18px' }}>
           {impact.problems.map((p, i) => (
             <li key={i} className={p.level === 'ERROR' ? 'bad' : 'warn'}>
-              <b>{p.level === 'ERROR' ? 'خطأ' : 'تنبيه'}</b> · <span className="latin">{p.role}</span>: {p.message}
+              <b>{p.level === 'ERROR' ? 'خطأ' : 'تنبيه'}</b> · {roleNamed(impact, p.role)}: {p.message}
             </li>
           ))}
         </ul>

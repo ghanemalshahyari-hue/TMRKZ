@@ -1,5 +1,5 @@
 import type { GeoJsonGeometry, MapFeature, Ref, SiteGeometry, StationingRecord } from '../api/types';
-import { labelPoint } from './siteGeometry';
+import { labelPoint, partsOf, siteArea } from './siteGeometry';
 
 /**
  * The registered sites as a REFERENCE layer (owner decisions of 5 Nov 2026): every site the server lets this person see,
@@ -71,7 +71,10 @@ export function siteReferenceFeatures(sites: RefSite[], selectedId: string | nul
   // the selected site's family (the site it belongs to and its sub-sites) is marked on the map with it
   const family = selectedId ? familyOf(sites, selectedId) : null;
   const related = new Set([family?.parent?.siteId, ...[...(family?.children ?? []), ...(family?.siblings ?? [])].map((c) => c.siteId)].filter(Boolean));
-  for (const s of sites) {
+  // the larger first, so a site inside another is drawn above it and is the one a click or the pointer meets (ADR-170):
+  // the main site over it took the click before
+  const size = new Map(sites.map((s) => [s.siteId, shape(s.geometry) ? siteArea(partsOf(s.geometry as unknown as SiteGeometry)) : 0]));
+  for (const s of [...sites].sort((a, b) => size.get(b.siteId)! - size.get(a.siteId)!)) {
     if (!s.onMap) continue;
     const n = units.get(s.siteId) ?? 0;
     const isCurrent = currentIds.has(s.siteId);

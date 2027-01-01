@@ -40,6 +40,8 @@ public class RestationingLifecycle {
     static final Set<String> OPEN_EXTENSION = Set.of("DRAFT", "UNDER_REVIEW", "RETURNED_FOR_CHANGES", "PAUSED_HIERARCHY_CHANGED",
             "APPROVED_NOT_ACTIVATED", "CANCELLATION_PENDING");
 
+    private static final Set<String> PENDING_CANCELLATION = Set.of("CANCELLATION_PENDING", "START_HELD_PENDING_CANCELLATION");
+
     public enum Kind { PRE_ACTIVATION_CANCELLATION, BEFORE_START_CANCELLATION, EARLY_RETURN }
 
     public record AskInput(String reason) {
@@ -75,33 +77,67 @@ public class RestationingLifecycle {
 
     // ---- asking -----------------------------------------------------------------------------------------------
 
-    /** D9/D16: the request waits as CANCELLATION_PENDING until another human decides. */
+    /** Whether a request in this state may still be cancelled by its requester. */
+    static boolean cancellable(String state) {
+        return CANCELLABLE.contains(state) || PENDING_CANCELLATION.contains(state) || "TEMPORARY_SCHEDULED".equals(state);
+    }
+
+    /**
+     * The requester cancels his request (owner, 31 Dec 2026; ADR-172, as «تنقل»): with a reason, at once, with no approval. One
+     * whose cancellation was still waiting for a decision when this came is cancelled by pressing again.
+     */
     public void askCancellation(AccessContext ctx, UUID id, AskInput in, Instant now) {
         service.runTemporaryLifecycle(now);
         tx.executeWithoutResult(s -> {
-            Req r = askable(ctx, id);
-            if (!CANCELLABLE.contains(r.state())) {
-                throw ApiException.validation("يُطلب الإلغاء قبل التفعيل فقط.");
+            Req r = requesting(ctx, id);
+            if (!CANCELLABLE.contains(r.state()) && !"CANCELLATION_PENDING".equals(r.state())) {
+                throw ApiException.validation("يُلغى الطلب قبل اعتماده النهائي وتفعيله فقط.");
             }
-            UUID action = insert(r, Kind.PRE_ACTIVATION_CANCELLATION, ctx, reason(in), r.state(), now);
-            jdbc.sql("update restationing_request set state = 'CANCELLATION_PENDING', updated_at = :now, version = version + 1 where id = :id")
+            String why = reason(in);
+            closeWaiting(r, now);
+            jdbc.sql("update restationing_request set state = 'CANCELLED_BEFORE_ACTIVATION', updated_at = :now, version = version + 1 where id = :id")
                     .param("now", Db.ts(now)).param("id", id).update();
-            audit.recordAs(ctx.actor(), "RESTATIONING_CANCELLATION_REQUESTED", "RESTATIONING_REQUEST", id.toString(), r.number(),
-                    Map.of("action", action.toString(), "from", r.state()), reason(in));
+            cancelled(r, Kind.PRE_ACTIVATION_CANCELLATION, ctx, why, now);
         });
     }
 
-    /** A4: an activated temporary may be cancelled before its start; the request stays scheduled until the decision. */
+    /** What a cancellation leaves behind: its record with the reason, the audit, and a word to everyone it concerned. */
+    private void cancelled(Req r, Kind kind, AccessContext ctx, String why, Instant now) {
+        UUID action = UUID.randomUUID();
+        jdbc.sql("""
+                insert into restationing_action(id, request_id, kind, state, requested_by, requested_at, reason, decided_by, decided_at)
+                values (:id, :req, :kind, 'APPROVED', :by, :now, :reason, :by, :now)""")
+                .param("id", action).param("req", r.id()).param("kind", kind.name()).param("by", ctx.personId()).param("now", Db.ts(now))
+                .param("reason", why).update();
+        audit.recordAs(ctx.actor(), "RESTATIONING_CANCELLED_BY_REQUESTER", "RESTATIONING_REQUEST", r.id().toString(), r.number(),
+                Map.of("action", action.toString(), "from", r.state()), why);
+        service.clearWaiting(r.id(), now);
+        if (!service.requesters(r).contains(ctx.personId())) {
+            service.tellRequester(r.id(), "RESTATIONING_CANCELLED_INFO", "أُلغي طلبك " + r.number(), "ألغاه زميلك في الوحدة: " + why, now);
+        }
+        service.tellDeciders(r.id(), service.stages(r.id(), r.routeNo()), null, "RESTATIONING_CANCELLED_INFO", "أُلغي الطلب " + r.number(),
+                "ألغاه مقدمه: " + why, now);
+    }
+
+    /** A cancellation asked for before ADR-172 and still waiting: whoever asked for it no longer needs an answer. */
+    private void closeWaiting(Req r, Instant now) {
+        jdbc.sql("""
+                update restationing_action set state = 'SUPERSEDED', closed_at = :now, close_reason = 'أُلغي الطلب مباشرة من مقدمه'
+                 where request_id = :id and state = 'REQUESTED'""").param("now", Db.ts(now)).param("id", r.id()).update();
+    }
+
+    /** A4: an activated temporary cancelled before its start, at once too: nothing has moved yet. */
     public void askStartCancellation(AccessContext ctx, UUID id, AskInput in, Instant now) {
         service.runTemporaryLifecycle(now);
         tx.executeWithoutResult(s -> {
-            Req r = askable(ctx, id);
-            if (!"TEMPORARY_SCHEDULED".equals(r.state())) {
-                throw ApiException.validation("يُطلب إلغاء التمركز المؤقت قبل بدء نفاذه فقط، بعد تفعيله.");
+            Req r = requesting(ctx, id);
+            if (!"TEMPORARY_SCHEDULED".equals(r.state()) && !"START_HELD_PENDING_CANCELLATION".equals(r.state())) {
+                throw ApiException.validation("يُلغى التمركز المؤقت قبل بدء نفاذه فقط، بعد تفعيله.");
             }
-            UUID action = insert(r, Kind.BEFORE_START_CANCELLATION, ctx, reason(in), null, now);
-            audit.recordAs(ctx.actor(), "RESTATIONING_START_CANCELLATION_REQUESTED", "RESTATIONING_REQUEST", id.toString(), r.number(),
-                    Map.of("action", action.toString(), "plannedStart", r.content().start().toString()), reason(in));
+            String why = reason(in);
+            closeWaiting(r, now);
+            cancelBeforeStart(r, ctx, now);
+            cancelled(r, Kind.BEFORE_START_CANCELLATION, ctx, why, now);
         });
     }
 
@@ -151,7 +187,7 @@ public class RestationingLifecycle {
             RestationingContent c = parent.content();
             RestationingContent ext = new RestationingContent(c.kind(), current, newEnd, c.scope(), c.occupants(), c.site(), c.primary(),
                     c.alternative(), c.exceptions(), reason(in == null ? null : new AskInput(in.reason())));
-            String number = RequestNumbers.draft(jdbc, RequestNumbers.Series.STATIONING);
+            String number = RequestNumbers.draft(jdbc, true);
             UUID id = UUID.randomUUID();
             jdbc.sql("""
                     insert into restationing_request(id, number, requester_id, requesting_unit_id, state, kind, parent_request_id, start_at, end_at,
@@ -351,8 +387,8 @@ public class RestationingLifecycle {
         Map<String, Object> can = (Map<String, Object>) view.computeIfAbsent("can", k -> new LinkedHashMap<>());
         boolean asker = mayAsk(ctx, r);
         boolean open = actions.stream().anyMatch(a -> "REQUESTED".equals(a.get("state")));
-        can.put("askCancellation", asker && !open && CANCELLABLE.contains(r.state()));
-        can.put("askStartCancellation", asker && !open && "TEMPORARY_SCHEDULED".equals(r.state()));
+        can.put("askCancellation", asker && (CANCELLABLE.contains(r.state()) || "CANCELLATION_PENDING".equals(r.state())));
+        can.put("askStartCancellation", asker && ("TEMPORARY_SCHEDULED".equals(r.state()) || "START_HELD_PENDING_CANCELLATION".equals(r.state())));
         can.put("askEarlyReturn", asker && !open && "ACTIVE_TEMPORARY".equals(r.state()));
         can.put("askExtension", asker && "TEMPORARY".equals(r.kind()) && Set.of("TEMPORARY_SCHEDULED", "ACTIVE_TEMPORARY").contains(r.state())
                 && ((List<Map<String, Object>>) view.getOrDefault("extensions", List.of())).stream().noneMatch(e -> OPEN_EXTENSION.contains(e.get("state"))));
@@ -370,6 +406,17 @@ public class RestationingLifecycle {
      * The list's own mark of a cancellation or an early return waiting for a decision (owner, 28 Dec 2026; ADR-139): whoever
      * decides it finds the request among those that need him, as any other decision.
      */
+    /** The cancellations and early returns that wait for this person, each request with since when (ADR-173). */
+    Map<UUID, Instant> waitingFor(AccessContext ctx) {
+        Map<UUID, Instant> out = new LinkedHashMap<>();
+        jdbc.sql("select id, request_id, requested_at from restationing_action where state = 'REQUESTED'")
+                .query((rs, n) -> Map.entry(Db.uuid(rs, "id"), Map.entry(Db.uuid(rs, "request_id"), Db.instant(rs, "requested_at")))).list()
+                .forEach(e -> service.load(e.getValue().getKey())
+                        .filter(r -> service.visible(ctx, r) && action(e.getKey()).map(x -> mayDecide(ctx, r, x)).orElse(false))
+                        .ifPresent(r -> out.put(r.id(), e.getValue().getValue())));
+        return out;
+    }
+
     public List<Map<String, Object>> markPending(AccessContext ctx, List<Map<String, Object>> items) {
         Map<String, UUID> pending = new LinkedHashMap<>();
         jdbc.sql("select id, request_id::text as request from restationing_action where state = 'REQUESTED'")
@@ -395,13 +442,18 @@ public class RestationingLifecycle {
         return ctx.canFor(RestationingService.createPermission(r.purpose()), r.unit());
     }
 
-    private Req askable(AccessContext ctx, UUID id) {
+    private Req requesting(AccessContext ctx, UUID id) {
         // called inside the asking transaction, after the due transitions ran in their own (see ask*)
         Req r = service.lock(id);
         service.requireVisible(ctx, r);
         if (!mayAsk(ctx, r)) {
             throw ApiException.forbidden("يبدؤه مقدم الطلب: من يملك صلاحية هذا الطلب للوحدة الطالبة.");
         }
+        return r;
+    }
+
+    private Req askable(AccessContext ctx, UUID id) {
+        Req r = requesting(ctx, id);
         if (jdbc.sql("select count(*) from restationing_action where request_id = :id and state = 'REQUESTED'").param("id", id)
                 .query(Integer.class).single() > 0) {
             throw ApiException.validation("يوجد إجراء قائم على هذا الطلب بانتظار قراره.");

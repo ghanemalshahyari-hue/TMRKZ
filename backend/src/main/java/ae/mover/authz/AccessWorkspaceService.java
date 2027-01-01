@@ -210,6 +210,7 @@ public class AccessWorkspaceService {
             m.put("position", c.position());
             m.put("statedUnitId", c.unitExternalId());
             m.put("statedUnitName", c.statedUnitName());
+            m.put("statedMainUnit", c.mainUnitName());
             return m;
         }).toList();
     }
@@ -582,7 +583,7 @@ public class AccessWorkspaceService {
     }
 
     private String personLock(AccessContext ctx, UUID person, boolean bootstrap, boolean platform) {
-        if (grants.keys().same(ctx.personId(), person)) {
+        if (grants.ownLocked(ctx, person)) {
             return "صلاحياتك يعدّلها مدير صلاحيات آخر";
         }
         if (bootstrap || platform) {
@@ -638,8 +639,8 @@ public class AccessWorkspaceService {
             } else {
                 try {
                     if (grant) {
-                        grants.requireGrantee(ctx, person);
-                    } else if (grants.keys().same(ctx.personId(), person)) {
+                        grants.requireGrantee(ctx, person, role.code());
+                    } else if (grants.keys().same(ctx.personId(), person) && grants.selfRefusal(ctx, person, role.code()) != null) {
                         throw ApiException.forbidden("صلاحياتك يعدّلها مدير صلاحيات آخر");
                     }
                     grants.requireAuthorityForRole(ctx, org, role.code(), null);

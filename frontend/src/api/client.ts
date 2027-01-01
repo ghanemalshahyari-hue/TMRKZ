@@ -39,6 +39,9 @@ import type {
   RestationingContent,
   RestationingLeg,
   GeoPolygon,
+  RequestBoardChoices,
+  RequestBoardPage,
+  RequestBoardRow,
   RestationingListItem,
   RestationingRequest,
   RestationingUnit,
@@ -341,7 +344,21 @@ async function call<T>(method: string, path: string, opts: RequestOptions = {}):
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-const get = <T>(path: string, opts?: RequestOptions) => call<T>('GET', path, opts);
+/**
+ * Reads. For a moment after anyone's permissions change the server answers «أعد المحاولة بعد لحظات» (AUTHZ_SYNC_PENDING): a read is
+ * asked again by itself, so no part of a screen stays empty because of it (ADR-175). Writes are never repeated here.
+ */
+async function get<T>(path: string, opts?: RequestOptions): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await call<T>('GET', path, opts);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'AUTHZ_SYNC_PENDING' || n > 3) throw e;
+      await new Promise((r) => setTimeout(r, 500 * n));
+      if (opts?.signal?.aborted) throw e;
+    }
+  }
+}
 
 /**
  * Conditional GET for ETag-enabled endpoints (ADR-094 Gate 2.5 §A, §26-§29).
@@ -438,6 +455,8 @@ export type AccessIdentity = {
 };
 export type AccessMine = {
   unit: string | null;
+  /** the account was stopped here: nothing can be asked for until it is active again (ADR-175) */
+  stopped?: boolean;
   available: boolean;
   /** what may be asked for, as the system administrator describes it (owner, 16 Nov 2026) */
   requestable: OfferedRole[];
@@ -486,10 +505,17 @@ export type AccessInboxItem = {
 };
 /** Where a permission reaches; the whole system is never asked for (ADR-045). */
 export type AccessScope = { mode: 'UNIT' | 'UNIT_TREE' | 'UNITS' | 'SITES' | 'ALL'; ids: string[] };
-export type HubAction = { action: string; allowed: boolean; reason: string | null; openRequest: string | null };
+/** «اعتماد مقدّم الطلب لطلبه» (ADR-171): a unit whose requesters may approve these stages of their own requests. */
+export type SelfApprovalInput = { unitId: string; below: boolean; chain: boolean; unitOperations: boolean };
+export type SelfApprovalRule = SelfApprovalInput & { unitName: string; under: number; people: string[] };
+export type HubAction = { action: string; allowed: boolean; reason: string | null; openRequest: string | null;
+  /** «طلب اعتماد موقع»: the unit it is made for. */
+  unit?: string | null };
 export type HubUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site: { id: string; name: string; lat: number | null; lng: number | null; geometry: { type: string; coordinates: unknown } | null } | null; actions: HubAction[];
   /** The unit's deployment areas in force (owner, 29 Nov 2026): a unit holding one asks for the other alone. */
-  areas?: { role: 'PRIMARY' | 'ALTERNATIVE'; geometry: { type: string; coordinates: unknown } }[] };
+  areas?: { role: 'PRIMARY' | 'ALTERNATIVE'; geometry: { type: string; coordinates: unknown } }[];
+  /** Stationed nowhere itself: only over the stationed units, to find the one that asks for several; never listed (ADR-170). */
+  above?: boolean };
 export type RequestHub = { actions: HubAction[]; units: HubUnit[]; unitsTotal: number };
 /** «موقع جديد» of the setup administrator (ADR-067): the site, its initial stationing and each unit's two areas, in one save. */
 /** «صلاحيات تهيئة المواقع» (ADR-089): who may set up sites besides the system administrator. */
@@ -509,6 +535,8 @@ export type SiteDeletionImpact = {
   inside: { id: string; code: string; name: string }[];
   stationed: { unit: string; site: string }[];
   blockers: string[];
+  /** drafts nobody sent, of units stationed there: they stay and stop nothing (ADR-168) */
+  drafts?: string[];
   canDelete: boolean;
   canRequest: boolean;
   pending: SiteDeletionRequest | null;
@@ -537,7 +565,7 @@ export type StationingRouteVersion = { id: string; version: number; routing: { s
 export type StationingRouteRow = { purpose: string; published: StationingRouteVersion | null; draft: StationingRouteVersion | null };
 export type StationingRouteTry = { stages: { key: string; kind: string; label: string; unit: string | null; holders: number; inheritedFrom?: string | null; skipped?: boolean; people?: string[]; stopsHere?: 'NO_HOLDER' | 'ONLY_ME' | 'ALL_AWAY' }[]; complete: boolean; problems: string[]; mainUnit?: string | null; activators?: number; fyiHolders?: number };
 export type HomeCard = { key: string; label: string; value: number; href: string };
-export type PostureUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site?: { id: string; name: string; geometry: { type: string; coordinates: unknown } | null } | null; kind?: string; plannedEnd?: string | null; primary?: unknown; alternative?: unknown; otherUnitsAtSite?: number; request?: { purpose: string; state: string } | null };
+export type PostureUnit = { id: string; code: string; name: string; parentId: string | null; depth: number; state: string; site?: { id: string; name: string; geometry: { type: string; coordinates: unknown } | null } | null; kind?: string; plannedEnd?: string | null; primary?: unknown; alternative?: unknown; otherUnitsAtSite?: number; request?: { purpose: string; state: string; number?: string | null } | null };
 
 /**
  * One proposal visible to the operator on «الموقف العملياتي» (ADR-078 scope, owner 21 Nov 2026 brief §10–§14): a
@@ -705,7 +733,7 @@ export type NewUserSearch = { people: NewUserPerson[]; hr: NewUserHr | null; log
 export type NewUserBody = {
   personId?: string | null; employeeNo?: string | null; userId?: string | null; displayName?: string | null; roleCode?: string | null;
   organizationId?: string | null; includeDescendants?: boolean; reason?: string | null;
-  positionTitle?: string | null; validFrom?: string | null; validTo?: string | null;
+  positionTitle?: string | null; validFrom?: string | null; validTo?: string | null; rights?: string[] | null; gives?: string[] | null;
 };
 export type NewUserAdded = {
   personId: string; displayName: string; key: string; already: boolean; created: boolean; roleCode: string | null; roleName: string | null; organizationId: string | null;
@@ -713,7 +741,7 @@ export type NewUserAdded = {
 
 export type WorkspaceSummary = { units: number; people: number; active: number; pageSize: number; global: boolean };
 /** Who signed in and has no unit here yet, with what the source states (ADR-153). */
-export type UnplacedPerson = { id: string; displayName: string; employeeNo: string | null; username: string | null; rank: string | null; position: string | null; statedUnitId: string | null; statedUnitName: string | null };
+export type UnplacedPerson = { id: string; displayName: string; employeeNo: string | null; username: string | null; rank: string | null; position: string | null; statedUnitId: string | null; statedUnitName: string | null; statedMainUnit?: string | null };
 export type WorkspaceNode = { id: string; name: string; code: string | null; main: boolean; childCount: number; peopleCount: number };
 export type WorkspaceHit = { id: string; name?: string; code?: string | null; displayName?: string; employeeNo?: string; active?: boolean; unit?: { id: string; name: string }; path: string };
 export type WorkspaceUnit = {
@@ -778,7 +806,7 @@ export type CertificateFile = {
   publicKeySha256?: string | null; matches?: string[]; permissions?: string | null; note?: string | null; error?: string;
 };
 export type CertificateStore = {
-  id: 'HTTPS' | 'TRUST_FOLDER' | 'CERTS' | 'DIRECTORY' | 'OIDC'; path?: string; usedBy?: string; exists?: boolean; visible?: boolean;
+  id: 'HTTPS' | 'TRUST_FOLDER' | 'CERTS' | 'DIRECTORY' | 'OIDC' | 'ASSISTANT'; path?: string; usedBy?: string; exists?: boolean; visible?: boolean;
   writable?: boolean; note?: string; files?: CertificateFile[]; saved?: boolean; server?: string | null; certificates?: CertificateInfo[]; error?: string;
 };
 export type CertificateOverview = {
@@ -796,7 +824,7 @@ export type DirectoryProbe = {
 };
 export type CertificateCheck = { code: string; status: 'PASS' | 'WARN' | 'FAIL' | 'INFO'; message: string };
 export type CertificateSession = {
-  id: string; target: 'HTTPS' | 'DIRECTORY' | 'OIDC'; mode: 'ADD' | 'REPLACE'; files: string; keyProvided: boolean; state: string; message: string | null;
+  id: string; target: 'HTTPS' | 'DIRECTORY' | 'OIDC' | 'ASSISTANT'; mode: 'ADD' | 'REPLACE'; files: string; keyProvided: boolean; state: string; message: string | null;
   checks: CertificateCheck[]; plan: Record<string, unknown>; certificates: CertificateInfo[];
   approval: null | { by: string; at: string; reason: string }; progress: { at: string; text: string }[]; canRestore: boolean;
 };
@@ -844,7 +872,7 @@ export type AccountCard = {
   rank?: string | null; position?: string | null; mainUnit?: string | null; unit?: string | null;
   grants: { id: string; role: { code: string; name: string }; system: boolean; organization: string; validTo: string | null; delegated: boolean; rights: string[] | null }[];
   permits: DutyPermit[];
-  history: { at: string; action: string; by: string | null; reason: string | null }[];
+  history: { at: string; action: string; label?: string; by: string | null; reason: string | null }[];
   systemRoles: { code: string; name: string }[];
   canEdit: boolean;
   canRetire: boolean;
@@ -918,7 +946,21 @@ export type GrantBody = {
   scope: GrantScopeInput;
   /** for a role that manages access: its separate rights (ADR-059) */
   rights?: string[];
+  /** the roles an access manager may give (ADR-167); null: all the policy allows */
+  gives?: string[] | null;
 };
+/** «مسؤولو إدارة الوصول والصلاحيات» over a unit, and what the reader may appoint with (ADR-167). */
+export type AccessManager = {
+  grant: GrantView;
+  rightLabels: string[];
+  /** null: everything the policy allows, or nothing to give */
+  giveNames: string[] | null;
+  personId: string; displayName: string; rank: string | null; employeeNo: string | null; username: string | null; position: string | null; unitName: string | null;
+  self: boolean; canEdit: boolean;
+};
+export type ManagerOffer = { roleCode: string; roleName: string; rights: AccessRightDef[]; gives: { code: string; name: string }[]; until: string | null };
+export type UnitManagers = { managers: AccessManager[]; offer: ManagerOffer | null };
+export type ManagerPlace = { id: string; name: string; kind: 'ABOVE' | 'OWN' | 'OPEN' | 'NOW' | 'BELOW'; children: number };
 
 export const api = {
   // session
@@ -1002,6 +1044,7 @@ export const api = {
     files: { name: string; contentBase64: string }[]; fromInventory?: { store: string; file: string }[] }) =>
     post<CertificateSession>('/settings/certificates/check', body),
   probeDirectory: () => post<DirectoryProbe>('/settings/certificates/directory/probe', {}),
+  probeAssistant: (baseUrl: string) => post<DirectoryProbe>('/settings/certificates/assistant/probe', { baseUrl }),
   certificateSession: (id: string) => get<CertificateSession>(`/settings/certificates/sessions/${id}`),
   applyCertificates: (id: string, reason: string) => post<CertificateSession>(`/settings/certificates/sessions/${id}/apply`, { reason }),
   restoreCertificates: (id: string, reason: string) => post<CertificateSession>(`/settings/certificates/sessions/${id}/restore`, { reason }),
@@ -1083,6 +1126,8 @@ export const api = {
   workspaceUnit: (id: string) => get<WorkspaceUnit>(`/access/workspace/units/${id}`),
   workspaceUnitGrant: (id: string, roleCode: string, on: boolean, reason?: string) =>
     put<WorkspaceUnit>(`/access/workspace/units/${id}/inherited`, { roleCode, on, reason }),
+  unitManagers: (id: string) => get<UnitManagers>(`/access/workspace/units/${id}/managers`),
+  managerPlaces: (id: string, personId: string | null) => get<ManagerPlace[]>(`/access/workspace/units/${id}/manager-places` + query({ personId: personId ?? undefined })),
   workspaceMatrix: (id: string, q?: string, page?: number, role?: string) =>
     get<WorkspaceMatrix>(`/access/workspace/units/${id}/matrix` + query({ q, page, role })),
   workspacePreview: (id: string, ops: StagedOp[]) => post<BatchPreview>(`/access/workspace/units/${id}/preview`, { ops }),
@@ -1202,6 +1247,7 @@ export const api = {
   postureOverview: (signal?: AbortSignal) => get<PostureOverview>('/operational-posture', { signal }),
   postureOverviewConditional: (ifNoneMatch: string | null, signal?: AbortSignal) =>
     conditionalGet<PostureOverview>('/operational-posture', ifNoneMatch, signal),
+  postureUnplaced: (signal?: AbortSignal) => get<{ id: string; code: string; name: string; parentId: string | null }[]>('/operational-posture/unplaced', { signal }),
   postureSite: (siteId: string, signal?: AbortSignal) => get<PostureSiteDetail>(`/operational-posture/sites/${siteId}`, { signal }),
   postureUnit: (unitId: string, signal?: AbortSignal) => get<PostureUnitDetail>(`/operational-posture/units/${unitId}`, { signal }),
   postureRequest: (requestId: string, signal?: AbortSignal) => get<PostureRequestGeometry>(`/operational-posture/requests/${requestId}`, { signal }),
@@ -1477,6 +1523,9 @@ export const api = {
   removeNotification: (id: string) => del<void>(`/notifications/${id}`),
 
   // Stationing V3 re-stationing requests (ADR-033)
+  requestBoard: (ask: Record<string, string | number | boolean | undefined>) => get<RequestBoardPage>('/request-board' + query(ask)),
+  requestBoardChoices: (facilities: boolean) => get<RequestBoardChoices>('/request-board/choices' + query({ facilities })),
+  requestBoardRow: (id: string, facility: boolean) => get<RequestBoardRow[]>(`/request-board/${id}` + query({ facility })),
   restationingRequests: (state?: string) => get<RestationingListItem[]>('/restationing-requests' + query({ state })),
   restationingRequest: (id: string) => get<RestationingRequest>(`/restationing-requests/${id}`),
   restationingUnits: () => get<RestationingUnit[]>('/restationing-requests/units'),
@@ -1487,6 +1536,10 @@ export const api = {
   occupiedGroundFor: (request: string) =>
     get<OccupiedRow[]>('/restationing-requests/occupied-ground' + query({ request })),
   askRestationingCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/cancellation`, { reason }),
+  selfApprovals: () => get<SelfApprovalRule[]>('/stationing/self-approval'),
+  selfApprovalPeople: (r: SelfApprovalInput) => post<string[]>('/stationing/self-approval/people', r),
+  saveSelfApproval: (r: SelfApprovalInput) => put<SelfApprovalRule[]>('/stationing/self-approval', r),
+  removeSelfApproval: (unitId: string) => del<SelfApprovalRule[]>(`/stationing/self-approval/${unitId}`),
   askStartCancellation: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/start-cancellation`, { reason }),
   askEarlyReturn: (id: string, reason: string) => post<RestationingRequest>(`/restationing-requests/${id}/early-return`, { reason }),
   decideRestationingAction: (id: string, action: string, decision: 'APPROVE' | 'REJECT', reason: string) =>

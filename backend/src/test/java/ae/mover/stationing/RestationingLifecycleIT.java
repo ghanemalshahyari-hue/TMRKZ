@@ -53,97 +53,66 @@ class RestationingLifecycleIT extends RestationingTestBase {
     // ---- cancellation before activation (D9, D16) ---------------------------------------------------------
 
     @Test
-    @DisplayName("Cancellation before activation: started by a requester of the unit; pending blocks the final approval that activates (ADR-095); decided by the unit's final approver, never by who started it; rejection restores")
+    @DisplayName("ADR-172: the requester cancels at once with a reason, no approval; nobody decides it afterwards; an activated request is not cancelled")
     void cancellationBeforeActivation() {
-        // ADR-095 (commit 7df000b): the final APPROVE activates in the same transaction, so APPROVED_NOT_ACTIVATED is never
-        // reached. An activated request has no «cancellation before activation» any more; the window before activation is the
-        // review up to the final decision, and that decision is what a pending cancellation blocks.
         String activated = approvedPermanent(List.of(team));
         Res late = login("req").post("/restationing-requests/" + activated + "/cancellation", Map.of("reason", "لم تعد الحاجة قائمة"));
-        assertThat(late.status()).as("an activated request is not cancelled before activation").isEqualTo(400);
-        assertThat(late.body().path("message").asText()).isEqualTo("يُطلب الإلغاء قبل التفعيل فقط.");
+        assertThat(late.status()).as("an activated request is not cancelled").isEqualTo(400);
         assertThat(state(activated)).isEqualTo("ACTIVATED_PERMANENT");
 
         String id = create("req", permanent(List.of(team)));
         assertThat(login("req").post("/restationing-requests/" + id + "/submit", Map.of()).status()).isEqualTo(200);
+        assertThat(waiting("apSec", id)).as("the first approver is told").isEqualTo(1);
         decide("apSec", id, "APPROVE");
-        decide("apDept", id, "APPROVE");
-        // only the final stage, whose APPROVE activates, is left
-        Res asked = login("req").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "لم تعد الحاجة قائمة"));
-        assertThat(asked.status()).as(asked.toString()).isEqualTo(200);
-        assertThat(asked.body().path("state").asText()).isEqualTo("CANCELLATION_PENDING");
-        String action = asked.body().path("actions").get(0).path("id").asText();
-        assertThat(login("finalApprover").get("/restationing-requests/" + id).body().path("can").path("decideAction").asText()).isEqualTo(action);
-        assertThat(login("finalTop").get("/restationing-requests/" + id).body().path("can").path("decideAction").isNull())
-                .as("a wider final approver has no turn: the nearest decides").isTrue();
-        Res blocked = decide("apTop", id, "APPROVE");
-        assertThat(blocked.status()).as("a pending cancellation blocks the final approval, which activates").isEqualTo(400);
-        assertThat(state(id)).isEqualTo("CANCELLATION_PENDING");
-        assertThat(jdbc.sql("select count(*) from org_stationing where request_id = cast(:id as uuid)").param("id", id).query(Long.class).single())
-                .as("nothing activated while the cancellation is pending").isZero();
-        Res self = decideAction("req", id, action, "APPROVE", null);
-        assertThat(self.status()).isEqualTo(403);
-        assertThat(self.code()).isEqualTo("SEPARATION_OF_DUTIES");
-        assertThat(decideAction("apTop", id, action, "APPROVE", null).status()).as("a hierarchy approver does not decide it").isEqualTo(403);
-        assertThat(decideAction("activator", id, action, "APPROVE", null).status()).as("nor the activator").isEqualTo(403);
-        assertThat(decideAction("finalTop", id, action, "APPROVE", null).status()).as("nor a wider final approver").isEqualTo(403);
-        assertThat(decideAction("finalApprover", id, action, "REJECT", null).status()).as("a rejection needs a reason").isEqualTo(400);
-        Res rejected = decideAction("finalApprover", id, action, "REJECT", "الطلب ما زال مطلوباً");
-        assertThat(rejected.body().path("state").asText()).as("the rejection restores the review where it was").isEqualTo("UNDER_REVIEW");
+        assertThat(waiting("apSec", id)).as("decided: nothing waits for them").isZero();
+        assertThat(waiting("apDept", id)).as("the next approver is told").isEqualTo(1);
 
         assertThat(login("apSec").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "ليس من مقدمي الطلب")).status())
-                .as("only a requester of the unit starts it").isEqualTo(403);
-        // another requester of the unit starts it; the final approver who is also a requester may not decide what they started
-        String again = login("requesterFinal").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "أُلغيت الحاجة نهائياً"))
-                .body().path("actions").get(1).path("id").asText();
-        Res own = decideAction("requesterFinal", id, again, "APPROVE", null);
-        assertThat(own.code()).as("whoever started an action never decides it").isEqualTo("SEPARATION_OF_DUTIES");
-        Res cancelled = decideAction("finalApprover", id, again, "APPROVE", null);
-        assertThat(cancelled.body().path("state").asText()).isEqualTo("CANCELLED_BEFORE_ACTIVATION");
-        assertThat(decide("apTop", id, "APPROVE").status()).as("a cancelled request is never finally approved, so never activated").isEqualTo(400);
-        // the retained /activate is an idempotent no-op (ADR-095 API compatibility): it changes nothing
-        Res noop = login("activator").post("/restationing-requests/" + id + "/activate", Map.of());
-        assertThat(noop.status()).as(noop.toString()).isEqualTo(200);
-        assertThat(noop.body().path("state").asText()).isEqualTo("CANCELLED_BEFORE_ACTIVATION");
-        assertThat(state(id)).isEqualTo("CANCELLED_BEFORE_ACTIVATION");
+                .as("only a requester of the unit cancels").isEqualTo(403);
+        assertThat(login("req").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", " ")).status()).as("a reason is needed").isEqualTo(400);
+        // the request belongs to the unit: a requester who did not make it cancels it too, and its maker is told
+        Res done = login("unitRequester").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "أُلغيت الحاجة نهائياً"));
+        assertThat(done.status()).as(done.toString()).isEqualTo(200);
+        assertThat(done.body().path("state").asText()).isEqualTo("CANCELLED_BEFORE_ACTIVATION");
+        assertThat(done.body().path("actions").get(0).path("state").asText()).isEqualTo("APPROVED");
+        assertThat(waiting("apDept", id)).as("nothing waits for the next approver any more").isZero();
+        assertThat(told("req", id)).as("the maker is told").isEqualTo(1);
+        assertThat(told("apSec", id)).as("whoever approved it is told").isEqualTo(1);
+        assertThat(decide("apDept", id, "APPROVE").status()).isEqualTo(400);
+        assertThat(login("req").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "مرة ثانية")).status()).isEqualTo(400);
         assertThat(jdbc.sql("select count(*) from org_stationing where request_id = cast(:id as uuid)").param("id", id).query(Long.class).single()).isZero();
-        assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :id and action = 'RESTATIONING_ACTIVATED'")
-                .param("id", id).query(Long.class).single()).isZero();
-        assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :id and action like 'RESTATIONING_PRE_ACTIVATION_CANCELLATION_%'")
-                .param("id", id).query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :id and action = 'RESTATIONING_CANCELLED_BY_REQUESTER'")
+                .param("id", id).query(Long.class).single()).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("Cancellation while under review: stage decisions wait; a rejection resumes the review where it was")
-    void cancellationUnderReview() {
+    @DisplayName("ADR-172: a cancellation still waiting from before: the final approver may answer it, or the requester cancels at once")
+    void cancellationAskedBefore() {
         String id = create("req", permanent(List.of(team)));
         login("req").post("/restationing-requests/" + id + "/submit", Map.of());
-        decide("apSec", id, "APPROVE");
-        // the request belongs to the unit: a requester who did not start it may ask
-        String action = login("unitRequester").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "مراجعة الحاجة"))
-                .body().path("actions").get(0).path("id").asText();
-        assertThat(decide("apDept", id, "APPROVE").status()).as("no stage decision while the cancellation is pending").isNotEqualTo(200);
+        String action = askedBefore(id, "PRE_ACTIVATION_CANCELLATION");
+        assertThat(decide("apSec", id, "APPROVE").status()).as("no stage decision while it waits").isNotEqualTo(200);
+        assertThat(decideAction("req", id, action, "APPROVE", null).code()).isEqualTo("SEPARATION_OF_DUTIES");
+        assertThat(decideAction("finalTop", id, action, "APPROVE", null).status()).as("a wider final approver has no turn").isEqualTo(403);
         assertThat(decideAction("finalApprover", id, action, "REJECT", "يستمر الطلب").body().path("state").asText()).isEqualTo("UNDER_REVIEW");
-        assertThat(decide("apDept", id, "APPROVE").status()).isEqualTo(200);
+        String again = askedBefore(id, "PRE_ACTIVATION_CANCELLATION");
+        assertThat(login("req").post("/restationing-requests/" + id + "/cancellation", Map.of("reason", "لم تعد الحاجة قائمة")).body().path("state").asText())
+                .isEqualTo("CANCELLED_BEFORE_ACTIVATION");
+        assertThat(jdbc.sql("select state from restationing_action where id = cast(:a as uuid)").param("a", again).query(String.class).single()).isEqualTo("SUPERSEDED");
     }
 
     // ---- cancellation before the start of an activated temporary (A4, A6) ----------------------------------
 
     @Test
-    @DisplayName("Before-start cancellation: approved before the start, the temporary never takes effect and the scheduler never starts it")
+    @DisplayName("Before-start cancellation: at once (ADR-172), the temporary never takes effect and the scheduler never starts it")
     void cancellationBeforeStart() {
         Instant start = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plus(Duration.ofHours(1));
         Instant end = start.plus(Duration.ofHours(2));
         String id = activatedTemporary(start, end);
         assertThat(login("req").post("/restationing-requests/" + id + "/early-return", Map.of("reason", "عودة قبل البدء")).status())
                 .as("no early return from a temporary that has not started (A4)").isEqualTo(400);
-        Res asked = login("req").post("/restationing-requests/" + id + "/start-cancellation", Map.of("reason", "أُلغي النشاط المؤقت"));
-        assertThat(asked.body().path("state").asText()).isEqualTo("TEMPORARY_SCHEDULED");
-        String action = asked.body().path("actions").get(0).path("id").asText();
-        assertThat(decideAction("req", id, action, "APPROVE", null).code()).as("the requester who started it").isEqualTo("SEPARATION_OF_DUTIES");
-        assertThat(decideAction("finalTop", id, action, "APPROVE", null).status()).as("not the nearest final approver").isEqualTo(403);
-        Res approved = decideAction("finalApprover", id, action, "APPROVE", null);
-        assertThat(approved.body().path("state").asText()).isEqualTo("TEMPORARY_CANCELLED_BEFORE_START");
+        Res done = login("req").post("/restationing-requests/" + id + "/start-cancellation", Map.of("reason", "أُلغي النشاط المؤقت"));
+        assertThat(done.body().path("state").asText()).isEqualTo("TEMPORARY_CANCELLED_BEFORE_START");
         Map<String, Object> rec = temporaryRecord(id);
         assertThat(rec.get("end_reason")).isEqualTo("CANCELLED");
         assertThat(rec.get("valid_to")).as("an empty window: never in force").isEqualTo(rec.get("valid_from"));
@@ -158,8 +127,7 @@ class RestationingLifecycleIT extends RestationingTestBase {
         Instant start = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plus(Duration.ofHours(1));
         Instant end = start.plus(Duration.ofHours(2));
         String id = activatedTemporary(start, end);
-        String action = login("req").post("/restationing-requests/" + id + "/start-cancellation", Map.of("reason", "قد يُلغى النشاط"))
-                .body().path("actions").get(0).path("id").asText();
+        String action = askedBefore(id, "BEFORE_START_CANCELLATION");
         service.runTemporaryLifecycle(start.plus(Duration.ofMinutes(5)));
         assertThat(state(id)).isEqualTo("START_HELD_PENDING_CANCELLATION");
         assertThat(temporaryRecord(id).get("start_held_at")).isNotNull();
@@ -185,8 +153,7 @@ class RestationingLifecycleIT extends RestationingTestBase {
         Instant start = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plus(Duration.ofHours(1));
         Instant end = start.plus(Duration.ofHours(2));
         String id = activatedTemporary(start, end);
-        String action = login("req").post("/restationing-requests/" + id + "/start-cancellation", Map.of("reason", "قد يُلغى النشاط"))
-                .body().path("actions").get(0).path("id").asText();
+        String action = askedBefore(id, "BEFORE_START_CANCELLATION");
         service.runTemporaryLifecycle(start.plus(Duration.ofMinutes(5)));
         service.runTemporaryLifecycle(end.plus(Duration.ofMinutes(5)));
         assertThat(state(id)).isEqualTo("TEMPORARY_WINDOW_EXPIRED_WITHOUT_START");
@@ -349,6 +316,35 @@ class RestationingLifecycleIT extends RestationingTestBase {
         assertThat(fin.body().path("activation").path("by").path("id").asText()).as("activated by the final approver")
                 .isEqualTo(personId("apTop").toString());
         return ext;
+    }
+
+    /** A cancellation as it was asked for before ADR-172, still waiting for its decision. */
+    private String askedBefore(String id, String kind) {
+        UUID action = UUID.randomUUID();
+        boolean before = "PRE_ACTIVATION_CANCELLATION".equals(kind);
+        jdbc.sql("""
+                insert into restationing_action(id, request_id, kind, state, requested_by, requested_at, reason, resume_state)
+                select :a, r.id, :k, 'REQUESTED', r.requester_id, now(), 'قد يُلغى النشاط', case when :b then r.state end
+                  from restationing_request r where r.id = cast(:id as uuid)""")
+                .param("a", action).param("k", kind).param("b", before).param("id", id).update();
+        if (before) {
+            jdbc.sql("update restationing_request set state = 'CANCELLATION_PENDING' where id = cast(:id as uuid)").param("id", id).update();
+        }
+        return action.toString();
+    }
+
+    /** Unread notices that this request waits for the person's decision. */
+    private long waiting(String who, String id) {
+        return notices(who, id, "RESTATIONING_WAITING", true);
+    }
+
+    private long told(String who, String id) {
+        return notices(who, id, "RESTATIONING_CANCELLED_INFO", false);
+    }
+
+    private long notices(String who, String id, String kind, boolean unread) {
+        return jdbc.sql("select count(*) from notification where person_id = :p and link = :l and kind = :k and (not :u or read_at is null)")
+                .param("p", ctx(who).personId()).param("l", "#restationing/" + id).param("k", kind).param("u", unread).query(Long.class).single();
     }
 
     private Res decideAction(String who, String id, String action, String decision, String reason) {

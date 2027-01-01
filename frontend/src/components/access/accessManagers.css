@@ -1,0 +1,46 @@
+/* «مسؤولو إدارة الوصول والصلاحيات» (ADR-167): the table over the users' permissions, and the window of three steps */
+.am-section { display: grid; gap: 6px; }
+.am-section > h3, .am-users { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 13px; }
+.am-section > h3 .icon, .am-users .icon { width: 16px; height: 16px; color: var(--accent); }
+.am-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.am-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.am-table th { background: var(--soft); font-size: 11px; white-space: nowrap; }
+.am-table th, .am-table td { padding: 8px 10px; text-align: start; vertical-align: middle; }
+.am-table tbody tr + tr td { border-top: 1px solid var(--line); }
+.am-table td:nth-child(1), .am-table td:nth-child(2) { min-width: 130px; }
+.am-table td:nth-child(3) { width: 48%; min-width: 260px; }
+.am-table td small { display: block; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.am-rights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
+.am-rights li { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: var(--soft); font-size: 11px; }
+.am-rights .icon { width: 12px; height: 12px; flex: none; color: var(--green); }
+.am-acts .button { display: block; width: 100%; margin: 3px 0; }
+
+.large-dialog.am-dialog { width: min(1040px, 95vw); max-height: 94vh; }
+.am-form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; align-items: start; align-content: start; }
+.am-step { align-content: start; }
+.am-step.wide, .am-wide { grid-column: 1 / -1; }
+.am-step.locked { opacity: 0.6; }
+.am-step.locked > h3 > i { background: var(--muted); }
+.am-step .au-search { display: flex; gap: 8px; }
+.am-step .au-search input { flex: 1; min-width: 0; }
+.am-places { display: grid; gap: 3px; max-height: 270px; overflow: auto; }
+.am-row { display: flex; align-items: stretch; gap: 4px; }
+.am-toggle, .am-gap { width: 24px; flex: none; }
+.am-toggle { border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
+.am-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.am-place, .am-check { display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); font-size: 13px; cursor: pointer; }
+.am-place { flex: 1; padding: 6px 10px; }
+.am-check { padding: 9px 12px; }
+.am-place > span, .am-check > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.am-place:hover, .am-check:hover { border-color: var(--accent); }
+.am-place.on, .am-check.on { border-color: var(--accent); background: var(--soft); }
+.am-place input, .am-check input { flex: none; margin: 0; accent-color: var(--accent); }
+.am-scopes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.am-set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.am-set legend { padding: 0 6px; font-size: 12px; font-weight: 700; }
+.am-until { max-width: 320px; margin: 0; }
+@media (max-width: 760px) {
+  .am-form { grid-template-columns: 1fr; }
+  .am-set, .am-scopes { grid-template-columns: 1fr; }
+  .am-rights { grid-template-columns: 1fr; }
+}

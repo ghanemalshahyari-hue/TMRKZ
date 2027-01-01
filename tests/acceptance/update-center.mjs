@@ -71,11 +71,12 @@ const before = {
   quick: sha(join(VM, 'docs/VM_QUICK_START_AR.md')), service: sha(join(VM, 'backend/src/main/java/ae/mover/update/UpdateService.java')),
 };
 
+const { answerAsk } = await import('./lib/browser.mjs');
 const { chromium } = await import(pathToFileURL(join(ROOT, 'tests/acceptance/node_modules/playwright-core/index.mjs')).href);
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const ctx = await browser.newContext({ locale: 'ar-AE', timezoneId: 'Asia/Dubai', viewport: { width: 1440, height: 1000 } });
 const page = await ctx.newPage();
-page.on('dialog', (d) => d.accept(`رجوع اختبار ${stamp}`));
+answerAsk(page, `رجوع اختبار ${stamp}`);
 const shot = (name) => page.screenshot({ path: join(OUT, name), fullPage: false }).catch(() => {});
 
 async function signIn() {

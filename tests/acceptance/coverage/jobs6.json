@@ -1,0 +1,1 @@
+[{"name": "more-attach", "file": "full-more.mjs", "env": {"ONLY": "^attach$"}}, {"name": "set-env", "file": "full-set.mjs", "env": {"ONLY": "^env$"}}, {"name": "set-mgmt", "file": "full-set.mjs", "env": {"ONLY": "^mgmt$"}}, {"name": "set-dbm", "file": "full-set.mjs", "env": {"ONLY": "^dbm$"}}]

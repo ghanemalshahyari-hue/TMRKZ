@@ -105,6 +105,9 @@ const glyphLayout = {
 /** The map image of a site symbol, drawn by the bundled milsymbol when a layer first asks for it (never fetched). */
 function drawSymbolsOnDemand(m: MlMap): void {
   const pending = new Set<string>();
+  // a symbol still being drawn when its map has been left belongs to no map any more (ADR-175)
+  let left = false;
+  m.on('remove', () => (left = true));
   m.on('styleimagemissing', (e: { id: string }) => {
     if (!e.id.startsWith(SYMBOL_IMAGE) || pending.has(e.id) || m.hasImage(e.id)) return;
     pending.add(e.id);
@@ -114,7 +117,7 @@ function drawSymbolsOnDemand(m: MlMap): void {
         if (!valid) return;
         const img = new Image();
         img.onload = () => {
-          if (!m.hasImage(e.id)) m.addImage(e.id, img, { pixelRatio: 2 });
+          if (!left && !m.hasImage(e.id)) m.addImage(e.id, img, { pixelRatio: 2 });
         };
         img.src = url;
       })

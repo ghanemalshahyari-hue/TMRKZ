@@ -58,6 +58,7 @@ class StationingFoundationIT extends IntegrationTest {
         person("sysadmin", role("POLICY", "ALL", "CONFIGURE"), root);
         person("corrA", role("CORR", "ORGANIZATION", "CORRECT_STATIONING", "VIEW"), orgA);
         person("linkA", role("LINK", "ORGANIZATION", "MANAGE_SITE_LINKS", "VIEW"), orgA);
+        person("linkOnly", role("LINK_ONLY", "ORGANIZATION", "MANAGE_SITE_LINKS"), orgA);
         person("viewB", role("VIEWB", "ORGANIZATION", "VIEW"), orgB);
         person("reqA", role("REQ", "ORGANIZATION", "CREATE"), orgA);
         person("nobody", role("NONE", "ORGANIZATION", "EXPORT"), orgB);
@@ -428,6 +429,8 @@ class StationingFoundationIT extends IntegrationTest {
         assertThat(link.get("/stationing/current?orgId=" + orgA).body().size()).isZero();
         assertThat(link.get("/site-links?orgId=" + orgA).body().size()).isEqualTo(1);
         assertThat(login("viewB").get("/site-links?siteId=" + s3).body().size()).isZero(); // unit A is outside B's scope
+        // who manages links without the right to see stationing still sees the link, to be able to end it (ADR-175)
+        assertThat(login("linkOnly").get("/site-links?siteId=" + s3).body().size()).isEqualTo(1);
 
         String id = r.body().path("id").asText();
         assertThat(link.post("/site-links/" + id + "/end", Map.of("reason", "")).status()).isEqualTo(400);

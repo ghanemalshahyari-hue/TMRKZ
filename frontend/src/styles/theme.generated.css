@@ -240,15 +240,11 @@
 :root[data-theme="light"] .tz-sw-sub { background: color-mix(in srgb, #8c5c2b 40%, transparent); border: 1.5px dashed #8c5c2b; }
 :root[data-theme="light"] .tz-posture3-units { background: color-mix(in srgb, var(--tz-panel, var(--canvas, #fffcf6)) 92%, transparent); box-shadow: 0 4px 16px rgba(74, 59, 34, 0.06); }
 :root[data-theme="light"] .tz-posture3-units-search { background: var(--paper, #fffcf6); }
-:root[data-theme="light"] .tz-posture3-tab.is-active span { color: color-mix(in srgb, #443c2c 80%, transparent); }
 :root[data-theme="light"] .tz-posture3-camp-icon { background: color-mix(in srgb, var(--accent, #8b5a2b) 10%, var(--paper, #fffcf6)); }
 :root[data-theme="light"] .tz-posture3-reqgroup > header { background: color-mix(in srgb, var(--tz-panel-2, var(--canvas, #fffcf6)) 60%, transparent); }
 :root[data-theme="light"] .tz-posture3-unit-row.is-selected { box-shadow: 0 1px 3px rgba(74, 59, 34, 0.04); }
 :root[data-theme="light"] .tz-posture3-unit-icon { background: color-mix(in srgb, var(--accent, #8b5a2b) 10%, var(--paper, #fffcf6)); }
-:root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-icon { background: color-mix(in srgb, #fffcf6 20%, transparent); color: #443c2c; }
-:root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-meta small { color: #4e4432; }
 :root[data-theme="light"] .tz-posture3-unit-state.on { color: var(--green, var(--tz-green, #685c45)); }
-:root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-state { color: #443c2c; }
 :root[data-theme="light"] .tz-posture3-detail { background: color-mix(in srgb, var(--tz-panel, var(--canvas, #fffcf6)) 95%, transparent); box-shadow: 0 6px 20px rgba(74, 59, 34, 0.072); }
 :root[data-theme="light"] .tz-posture3-detail header { background: color-mix(in srgb, var(--accent, #8b5a2b) 18%, var(--tz-panel, var(--canvas, #fffcf6))); }
 :root[data-theme="light"] .tz-posture3-mapctl .tz-view-switch, :root[data-theme="light"] .tz-posture3-mapctl .tz-segment { background: color-mix(in srgb, var(--tz-panel, var(--canvas, #fffcf6)) 92%, transparent); box-shadow: 0 4px 12px rgba(74, 59, 34, 0.06); }
@@ -257,8 +253,6 @@
 :root[data-theme="light"] .tz-posture3-dock { background: var(--tz-panel-2, color-mix(in srgb, var(--canvas, #fffcf6) 90%, transparent)); }
 :root[data-theme="light"] .tz-posture3-drawer-panel { box-shadow: 4px 0 24px rgba(74, 59, 34, 0.072); }
 :root[data-theme="light"] .tz-posture3-chooser-panel { box-shadow: 0 10px 40px rgba(74, 59, 34, 0.1); }
-:root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-state.tone-ok, :root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-state.tone-warn, :root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-state.tone-off, :root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-state.tone-pending { color: #443c2c; }
-:root[data-theme="light"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-clock { color: #4e4432; }
 :root[data-theme="light"] .tz-posture3-badge { background: color-mix(in srgb, var(--tz-panel, var(--canvas, #fffcf6)) 85%, transparent); }
 :root[data-theme="light"] .tz-posture3-detail-pending header { background: color-mix(in srgb, #f59e0b 20%, var(--tz-panel, var(--canvas, #fffcf6))); }
 :root[data-theme="light"] .tz-posture3-legend-toggle { background: color-mix(in srgb, var(--tz-panel, var(--canvas, #fffcf6)) 92%, transparent); }
@@ -333,7 +327,6 @@
 :root[data-theme="dark"] .tz-posture3-reqgroup > header { background: color-mix(in srgb, var(--tz-panel-2, var(--canvas, #171d25)) 60%, transparent); }
 :root[data-theme="dark"] .tz-posture3-reqgroup > header .icon { color: var(--accent, #d8ad82); }
 :root[data-theme="dark"] .tz-posture3-unit-icon { background: color-mix(in srgb, var(--accent, #8b5a2b) 10%, var(--paper, #171d25)); }
-:root[data-theme="dark"] .tz-posture3-unit-row.is-selected .tz-posture3-unit-icon { background: color-mix(in srgb, #171d25 20%, transparent); }
 :root[data-theme="dark"] .tz-posture3-unit-state.on { color: var(--green, var(--tz-green, #b7bfca)); }
 :root[data-theme="dark"] .tz-posture3-unit-state.off { color: color-mix(in srgb, var(--red, var(--tz-red, #e18079)) 60%, var(--muted, var(--tz-muted))); }
 :root[data-theme="dark"] .tz-posture3-detail { background: color-mix(in srgb, var(--tz-panel, var(--canvas, #171d25)) 95%, transparent); }

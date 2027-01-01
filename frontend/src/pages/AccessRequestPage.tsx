@@ -150,7 +150,7 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
   };
   return (
     <section data-testid="access-request">
-      {!embedded && <Heading title="طلب صلاحية" description={none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />}
+      {!embedded && <Heading title="طلب صلاحية" description={mine?.stopped ? 'تم التحقق من هويتك، لكن حسابك موقوف في تمركز.' : none ? 'تم التحقق من هويتك، ولا توجد لك صلاحيات بعد. اطلب ما يلزم عملك، وتُفعَّل بعد الموافقة.' : 'اطلب صلاحية إضافية يحتاجها عملك.'} />}
       {none && mine && !mine.identity && (
         <section className="card padding" data-testid="my-details" style={{ marginBottom: 12 }}>
           <h2>بياناتي</h2>
@@ -168,10 +168,12 @@ export function AccessRequestPage({ embedded = false }: { embedded?: boolean }) 
         </div>
       )}
       {/* one card says who they are, in the owner's order (29 Nov 2026); it used to be said twice on this page */}
-      {mine?.identity && <IdentityCard who={mine.identity} overall={mine.overall} title={none ? 'بياناتي' : undefined} />}
+      {/* what was approved once and has ended since is not «مفعّلة» for someone who holds nothing now (ADR-175) */}
+      {mine?.identity && <IdentityCard who={mine.identity} overall={none && mine.overall?.code.endsWith('APPROVED') ? { code: 'ENDED', text: 'انتهت الصلاحيات التي اعتُمدت لك سابقاً' } : mine.overall} title={none ? 'بياناتي' : undefined} />}
       <MyPermits />
-      {mine && !mine.available && <div className="empty" data-testid="access-unavailable">لم يُفعَّل بعد مسار طلب الصلاحيات؛ راجع مدير النظام.</div>}
-      {mine?.available && (
+      {mine?.stopped && <div className="note orange" role="status" data-testid="access-stopped" style={{ marginBottom: 12 }}>حسابك موقوف في تمركز، فلا تعمل صلاحياتك ولا يُقدَّم طلب جديد. راجع مسؤول الصلاحيات لتفعيله.</div>}
+      {mine && !mine.stopped && !mine.available && <div className="empty" data-testid="access-unavailable">لم يُفعَّل بعد مسار طلب الصلاحيات؛ راجع مدير النظام.</div>}
+      {mine?.available && !mine.stopped && (
         <div className="card padding ar-form">
           <p style={{ margin: 0 }}><b>وحدتك:</b> {mine.unit ?? (mine.identity?.unitConfigured === false ? UNIT_NOT_CONFIGURED + '؛ لا يُقدَّم طلب الصلاحية حتى تُهيأ.' : 'لم تُحدَّد وحدتك بعد؛ اطلب من مدير النظام إضافتك إلى وحدتك، ثم أرسل الطلب.')}</p>
           {open ? (

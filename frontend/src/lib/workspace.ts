@@ -80,7 +80,7 @@ export function routeStrip(r: RestationingRequest, checks: RestationingChecks | 
         person: s.decidedBy ? ranked(s.decidedBy) : null,
         at: s.decidedAt,
         status,
-        note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : s.directed ? 'وُجّه إلى هذه الجهة' + (s.directed.reason ? ': ' + s.directed.reason : '') : null,
+        note: s.mark === 'SKIPPED' ? 'تم التجاوز — ' + (s.skipReason ?? 'لا يوجد معتمد للسلسلة الهرمية') : s.kind === 'EXCEPTION' ? HISTORICAL_EXCEPTION_STAGE : s.mark === 'CARRIED' ? 'محمول من قرار سابق' : s.ownRequest ? 'اعتمد طلبه بنفسه' : s.directed ? 'وُجّه إلى هذه الجهة' + (s.directed.reason ? ': ' + s.directed.reason : '') : null,
         final: s.final,
         places: stagePlaces(s),
         role: STAGE_KIND_ROLE[s.kind] ?? null,
@@ -139,6 +139,7 @@ export const ROUTE_ACTION: Record<string, string> = {
   RESTATIONING_ACTIVATED: 'فُعّل',
   DEPLOYMENT_AREAS_ACTIVATED: 'فُعّلت مناطق الانتشار',
   RESTATIONING_FYI_DISTRIBUTED: 'أُرسل للعلم',
+  RESTATIONING_CANCELLED_BY_REQUESTER: 'ألغاه مقدم الطلب',
   RESTATIONING_CANCELLATION_REQUESTED: 'طلب إلغاء',
   RESTATIONING_START_CANCELLATION_REQUESTED: 'طلب إلغاء قبل البدء',
   RESTATIONING_EARLY_RETURN_REQUESTED: 'طلب عودة مبكرة',
@@ -160,6 +161,7 @@ const TONE: Record<string, RouteTone> = {
   RESTATIONING_CREATED: 'edited', RESTATIONING_EDITED: 'edited', RESTATIONING_APPROVER_EDITED: 'edited',
   RESTATIONING_ACTIVATED: 'done', DEPLOYMENT_AREAS_ACTIVATED: 'done', RESTATIONING_FYI_DISTRIBUTED: 'done', RESTATIONING_EXTENSION_ACTIVATED: 'done',
   HIERARCHY_LEVEL_SKIPPED: 'skipped', RESTATIONING_RETURNED: 'returned', RESTATIONING_PAUSED: 'returned', RESTATIONING_REJECTED: 'rejected',
+  RESTATIONING_CANCELLED_BY_REQUESTER: 'rejected',
 };
 const REQUESTER_ACTIONS = new Set(['RESTATIONING_CREATED', 'RESTATIONING_EDITED', 'RESTATIONING_SUBMITTED', 'RESTATIONING_RESUBMITTED', 'RESTATIONING_RECONFIRMED']);
 const ACTIVATION_ACTIONS = new Set(['RESTATIONING_ACTIVATED', 'DEPLOYMENT_AREAS_ACTIVATED', 'RESTATIONING_EXTENSION_ACTIVATED']);

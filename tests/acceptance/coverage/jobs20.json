@@ -1,0 +1,1 @@
+[{"name": "k-areas-end", "file": "full-geo.mjs", "env": {"ONLY": "^areas-end$"}}, {"name": "k-chooser", "file": "full-geo.mjs", "env": {"ONLY": "^chooser$"}}, {"name": "k-sheetboard", "file": "requests-table.mjs"}]

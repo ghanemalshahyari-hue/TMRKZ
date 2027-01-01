@@ -154,4 +154,26 @@ class SiteDeletionIT extends RestationingTestBase {
         assertThat(count("select count(*) from site where id in (:p0, :p1)", site, kid)).as("nothing is written").isEqualTo(2);
         assertThat(count("select count(*) from org_stationing where organization_id = :p0", fresh)).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("DEL-04 an unsent draft of a unit stationed there stops nothing: it is named, kept, and still opens; a sent request stops the deletion")
+    void draftDoesNotStop() {
+        String draft = create("req", permanent(List.of(sec)));
+        Res impact = login("setup").get("/sites/" + sSec + "/deletion");
+        assertThat(impact.body().path("blockers")).as(impact.toString()).isEmpty();
+        assertThat(impact.body().path("drafts")).hasSize(1);
+
+        assertThat(login("req").post("/restationing-requests/" + draft + "/submit", Map.of()).status()).isEqualTo(200);
+        assertThat(login("setup").get("/sites/" + sSec + "/deletion").body().path("blockers").toString()).as("once sent it stops").contains("جارٍ");
+        assertThat(login("setup").post("/sites/" + sSec + "/deletion", Map.of("reason", "موقع أُنشئ بالخطأ")).status()).isEqualTo(400);
+        jdbc.sql("update restationing_request set state = 'DRAFT' where id = cast(:id as uuid)").param("id", draft).update();
+
+        Res done = login("setup").post("/sites/" + sSec + "/deletion", Map.of("reason", "موقع أُنشئ بالخطأ"));
+        assertThat(done.status()).as(done.toString()).isEqualTo(200);
+        assertThat(count("select count(*) from site where id = :p0", sSec)).isZero();
+        assertThat(count("select count(*) from restationing_request where id = :p0 and state = 'DRAFT'", UUID.fromString(draft))).as("the draft stays").isEqualTo(1);
+        assertThat(login("req").get("/restationing-requests/" + draft).status()).isEqualTo(200);
+        assertThat(login("req").get("/restationing-requests/" + draft + "/checks").status()).isEqualTo(200);
+        assertThat(count("select count(*) from audit_event where action = 'SITE_DELETED' and entity_id = :p0 and detail::text like '%draftsKept%'", sSec.toString())).isEqualTo(1);
+    }
 }

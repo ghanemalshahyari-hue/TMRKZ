@@ -60,6 +60,7 @@ const ACCOUNT_ACTIONS: Record<string, string> = {
   HR_PERSON_IMPORTED: 'استيراد من الموارد البشرية',
 };
 
-export function accountAction(code: string): string {
-  return ACCOUNT_ACTIONS[code] ?? code;
+/** The short word here, else the audit's own name of the action as the server gives it: never a code. */
+export function accountAction(code: string, label?: string): string {
+  return ACCOUNT_ACTIONS[code] ?? label ?? 'إجراء على الحساب';
 }

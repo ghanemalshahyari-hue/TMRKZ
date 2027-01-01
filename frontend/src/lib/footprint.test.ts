@@ -77,3 +77,13 @@ describe('footprint geometry', () => {
     expect(mainRing({ type: 'Point', coordinates: [55.3, 25.2] })).toBeNull();
   });
 });
+
+describe('the middle of a small drawing (ADR-170)', () => {
+  it('is inside it, whatever its size: the arrow starts from there', () => {
+    for (const metres of [1, 6, 20, 200, 5000]) {
+      const h = metres / 111_000;
+      const m = centroid([{ lat: 24.4, lng: 54.6 }, { lat: 24.4, lng: 54.6 + h }, { lat: 24.4 + h, lng: 54.6 + h }, { lat: 24.4 + h, lng: 54.6 }]);
+      expect(distanceM(m, { lat: 24.4 + h / 2, lng: 54.6 + h / 2 })).toBeLessThan(metres / 100);
+    }
+  });
+});

@@ -25,8 +25,10 @@ class SeparationIT extends RestationingTestBase {
     }
 
     private static JsonNode near(JsonNode checks, String part, String name) {
+        // a camp is shown by the digits of its code (ADR-169)
+        String shown = RestationingChecks.occupiedLabel(name);
         for (JsonNode n : checks.path("near")) {
-            if (n.path("part").asText().equals(part) && n.path("name").asText().contains(name)) {
+            if (n.path("part").asText().equals(part) && n.path("name").asText().endsWith(shown)) {
                 return n;
             }
         }
@@ -59,7 +61,9 @@ class SeparationIT extends RestationingTestBase {
         assertThat(n.path("level").asText()).isEqualTo("OK");
         assertThat(n.path("unit").isNull()).as("the requester may not see that unit").isTrue();
         assertThat(n.has("units")).as("no unit id leaves the server").isFalse();
-        assertThat(near(c, "site", "SSEC-" + sfx)).as("its own camp").isNull();
+        String shown = RestationingChecks.occupiedLabel("SSEC-" + sfx); // both camps of a test share these digits: one line, the other's
+        assertThat(java.util.stream.StreamSupport.stream(c.path("near").spliterator(), false)
+                .filter(x -> "site".equals(x.path("part").asText()) && shown.equals(x.path("name").asText())).count()).as("its own camp is left out").isEqualTo(1);
         assertThat(near(c, "primary", "SOTH-" + sfx)).isNotNull();
         assertThat(submit("req", id).status()).isEqualTo(200);
         assertThat(near(checks("apTop", id), "site", "SOTH-" + sfx).path("unit").asText()).isEqualTo("وحدة OSEC");
@@ -70,7 +74,7 @@ class SeparationIT extends RestationingTestBase {
     void blockAndWarn() throws Exception {
         assertThat(publish(3000.0, 4000.0).status()).isEqualTo(200);
         String id = create("req", permanent(List.of(team)));
-        assertThat(problems(id)).anyMatch(p -> p.contains("موقع إعادة التمركز أقرب من مسافة الأمان") && p.contains("SOTH-") && p.contains("3000"));
+        assertThat(problems(id)).anyMatch(p -> p.contains("موقع إعادة التمركز أقرب من مسافة الأمان") && p.contains(RestationingChecks.occupiedLabel("SOTH-" + sfx)) && p.contains("3000"));
         assertThat(submit("req", id).status()).isBetween(400, 422);
 
         assertThat(publish(1000.0, 3000.0).status()).isEqualTo(200);
@@ -79,7 +83,7 @@ class SeparationIT extends RestationingTestBase {
         assertThat(texts(c.path("problems"))).noneMatch(p -> p.contains("مسافة الأمان"));
         Res sent = submit("req", id);
         assertThat(sent.status()).as(sent.toString()).isEqualTo(200);
-        assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :i and detail::text like '%SOTH-%' and detail::text like '%distanceM%'")
+        assertThat(jdbc.sql("select count(*) from audit_event where entity_id = :i and detail::text like '%رقم%' and detail::text like '%distanceM%'")
                 .param("i", id).query(Long.class).single()).as("the warning is on the record").isPositive();
 
         Res wrong = publish(3000.0, 2000.0);

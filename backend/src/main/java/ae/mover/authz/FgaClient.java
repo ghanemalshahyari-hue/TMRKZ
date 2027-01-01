@@ -8,9 +8,17 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
@@ -128,6 +136,62 @@ public class FgaClient {
         }
         body.put("context", context);
         return call("POST", "/stores/" + storeId + "/check", body).path("allowed").asBoolean(false);
+    }
+
+    /** Checks in one call: the server's default limit. */
+    private static final int BATCH = 50;
+    private static final int TOGETHER = 4;
+
+    /**
+     * The objects for which {@link #check} answers yes, asked {@value #BATCH} in a call and {@value #TOGETHER} calls at a time, at the
+     * same higher consistency. An object without a clear answer fails the whole question: nothing is allowed by a missing answer.
+     */
+    public Set<String> checkAll(String storeId, String modelId, String user, String relation, List<String> objects,
+                                Function<String, Tuple> contextual, Map<String, Object> context) {
+        List<Callable<Set<String>>> calls = new ArrayList<>();
+        for (int from = 0; from < objects.size(); from += BATCH) {
+            List<String> part = objects.subList(from, Math.min(objects.size(), from + BATCH));
+            calls.add(() -> checkPart(storeId, modelId, user, relation, part, contextual, context));
+        }
+        Set<String> out = new HashSet<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(Math.min(TOGETHER, Math.max(1, calls.size())), Thread.ofVirtual().factory())) {
+            List<Future<Set<String>>> waiting = calls.stream().map(pool::submit).toList();
+            try {
+                for (Future<Set<String>> f : waiting) {
+                    out.addAll(f.get());
+                }
+            } catch (ExecutionException e) {
+                pool.shutdownNow();
+                throw e.getCause() instanceof FgaException x ? x : new FgaException("OpenFGA batch check failed", e.getCause());
+            } catch (InterruptedException e) {
+                pool.shutdownNow();
+                Thread.currentThread().interrupt();
+                throw new FgaException("OpenFGA call interrupted", e);
+            }
+        }
+        return out;
+    }
+
+    private Set<String> checkPart(String storeId, String modelId, String user, String relation, List<String> objects,
+                                  Function<String, Tuple> contextual, Map<String, Object> context) {
+        List<Map<String, Object>> checks = new ArrayList<>();
+        for (int i = 0; i < objects.size(); i++) {
+            checks.add(Map.of("correlation_id", "c" + i, "tuple_key", Map.of("user", user, "relation", relation, "object", objects.get(i)),
+                    "contextual_tuples", Map.of("tuple_keys", List.of(contextual.apply(objects.get(i)).key())), "context", context));
+        }
+        JsonNode result = call("POST", "/stores/" + storeId + "/batch-check",
+                Map.of("authorization_model_id", modelId, "consistency", "HIGHER_CONSISTENCY", "checks", checks)).path("result");
+        Set<String> out = new HashSet<>();
+        for (int i = 0; i < objects.size(); i++) {
+            JsonNode one = result.path("c" + i);
+            if (one.isMissingNode() || one.hasNonNull("error")) {
+                throw new FgaException("OpenFGA gave no answer for one of the checks: " + one.path("error"), null);
+            }
+            if (one.path("allowed").asBoolean(false)) {
+                out.add(objects.get(i));
+            }
+        }
+        return out;
     }
 
     private JsonNode call(String method, String path, Object body) {

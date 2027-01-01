@@ -59,8 +59,8 @@ class RequestHubReachIT extends IntegrationTest {
         assertThat(offered).as("the stationed unit, beyond position 300").contains(late.toString());
         assertThat(offered).as("a retired unit is never offered for a new request").doesNotContain(retired.toString());
         assertThat(offered).as("its parent stays, so the hierarchy is whole").contains(root.toString());
-        assertThat(hub.path("unitsTotal").asInt()).as("root + 305 + the stationed unit").isEqualTo(307);
-        assertThat(hub.path("unitsShown").asInt()).isEqualTo(hub.path("units").size());
+        assertThat(offered).as("ADR-170: nothing but the stationed unit and the units above it").containsExactlyInAnyOrder(late.toString(), root.toString());
+        assertThat(hub.path("unitsTotal").asInt()).as("one unit is stationed").isEqualTo(1);
         for (JsonNode u : hub.path("units")) {
             if (u.path("id").asText().equals(late.toString())) {
                 assertThat(u.path("state").asText()).isNotEqualTo("NO_STATIONING");

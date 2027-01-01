@@ -155,6 +155,17 @@ public class AccessRequestService {
         return ApiException.validation("لم تُحدَّد وحدتك بعد؛ اطلب من مدير النظام إضافتك إلى وحدتك، ثم أرسل الطلب.");
     }
 
+    /** An account stopped from «بطاقة الحساب»: nothing given to it takes effect, so nothing is asked for (ADR-175). */
+    private boolean stopped(UUID person) {
+        return jdbc.sql("select access_disabled from person where id = :p").param("p", person).query(Boolean.class).single();
+    }
+
+    private void requireNotStopped(UUID person) {
+        if (stopped(person)) {
+            throw ApiException.validation("حسابك موقوف في تمركز؛ راجع مسؤول الصلاحيات لتفعيله.", Map.of("reason", "ACCOUNT_STOPPED"));
+        }
+    }
+
     private String orgName(UUID id) {
         return id == null ? null : jdbc.sql("select name from organization where id = :id").param("id", id).query(String.class).optional().orElse(null);
     }
@@ -256,6 +267,8 @@ public class AccessRequestService {
         if (!in.containsValue(EVERYONE)) {
             throw ApiException.validation("اختر صلاحية واحدة على الأقل تظهر لأي شخص جديد، وإلا فلن يستطيع أحد الطلب.");
         }
+        // two administrators saving at the same moment: the second waits for the first and replaces it (ADR-175)
+        jdbc.sql("lock table access_request_offer in share row exclusive mode").update();
         jdbc.sql("delete from access_request_offer").update();
         in.forEach((code, audience) -> {
             Map<?, ?> d = details.getOrDefault(code, Map.of());
@@ -291,6 +304,7 @@ public class AccessRequestService {
         String type = accessType();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("unit", orgName(unit));
+        out.put("stopped", stopped(ctx.personId()));
         out.put("available", type != null && workflows.latestPublished(type) != null);
         out.put("requestable", requestable());
         // ADR-094 (owner): the scope a person may ask for is their MAIN unit's tree — the main unit above their unit and every
@@ -472,6 +486,11 @@ public class AccessRequestService {
                     .param("r", requestId).param("k", n[0]).query().listOfRows().stream().findFirst().orElse(null);
             String skip = jdbc.sql("select reason_text from request_route_skip where request_id = :r and stage_key = :k limit 1")
                     .param("r", requestId).param("k", n[0]).query(String.class).optional().orElse(null);
+            // sent again after a return: the earlier «أعادها للتعديل» stays in the record only, and the step waits again (ADR-175)
+            if (dec != null && (task != null && "OPEN".equals(task.get("status"))
+                    || String.valueOf(dec.get("decision")).startsWith("RETURN") && !"RETURNED".equals(req.get("status")))) {
+                dec = null;
+            }
             String state;
             if (dec != null) {
                 String d = String.valueOf(dec.get("decision"));
@@ -601,6 +620,7 @@ public class AccessRequestService {
         if (wf == null) {
             throw new ApiException(ErrorCode.WORKFLOW_NOT_PUBLISHED, "لم يُفعَّل بعد مسار طلب الصلاحيات؛ راجع مدير النظام.");
         }
+        requireNotStopped(ctx.personId());
         UUID unit = unitOf(ctx.personId());
         if (unit == null) {
             throw noUnit(ctx.personId());
@@ -683,6 +703,7 @@ public class AccessRequestService {
         if (!"RETURNED".equals(a.get("status"))) {
             throw ApiException.validation("يُعاد إرسال الطلب بعد إرجاعه للتعديل فقط.");
         }
+        requireNotStopped(ctx.personId());
         UUID unit = unitOf(ctx.personId());
         if (unit == null) {
             throw noUnit(ctx.personId());

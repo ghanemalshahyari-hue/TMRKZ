@@ -116,7 +116,8 @@ public class StationingRegister {
                         Db.uuid(rs, "organization_id"), rs.getString("org_name"), rs.getString("source_external_id"),
                         Db.instant(rs, "valid_from"), Db.instant(rs, "valid_to"), rs.getString("source"), rs.getString("reason"),
                         rs.getString("ended_reason")))
-                .list().stream().filter(l -> readable(ctx, l.orgId())).toList();
+                // who may end a link sees it, or it could never be ended (ADR-175)
+                .list().stream().filter(l -> readable(ctx, l.orgId()) || ctx.canFor(Permission.MANAGE_SITE_LINKS, l.orgId())).toList();
     }
 
     /** VIEW reaching the unit (first decision) and, where the context carries it, OpenFGA's agreement. */

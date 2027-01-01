@@ -1,5 +1,6 @@
 /* «مركز الدعم» and «لوحة الدعم» (ADR-053, ADR-054). Colours from the theme variables, so both themes follow. */
 .sp-page { display: flex; flex-direction: column; gap: 14px; }
+.sp-page > .button, .sp-reply > .button { align-self: start; justify-self: start; }
 .sp-doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .sp-door { display: grid; justify-items: start; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .sp-door .icon { width: 24px; height: 24px; color: var(--accent); }

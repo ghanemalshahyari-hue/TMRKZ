@@ -69,11 +69,11 @@ class RestationingWorkflowIT extends RestationingTestBase {
         incomplete.put("primary", null);
         String bad = create("req", incomplete);
         String first = login("req").post("/restationing-requests/" + id + "/submit", Map.of()).body().path("number").asText();
-        assertThat(first).matches("ت-\\d{4}/\\d{4}");
+        assertThat(first).matches("TMRKZ-\\d{4}-\\d{7}-\\d{3}");
         assertThat(login("req").post("/restationing-requests/" + bad + "/submit", Map.of()).status()).isEqualTo(400);
         assertThat(login("req").get("/restationing-requests/" + bad).body().path("number").asText()).as("a refused sending takes no number").startsWith("مسودة ");
-        int n = Integer.parseInt(first.substring(first.indexOf('/') + 1));
-        assertThat(jdbc.sql("select max(last) from number_register where series = 'STATIONING'").query(Integer.class).single()).isEqualTo(n);
+        int n = Integer.parseInt(first.substring(first.lastIndexOf('-') + 1));
+        assertThat(jdbc.sql("select max(last) from number_register where series = 'TMRKZ-' || :u").param("u", first.substring(11, 18)).query(Integer.class).single()).isEqualTo(n);
         assertThat(jdbc.sql("select entity_label from audit_event where entity_id = :id and action = 'RESTATIONING_SUBMITTED'").param("id", id).query(String.class).single()).isEqualTo(first);
     }
 
@@ -135,7 +135,7 @@ class RestationingWorkflowIT extends RestationingTestBase {
             List<Map<String, Object>> events = jdbc.sql("select event_type, payload::text as p from stationing_outbox where organization_id = :o")
                     .param("o", unit).query().listOfRows();
             assertThat(events).extracting(e -> e.get("event_type")).containsExactly("STATIONING_ACTIVATED");
-            assertThat(events.get(0).get("p").toString()).contains("policy-").contains("/rev-1").contains("restationing:ت-");
+            assertThat(events.get(0).get("p").toString()).contains("policy-").contains("/rev-1").contains("restationing:TMRKZ-");
         }
         assertThat(jdbc.sql("select count(*) from site_geometry_version where site_id = :s and version = 1").param("s", site).query(Long.class).single())
                 .isEqualTo(1);

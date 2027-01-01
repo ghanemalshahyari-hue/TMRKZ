@@ -26,6 +26,8 @@ import { RS_STATE } from '../components/workspace/StatePill';
 import { useApp } from '../lib/app';
 import { fullDate } from '../lib/dates';
 import { areaFeatures, openOnClick } from '../lib/postureAreas';
+import { mapRoom } from '../lib/mapRoom';
+import { mergeSiteRequests } from '../lib/postureRequests';
 import { PURPOSE_TITLE, UNIT_STATE, isPurpose } from '../lib/requestPurpose';
 import {
   COMPLETENESS_LABEL,
@@ -108,7 +110,7 @@ type Selection =
   | { kind: 'request'; requestId: string; unitId: string }
   | { kind: 'pending-area'; requestId: string; unitId: string; element: 'SITE' | 'PRIMARY' | 'SUB' };
 
-type AreaChoice = { unitIds: string[]; role: 'PRIMARY' | 'SUB' };
+type AreaChoice = { unitId: string; role: 'PRIMARY' | 'SUB' }[];
 
 const PENDING_STAGE_AR: Record<string, string> = {
   UNDER_REVIEW: 'قيد الاعتماد',
@@ -218,7 +220,7 @@ function unitFromDetail(d: PostureUnitDetail, depth = 0): PostureUnit {
     primary: d.primary,
     alternative: d.alternative,
     otherUnitsAtSite: 0,
-    request: d.request ? { purpose: d.request.purpose, state: d.request.state } : null,
+    request: d.request ? { purpose: d.request.purpose, state: d.request.state, number: d.request.number } : null,
   };
 }
 
@@ -269,6 +271,8 @@ export function PosturePage() {
   const toggleCamp = (id: string) => setOpenCamp((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const toggleOrg = (id: string) => setOpenOrg((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /** On a phone the layers fold into one button (ADR-175); on a wider screen they are always shown. */
+  const [layersOpen, setLayersOpen] = useState(false);
   const [mode, setMode] = useState<BasemapMode>('terrain');
   const [view, setView] = useState<MapView>('2d');
   const [terrain3d, setTerrain3d] = useState<Terrain3dSource | null | undefined>(undefined);
@@ -276,7 +280,6 @@ export function PosturePage() {
   const [map, setMap] = useState<MlMap | null>(null);
   const [layers, setLayers] = useState<LayerState>({ sites: true, units: true, primary: true, sub: true, boundaries: true, terrain: true, satellite: false });
   const [areaOpacity, setAreaOpacity] = useState(60);
-  const [chooser, setChooser] = useState<{ siteId: string; siteName: string; unitIds: string[] } | null>(null);
   const [areaChooser, setAreaChooser] = useState<AreaChoice | null>(null);
   // Full fetched request for the selected proposal — carries the stage label and revision history for the detail
   // card. Map layers never read this; they read the scoped `pendingAll` returned by the posture endpoint.
@@ -356,12 +359,53 @@ export function PosturePage() {
   const unitIdsAt = useCallback((siteId: string): string[] | null => siteDetails[detailKey('site', siteId)]?.units.map((u) => u.id) ?? null,
     [siteDetails, detailKey]);
   // a camp opened in the right-hand list is read too, so its units are listed (they were never filled in: owner, 18 Dec 2026)
-  const campsToRead = useMemo(() => [...new Set([siteDetailTarget, ...openCamp].filter((x): x is string => !!x))], [siteDetailTarget, openCamp]);
+  // and the camp of a chosen unit that has a request: its detail names the request, so «عرض المقترح» can open it
+  const requestSite = unit?.request ? unit.site?.id ?? null : null;
+  const campsToRead = useMemo(() => [...new Set([siteDetailTarget, ...openCamp, requestSite].filter((x): x is string => !!x))], [siteDetailTarget, openCamp, requestSite]);
   useEffect(() => {
     const ctl = campsToRead.filter((id) => !siteDetails[detailKey('site', id)]).map((id) => readSite(id));
     return () => ctl.forEach((c) => c.abort());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campsToRead, detailKey]);
+  // «بلا تمركز»: the overview carries only their number, so its list is read when it is opened (it stayed empty; ADR-169)
+  useEffect(() => {
+    if (filter !== 'NO_STATIONING' || !overview) return;
+    const c = new AbortController();
+    api.postureUnplaced(c.signal)
+      .then((list) => setUnits((prev) => {
+        const seen = new Map(prev.map((u) => [u.id, u]));
+        for (const u of list) {
+          const had = seen.get(u.id);
+          seen.set(u.id, had ? { ...had, parentId: u.parentId } : { ...u, depth: 0, state: 'NO_STATIONING', site: null, primary: null, alternative: null, otherUnitsAtSite: 0, request: null });
+        }
+        return [...seen.values()];
+      }))
+      .catch(() => { /* aborted or error */ });
+    return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, dataRevision]);
+  // «استعراض الوحدات»: the units known so far are only those of the camps opened, so the whole list is read when it opens;
+  // before, the window said «لا وحدات ضمن صلاحيتك» to someone with units (ADR-175)
+  const [allUnits, setAllUnits] = useState<string | null>(null);
+  useEffect(() => {
+    if (!drawerOpen || allUnits === dataRevision) return;
+    const c = new AbortController();
+    api.operationalPosture(c.signal)
+      .then((r) => {
+        setUnits((prev) => {
+          const seen = new Map(prev.map((u) => [u.id, u]));
+          for (const u of r.units) {
+            const had = seen.get(u.id);
+            seen.set(u.id, had ? { ...had, parentId: u.parentId, depth: u.depth } : u);
+          }
+          return [...seen.values()];
+        });
+        setAllUnits(dataRevision);
+      })
+      .catch((e: Error) => e.name !== 'AbortError' && (app.toast(e.message), setAllUnits(dataRevision)));
+    return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerOpen, dataRevision]);
   function readSite(siteId: string): AbortController {
     const key = detailKey('site', siteId);
     const c = new AbortController();
@@ -388,11 +432,13 @@ export function PosturePage() {
               primary: null,
               alternative: null,
               otherUnitsAtSite: 0,
-              request: u.request ? { purpose: u.request.purpose, state: u.request.state } : null,
+              request: u.request ? { purpose: u.request.purpose, state: u.request.state, number: u.request.number } : null,
             });
           }
           return added.length ? [...prev, ...added] : prev;
         });
+        // the requests of this site the person may open: each unit's row leads to its own request, and the proposal is drawn when chosen
+        setPendingAll((prev) => mergeSiteRequests(prev, d));
       })
       .catch(() => { /* aborted or error — nothing to toast on a background drill-down */ });
     return c;
@@ -411,7 +457,7 @@ export function PosturePage() {
       setUnits((prev) => {
         const idx = prev.findIndex((u) => u.id === d.id);
         if (idx === -1) return [...prev, unitFromDetail(d)];
-        const merged = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth) };
+        const merged = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth), parentId: prev[idx].parentId };
         const next = prev.slice();
         next[idx] = merged;
         return next;
@@ -426,7 +472,7 @@ export function PosturePage() {
         setUnits((prev) => {
           const idx = prev.findIndex((u) => u.id === d.id);
           if (idx === -1) return [...prev, unitFromDetail(d)];
-          const merged = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth) };
+          const merged = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth), parentId: prev[idx].parentId };
           const next = prev.slice();
           next[idx] = merged;
           return next;
@@ -440,7 +486,7 @@ export function PosturePage() {
     const idx = prev.findIndex((u) => u.id === d.id);
     if (idx === -1) return [...prev, unitFromDetail(d)];
     const next = prev.slice();
-    next[idx] = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth) };
+    next[idx] = { ...prev[idx], ...unitFromDetail(d, prev[idx].depth), parentId: prev[idx].parentId };
     return next;
   }), []);
   // a chosen camp shows the deployment areas of every unit there (owner, 18 Dec 2026), so their details are read as well
@@ -479,7 +525,8 @@ export function PosturePage() {
           const anchor = units.find((u) => g.scope.includes(u.id));
           setPendingAll((prev) => {
             const kept = prev.filter((p) => p.requestId !== g.requestId);
-            return [...kept, ...pendingFromGeometry(g, anchor?.site?.id ?? null)];
+            const stage = prev.find((p) => p.requestId === g.requestId)?.currentStage ?? null;
+            return [...kept, ...pendingFromGeometry(g, anchor?.site?.id ?? null).map((p) => ({ ...p, currentStage: stage }))];
           });
         })
         .catch(() => { /* abort or error */ });
@@ -492,6 +539,9 @@ export function PosturePage() {
     if (!selectedRequestId) return null;
     return pendingAll.find((p) => p.requestId === selectedRequestId) ?? null;
   }, [selectedRequestId, pendingAll]);
+
+  // the proposal's shapes arrive after the row is chosen: the map is framed again when they do (ADR-175)
+  const proposalDrawn = !!(selectedPending?.proposedSite || selectedPending?.proposedPrimary || selectedPending?.proposedSub);
 
   /**
    * Current posture polygons — drawn ONLY for the revealed unit (brief §4/§5). Overview mode returns an empty
@@ -637,11 +687,10 @@ export function PosturePage() {
    */
   useEffect(() => {
     if (!map) return;
+    // what is framed stays clear of the panels as they are now (their width is the person's), the card of the choice included (ADR-175)
     const canvas = map.getCanvas();
-    const w = canvas.clientWidth || 1600;
-    const h = canvas.clientHeight || 900;
-    // Allow room for the left layers panel, the right rail and the floating detail card.
-    const safePadding = { top: 120, bottom: 160, left: Math.round(w * 0.15), right: Math.round(w * 0.24) };
+    const panels = [...(canvas.closest('.tz-posture3-workspace')?.querySelectorAll('.tz-posture3-layers, .tz-posture3-units, .tz-posture3-detail') ?? [])];
+    const safePadding = mapRoom(canvas.getBoundingClientRect(), panels.map((x) => x.getBoundingClientRect()));
     const outerPadding = 80;
 
     const pts: [number, number][] = [];
@@ -713,10 +762,8 @@ export function PosturePage() {
     for (const [lng, lat] of pts) { if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng; if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat; }
     const d = 0.05;
     map.fitBounds([[minLng - d, minLat - d], [maxLng + d, maxLat + d]], { padding: outerPadding, duration: 650, maxZoom: 11 });
-    // Silence unused-var lint for the header-height closure variable.
-    void h;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, fit, unit, siteInfoId, selectedRequestId, postureFC]);
+  }, [map, fit, unit, siteInfoId, selectedRequestId, postureFC, proposalDrawn]);
 
   const sitesById = useMemo(() => {
     const m = new Map<string, string>();
@@ -733,7 +780,8 @@ export function PosturePage() {
   const selectUnit = (id: string) => setSelection({ kind: 'unit', unitId: id });
   const selectSite = (id: string) => setSelection({ kind: 'site', siteId: id });
   const selectArea = (unitId: string, role: 'PRIMARY' | 'SUB') => setSelection({ kind: 'area', unitId, role });
-  const selectRequest = (requestId: string, unitId: string) => setSelection({ kind: 'request', requestId, unitId });
+  // a row known by its unit alone (the request itself is not this person's to read) opens the unit, never a request (ADR-175)
+  const selectRequest = (requestId: string, unitId: string) => setSelection(requestId.startsWith('summary:') ? { kind: 'unit', unitId } : { kind: 'request', requestId, unitId });
   const selectPendingArea = (requestId: string, unitId: string, element: 'SITE' | 'PRIMARY' | 'SUB') => setSelection({ kind: 'pending-area', requestId, unitId, element });
   const clearSelection = () => setSelection(null);
 
@@ -803,24 +851,22 @@ export function PosturePage() {
     }, 'top');
     // Area polygon clicks: the revealed unit's current PRIMARY/SUB open the area context card (brief §23); several
     // polygons stacked at the click open the overlap chooser (brief §21) — never a silent top pick.
-    const onAreaClick = (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
-      const feats = e.features ?? [];
-      const picks = feats
-        .map((f) => ({ unitId: f.properties?.unitId as string | undefined, role: (f.properties?.role === 'SUB' ? 'SUB' : 'PRIMARY') as 'PRIMARY' | 'SUB' }))
-        .filter((p): p is { unitId: string; role: 'PRIMARY' | 'SUB' } => !!p.unitId);
-      const unique = new Map<string, 'PRIMARY' | 'SUB'>();
-      for (const p of picks) unique.set(p.unitId + ':' + p.role, p.role);
-      if (unique.size === 1) {
-        const [key] = [...unique.keys()];
-        const [uid, role] = key.split(':') as [string, 'PRIMARY' | 'SUB'];
-        selectArea(uid, role);
-      } else if (unique.size > 1) {
-        setAreaChooser({ unitIds: [...unique.keys()].map((k) => k.split(':')[0]), role: 'PRIMARY' });
+    const AREA_FILLS = ['posture-primary-fill', 'posture-sub-fill'];
+    const onAreaClick = (e: MapMouseEvent) => {
+      // both layers at the point: a main area over another unit's secondary one is a choice too, not whichever answered last
+      const unique = new Map<string, AreaChoice[number]>();
+      for (const f of map.queryRenderedFeatures(e.point, { layers: AREA_FILLS })) {
+        const unitId = f.properties?.unitId as string | undefined;
+        const role = f.properties?.role === 'SUB' ? 'SUB' : 'PRIMARY';
+        if (unitId) unique.set(unitId + ':' + role, { unitId, role });
       }
+      const picks = [...unique.values()];
+      if (picks.length === 1) selectArea(picks[0].unitId, picks[0].role);
+      else if (picks.length > 1) setAreaChooser(picks);
     };
     const onEnter = () => (map.getCanvas().style.cursor = 'pointer');
     const onLeave = () => (map.getCanvas().style.cursor = '');
-    for (const id of ['posture-primary-fill', 'posture-sub-fill']) {
+    for (const id of AREA_FILLS) {
       map.on('click', id, onAreaClick);
       map.on('mouseenter', id, onEnter);
       map.on('mouseleave', id, onLeave);
@@ -1214,7 +1260,7 @@ export function PosturePage() {
       if (!u.request || byUnit.has(u.id)) continue;
       summaryRows.push({
         requestId: 'summary:' + u.id,
-        requestNumber: '—',
+        requestNumber: u.request.number ?? (isPurpose(u.request.purpose) ? PURPOSE_TITLE[u.request.purpose] : 'طلب'),
         purpose: u.request.purpose,
         state: u.request.state,
         currentStage: null,
@@ -1344,8 +1390,9 @@ export function PosturePage() {
         <PanelGrip name="p3-layers" panel=".tz-posture3-layers" side="left" label="تغيير عرض الطبقات" />
         <PanelGrip name="p3-units" panel=".tz-posture3-units" side="right" label="تغيير عرض قائمة الوحدات" />
         {/* Left floating Layers panel — progressive: PRIMARY/SUB toggles are disabled until a unit is selected. */}
-        <aside className="tz-posture3-layers" aria-label="طبقات الخريطة" data-testid="posture-layers">
+        <aside className={'tz-posture3-layers' + (layersOpen ? ' is-open' : '')} aria-label="طبقات الخريطة" data-testid="posture-layers">
           <header><Icon name="layers" /> <b>الطبقات</b></header>
+          <button type="button" className="tz-posture3-layers-toggle" aria-expanded={layersOpen} aria-label={layersOpen ? 'إغلاق الطبقات' : 'الطبقات'} onClick={() => setLayersOpen(!layersOpen)}><Icon name={layersOpen ? 'close' : 'layers'} /></button>
           <ul>
             <li><label><input type="checkbox" checked={layers.sites} onChange={(e) => setLayers((l) => ({ ...l, sites: e.target.checked }))} /> <span><Icon name="pin" /> مواقع التمركز</span></label></li>
             <li><label><input type="checkbox" checked={layers.units} onChange={(e) => setLayers((l) => ({ ...l, units: e.target.checked }))} /> <span><Icon name="units" /> الوحدات والمؤشرات</span></label></li>
@@ -1439,8 +1486,8 @@ export function PosturePage() {
             <header>
               <span className="tz-posture3-detail-icon"><Icon name="building" /></span>
               <div>
-                <b>الوحدة {unit.code || unit.name}</b>
-                <small>{unit.name}</small>
+                <b>{unit.name}</b>
+                <small>{parentName(app.orgs, unit.id) || 'وحدة'}</small>
               </div>
               <button type="button" className="tz-posture3-detail-close" aria-label="إغلاق البطاقة" onClick={clearSelection}>×</button>
             </header>
@@ -1458,7 +1505,7 @@ export function PosturePage() {
                   <b>{areaSel.role === 'PRIMARY' ? 'منطقة الانتشار الرئيسية' : 'منطقة الانتشار الفرعية'}</b>
                 </header>
                 <dl>
-                  <div><dt>الوحدة</dt><dd>{unit.code || '—'} · {unit.name}</dd></div>
+                  <div><dt>الوحدة</dt><dd>{unit.name}</dd></div>
                   <div><dt>الموقع</dt><dd>{unit.site?.name ?? '—'}</dd></div>
                   <div><dt>نوع التمركز</dt><dd>{unit.kind === 'TEMPORARY' ? 'مؤقت' : unit.kind ? 'دائم' : '—'}{unit.plannedEnd ? ' · حتى ' + fullDate(unit.plannedEnd) : ''}</dd></div>
                   {(() => { const g = (areaSel.role === 'PRIMARY' ? unit.primary : unit.alternative) as GeomLike; const km = areaKm2Of(g); return km == null ? null : (<div><dt>المساحة التقريبية</dt><dd>{km.toFixed(2)} كم²</dd></div>); })()}
@@ -1509,7 +1556,7 @@ export function PosturePage() {
               <button type="button" className="tz-posture3-detail-close" aria-label="إغلاق البطاقة" onClick={() => setSelection({ kind: 'request', requestId: selectedRequestRow.requestId, unitId: selectedRequestRow.unitId })}>×</button>
             </header>
             <dl className="tz-posture3-detail-body">
-              <div><dt>الوحدة</dt><dd>{selectedRequestRow.unitCode ?? '—'} · {selectedRequestRow.unitName ?? '—'}</dd></div>
+              <div><dt>الوحدة</dt><dd>{selectedRequestRow.unitName ?? '—'}</dd></div>
               <div><dt>العنصر</dt><dd>{pendingAreaSel.element === 'SITE' ? 'موقع مقترح' : pendingAreaSel.element === 'PRIMARY' ? 'منطقة انتشار رئيسية مقترحة' : 'منطقة انتشار فرعية مقترحة'}</dd></div>
               <div><dt>المرحلة الحالية</dt><dd>{selectedRequestRow.currentStage ?? (PENDING_STAGE_AR[selectedRequestRow.state] ?? selectedRequestRow.state)}</dd></div>
               <div><dt>الحالة</dt><dd>{PENDING_STAGE_AR[selectedRequestRow.state] ?? selectedRequestRow.state}</dd></div>
@@ -1621,7 +1668,7 @@ export function PosturePage() {
               <button type="button" className="tz-pbtn" aria-label="إغلاق" onClick={() => setDrawerOpen(false)}>×</button>
             </header>
             <div className="tz-posture3-drawer-body">
-              <UnitTree
+              {allUnits !== dataRevision ? <p className="tz-muted" role="status">جارٍ التحميل…</p> : <UnitTree
                 source={tree}
                 label="الوحدات"
                 searchLabel="بحث في الوحدات"
@@ -1633,35 +1680,8 @@ export function PosturePage() {
                 onSelect={(u) => (selectUnit(u.id), setDrawerOpen(false))}
                 meta={(u) => u.site?.name ?? 'بلا تمركز معتمد'}
                 empty="لا وحدات ضمن صلاحيتك."
-              />
+              />}
             </div>
-          </div>
-        </div>
-      )}
-
-      {chooser && (
-        <div className="tz-posture3-chooser" role="dialog" aria-modal="true" aria-label={'وحدات في ' + chooser.siteName} data-testid="posture-site-chooser">
-          <div className="tz-posture3-chooser-shade" onClick={() => setChooser(null)} aria-hidden />
-          <div className="tz-posture3-chooser-panel">
-            <header>
-              <b>{chooser.siteName}</b>
-              <small>{chooser.unitIds.length.toLocaleString('ar-AE')} وحدات ضمن صلاحيتك</small>
-              <button type="button" className="tz-pbtn" aria-label="إغلاق" onClick={() => setChooser(null)}>×</button>
-            </header>
-            <ul>
-              {chooser.unitIds.map((uid) => {
-                const u = units?.find((x) => x.id === uid);
-                if (!u) return null;
-                return (
-                  <li key={uid}>
-                    <button type="button" data-testid="posture-site-chooser-item" onClick={() => (selectUnit(uid), setChooser(null))}>
-                      <Icon name="building" />
-                      <span><b>{u.code || u.name}</b><small>{u.name}</small></span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
           </div>
         </div>
       )}
@@ -1671,19 +1691,19 @@ export function PosturePage() {
           <div className="tz-posture3-chooser-shade" onClick={() => setAreaChooser(null)} aria-hidden />
           <div className="tz-posture3-chooser-panel">
             <header>
-              <b>{areaChooser.unitIds.length.toLocaleString('ar-AE')} مناطق في هذا الموضع</b>
-              <small>اختر الوحدة</small>
+              <b>{areaChooser.length.toLocaleString('ar-AE')} مناطق في هذا الموضع</b>
+              <small>اختر المنطقة</small>
               <button type="button" className="tz-pbtn" aria-label="إغلاق" onClick={() => setAreaChooser(null)}>×</button>
             </header>
             <ul>
-              {areaChooser.unitIds.map((uid) => {
-                const u = unitsById.get(uid);
+              {areaChooser.map(({ unitId, role }) => {
+                const u = unitsById.get(unitId);
                 if (!u) return null;
                 return (
-                  <li key={uid}>
-                    <button type="button" data-testid="posture-area-chooser-item" onClick={() => (selectArea(uid, areaChooser.role), setAreaChooser(null))}>
+                  <li key={unitId + role}>
+                    <button type="button" data-testid="posture-area-chooser-item" onClick={() => (selectArea(unitId, role), setAreaChooser(null))}>
                       <Icon name="building" />
-                      <span><b>{u.code || u.name}</b><small>{u.name}</small></span>
+                      <span><b>{u.name}</b><small>{role === 'SUB' ? 'منطقة الانتشار الفرعية' : 'منطقة الانتشار الرئيسية'}</small></span>
                     </button>
                   </li>
                 );
@@ -1792,10 +1812,17 @@ function SiteGroup({
   );
 }
 
+/** Two units may carry one name: the unit above tells them apart, never a code (ADR-169). */
+function parentName(orgs: { id: string; name: string; parentId: string | null }[], id: string): string {
+  const up = orgs.find((o) => o.id === id)?.parentId;
+  return (up && orgs.find((o) => o.id === up)?.name) || '';
+}
+
 function UnitRow({ u, selected, onPick }: { u: PostureUnit; selected: boolean; onPick: () => void }) {
   const comp = completenessOf(u);
   const tim = timingOf(u);
   const miss = missingOf(u);
+  const parent = parentName(useApp().orgs, u.id);
   return (
     <button
       type="button"
@@ -1809,11 +1836,8 @@ function UnitRow({ u, selected, onPick }: { u: PostureUnit; selected: boolean; o
     >
       <span className="tz-posture3-unit-icon"><Icon name="building" /></span>
       <span className="tz-posture3-unit-meta">
-        <b>{u.code || u.name}</b>
-        <small>
-          {u.name}
-          {miss ? ' · ' + MISSING_LABEL[miss] : ''}
-        </small>
+        <b>{u.name}</b>
+        <small>{[parent, miss && MISSING_LABEL[miss]].filter(Boolean).join(' · ')}</small>
       </span>
       <span className={'tz-posture3-unit-state tone-' + COMPLETENESS_TONE[comp]} aria-hidden>●</span>
       {TIMING_TONE[tim] && <span className={'tz-posture3-unit-clock tone-' + TIMING_TONE[tim]} aria-hidden>◷</span>}
@@ -1841,8 +1865,8 @@ function OrgBranch({ node, open, onToggle, selected, onPick, depth = 0 }: { node
         )}
         <span className="tz-posture3-unit-icon"><Icon name="tree" /></span>
         <span className="tz-posture3-unit-meta">
-          <b>{node.unit.code || node.unit.name}</b>
-          <small>{node.unit.name}</small>
+          <b>{node.unit.name}</b>
+          {has && <small>{node.children.length.toLocaleString('ar-AE')} {node.children.length === 1 ? 'وحدة تحتها' : 'وحدات تحتها'}</small>}
         </span>
         <span className="tz-posture3-unit-state tone-off" aria-hidden>●</span>
       </button>
@@ -1879,9 +1903,9 @@ function PendingRow({ pending, units, selectedRequestId, onPickRequest }: { pend
       >
         <span className="tz-posture3-unit-icon"><Icon name="file" /></span>
         <span className="tz-posture3-unit-meta">
-          <b>{pending.unitCode ?? u?.code ?? '—'} · {pending.requestNumber}</b>
+          <b>{u?.name ?? pending.unitName ?? '—'}</b>
           <small>
-            {u?.name ?? pending.unitName ?? '—'}
+            {pending.requestNumber}
             {pending.purpose === 'RESTATIONING' && u?.site ? ' · ' + u.site.name + ' → موقع مقترح' : ''}
             {pending.purpose === 'DEPLOYMENT_AREAS' ? (pending.proposedPrimary ? ' · رئيسية مقترحة' : '') + (pending.proposedSub ? ' · فرعية مقترحة' : '') : ''}
             {' · ' + stage}

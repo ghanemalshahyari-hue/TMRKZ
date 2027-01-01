@@ -115,7 +115,8 @@ class DbMigrationIT extends IntegrationTest {
             // the older database: a schema at version 40 with copies of a few tables; new, identical and conflicting rows
             ddl("create schema " + old);
             ddl("create schema " + newer);
-            for (String t : List.of("flyway_schema_history", "organization", "person", "site", "membership", "bootstrap_admin")) {
+            for (String t : List.of("flyway_schema_history", "organization", "person", "site", "membership", "bootstrap_admin",
+                    "file_reading", "file_reading_message", "support_event")) { // the last two: the database itself numbers their key (ADR-175)
                 ddl("create table " + old + "." + t + " (like public." + t + " including all)");
             }
             ddl("create table " + newer + ".flyway_schema_history (like public.flyway_schema_history including all)");
@@ -139,6 +140,12 @@ class DbMigrationIT extends IntegrationTest {
             jdbc.sql("insert into " + old + ".membership(id, person_id, organization_id, role_code, valid_from) values (:id, :p, :o, :r, '2026-01-01T00:00:00Z')")
                     .param("id", membershipNew).param("p", personNew).param("o", orgNew).param("r", roleCode).update();
             jdbc.sql("insert into " + old + ".bootstrap_admin(login, expires_at) values (:l, now() + interval '1 day')").param("l", "old-admin-" + sfx).update();
+
+            UUID reading = UUID.randomUUID();
+            jdbc.sql("insert into " + old + ".file_reading(id, title, created_by, created_at, updated_at, state) values (:id, 'قراءة قديمة', :p, now(), now(), 'READY')")
+                    .param("id", reading).param("p", personNew).update();
+            jdbc.sql("insert into " + old + ".file_reading_message(id, reading_id, who, body, at) overriding system value values (990001, :r, 'PERSON', 'رسالة قديمة', now())")
+                    .param("r", reading).update();
 
             Api admin = login("cfg");
             assertThat(login("plain").post("/settings/db-migration/connect", source(old)).status()).isEqualTo(403);
@@ -181,6 +188,7 @@ class DbMigrationIT extends IntegrationTest {
             assertThat(person.path("identical").asInt()).as("a different password hash is not a conflict: the column is stripped").isEqualTo(1);
             assertThat(person.path("conflicts").asInt()).isEqualTo(1);
             assertThat(table(preview, "site").path("newRows").asInt()).isEqualTo(2);
+            assertThat(table(preview, "file_reading_message").path("newRows").asInt()).as("a key the database numbers is compared, not a failure").isEqualTo(1);
             assertThat(table(preview, "membership").path("dependsOn").toString()).contains("organization").contains("person");
             JsonNode unsupported = null;
             for (JsonNode e : preview.path("excluded")) {
@@ -214,7 +222,7 @@ class DbMigrationIT extends IntegrationTest {
             Map<String, Object> decisions = new LinkedHashMap<>();
             decisions.put("organization", Map.of("confirmed", true)); // KEEP: the current name wins
             decisions.put("person", Map.of("records", Map.of(cfg.toString(), "TAKE_SOURCE")));
-            Map<String, Object> selection = Map.of("tables", List.of("membership", "person", "site", "organization"), "decisions", decisions);
+            Map<String, Object> selection = Map.of("tables", List.of("membership", "person", "site", "organization", "file_reading", "file_reading_message"), "decisions", decisions);
             assertThat(admin.put("/settings/db-migration/" + id + "/selection",
                     Map.of("tables", List.of("person"), "decisions", Map.of("person", Map.of("records", Map.of(plain.toString(), "TAKE_SOURCE"))))).status())
                     .as("a key the preview did not list as a conflict").isEqualTo(400);
@@ -222,7 +230,7 @@ class DbMigrationIT extends IntegrationTest {
             assertThat(validated.status()).as(validated.toString()).isEqualTo(200);
             assertThat(validated.body().path("state").asText()).isEqualTo("VALIDATED");
             List<String> order = planOrder(validated.body());
-            assertThat(order).containsExactlyInAnyOrder("organization", "person", "site", "membership");
+            assertThat(order).containsExactlyInAnyOrder("organization", "person", "site", "membership", "file_reading", "file_reading_message");
             assertThat(order.indexOf("organization")).isLessThan(order.indexOf("membership"));
             assertThat(order.indexOf("person")).isLessThan(order.indexOf("membership"));
             assertThat(validated.body().path("selection").path("takeSource").asInt()).isEqualTo(1);
@@ -292,6 +300,9 @@ class DbMigrationIT extends IntegrationTest {
             assertThat(jdbc.sql("select count(*) from membership where id = :id").param("id", membershipNew).query(Long.class).single()).isEqualTo(1);
             assertThat(jdbc.sql("select count(*) from bootstrap_admin where login = :l").param("l", "old-admin-" + sfx).query(Long.class).single())
                     .as("an unsupported table is never written").isZero();
+            assertThat(jdbc.sql("select id from file_reading_message where reading_id = :r").param("r", reading).query(Long.class).single()).isEqualTo(990001L);
+            assertThat(jdbc.sql("insert into file_reading_message(reading_id, who, body, at) values (:r, 'PERSON', 'جديدة', now()) returning id").param("r", reading).query(Long.class).single())
+                    .as("the next number comes after the carried ones").isGreaterThan(990001L);
             // audited: who, source, fingerprint, categories, decisions, counts, result; never the password
             List<Map<String, Object>> events = jdbc.sql("select action, detail::text as d from audit_event where entity_id = :e order by id")
                     .param("e", "db-migration/" + id2).query().listOfRows();

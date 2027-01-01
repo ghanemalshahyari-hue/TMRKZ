@@ -459,6 +459,25 @@ public class OperationalPostureReadModel {
         return out;
     }
 
+    /** The units of the reach that stand nowhere now, for «بلا تمركز» (ADR-169); a parent outside the reach is not named. */
+    List<Map<String, Object>> unplaced(Set<UUID> reach, Instant now) {
+        List<String> ids = unitState(reach, now).entrySet().stream().filter(e -> e.getValue().siteId() == null)
+                .map(e -> e.getKey().toString()).toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("select id, code, name, parent_id from organization where id = any(string_to_array(:ids, ',')::uuid[]) order by name, id")
+                .param("ids", String.join(",", ids)).query((rs, n) -> {
+                    UUID parent = rs.getObject("parent_id", UUID.class);
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getString("id"));
+                    m.put("code", rs.getString("code"));
+                    m.put("name", rs.getString("name"));
+                    m.put("parentId", parent != null && reach.contains(parent) ? parent.toString() : null);
+                    return m;
+                }).list();
+    }
+
     // ---- lazy detail endpoints (ADR-094 Gate 2 §D-§F) ------------------------------------------
 
     /**

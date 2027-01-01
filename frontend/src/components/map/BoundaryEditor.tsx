@@ -271,12 +271,12 @@ export function BoundaryEditor({
   return (
     <aside className="card boundary-editor" aria-label={'تحرير حدود ' + site.name}>
       <div className="flex spread">
-        <span className="eyebrow">تعديل سجل الموقع / {site.code}</span>
+        <span className="eyebrow">تعديل سجل الموقع</span>
         <span className="pill">من الإصدار {startVersion}</span>
       </div>
       <h3>تحرير سجل الموقع — حدود «{site.name}»</h3>
       <p className="micro muted">
-        النظام EPSG:4326، والإحداثيات تحفظ بترتيب GeoJSON (خط الطول، خط العرض). اختيار الموقع أو تحريك الخريطة لا يغيّر سجله؛ التغيير يحدث هنا فقط.
+        الإحداثيات تحفظ بترتيب (خط الطول، خط العرض). اختيار الموقع أو تحريك الخريطة لا يغيّر سجله؛ التغيير يحدث هنا فقط.
       </p>
       {!ready && <p className="micro muted">جارٍ تحميل أدوات الرسم المحلية…</p>}
       <div className="editor-tools">

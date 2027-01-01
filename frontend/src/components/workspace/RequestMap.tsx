@@ -254,11 +254,18 @@ export function RequestMap({ request, checks, mode, view = '2d', terrain3d = nul
     if (p.x < w * 0.15 || p.x > w * 0.85 || p.y < h * 0.15 || p.y > h * 0.85) map.easeTo({ center: ll, duration: 500 });
   }, [map, highlighted]); // eslint-disable-line react-hooks/exhaustive-deps
   // fly to a site asked for (a search result); frame every site when the request has nothing to frame yet
+  const focused = useRef<number | null>(null);
   useEffect(() => {
-    if (!map || !focus) return;
-    const one = sitesExtent({ type: 'FeatureCollection', features: refData.features.filter((f) => f.properties.siteId === focus.siteId) });
-    if (one) map.fitBounds([[one[0], one[1]], [one[2], one[3]]], { padding: 140, maxZoom: 15, duration: 600 });
-  }, [map, focus?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!map || !focus || focused.current === focus.key) return;
+    // its registered shape, whatever the request draws in its place: with the name's point alone the map stayed as far as the
+    // main site around it (ADR-170); a register still loading is waited for
+    const at = registered.all.find((s) => s.siteId === focus.siteId && s.onMap);
+    if (!at) return;
+    focused.current = focus.key;
+    const one = sitesExtent(siteReferenceFeatures([at]));
+    const c = map.getContainer();
+    if (one) map.fitBounds([[one[0], one[1]], [one[2], one[3]]], { padding: Math.round(Math.min(140, c.clientWidth * 0.2, c.clientHeight * 0.2)), maxZoom: 17, duration: 600 });
+  }, [map, focus?.key, registered.all]); // eslint-disable-line react-hooks/exhaustive-deps
   const sitesFramed = useRef(false);
   useEffect(() => {
     // ADR-105 (owner, 25 Nov 2026): a map page opens on the whole country; the sites are not framed on load any more

@@ -695,7 +695,8 @@ export function SiteSetupPage() {
     setPlacing(false);
     setPickRow(null);
     pickRef.current = null;
-    setRows([]);
+    // the table stays open when the kind changes: it starts with its usual lines, never empty (ADR-175)
+    setRows(typing ? (s === 'POLYGON' ? [0, 1, 2] : [0]).map(() => ({ text: '', point: null, error: '' })) : []);
     setGeometry(null);
     setPoint(null);
     parts.current = null;
@@ -844,7 +845,7 @@ export function SiteSetupPage() {
               aria-label={(open ? 'إخفاء' : 'عرض') + ' المواقع الداخلية لـ«' + s.name + '»'} title={(open ? 'إخفاء' : 'عرض') + ' المواقع الداخلية'} onClick={() => toggleSite(s.siteId)}>{open ? '▾' : '◂'}</button>
           ) : <span className="rs-twisty-gap" aria-hidden="true" />}
           <button className={'rs-item' + (s.siteId === selected ? ' active' : '')} data-site={s.code} onClick={() => (setAdding(false), setSelected(s.siteId))}>
-            <span className="rs-item-head"><b>{s.name}</b><small className="tz-code">{s.code}</small></span>
+            <span className="rs-item-head"><b>{s.name}</b></span>
             <small>{depth === 0 ? 'موقع رئيسي' : 'موقع ' + relationOf(s)} · {s.boundary ? 'حدود مسجلة' : 'علامة'}{kids.length > 0 && <span className="rs-kids"> · {kids.length === 1 ? 'موقع فرعي واحد' : kids.length + ' مواقع فرعية'}</span>}{delRequests.some((q) => q.siteId === s.siteId) && <span className="rs-delreq" data-testid="delete-requested"> · طلب حذف</span>}</small>
           </button>
         </div>
@@ -874,7 +875,7 @@ export function SiteSetupPage() {
           {roots.length === 0 && <div className="tz-muted tz-pad">لا مواقع بعد. ابدأ بـ«＋ موقع جديد».</div>}
           {railQ.trim() && sites.filter((s) => s.name.includes(railQ.trim()) || s.code.toLowerCase().includes(railQ.trim().toLowerCase())).map((s) => (
             <button key={s.siteId} className={'rs-item' + (s.siteId === selected ? ' active' : '')} data-site={s.code} onClick={() => (setAdding(false), setSelected(s.siteId))}>
-              <span className="rs-item-head"><b>{s.name}</b><small className="tz-code">{s.code}</small></span>
+              <span className="rs-item-head"><b>{s.name}</b></span>
               <small>{s.parentId ? `داخل «${nameOf(s.parentId)}»` : 'موقع رئيسي'} · {s.boundary ? 'حدود مسجلة' : 'علامة'}</small>
             </button>
           ))}
@@ -1037,13 +1038,13 @@ export function SiteSetupPage() {
         </div>
         {inside && linked && <small className="muted">يتبع موقع القيادة في شجرة المواقع، ويُرسم في مكانه خارج حدوده.</small>}
         {inside && (parentSite ? (
-          <div className="sw-picked" data-testid="parent-picked"><span className="sw-ok">✓</span><div><b>{linked ? 'تابع لـ' : 'داخل '}«{parentSite.name}»</b><small>{parentSite.code}</small></div>
+          <div className="sw-picked" data-testid="parent-picked"><span className="sw-ok">✓</span><div><b>{linked ? 'تابع لـ' : 'داخل '}«{parentSite.name}»</b><small>{parentSite.kind}</small></div>
             <button type="button" className="sw-link" onClick={() => setForm({ ...form, parentId: '' })}>تغيير</button></div>
         ) : (
           <div className="sw-sub">
             <input className="sw-input" type="search" aria-label="بحث عن الموقع الأعلى" placeholder="ابحث عن الموقع الرئيسي باسمه أو رمزه" value={parentQ} onChange={(e) => setParentQ(e.target.value)} />
             <ul className="sw-list">
-              {parentHits.map((s) => <li key={s.siteId}><button type="button" className="sw-row" data-parent-pick={s.code} onClick={() => setForm({ ...form, parentId: s.siteId })}><b>{s.name}</b><small>{s.code}</small></button></li>)}
+              {parentHits.map((s) => <li key={s.siteId}><button type="button" className="sw-row" data-parent-pick={s.code} onClick={() => setForm({ ...form, parentId: s.siteId })}><b>{s.name}</b><small>{s.kind}</small></button></li>)}
               {parentHits.length === 0 && <li className="sw-hint">لا نتائج.</li>}
             </ul>
           </div>
@@ -1088,7 +1089,7 @@ export function SiteSetupPage() {
       </div>
       {made ? (
         <div className="sw-body" data-testid="site-made">
-          <p className="sw-done">✓ سُجل «{made.name}» برمز <bdi data-testid="made-code">{made.code}</bdi></p>
+          <p className="sw-done" data-testid="made-site" data-code={made.code}>✓ سُجل «{made.name}»</p>
           {!!made.units && <p className="sw-done" data-testid="made-units">✓ «{made.unit}» متمركزة فيه: هذا تمركزها المبدئي المعتمد، في حفظ واحد مُدقَّق.</p>}
           <p className="sw-hint">ظهر في قائمة المواقع وعلى الخريطة. مناطق انتشار الوحدة تُطلب من «طلب مناطق انتشار»، ويبدأ الطلب من هذا الموقع.</p>
           <button type="button" className="sw-go" onClick={() => { const id = made.id; stopAdd(); setSelected(id); }}>فتح بطاقة الموقع</button>
@@ -1197,6 +1198,7 @@ export function SiteSetupPage() {
       <ul className="sc-impact">
         <li>يُحذف الموقع نهائياً من النظام: بياناته وحدوده ورمزه. لا يمكن التراجع عن الحذف.</li>
         {!!delImpact?.stationed.length && <li>يُحذف تمركز {delImpact.stationed.map((u) => `«${u.unit}»`).join('، ')} فيه ومناطق انتشاره، وتعود الوحدة بلا تمركز.</li>}
+        {!!delImpact?.drafts?.length && <li data-testid="delete-drafts">تبقى المسودات غير المرسلة ({delImpact.drafts.join('، ')}) عند أصحابها، ويراجعونها قبل إرسالها لأن الوحدة تصبح بلا تمركز.</li>}
         <li>يبقى في سجل التدقيق سطر واحد: من حذف الموقع ومتى ولماذا.</li>
         {!admin && <li>يصل الطلب إلى مدير النظام، فيعتمد الحذف أو يرفضه، ويصلك قراره.</li>}
       </ul>
@@ -1206,7 +1208,7 @@ export function SiteSetupPage() {
           <ul>
             {insideDel.map((k) => {
               const u = unitsAt(k.id);
-              return <li key={k.id}>«{k.name}» <small className="tz-code">{k.code}</small>{u.length ? ` — ويُحذف تمركز ${u.join('، ')} فيه` : ''}</li>;
+              return <li key={k.id}>«{k.name}»{u.length ? ` — ويُحذف تمركز ${u.join('، ')} فيه` : ''}</li>;
             })}
           </ul>
         </div>
@@ -1258,7 +1260,7 @@ export function SiteSetupPage() {
           <span className="sc-sym" data-symbol={detail?.symbol?.sidc ?? ''}>{detail?.symbol ? <SymbolArt sidc={detail.symbol.sidc} size={44} /> : <Icon name="pin" />}</span>
           <div>
             <h2 className="tz-site-title">{site.name}</h2>
-            <p className="tz-muted micro">{site.code}{detail?.symbol ? ` · ${symbolEntry(detail.symbol.sidc)?.label ?? 'رمز مخصص'}` : ''}</p>
+            {detail?.symbol && <p className="tz-muted micro">{symbolEntry(detail.symbol.sidc)?.label ?? 'رمز مخصص'}</p>}
           </div>
         </div>
         {!cardEdit && <dl className="sw-sum sc-facts" data-testid="site-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}

@@ -32,8 +32,6 @@ export const isCreatablePurpose = (v: string | null | undefined): v is Purpose =
 export const newRequestHashFor = (purpose: Purpose, unit?: string | null, site?: string | null) =>
   '#restationing/new?purpose=' + purpose + (unit ? '&unit=' + encodeURIComponent(unit) : '') + (site ? '&site=' + encodeURIComponent(site) : '');
 
-/** Where a unit stationed nowhere gets its first stationing (ADR-078): with its site, in «تهيئة المواقع», never by a request. */
-export const INITIAL_IN_SETUP = 'يُسجَّل تمركزها الأولي مع موقعها في «تهيئة المواقع».';
 
 /** Where a unit stands (the server's answer, never computed here). */
 export const UNIT_STATE: Record<string, string> = {

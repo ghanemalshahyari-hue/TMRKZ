@@ -100,18 +100,22 @@ export async function assign(page, pid, code, rows, { before = null, everything 
   return offered;
 }
 
-/** «مسؤول إدارة الوصول والصلاحيات»: the ADMIN cell's dialog, the unit with its sub-units, and the rights ticked. */
+/** «مسؤول إدارة الوصول والصلاحيات» (ADR-167): the window of three steps, on the open unit with its sub-units, and the rights ticked. */
 export async function grantAccessManager(page, pid, code, rights, { before = null } = {}) {
-  await row(page, pid).locator(`button[data-cell="${code}"]`).click();
-  const d = page.getByTestId('access-admin-dialog');
+  const login = (await row(page, pid).locator('.aw-c-uid').innerText()).trim();
+  const at = (await page.locator('.aw-title h2').innerText()).trim();
+  await page.getByTestId('add-manager').click();
+  const d = page.getByTestId('manager-dialog');
   await d.waitFor({ timeout: 15000 });
-  await d.getByText('هذه الوحدة والوحدات التابعة').click();
+  await page.getByTestId('manager-search').fill(login);
+  await page.getByTestId('manager-hit').first().click();
+  await d.locator('.am-place').filter({ has: page.getByText(at, { exact: true }) }).first().click();
   for (const box of await d.locator('input[data-right]').all()) {
     const key = await box.getAttribute('data-right');
     if (rights.includes(key) !== (await box.isChecked())) await box.click();
   }
   if (before) await before(page);
-  await page.getByTestId('aa-save').click();
+  await page.getByTestId('manager-save').click();
   await d.waitFor({ state: 'detached', timeout: 15000 });
   await page.waitForTimeout(1500);
 }

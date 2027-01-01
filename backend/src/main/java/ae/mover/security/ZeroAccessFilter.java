@@ -42,11 +42,16 @@ public class ZeroAccessFilter extends OncePerRequestFilter {
             "POST /api/v1/access-requests",
             "GET /api/v1/notifications",
             "GET /api/v1/notifications/desktop-feed",
+            // their own notifications only: «تعليم الكل كمقروء», read by opening the page, «مسح الكل» (ADR-175)
+            "POST /api/v1/notifications/read-all",
+            "POST /api/v1/notifications/read-link",
+            "DELETE /api/v1/notifications",
             "GET /api/v1/system/health",
             "GET /api/v1/system/state",
             "GET /api/v1/openapi.json");
     private static final Pattern OPEN_PATTERNS = Pattern.compile(
             "POST /api/v1/access-requests/[0-9a-fA-F-]{36}/(?:resubmit|withdraw)|POST /api/v1/notifications/[0-9a-fA-F-]{36}/read"
+            + "|DELETE /api/v1/notifications/[0-9a-fA-F-]{36}"
             + "|POST /api/v1/me/permits/[0-9a-fA-F-]{36}/activate");
 
     private final AccessService access;

@@ -4500,3 +4500,203 @@ The digits ٠–٩: EasyOCR reads them when they are large (28 of 32) and loses 
 **Consequence.** A session left open by a general administrator can apply an update without the password.
 
 **Evidence.** `UpdateCenterIT`: a session whose sign-in is an hour old approves.
+
+## ADR-167 The access manager as in the movement programme (31 Dec 2026)
+
+**Context.** Owner: in the permissions page, make «مدير صلاحيات الوحدة» the same as «تنقل». Here it was a column of the users' matrix with a small window; there it is a window of three steps and a table of its own.
+
+**Decision.**
+- **The window.** Person, then the unit they answer for (the main unit down to their own, own chosen beforehand, units below opened one by one, and the open unit when the person serves elsewhere), then how far, the administrative rights, what they may give, and an optional last day counted whole. Later steps wait for the earlier ones. Editing is the same window with the person fixed.
+- **The table.** Who manages access over the open unit stands above «صلاحيات المستخدمين», managers of units above included, farthest first. The column is gone from the page; the server's matrix still lists the role.
+- **What they may give.** `membership.grantable_roles` (V92). It narrows the published policy, never widens it; empty means all the policy allows. A manager's appointee carries the manager's own list unless given a shorter one.
+- **Delegation.** «تفويض إدارة الصلاحيات» ticked on a grant now lets its holder appoint a manager of the same role inside their units, rights, list and end. Before, the right had no effect unless the policy also listed the role. A grant with no rights written on it still cannot.
+- **Refusals.** No administrative right, giving with nothing to give, a second appointment of the same person on the same unit, a list outside the policy.
+- When a manager's grant changes, an appointment made from it stays only if it still fits it, its units included.
+
+**Consequence.** A manager who already had «تفويض إدارة الصلاحيات» ticked can now use it.
+
+**Limits.** The roles offered in the last list are those the published policy lets this role give.
+
+**Evidence.** `AccessAdminIT` AA-8, `UnitAccessManagerScopeIT`, `managers.test.ts`, `scenario/access-managers.mjs`.
+
+## ADR-168 A draft does not stop the deletion of a site (31 Dec 2026)
+
+**Context.** Owner: as system administrator they must be able to delete a site whatever drafts there are. An unsent draft of a unit stationed there stopped it.
+
+**Decision.** Changes ADR-086: only a request that was sent and is still open stops the deletion. A draft stays with its writer, unchanged; the panel names it before confirming, and the audit line lists it. Its checks read the unit's stationing as it is when it is opened, so it is reviewed before it is sent. The other reasons of ADR-086 stay.
+
+**Evidence.** `SiteDeletionIT` DEL-04.
+
+## ADR-169 Units and sites are shown by their Arabic name, never by a code (31 Dec 2026)
+
+**Context.** Owner, on a photo of «الموقف العملياتي» where a unit's code was the title and its name the small line: no English name may appear anywhere in the program. The same photo showed unreadable colours on the chosen rows.
+
+**Decision.** Extends ADR-129, which had left unit codes as data. A unit or site is titled by its name; where a second line helps, it is the unit above, the kind or the state. Codes stay stored, searchable and in `data-*` attributes. Occupied ground keeps its number (ADR-125), and an older code with Latin letters is shown there by its digits only. Notices no longer carry the code. Colours of the chosen chip, site, unit and badges now follow the theme (`--on-accent`).
+
+**Found on the way.** «بلا تمركز» showed a number over an empty list: the overview carries only the count. `GET /operational-posture/unplaced` now returns those units, inside the person's reach only, read when the list is opened.
+
+**Limits.** These still appear: the program's name, map and symbol licences, sign-in and employee numbers, names people typed, the names of outside systems and file kinds in the administrator's settings, and the file names on the documentation page. The «رمز الموقع» field stays in the site forms.
+
+**Evidence.** `scenario/arabic-names.mjs` (light and dark), `PostureViewerScopeIT` POSTURE-SCOPE-07, `OccupiedGroundIT`, `SiteSetupIT`, `SiteDeletionIT`, `MainUnitCardIT`; Chromium 105 looked at.
+
+## ADR-170 A new request offers only the units stationed now, and starts from the right place (31 Dec 2026)
+
+**Context.** Owner: the new request lists every unit, slow where there are many; choosing a camp moves the map to the main camp above it; the arrow starts far from the middle of the drawing or point.
+
+**Decision.**
+- `GET /request-hub` reads the units stationed now and the units above them, inside the person's right, by one query. The limit of 300 and its two passes are gone. A unit above that is not stationed itself is marked `above` and is never a choice. The one unit still opened by its address (`/request-hub/units/{id}`) says why it is not offered.
+- The map goes to the registered shape of the camp chosen. On the map an inner site is drawn above the one that holds it, so a press takes the inner one.
+- The middle of a drawing is computed from its own first corner. Computed from zero degrees, the numbers were too large for the size of a small site: the error was about 8 km for a site of one metre, 152 m for six metres, 17 m for twenty.
+
+**Evidence.** `RequestHubReachIT`, `RequesterScopeIT`, `StationingNextIT`, `footprint.test.ts`, `scenario/requests-table.mjs`.
+
+## ADR-171 Approving one's own request, and giving oneself rights, as in the movement programme (31 Dec 2026)
+
+**Context.** Owner: confirm that a requester does not approve his own request, and add the feature of «تنقل» that names the units that may. And a unit's access manager gives himself and his colleagues what the system administrator let him give, with no second person.
+
+**Decision.**
+- Nobody approves a request they made. That stays the rule on the server.
+- `self_approval_unit` (V93): the system administrator names a unit, alone or with those under it, and the stages (hierarchy, unit operations). There the requester who himself holds the approver's right decides those stages, one press each; not by a delegation, and never the final approval, a last hierarchy level included. The nearest named unit rules. It is read at the moment of the decision, so removing it applies to running requests.
+- The card on «سياسة التمركز» shows who benefits now, before saving. The approval is recorded as the requester's own in the audit and in «مسار الاعتماد».
+- **Oneself.** Changes audit P0-2 and ID-7 for a scoped manager only: he may give and take from his own account what he may give others, in his units. Not his own appointment as a manager, not through another record of himself, and never a general administrator.
+
+**Consequence.** A unit's access manager can hold both the requester's and the approver's right. The final approval by somebody else remains the check on it.
+
+**Evidence.** `SelfApprovalIT`, `AccessAdminIT` AA-9, `SecurityRemediationIT`, `UnitAccessManagerScopeIT`, `PersonRolesIT`, `IdentityScopeIT`.
+
+## ADR-172 «متابعة الطلبات» as a table; a requester cancels at once (31 Dec 2026)
+
+**Context.** Owner: go back to the idea of «تنقل»: a table, «فتح» shows the request whole with its map, the same order, and who receives it and how. And a requester who cancels needs no approval.
+
+**Decision.**
+- Replaces the four tabs and the list beside the map of ADR-139. One table the width of the page: whose requests, the counts as buttons, the same search with a state added. What waits for the reader first (longest wait on top), then the newest. Unsent drafts stand above, cancelled requests are folded below, 25 on a page; on a phone each request is a card.
+- «فتح» opens the details, the map and the route on the whole page. Facility and booking requests open the same way.
+- **Received.** Everyone who can decide the stage a request reaches gets a notice (`RESTATIONING_WAITING`); before, it only appeared in their list. It is marked read once the request is decided, returned or cancelled.
+- **Cancelling.** Changes D9, D16 and A4 of ADR-034: with a reason, at once, by whoever may make this request for the unit, until it takes effect, a scheduled temporary included. Those who had approved it are told, and its maker when a colleague cancels. A cancellation asked for before this change may still be answered, or the requester cancels at once. An early return is not a cancellation and keeps its approval.
+
+**Different from «تنقل».** No approving from the row: the decision is taken after the map is seen.
+
+**Limits.** The list read the newest 500 requests (ended by ADR-173). Browser scripts of 28 December (`scenario/cycle`, `direct`, `journey1`, `2`, `4`, `5`, `map-names`, and the training pictures) still look for the old list and were not adapted.
+
+**Evidence.** `RestationingLifecycleIT`, `requestsBoard.test.ts`, `scenario/requests-table.mjs` in Edge and in Chromium 105 (`UNZOOM=1`: the old browser reports places without the page's 90 % scale, so a scripted click would miss; a person's click does not). The sign-in page left an empty strip at the bottom because its height ignored that scale; corrected.
+
+## ADR-173 The request number as in «تنقل», and a list that holds a hundred thousand requests (31 Dec 2026)
+
+**Context.** Owner: number the requests as «تنقل» does so that they are easy to search, «نفكر إنه عندنا 100,000 طلب». The list read the newest 500 requests and searched them in the browser: an older request could not be found at all.
+
+**Decision.**
+- **Number.** `TMRKZ-<year>-<unit number, seven digits>-<serial of that unit in that year>`: `TMRKZ-2026-0300102-022`. Replaces the stationing series of ADR-141 («ت-2026/0014»). Given on the first sending, from `number_register`, one row per unit and year, locked until the sending is saved: no gap, no number twice. Past 999 it grows a digit. A unit without a number in the source gets one from 9000001 on (`unit_request_number`), once. Requests already numbered keep their numbers.
+- **The others keep ADR-141's form** (م، ص، ب). A facility request may be read in summary by someone its unit is not named to, and the unit's number in it would tell them. «تنقل» also numbers its permission requests apart.
+- **Search by any part**, as in «تنقل»: boxes for the year, the unit number and the serial, zeros in front not needed, Arabic digits accepted; or in the one field, whole, without dashes, or «300102-22». A serial typed alone lists the requests with that serial first.
+- **The server finds, counts and orders** (`RequestBoardService`, `GET /request-board`), 25 rows a page, over every request the person may see. The parts of the number, the units that move and the camp's name are generated columns (V94). Each row is built, and its right confirmed again, by the code that opens a request. The search at the top of every page asks the same list.
+- The home page and the reports still read 500 requests, now every open one before the finished ones.
+
+**Different from «تنقل».** No year chosen in advance: the newest come first and the year is a box. The free field no longer looks in the state, the type or the reason of a rejection; the first two have lists of their own. When only cancelled requests match, their fold opens by itself.
+
+**Evidence.** `RequestBoardIT` (3): the numbers; the table against the request itself for six people; what waits for a person against each opened request; 100,000 requests with 2,000 waiting for one approver, on the development machine: 0.3 to 0.7 s for each search and page, 0.5 to 0.9 s for that approver's table (9 s before who sits at a place was worked out once for all its requests), 0.3 s for the home cards. `RequestNumbersTest`, `requestsBoard.test.ts`, `scenario/requests-table.mjs`.
+
+**Limits.** Measured one person at a time, not many at once. The home page and the reports read up to 500 requests: 2 s in the server when that many are open. The home cards now count every waiting request.
+
+## ADR-174 The model server signed by the organisation's own authority (31 Dec 2026)
+
+**Context.** Owner, from the VM: «اختبار الاتصال» of «المساعد الذكي» answers «PKIX path building failed … unable to find valid certification path», and the same in his other programs. The directory and Keycloak had their issuers trusted from the screen; the three HTTP clients of the model server used the Java runtime's public authorities only.
+
+**Decision.**
+- One client for the model server (`IntegrationSettingsService.modelHttp`), used by the test, the assistant and file reading. It trusts the public authorities, the trust folder, what was trusted for the directory and for Keycloak, and the issuing certificates installed on the machine (the chain of the https certificate, `certs/`), read from the maintenance worker's list: the address, the key and the model are all the administrator enters.
+- When that is not enough, the refused test shows the server's certificate and its fingerprint under the button. It is trusted through the ordinary check, identity confirmation, audit and restore of «الشهادات» (new target ASSISTANT, kind `ASSISTANT_CA`, V95). It is trusted for the model server alone.
+- The chain and the host name are always checked. No key and no text is sent before both are right. The message is in Arabic, without the Java exception.
+
+**Evidence.** `AssistantTrustIT` (3): refused, offered, trusted, restored; another name stays refused; an authority trusted for the directory is enough. `scenario/assistant-trust.mjs` in Edge.
+
+**Limits.** Not tried against the owner's own model server. A server that shows only its own certificate must be trusted again when it is renewed.
+
+## ADR-175 What the full test of every screen found (1 Jan 2027)
+
+**Context.** Owner: fill a directory with complete fictional people, give permissions by unit and by level, sign in as someone added before their first sign-in, then requests; every screen, sub-screen and button, nothing left out.
+
+**Method.** A marked build of the frontend gives every control in the source a mark and writes down which ones were shown and really used (`tests/acceptance/coverage/`). The scenes press them in Edge on the fictional environment, including what sends, decides, saves, exports and removes. States that cannot be made there (a certificate service, an update in progress, a damaged answer) are answered in the browser and are marked «محاكاة» in the log.
+
+**Decision.** 45 defects found and corrected.
+
+*Identity, first sign-in and permissions*
+1. A sub-unit that is not held here lost its name and was shown under the main unit's.
+2. A stopped account was told it had no permission yet, and could ask for one (`ACCOUNT_STOPPED`).
+3. Someone without permissions could not mark their own notifications read or remove them.
+4. Two administrators saving the offered permissions at the same moment: an error 500.
+5. «تم اعتماد الصلاحيات» was said when none had been granted.
+6. A permission request sent again after a return still stood as returned.
+7. A temporary request cancelled before its start kept an effective end.
+8. A policy that still held a retired action could not be published, and its codes were shown.
+9. A deleted account showed permissions in force and could be activated.
+10. Codes in the account history.
+11. Names missing in the audit log.
+12. «تفويض» was offered for roles that cannot be delegated.
+13. «إضافة صلاحية» opened without the chosen unit.
+14. Part of a page stayed empty for the moment in which permissions are applied: a read is asked again, a write never.
+
+*Settings*
+15. Saved settings of the directory, portal and assistant were removed without a question.
+16. Six buttons asked in the browser's English window.
+17. The database migration center stopped at its preview.
+18. Errors were logged on the server when a browser left.
+
+*Map and posture*
+19. An error from the map's pictures (`getImage`).
+20. An empty table of coordinates.
+21. A waiting request in the posture carried the wrong identifier.
+22. The posture's list of units said there were none.
+23. Its close button was hidden.
+24. The layout of the posture on a phone.
+25. «المباني والطرق» over the unit's card on a phone.
+26. The site's card on the home page said «بدون تمركز» and zero requests to someone who may not see them.
+27. The symbol search was limited by the category opened before.
+28. A site's name was drawn twice.
+29. Overlapping areas opened one of them without a choice.
+30. A posture request row had no proposal and could not be opened.
+31. The chosen unit's area lay under its own card (`lib/mapRoom.ts`).
+32. The opened proposal lay outside the map.
+33. A unit linked to a site was saved but not shown, so the link could not be ended (`StationingRegister.links`).
+
+*Shell and layout*
+34. The account menu stayed open.
+35. The support buttons were stretched.
+36. The skip link left the page.
+37. The «؟» window was outside a small screen.
+38. The help button covered «المواقع المستخدمة» and «أرسل».
+39. The 24-hour attention line led nowhere.
+40. Wording in several places.
+41. On a phone «مفتاح الخريطة» was covered.
+42. The steps of a request did not scroll, so its last buttons could not be reached.
+43. «ACTIVE» in the bookings of a site.
+44. The refusal «ضع منطقة الانتشار الفرعية أولاً» stayed after the area was placed.
+45. «يمس 3 شخصاً»: the noun now follows the number.
+
+**Evidence.** 1,297 of the 1,442 controls in the build used. The other 145 are on no screen a person can open: the workflow studio (switched off), the former request editor, the manual notice panel (ADR-095), the docked wizard, an always empty «إنشاء» list, disabled previews, and elements that are not controls. Every control can be reached at three sizes (1440, 1280×640, phone) on 26 pages for five accounts, and no code is shown on the pages of four accounts. The unified sign-in page: every control, a wrong password and a real sign-in. Backend and frontend tests are in `docs/TRACEABILITY.md`.
+
+**Limits.** Tried with a fictional OpenLDAP and no certificate service, not with the owner's. The scripts `release-acceptance.mjs` and `update-center.mjs` were adapted to the new question window and not run again.
+
+**Many units under one person (found by the whole backend suite).** A right is still decided twice for every unit. OpenFGA is
+now asked about fifty units in a call, four calls at a time, at the same higher consistency and with the same context; a check
+without an answer refuses the whole question, as an unreachable service does. A list of requests asks only about units that have
+a request. The words of a search are matched to units through `select distinct`, because the estimate of the recursive part made
+PostgreSQL read all matching units for every request. Before: 40 to 70 seconds with 20,000 units and 100,000 requests; after:
+at most 1.5 seconds for a search.
+
+## ADR-176 Any model server is accepted as it is (1 Jan 2027)
+
+**Context.** Owner: whatever model is put in, the program accepts it and asks for nothing. Before, the address had to begin with http and end in /v1, the model's name had to be typed exactly, and a server or model that refused one option was reported as not available. «اختبار الاتصال» read the list of models only, so a good test did not mean that the assistant worked.
+
+**Decision.** One class, `ModelServer`, speaks to the server for the assistant, file reading and the test.
+- **Address:** with or without http, /v1 or the whole path. The chat is looked for in the ways of OpenAI, Ollama, Anthropic and Responses, and what worked is remembered.
+- **Model name:** optional. A name typed a little differently is matched; where the server has one model only, that one is used and the test says so; otherwise its names are offered to press.
+- **Options:** the JSON mode, the temperature and the separate rules are left out one after the other when they are refused.
+- **Key:** as Bearer, as api-key or as a name and password; «Bearer» pasted with it is removed.
+- **Answer:** whole or in pieces, and without the model's thinking. A model with a small memory is asked again with the closest guide alone.
+- **Protocol:** HTTP/1.1, because some servers lose the question when offered HTTP/2 over http.
+- **Test:** asks the model one word, in the same way as a real question.
+
+**Kept.** The certificate is always verified (ADR-174); an address written with https is never asked over http; only the machine in the settings is contacted; a redirect is followed on that machine only.
+
+**Evidence.** `ModelServerTest` MS-1…7, `AssistantServiceTest`, `AssistantTrustIT`, `FileReadingIT`; `scenario/assistant-any.mjs` in Edge with two real models of Ollama, through to a real answer.
+
+**Limits.** Not tried with the owner's own server. Anthropic, Responses, other key styles and other answer shapes were tried against stand-in servers. Something that does not hold a conversation (an embedding model, a picture generator) cannot answer. An address written without http or https is tried as https first and then as http, so its key may travel unencrypted on the internal network.

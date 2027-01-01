@@ -144,6 +144,8 @@ export default function CommandMap({ sites, current, highlight, warning, inRevie
   useEffect(() => {
     if (!map) return;
     const selId = selection.kind === 'site' ? selection.siteId : '';
+    // the chosen site has its own label: the usual one under it would write the name twice
+    if (map.getLayer('cmd-labels')) map.setFilter('cmd-labels', ['all', ['!', ['has', 'point_count']], ['>=', ['get', 'priority'], 1], ['!=', ['get', 'id'], selId]]);
     if (map.getLayer('cmd-selected')) map.setFilter('cmd-selected', ['==', ['get', 'id'], selId]);
     if (map.getLayer('cmd-selected-label')) map.setFilter('cmd-selected-label', ['==', ['get', 'id'], selId]);
   }, [map, selection]);

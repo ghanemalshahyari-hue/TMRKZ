@@ -38,7 +38,7 @@ try {
   // 3. added by user number, before they ever signed in
   const add = async (name, u, manager) => { await go(admin, 'permissions'); await unit(admin, name);
     await T('add-user').click(); await T('add-by-login').check(); await T('add-user-login').fill(u); await T('add-user-save').click(); await T('add-user-dialog').waitFor({ state: 'detached' });
-    if (manager) { await admin.waitForTimeout(800); await T('add-manager').click(); await T('add-user-search').fill(u); await admin.locator('.au-search button').click(); await T('add-user-hit').first().click(); await T('add-user-save').click(); await T('add-user-dialog').waitFor({ state: 'detached' }); } };
+    if (manager) { await admin.waitForTimeout(800); await T('add-manager').click(); await T('manager-search').fill(u); await T('manager-hit').first().click(); await T('manager-places').waitFor(); await admin.waitForTimeout(600); await T('manager-save').click(); await T('manager-dialog').waitFor({ state: 'detached' }); } };
   await add(MA, who.mgr, true); await add(MB, who.act); ok(true, 'two people are added without HR; one is made the unit\'s access manager');
   // 4. they sign in
   const act = await open(who.act); await act.context().close(); const mgr = await open(who.mgr);

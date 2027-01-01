@@ -43,7 +43,7 @@ export function SiteSearch({ sites, current, onPick }: { sites: RefSite[]; curre
     const out: Hit[] = sites
       .filter((s) => [s.name, s.code].some((x) => x?.toLowerCase().includes(t)))
       .slice(0, 6)
-      .map((s) => ({ siteId: s.siteId, title: s.name, sub: s.code, onMap: s.onMap }));
+      .map((s) => ({ siteId: s.siteId, title: s.name, sub: s.kind || (s.parentId ? 'موقع فرعي' : 'موقع رئيسي'), onMap: s.onMap }));
     for (const c of current) {
       if (out.length >= 10 || !c.orgName.toLowerCase().includes(t) || out.some((h) => h.siteId === c.siteId && h.sub.startsWith('وحدة'))) continue;
       out.push({ siteId: c.siteId, title: c.siteName, sub: 'وحدة متمركزة: ' + c.orgName, onMap: onMap.get(c.siteId) ?? false });
@@ -177,7 +177,7 @@ export function RequestContext({ site, units, moving, requesting, fromUnit, chil
             <>
               <b className="tz-ctx-title">{site.name}</b>
               <p className="tz-muted">
-                {[site.code, site.kind, site.responsibleOrg ? 'الجهة المسؤولة: ' + site.responsibleOrg.name : null].filter(Boolean).join(' · ')}
+                {[site.kind, site.responsibleOrg ? 'الجهة المسؤولة: ' + site.responsibleOrg.name : null].filter(Boolean).join(' · ')}
                 {!site.onMap && ' · موقع غير معروض على الخريطة'}
               </p>
             </>
@@ -263,7 +263,7 @@ function PickContext({ site, units, fromUnit, onChoose, stack, sites, onSelect }
                 <li key={s.siteId}>
                   <button className="tz-stack-item" onClick={() => onSelect?.(s.siteId)}>
                     <b>{s.name}</b>
-                    <small>{s.parentId ? 'موقع فرعي' : 'موقع رئيسي'}{s.code ? ' · ' + s.code : ''}</small>
+                    <small>{s.parentId ? 'موقع فرعي' : 'موقع رئيسي'}</small>
                   </button>
                 </li>
               ))}

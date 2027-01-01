@@ -276,7 +276,7 @@ export function SettingsPage() {
                 </span>
                 <select value={s?.signatureMode ?? 'INTERNAL_ATTESTATION'} disabled={!s || busy} onChange={(e) => saveSetting({ signatureMode: e.target.value as Settings['signatureMode'] })}>
                   <option value="INTERNAL_ATTESTATION">توثيق داخلي</option>
-                  <option value="PKI">توقيع بشهادة المعتمد وختم الجهة (PKI)</option>
+                  <option value="PKI">توقيع بشهادة المعتمد وختم الجهة</option>
                 </select>
               </label>
               <label className="setting-row">
@@ -334,7 +334,7 @@ export function SettingsPage() {
             )}
             <section className="card padding">
               <h2>البيئة المستهدفة <span className="pill">قراءة فقط</span></h2>
-              <KeyValue k="النشر" v="Docker داخل شبكة معزولة" />
+              <KeyValue k="النشر" v="داخل شبكة معزولة" />
               <KeyValue k="اللغة والاتجاه" v="العربية، من اليمين إلى اليسار" />
               <KeyValue k="المنطقة الزمنية" v={timeZoneName(info?.timezone ?? s?.timezone ?? 'Asia/Dubai')} />
               <KeyValue k="هدف حجم السجلات" v="7,000 جهة / 200,000 شخص" />
@@ -344,7 +344,7 @@ export function SettingsPage() {
               <KeyValue k="إشعارات بانتظار المعالجة" v={info?.outboxPending ?? '—'} />
               <KeyValue k="حزم الخرائط المثبتة" v={info?.mapPackages ?? '—'} />
               <p className="micro muted" style={{ marginTop: 13 }}>
-                الأعداد المستهدفة أهداف للمواصفات، وليست نتيجة اختبار أداء معتمد (القرار D-03).
+                الأعداد المستهدفة أهداف للمواصفات، وليست نتيجة اختبار أداء معتمد.
               </p>
             </section>
             <section className="card padding">

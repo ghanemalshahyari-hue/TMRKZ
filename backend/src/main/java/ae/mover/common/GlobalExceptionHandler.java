@@ -66,6 +66,11 @@ public class GlobalExceptionHandler {
         return unexpected(e);
     }
 
+    /** The browser left before its answer was complete (a page closed while a map part came): nobody is left to answer. */
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+    public void gone() {
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> unexpected(Exception e) {
         log.error("Unhandled error", e);

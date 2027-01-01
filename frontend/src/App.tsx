@@ -220,7 +220,7 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
   // what an interrupted session left on this device becomes a draft in the system (ADR-141)
   useEffect(() => {
     if (!me.permissions.length) return undefined;
-    const recover = () => void recoverUnfinished(me.id).then((n) => n > 0 && (toast(n === 1 ? 'حُفظ ما كتبته قبل انقطاع الاتصال: تجده في «مسودات»' : `حُفظت ${n} طلبات كتبتها قبل انقطاع الاتصال: تجدها في «مسودات»`), bump()));
+    const recover = () => void recoverUnfinished(me.id).then((n) => n > 0 && (toast(n === 1 ? 'حُفظ ما كتبته قبل انقطاع الاتصال: تجده في «متابعة الطلبات»' : `حُفظت ${n} طلبات كتبتها قبل انقطاع الاتصال: تجدها في «مسودات»`), bump()));
     const late = () => bump();
     recover();
     window.addEventListener('online', recover);
@@ -393,7 +393,7 @@ function Workspace({ me, setMe }: { me: Me; setMe: (m: Me | null) => void }) {
   return (
     <AppContext.Provider value={ctx}>
       <div className={'tz-app' + (console ? ' is-console' : ' is-page')} data-view={shownView}>
-        <a className="tz-skip" href="#main">تخطي إلى المحتوى</a>
+        <a className="tz-skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>تخطي إلى المحتوى</a>
         <TopNavigation me={me} view={shownView} links={links} more={more} create={create} onLogout={logout} navOpen={navOpen} setNavOpen={setNavOpen} />
         <button id="navShade" className="nav-shade" aria-label="إغلاق القائمة" onClick={() => setNavOpen(false)} hidden={!navOpen} />
         <main id="main" className="tz-main" tabIndex={-1}>
